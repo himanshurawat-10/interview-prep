@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deadlock in C# · Knowledge Hub</title>
+<meta name="description" content="A deadlock needs **all four** Coffman conditions — break any one (usually **circular wait** via a global lock order) and it cannot happen. Prefer short lock scopes, `Monitor.TryEnter` with a timeout, and **never** call `.Result`/`.Wait()` on async code that resumes on a captured context. Diagnose wi">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="deadlock">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧵 Multithreading</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧵 Multithreading</span></div><h1>Deadlock in C#</h1><div class="tags"><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=threads">#threads</a><a class="tag" href="../index.html?tag=locking">#locking</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=async">#async</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Multithreading/deadlock_in_c#.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Wait-for cycles and the required conditions</a><a href="#lesson-2">Consistent resource ordering</a><a href="#lesson-3">Async contexts and production diagnosis</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>A deadlock needs <strong>all four</strong> Coffman conditions — break any one (usually <strong>circular wait</strong> via a global lock order) and it cannot happen.</li><li>Prefer short lock scopes, <code>Monitor.TryEnter</code> with a timeout, and <strong>never</strong> call <code>.Result</code>/<code>.Wait()</code> on async code that resumes on a captured context.</li><li>Diagnose with Parallel Stacks, or <code>dotnet-dump analyze</code> → <code>syncblk</code> to see which thread owns which lock.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Wait-for cycles and the required conditions</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Draw who owns each resource and who is waiting before changing code. Your classic example and the graph reveal the cycle that distinguishes deadlock from slow progress.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-a-cycle-in-the-waits-for-graph">The mental model: a cycle in the "waits-for" graph<a class="anchor" href="#the-mental-model-a-cycle-in-the-waits-for-graph" aria-label="Link">#</a></h3>
+<p>Draw one arrow from each blocked thread to the thread that owns the lock it wants. <strong>A deadlock is simply a cycle in that graph.</strong> Every prevention technique is a way to make a cycle impossible (global lock order), to break it after a while (timeouts), or to avoid holding one thing while waiting for another (narrow lock scopes, lock-free designs).</p>
+<p>The four Coffman conditions map directly onto fixes:</p>
+<div class="table-wrap"><table><thead><tr><th>Coffman condition</th><th>How you break it in .NET</th></tr></thead><tbody><tr><td>Mutual exclusion</td><td>Use immutable data, <code>ConcurrentDictionary</code>, <code>Interlocked</code>, or per-thread copies so no lock is needed</td></tr><tr><td>Hold and wait</td><td>Take every lock you need <strong>at once</strong>, or release lock A before asking for lock B</td></tr><tr><td>No preemption</td><td><code>Monitor.TryEnter(obj, timeout)</code> / <code>SemaphoreSlim.WaitAsync(timeout)</code> — give up and retry</td></tr><tr><td>Circular wait</td><td><strong>Global lock ordering</strong> (by a stable key such as an account id) — the most common fix</td></tr></tbody></table></div></div>
+<div class="lesson-note note-body" data-source="Multithreading/deadlock_in_c#.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="deadlocks-in-c---complete-interview-guide">Deadlocks in C# - Complete Interview Guide<a class="anchor" href="#deadlocks-in-c---complete-interview-guide" aria-label="Link">#</a></h3>
+<hr></details><h3 id="topic-overview">📌 Topic Overview</h3><p>A <strong>Deadlock</strong> in C# is a multithreading defect where two or more threads are permanently blocked (frozen), each waiting for a lock on a resource that another thread holds. Because all involved threads are waiting for a resource that will never be released, the application hangs indefinitely.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text"> ┌────────────────┐                         ┌────────────────┐
+ │    THREAD 1    │                         │    THREAD 2    │
+ └───────┬────────┘                         └───────┬────────┘
+         │ Holds Lock A                             │ Holds Lock B
+         ▼                                          ▼
+┌─────────────────┐                        ┌─────────────────┐
+│   Resource A    │                        │   Resource B    │
+└────────┬────────┘                        └────────┬────────┘
+         │ Waiting for Lock B                       │ Waiting for Lock A
+         └──────────────────► DEADLOCK ◄────────────┘</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/deadlock_in_c#.md"><h3 id="the-4-coffman-conditions-for-a-deadlock">🛑 The 4 Coffman Conditions for a Deadlock</h3><p>A deadlock can occur if and only if <strong>all 4 Coffman conditions</strong> hold simultaneously in a system:</p>
+<ol><li><strong>Mutual Exclusion</strong>: At least one resource is held in a non-shareable mode (only one thread can use it at a time).</li><li><strong>Hold and Wait</strong>: A thread holds at least one resource and is waiting to acquire additional resources held by other threads.</li><li><strong>No Preemption</strong>: Resources cannot be forcibly taken away from a thread; a resource can only be released voluntarily by the thread holding it.</li><li><strong>Circular Wait</strong>: A closed chain of threads exists where Thread 1 waits for a resource held by Thread 2, and Thread 2 waits for a resource held by Thread 1.</li></ol>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/deadlock_in_c#.md"><h3 id="real-life-analogy-the-dining-philosophers--narrow-bridge">🍴 Real-Life Analogy: The Dining Philosophers / Narrow Bridge</h3><p>Imagine two drivers approaching a narrow single-lane bridge from opposite directions:</p>
+<ul><li><strong>Driver 1</strong> enters the bridge from the West and occupies the Western half of the bridge (<strong>Holds Lock A</strong>).</li><li><strong>Driver 2</strong> enters the bridge from the East and occupies the Eastern half of the bridge (<strong>Holds Lock B</strong>).</li><li>Driver 1 cannot proceed East until Driver 2 reverses (<strong>Waits for Lock B</strong>).</li><li>Driver 2 cannot proceed West until Driver 1 reverses (<strong>Waits for Lock A</strong>).</li><li>Neither driver is willing to reverse. Both cars sit frozen forever (<strong>Deadlock</strong>).</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/deadlock_in_c#.md"><h3 id="code-example-classic-deadlock-in-action">💻 Code Example: Classic Deadlock in Action</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Threading;
+
+public class DeadlockDemo
+{
+    private static readonly object LockA = new object();
+    private static readonly object LockB = new object();
+
+    public static void Main()
+    {
+        Thread t1 = new Thread(Thread1Method);
+        Thread t2 = new Thread(Thread2Method);
+
+        t1.Start();
+        t2.Start();
+
+        t1.Join();
+        t2.Join();
+
+        Console.WriteLine(&quot;This line will NEVER be reached due to Deadlock!&quot;);
+    }
+
+    private static void Thread1Method()
+    {
+        lock (LockA)
+        {
+            Console.WriteLine(&quot;Thread 1: Acquired Lock A&quot;);
+            Thread.Sleep(100); // Simulate work, allowing Thread 2 to acquire Lock B
+
+            Console.WriteLine(&quot;Thread 1: Waiting for Lock B...&quot;);
+            lock (LockB) // ❌ DEADLOCK! Thread 2 holds Lock B
+            {
+                Console.WriteLine(&quot;Thread 1: Acquired Lock B&quot;);
+            }
+        }
+    }
+
+    private static void Thread2Method()
+    {
+        lock (LockB)
+        {
+            Console.WriteLine(&quot;Thread 2: Acquired Lock B&quot;);
+            Thread.Sleep(100); // Simulate work, allowing Thread 1 to acquire Lock A
+
+            Console.WriteLine(&quot;Thread 2: Waiting for Lock A...&quot;);
+            lock (LockA) // ❌ DEADLOCK! Thread 1 holds Lock A
+            {
+                Console.WriteLine(&quot;Thread 2: Acquired Lock A&quot;);
+            }
+        }
+    }
+}</code></pre></div>
+<hr></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>The waits-for cycle</h3>
+  <p class="viz-sub">Solid arrows = "holds", dashed red arrows = "is waiting for". A cycle of red arrows is a deadlock.</p>
+  <svg viewBox="0 0 760 300" role="img" aria-label="Thread 1 holds Lock A and waits for Lock B; Thread 2 holds Lock B and waits for Lock A, forming a cycle">
+    <defs>
+      <marker id="deadlock-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-g"/></marker>
+      <marker id="deadlock-arr-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-r"/></marker>
+    </defs>
+    <rect x="40" y="30" width="200" height="64" rx="10" class="s-box-a"/>
+    <text x="140" y="58" text-anchor="middle" class="s-tb">Thread 1</text>
+    <text x="140" y="78" text-anchor="middle" class="s-tm">lock (LockA) { lock (LockB) … }</text>
+    <rect x="520" y="30" width="200" height="64" rx="10" class="s-box-p"/>
+    <text x="620" y="58" text-anchor="middle" class="s-tb">Thread 2</text>
+    <text x="620" y="78" text-anchor="middle" class="s-tm">lock (LockB) { lock (LockA) … }</text>
+    <rect x="40" y="206" width="200" height="56" rx="10" class="s-box-g"/>
+    <text x="140" y="239" text-anchor="middle" class="s-tb">🔒 Lock A</text>
+    <rect x="520" y="206" width="200" height="56" rx="10" class="s-box-g"/>
+    <text x="620" y="239" text-anchor="middle" class="s-tb">🔒 Lock B</text>
+    <line x1="140" y1="200" x2="140" y2="100" class="s-line-g" marker-end="url(#deadlock-arr)"/>
+    <text x="150" y="155" class="s-tg">owned by</text>
+    <line x1="620" y1="200" x2="620" y2="100" class="s-line-g" marker-end="url(#deadlock-arr)"/>
+    <text x="630" y="155" class="s-tg">owned by</text>
+    <line x1="245" y1="88" x2="515" y2="215" class="s-line-r s-dash" marker-end="url(#deadlock-arr-r)"/>
+    <text x="312" y="108" text-anchor="middle" class="s-tr" transform="rotate(25.2 312 108)">T1 waits for B</text>
+    <line x1="515" y1="88" x2="245" y2="215" class="s-line-r s-dash" marker-end="url(#deadlock-arr-r)"/>
+    <text x="448" y="108" text-anchor="middle" class="s-tr" transform="rotate(-25.2 448 108)">T2 waits for A</text>
+    <rect x="322" y="236" width="116" height="30" rx="15" class="s-box-r"/>
+    <text x="380" y="256" text-anchor="middle" class="s-tr">⟳ DEADLOCK</text>
+  </svg>
+  <p class="viz-cap">Neither thread can release what it holds until it gets what it waits for — the cycle never resolves.</p>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">What is a deadlock, and what conditions must hold for one to occur?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A deadlock is a state where two or more threads are blocked forever, each waiting for a resource another one holds. It requires all four <strong>Coffman conditions</strong> at the same time: mutual exclusion, hold-and-wait, no preemption, and circular wait. Remove any single condition and deadlock becomes impossible — in practice we usually eliminate <strong>circular wait</strong> by acquiring locks in a consistent global order.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Define → four conditions → which one you break in practice → tiny example.</em> "A deadlock is a cycle of threads each holding something the next one needs. It needs four conditions simultaneously… In real code I break circular wait by ordering locks, e.g. always lock the lower account id first in a transfer."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can a single thread deadlock itself?</strong> With <code>lock</code>/<code>Monitor</code> no — they are re-entrant. With <code>SemaphoreSlim(1,1)</code> or a non-recursive <code>ReaderWriterLockSlim</code>, yes: waiting twice on it blocks forever.</li><li><strong>Which condition is easiest to break?</strong> Circular wait (lock ordering); timeouts break no-preemption but add retry complexity.</li><li><strong>Does the OS/CLR detect deadlocks for you?</strong> No (SQL Server does, and kills a victim with error 1205).</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">What is the difference between deadlock, livelock and starvation?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><strong>Deadlock:</strong> threads are blocked and idle forever, waiting on each other (no CPU used). <strong>Livelock:</strong> threads stay busy reacting to each other (e.g., both back off and retry in lockstep) but make no progress — CPU is burned. <strong>Starvation:</strong> the system makes progress overall, but one thread never gets the resource because others keep winning (e.g., a writer starving under constant readers, or thread-pool starvation).</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Contrast on two axes — <em>is CPU being used?</em> and <em>is anyone making progress?</em> Use the hallway analogy for livelock, and mention that timeouts + retries can turn a deadlock into a livelock if retries aren't randomized (add jitter).</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>How do you prevent livelock with retries?</strong> Randomized exponential backoff (jitter).</li><li><strong>Thread-pool starvation symptom?</strong> Low CPU, rising latency, growing <code>ThreadPool.PendingWorkItemCount</code>; fix by removing sync-over-async.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Consistent resource ordering</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Prevent the cycle by making every participant acquire resources in the same global order. Trace the bank transfer before and after the ordering rule.</p>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1--the-bank-transfer-deadlock">Real-world example 1 — the bank transfer deadlock<a class="anchor" href="#real-world-example-1--the-bank-transfer-deadlock" aria-label="Link">#</a></h3>
+<p>Two concurrent transfers, A→B and B→A, each lock the <em>source</em> account first. That is a textbook circular wait. The fix is to order locks by a stable key, not by "from/to":</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public sealed class Account
+{
+    public int Id { get; init; }
+    public decimal Balance { get; private set; }
+    internal readonly object Sync = new();
+    internal void Apply(decimal delta) =&gt; Balance += delta;
+}
+
+public static void Transfer(Account from, Account to, decimal amount)
+{
+    if (from.Id == to.Id) return;                       // self-transfer would self-lock in other primitives
+    var (first, second) = from.Id &lt; to.Id ? (from, to) : (to, from);
+
+    lock (first.Sync)
+    lock (second.Sync)                                  // same global order for every thread ✅
+    {
+        if (from.Balance &lt; amount) throw new InvalidOperationException(&quot;Insufficient funds&quot;);
+        from.Apply(-amount);
+        to.Apply(amount);
+    }
+}</code></pre></div></div>
+<div class="lesson-note note-body" data-source="Multithreading/deadlock_in_c#.md"><h3 id="how-to-prevent--solve-deadlocks">🛡️ How to Prevent &amp; Solve Deadlocks</h3><h5 id="1-lock-ordering-consistent-acquisition-hierarchy">1. Lock Ordering (Consistent Acquisition Hierarchy)<a class="anchor" href="#1-lock-ordering-consistent-acquisition-hierarchy" aria-label="Link">#</a></h5>
+<p>Always acquire locks in the <strong>exact same global order</strong> across all threads.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Both threads acquire LockA FIRST, then LockB SECOND
+private static void Thread1Method()
+{
+    lock (LockA) { lock (LockB) { /* Safe Work */ } }
+}
+
+private static void Thread2Method()
+{
+    lock (LockA) { lock (LockB) { /* Safe Work */ } } // ✅ Prevents circular wait!
+}</code></pre></div>
+<hr>
+<h5 id="2-timeouts-with-monitortryenter">2. Timeouts with <code>Monitor.TryEnter()</code><a class="anchor" href="#2-timeouts-with-monitortryenter" aria-label="Link">#</a></h5>
+<p>Instead of using <code>lock</code> (which waits infinitely), use <code>Monitor.TryEnter</code> with a timeout so the thread fails gracefully rather than hanging forever.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public static void SafeLockExecution()
+{
+    bool lockAcquired = false;
+    try
+    {
+        // Try to acquire lock within 500ms timeout
+        Monitor.TryEnter(LockA, TimeSpan.FromMilliseconds(500), ref lockAcquired);
+        if (lockAcquired)
+        {
+            // Lock acquired successfully
+        }
+        else
+        {
+            Console.WriteLine(&quot;Failed to acquire lock within timeout! Preventing deadlock.&quot;);
+        }
+    }
+    finally
+    {
+        if (lockAcquired)
+        {
+            Monitor.Exit(LockA);
+        }
+    }
+}</code></pre></div>
+<hr>
+<h5 id="3-avoid-sync-over-async-result--wait">3. Avoid Sync-Over-Async (<code>.Result</code> / <code>.Wait()</code>)<a class="anchor" href="#3-avoid-sync-over-async-result--wait" aria-label="Link">#</a></h5>
+<p>Blocking async tasks synchronously in UI or ASP.NET applications causes deadlocks when returning to the <code>SynchronizationContext</code>.</p>
+<ul><li><strong>Rule</strong>: Use <code>await</code> end-to-end instead of <code>.Result</code> or <code>.Wait()</code>.</li></ul>
+<hr></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Timeline: how the interleaving happens</h3>
+  <p class="viz-sub">The <code>Thread.Sleep(100)</code> in the demo just makes this unlucky interleaving reliable.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Time</th><th>Thread 1</th><th>Thread 2</th><th>State</th></tr></thead>
+    <tbody>
+      <tr><td>t0</td><td class="hl-g">acquires <b>A</b> ✅</td><td>—</td><td>A: T1</td></tr>
+      <tr><td>t1</td><td>Sleep(100)</td><td class="hl-g">acquires <b>B</b> ✅</td><td>A: T1 · B: T2</td></tr>
+      <tr><td>t2</td><td class="hl-r">requests <b>B</b> → blocks</td><td>Sleep(100)</td><td>T1 waiting</td></tr>
+      <tr><td>t3</td><td class="hl-r">still blocked</td><td class="hl-r">requests <b>A</b> → blocks</td><td><span class="pill r">DEADLOCK</span></td></tr>
+    </tbody>
+  </table></div>
+</div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Fix: same global lock order</h3>
+  <p class="viz-sub">If every thread acquires locks in ascending order, a cycle in the waits-for graph is impossible.</p>
+  <div class="cmp">
+    <div class="bad"><h4>❌ Opposite order (circular wait)</h4><pre>// Thread 1
+lock (LockA) { lock (LockB) { … } }
+// Thread 2
+lock (LockB) { lock (LockA) { … } }</pre></div>
+    <div class="good"><h4>✅ Consistent order (by stable key)</h4><pre>var (first, second) = a.Id &lt; b.Id
+    ? (a, b) : (b, a);
+lock (first.Sync)
+lock (second.Sync) { … }  // every thread: low → high</pre></div>
+  </div>
+  <div class="grid-3" style="margin-top:12px">
+    <div class="mini-card g"><h4>Break circular wait</h4>Global lock ordering</div>
+    <div class="mini-card a"><h4>Break no-preemption</h4><code>Monitor.TryEnter(obj, timeout)</code></div>
+    <div class="mini-card p"><h4>Break hold-and-wait</h4>Release A before taking B / acquire all at once</div>
+    <div class="mini-card y"><h4>Break mutual exclusion</h4>Immutable data, <code>Interlocked</code>, concurrent collections</div>
+  </div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">How would you fix a deadlock between two <code>lock</code> statements taken in opposite order?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Make every code path acquire the locks in the <strong>same global order</strong>, typically by a stable key (id, hash, or a documented hierarchy). If ordering is impossible (locks owned by different libraries), use <code>Monitor.TryEnter</code> with a timeout and back off/retry, or redesign so you never hold one lock while acquiring another (copy data out, release, then proceed).</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Start with the root cause (circular wait), give the ordering fix with the bank-transfer example, then mention timeouts as a defensive measure and narrowing lock scope as a design fix. Close with "and I'd add a test that hammers both directions concurrently."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>What if the two ids are equal?</strong> Handle self-transfer explicitly — otherwise you'd lock the same object twice (fine for <code>Monitor</code>, deadlock for <code>SemaphoreSlim</code>).</li><li><strong>Isn't <code>TryEnter</code> enough?</strong> It converts a hang into a failure you must handle; without retry/backoff you can get livelock.</li><li><strong>How do you test it?</strong> Run thousands of concurrent opposite-direction calls with a timeout on the test itself.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Async contexts and production diagnosis</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">The blocked resource can be a synchronization context or a database lock. Follow the examples and collect evidence about owners and waits before choosing a correction or bounded retry.</p>
+<div class="lesson-visual"><div class="viz"><h3>Diagnose the blocked dependency</h3><div class="flow"><div class="node a"><b>Capture evidence</b><small>Stacks, waits and database deadlock graph</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Find the cycle</b><small>Owner waits for another owned resource</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Remove a condition</b><small>Change order, ownership or blocking</small></div></div><p class="viz-cap">A timeout bounds waiting but does not remove the underlying cycle. Verify the ownership or ordering change under concurrency.</p></div></div>
+<div class="lesson-note note-body" data-source="Multithreading/deadlock_in_c#.md"><h3 id="interview-questions--answers">🎯 Interview Questions &amp; Answers</h3><h5 id="q1-what-is-the-difference-between-a-deadlock-and-a-livelock">Q1: What is the difference between a Deadlock and a Livelock?<a class="anchor" href="#q1-what-is-the-difference-between-a-deadlock-and-a-livelock" aria-label="Link">#</a></h5>
+<ul><li><strong>Deadlock</strong>: Threads are in a <strong>Waiting / Suspended state</strong> and do not consume CPU cycles, sitting frozen forever.</li><li><strong>Livelock</strong>: Threads are actively changing states and executing instructions (consuming CPU cycles), but are unable to make progress because they continuously respond to each other's state changes (e.g. two polite people in a hallway stepping side-to-side simultaneously to let each other pass).</li></ul>
+<h5 id="q2-what-tools-can-you-use-to-diagnose-deadlocks-in-production">Q2: What tools can you use to diagnose deadlocks in production?<a class="anchor" href="#q2-what-tools-can-you-use-to-diagnose-deadlocks-in-production" aria-label="Link">#</a></h5>
+<ol><li><strong>Visual Studio Debugger</strong>: Open <strong>Debug ➔ Windows ➔ Parallel Stacks</strong> or <strong>Threads</strong> window to view blocked call stacks.</li><li><strong>dotnet-dump / WinDbg</strong>: Capture a memory dump of the running process and execute <code>!dlk</code> (SOS debugging extension) to analyze lock ownership graphs.</li></ol>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/deadlock_in_c#.md"><h3 id="notes--best-practices-summary">📝 Notes &amp; Best Practices Summary</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">===================================================================================
+                       DEADLOCK PREVENTION CHEAT SHEET
+===================================================================================
+
+1. GOLDEN RULES FOR MULTITHREADING:
+   ✔ Rule #1: ALWAYS acquire locks in a strict, consistent global order.
+   ✔ Rule #2: Keep lock scopes as short as possible. Never perform I/O inside a lock!
+   ✔ Rule #3: Prefer Monitor.TryEnter() with timeouts over infinite &#x27;lock&#x27; statements.
+   ✔ Rule #4: Never lock on public objects, &#x27;this&#x27;, or string literals (use private static object).
+   ✔ Rule #5: Avoid sync-over-async (.Result / .Wait()); use &#x27;await&#x27; end-to-end.
+===================================================================================</code></pre></div></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2--sync-over-async-in-a-legacy-aspnet--winforms-app">Real-world example 2 — sync-over-async in a legacy ASP.NET / WinForms app<a class="anchor" href="#real-world-example-2--sync-over-async-in-a-legacy-aspnet--winforms-app" aria-label="Link">#</a></h3>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ Deadlocks on ASP.NET (classic) and UI threads
+public ActionResult Index()
+{
+    var data = _client.GetStringAsync(url).Result;     // blocks the request thread…
+    return View(data);                                  // …but the await inside wants that same context back
+}
+
+// ✅ Async all the way down
+public async Task&lt;ActionResult&gt; Index()
+{
+    var data = await _client.GetStringAsync(url);
+    return View(data);
+}</code></pre></div>
+<p>The blocked thread holds the single-threaded <code>SynchronizationContext</code>; the continuation needs that context to finish the task; the task must finish to unblock the thread → cycle.</p>
+<blockquote class="note-quote callout-warn"><p><strong>Correction / nuance:</strong> ASP.NET <strong>Core</strong> has <em>no</em> <code>SynchronizationContext</code>, so <code>.Result</code> there usually does not deadlock — it causes <strong>thread-pool starvation</strong> under load instead (requests time out, CPU low, thread count climbing). Still a bug; different symptom.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-3--the-database-deadlock-sql-server-error-1205">Real-world example 3 — the database deadlock (SQL Server error 1205)<a class="anchor" href="#real-world-example-3--the-database-deadlock-sql-server-error-1205" aria-label="Link">#</a></h3>
+<p>Deadlocks are not only an in-process problem. Two transactions that update <code>Orders</code> then <code>Inventory</code> and <code>Inventory</code> then <code>Orders</code> will deadlock inside SQL Server, which kills one of them as the <em>victim</em> (<code>SqlException.Number == 1205</code>). Fix it with the same idea — touch tables/rows in a consistent order, keep transactions short — and add a <strong>retry policy</strong> for 1205 because SQL Server resolves it for you by aborting one side.</p>
+<blockquote class="note-quote callout-gotcha"><p><code>lock</code> around an <code>await</code> does not compile — and that is a feature. If you need mutual exclusion across <code>await</code>, use <code>SemaphoreSlim(1,1)</code> with <code>await WaitAsync()</code> / <code>Release()</code> in <code>finally</code>. But the same lock-ordering rules apply: two <code>SemaphoreSlim</code>s acquired in opposite order deadlock just like two <code>lock</code>s.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p>Never lock on <code>this</code>, a <code>Type</code> (<code>typeof(X)</code>), or a string literal. Strings are interned process-wide, so an unrelated library locking on <code>&quot;config&quot;</code> shares <em>your</em> lock and can complete a cycle you cannot see.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p>Calling <strong>unknown code while holding a lock</strong> (events, callbacks, virtual methods, logging sinks) is the sneakiest source of deadlocks — the callee may take its own lock in the opposite order. Copy what you need, release the lock, then raise the event.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="detection--diagnosis">Detection &amp; diagnosis<a class="anchor" href="#detection--diagnosis" aria-label="Link">#</a></h3>
+<ul><li><strong>Visual Studio:</strong> <em>Debug → Windows → Parallel Stacks</em> shows the cycle; in .NET 6+ the <em>Threads</em> window flags threads waiting on a lock.</li><li><strong>Production:</strong> <code>dotnet-dump collect -p &lt;pid&gt;</code> then <code>dotnet-dump analyze</code> → <code>syncblk</code> (who owns which monitor) and <code>clrstack -all</code>.</li><li><strong>Correction:</strong> <code>!dlk</code> comes from the third-party <strong>SOSEX</strong> extension for WinDbg/.NET Framework — it is not part of SOS and doesn't exist in <code>dotnet-dump</code>. Use <code>syncblk</code> + stacks to build the waits-for graph yourself.</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="when-to-use-which-tool">When to use which tool<a class="anchor" href="#when-to-use-which-tool" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Recommended approach</th></tr></thead><tbody><tr><td>Need 2+ locks at once</td><td>Global ordering by a stable key</td></tr><tr><td>Lock might be held by slow/foreign code</td><td><code>Monitor.TryEnter</code> with timeout + logged retry</td></tr><tr><td>Critical section spans <code>await</code></td><td><code>SemaphoreSlim(1,1)</code> + <code>WaitAsync(timeout, ct)</code></td></tr><tr><td>Simple counter / flag</td><td><code>Interlocked</code> — no lock at all</td></tr><tr><td>.NET 9+ new code</td><td><code>System.Threading.Lock</code> (<code>lock</code> statement uses its faster <code>EnterScope()</code>)</td></tr><tr><td>Shared map of data</td><td><code>ConcurrentDictionary</code> instead of <code>Dictionary</code> + <code>lock</code></td></tr></tbody></table></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">Why does calling <code>.Result</code> on a Task deadlock in a UI or classic ASP.NET app?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The calling thread blocks while owning a single-threaded <code>SynchronizationContext</code>. The awaited operation completes and tries to post its continuation back to that context — which is blocked waiting for the task. Each waits on the other: a deadlock. Fix with <code>await</code> all the way up; in library code also use <code>ConfigureAwait(false)</code> so continuations don't need the caller's context.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Explain it as a two-party cycle: "the thread waits for the task, the task's continuation waits for the thread." Then give the fix hierarchy: async all the way → <code>ConfigureAwait(false)</code> in libraries → only as a last resort, <code>Task.Run(...).GetAwaiter().GetResult()</code> at an app boundary.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does this happen in ASP.NET Core?</strong> No <code>SynchronizationContext</code>, so not this deadlock — but blocking causes thread-pool starvation under load.</li><li><strong><code>.Result</code> vs <code>.GetAwaiter().GetResult()</code>?</strong> Same blocking; the latter throws the original exception instead of <code>AggregateException</code>.</li><li><strong>Does <code>ConfigureAwait(false)</code> in my code fix a caller's <code>.Result</code>?</strong> Only if <em>every</em> await down the chain uses it — fragile; fix the caller instead.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">How do you diagnose a deadlock in a production .NET service?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Capture a dump of the hung process (<code>dotnet-dump collect -p &lt;pid&gt;</code> or Task Manager "Create dump file"), then analyze: <code>dotnet-dump analyze</code> → <code>syncblk</code> lists monitors and their owning threads, <code>clrstack -all</code> / <code>pstacks</code> shows what each thread is waiting on. Rebuild the waits-for graph and find the cycle. In Visual Studio, open the dump and use <em>Parallel Stacks</em> / <em>Threads</em>. For SQL deadlocks, read the deadlock graph from the <code>system_health</code> Extended Events session.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Show a methodical process: <em>symptoms (hang, low CPU) → capture dump without restarting → identify lock owners → build cycle → fix + regression test.</em> Mentioning tools by name (<code>dotnet-dump</code>, <code>syncblk</code>, Parallel Stacks, <code>system_health</code>) signals real experience.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Hang with 100% CPU instead?</strong> More likely livelock or an infinite loop — check hot stacks with <code>dotnet-trace</code>/<code>dotnet-counters</code>.</li><li><strong>Why not just restart?</strong> You lose the evidence; take the dump first, then restart.</li><li><strong><code>!dlk</code>?</strong> That's SOSEX for .NET Framework WinDbg, not available in <code>dotnet-dump</code>.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/semaphore-class.html"><small>← Previous</small><span>Semaphore Class</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/threadpool.html"><small>Next →</small><span>ThreadPool</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

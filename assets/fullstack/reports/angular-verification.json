@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-02",
+  "cases": 6,
+  "passed": 6,
+  "failures": 0,
+  "inputs_sha256": "54fe1b2c2654c172819b112c4676eff619e27403d4659b910c3146ca5808ed75",
+  "angular": "19.2.15",
+  "typescript": "5.8.3",
+  "node": "v22.23.5",
+  "scope": "Strict Angular AOT compilation, real browser TestBed/HttpTestingController/router/forms/sanitizer cases, Node server render and browser hydration DOM reuse; not a production deployment."
+}

@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set Matrix Zeroes · Knowledge Hub</title>
+<meta name="description" content="If a matrix cell is zero, zero its entire row and column in place.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-set-matrix-zeroes">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Math &amp; Geometry</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Math &amp; Geometry</span></div><h1>Set Matrix Zeroes</h1><p class="lesson-intro">If a matrix cell is zero, zero its entire row and column in place.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-set-matrix-zeroes"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-3">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>If a matrix cell is zero, zero its entire row and column in place. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/set-matrix-zeroes/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[[1, 0], [3, 4]]]
+Expected: [[0, 0], [3, 0]]</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Remember whether the first row and first column originally contained zero before using them as markers.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Matrix [[1,0],[3,4]]</h3><div class="dsa-state"><div class="dsa-cell">remember first-row flag</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Mark column1 and row0</h3><div class="dsa-state"><div class="dsa-cell">original zero identifies both</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Apply marks</h3><div class="dsa-state"><div class="dsa-cell">[[0,0],[3,0]]</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>The first row and column store markers for original zero-containing columns and rows.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Iteration (Space Optimized). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O((m * n) * (m + n))</code></td><td><code>O(m * n)</code></td></tr><tr><td><a href="#approach-2">2. Iteration</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(m * n)</code></td><td><code>O(m + n)</code></td></tr><tr><td><a href="#approach-3">3. Iteration (Space Optimized)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(m * n)</code></td><td><code>O(1)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>We need to modify the matrix so that if any cell is <code>0</code>, then its <strong>entire row and entire column</strong> become <code>0</code>.</p>
+<p>The main challenge is that if we change cells to <code>0</code> while scanning, those newly created zeros could incorrectly force more rows/columns to be zeroed.</p>
+<p>To avoid this, the brute force approach uses a <strong>separate copy</strong> of the matrix:</p>
+<ul><li>we read zeros from the original matrix</li><li>we write the row/column changes into the copy</li><li>at the end, we copy the final values back</li></ul>
+<p>This keeps the logic simple and prevents accidental cascading updates.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Let <code>ROWS</code> and <code>COLS</code> be the matrix dimensions.</li><li>Create a copy matrix <code>mark</code> with the same values as the original matrix.</li><li>Traverse every cell <code>(r, c)</code> in the original matrix:
+<ul><li>If <code>matrix[r][c] == 0</code>:
+<ul><li>set all cells in row <code>r</code> of <code>mark</code> to <code>0</code></li><li>set all cells in column <code>c</code> of <code>mark</code> to <code>0</code></li></ul></li></ul></li><li>After processing all zeros, copy every value from <code>mark</code> back into <code>matrix</code>.</li><li>The original <code>matrix</code> is now updated correctly.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/set-matrix-zeroes/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public void setZeroes(int[][] matrix) {
+        int ROWS = matrix.length, COLS = matrix[0].length;
+        int[][] mark = new int[ROWS][COLS];
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            System.arraycopy(matrix[r], 0, mark[r], 0, COLS);
+        }
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (matrix[r][c] == 0) {
+                    for (int col = 0; col &lt; COLS; col++) {
+                        mark[r][col] = 0;
+                    }
+                    for (int row = 0; row &lt; ROWS; row++) {
+                        mark[row][c] = 0;
+                    }
+                }
+            }
+        }
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            System.arraycopy(mark[r], 0, matrix[r], 0, COLS);
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/set-matrix-zeroes/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public void SetZeroes(int[][] matrix) {
+        int ROWS = matrix.Length, COLS = matrix[0].Length;
+        int[][] mark = new int[ROWS][];
+        for (int r = 0; r &lt; ROWS; r++) {
+            mark[r] = (int[]) matrix[r].Clone();
+        }
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (matrix[r][c] == 0) {
+                    for (int col = 0; col &lt; COLS; col++) {
+                        mark[r][col] = 0;
+                    }
+                    for (int row = 0; row &lt; ROWS; row++) {
+                        mark[row][c] = 0;
+                    }
+                }
+            }
+        }
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                matrix[r][c] = mark[r][c];
+            }
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O((m * n) * (m + n))</code></li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows and <code>n</code> is the number of columns.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Iteration</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>We need to update the matrix so that if a cell is <code>0</code>, then <strong>its entire row and entire column</strong> are set to <code>0</code>.</p>
+<p>The key challenge is to avoid modifying the matrix <strong>too early</strong>.
+If we directly set rows and columns to <code>0</code> while scanning, newly created zeros could incorrectly trigger more rows and columns to be zeroed.</p>
+<p>To handle this safely, we split the process into <strong>two passes</strong>:</p>
+<ol><li>First pass: <strong>record</strong> which rows and columns need to be zeroed using <code>rows</code> and <code>cols</code> flags</li><li>Second pass: <strong>apply</strong> the zeroing based on that record</li></ol>
+<p>We use two helper arrays:</p>
+<ul><li><code>rows[r]</code> → whether row <code>r</code> should be zeroed</li><li><code>cols[c]</code> → whether column <code>c</code> should be zeroed</li></ul>
+<p>This keeps the logic clean and easy to reason about.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Let <code>ROWS</code> and <code>COLS</code> be the dimensions of the matrix.</li><li>Create two boolean arrays:
+<ul><li><code>rows</code> of size <code>ROWS</code>, initialized to <code>false</code></li><li><code>cols</code> of size <code>COLS</code>, initialized to <code>false</code></li></ul></li><li>Traverse the matrix:
+<ul><li>If <code>matrix[r][c] == 0</code>:
+<ul><li>mark <code>rows[r] = true</code></li><li>mark <code>cols[c] = true</code></li></ul></li></ul></li><li>Traverse the matrix again:
+<ul><li>If <code>rows[r]</code> is <code>true</code> <strong>or</strong> <code>cols[c]</code> is <code>true</code>:
+<ul><li>set <code>matrix[r][c] = 0</code></li></ul></li></ul></li><li>The matrix is now correctly updated.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/set-matrix-zeroes/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Iteration · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public void setZeroes(int[][] matrix) {
+        int rows = matrix.length, cols = matrix[0].length;
+        boolean[] rowZero = new boolean[rows];
+        boolean[] colZero = new boolean[cols];
+
+        for (int r = 0; r &lt; rows; r++) {
+            for (int c = 0; c &lt; cols; c++) {
+                if (matrix[r][c] == 0) {
+                    rowZero[r] = true;
+                    colZero[c] = true;
+                }
+            }
+        }
+
+        for (int r = 0; r &lt; rows; r++) {
+            for (int c = 0; c &lt; cols; c++) {
+                if (rowZero[r] || colZero[c]) {
+                    matrix[r][c] = 0;
+                }
+            }
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/set-matrix-zeroes/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Iteration · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public void SetZeroes(int[][] matrix) {
+        int rows = matrix.Length, cols = matrix[0].Length;
+        bool[] rowZero = new bool[rows];
+        bool[] colZero = new bool[cols];
+
+        for (int r = 0; r &lt; rows; r++) {
+            for (int c = 0; c &lt; cols; c++) {
+                if (matrix[r][c] == 0) {
+                    rowZero[r] = true;
+                    colZero[c] = true;
+                }
+            }
+        }
+
+        for (int r = 0; r &lt; rows; r++) {
+            for (int c = 0; c &lt; cols; c++) {
+                if (rowZero[r] || colZero[c]) {
+                    matrix[r][c] = 0;
+                }
+            }
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(m + n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows and <code>n</code> is the number of columns.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution" open><summary><span class="qa-num">3</span><span>Iteration (Space Optimized) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We need to set an entire row and column to <code>0</code> if any cell in that row or column is <code>0</code>.</p>
+<p>The common two-array solution uses extra space to remember which rows/columns should be zeroed.
+To optimize space, we can reuse the matrix itself as the "marker storage":</p>
+<ul><li>Use the <strong>first row</strong> to mark which columns should become zero</li><li>Use the <strong>first column</strong> to mark which rows should become zero</li></ul>
+<p>One complication:</p>
+<ul><li><code>matrix[0][0]</code> sits at the intersection of the first row and first column, so it can't independently represent both.</li><li>Also, we must separately track whether the <strong>first row</strong> originally contained a zero.</li></ul>
+<p>That's why we keep a boolean <code>rowZero</code>:</p>
+<ul><li><code>rowZero = true</code> means the first row must be zeroed at the end.</li></ul>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize <code>rowZero = false</code>.</li><li>First pass (mark rows and columns):
+<ul><li>Traverse every cell <code>(r, c)</code>:
+<ul><li>If <code>matrix[r][c] == 0</code>:
+<ul><li>mark the column by setting <code>matrix[0][c] = 0</code></li><li>if <code>r &gt; 0</code>, mark the row by setting <code>matrix[r][0] = 0</code></li><li>if <code>r == 0</code>, set <code>rowZero = true</code> (first row needs to be zeroed)</li></ul></li></ul></li></ul></li><li>Second pass (apply markers to the inner matrix):
+<ul><li>For <code>r</code> from <code>1</code> to <code>ROWS - 1</code>:
+<ul><li>For <code>c</code> from <code>1</code> to <code>COLS - 1</code>:
+<ul><li>If <code>matrix[0][c] == 0</code> or <code>matrix[r][0] == 0</code>, set <code>matrix[r][c] = 0</code></li></ul></li></ul></li></ul></li><li>Handle the first column:
+<ul><li>If <code>matrix[0][0] == 0</code>, zero out the entire first column</li></ul></li><li>Handle the first row:
+<ul><li>If <code>rowZero</code> is <code>true</code>, zero out the entire first row</li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/set-matrix-zeroes/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Iteration (Space Optimized) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public void setZeroes(int[][] matrix) {
+        int ROWS = matrix.length, COLS = matrix[0].length;
+        boolean rowZero = false;
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (matrix[r][c] == 0) {
+                    matrix[0][c] = 0;
+                    if (r &gt; 0) {
+                        matrix[r][0] = 0;
+                    } else {
+                        rowZero = true;
+                    }
+                }
+            }
+        }
+
+        for (int r = 1; r &lt; ROWS; r++) {
+            for (int c = 1; c &lt; COLS; c++) {
+                if (matrix[0][c] == 0 || matrix[r][0] == 0) {
+                    matrix[r][c] = 0;
+                }
+            }
+        }
+
+        if (matrix[0][0] == 0) {
+            for (int r = 0; r &lt; ROWS; r++) {
+                matrix[r][0] = 0;
+            }
+        }
+
+        if (rowZero) {
+            for (int c = 0; c &lt; COLS; c++) {
+                matrix[0][c] = 0;
+            }
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/set-matrix-zeroes/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Iteration (Space Optimized) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public void SetZeroes(int[][] matrix) {
+        int ROWS = matrix.Length, COLS = matrix[0].Length;
+        bool rowZero = false;
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (matrix[r][c] == 0) {
+                    matrix[0][c] = 0;
+                    if (r &gt; 0) {
+                        matrix[r][0] = 0;
+                    } else {
+                        rowZero = true;
+                    }
+                }
+            }
+        }
+
+        for (int r = 1; r &lt; ROWS; r++) {
+            for (int c = 1; c &lt; COLS; c++) {
+                if (matrix[0][c] == 0 || matrix[r][0] == 0) {
+                    matrix[r][c] = 0;
+                }
+            }
+        }
+
+        if (matrix[0][0] == 0) {
+            for (int r = 0; r &lt; ROWS; r++) {
+                matrix[r][0] = 0;
+            }
+        }
+
+        if (rowZero) {
+            for (int c = 0; c &lt; COLS; c++) {
+                matrix[0][c] = 0;
+            }
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(1)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows and <code>n</code> is the number of columns.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>The first row and column store markers for original zero-containing columns and rows.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Remember whether the first row and first column originally contained zero before using them as markers.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Iteration (Space Optimized). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/set-zeroes-in-matrix.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-spiral-matrix.html"><small>← Previous</small><span>Spiral Matrix</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-happy-number.html"><small>Next →</small><span>Happy Number</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

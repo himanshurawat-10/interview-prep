@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JavaScript, TypeScript &amp; Browser Foundations · Knowledge Hub</title>
+<meta name="description" content="TypeScript checks types before execution; validate untrusted data at runtime and keep nullability explicit. Promises, timers and rendering share an execution model; long synchronous work still blocks interaction. Semantic HTML, CSS layout and safe DOM updates are part of Angular engineering.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="web-typescript">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🌐 Web Foundations</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🌐 Web Foundations</span></div><h1>JavaScript, TypeScript &amp; Browser Foundations</h1><div class="tags"><a class="tag" href="../index.html?tag=typescript">#typescript</a><a class="tag" href="../index.html?tag=javascript">#javascript</a><a class="tag" href="../index.html?tag=browser">#browser</a><a class="tag" href="../index.html?tag=angular">#angular</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Runtime boundaries and useful TypeScript types</a><a href="#lesson-2">Event loop, closures and asynchronous ownership</a><a href="#lesson-3">Semantic HTML, layout and browser security</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>TypeScript checks types before execution; validate untrusted data at runtime and keep nullability explicit.</li><li>Promises, timers and rendering share an execution model; long synchronous work still blocks interaction.</li><li>Semantic HTML, CSS layout and safe DOM updates are part of Angular engineering.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Runtime boundaries and useful TypeScript types</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Translate external data into a trusted application shape before consuming it. Then use types to make invalid internal states harder to express.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="runtime-boundaries-and-useful-typescript-types">Runtime boundaries and useful TypeScript types<a class="anchor" href="#runtime-boundaries-and-useful-typescript-types" aria-label="Link">#</a></h3>
+<p>Treat a network response as unknown input. A generic HTTP response type or an <code>as User</code> assertion does not parse JSON or check its fields. Separate validation from application logic so failure has one deliberate boundary.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">type User = { readonly id: number; readonly name: string };
+
+function parseUser(raw: unknown): User {
+  if (typeof raw !== &#x27;object&#x27; || raw === null ||
+      !(&#x27;id&#x27; in raw) || typeof raw.id !== &#x27;number&#x27; ||
+      !Number.isInteger(raw.id) || raw.id &lt;= 0 ||
+      !(&#x27;name&#x27; in raw) || typeof raw.name !== &#x27;string&#x27; ||
+      raw.name.trim().length === 0) {
+    throw new Error(&#x27;Invalid user response&#x27;);
+  }
+  return { id: raw.id, name: raw.name.trim() };
+}
+
+type LoadState&lt;T&gt; =
+  | { kind: &#x27;loading&#x27; }
+  | { kind: &#x27;ready&#x27;; value: T }
+  | { kind: &#x27;failed&#x27;; message: string };
+
+function label(state: LoadState&lt;User&gt;): string {
+  switch (state.kind) {
+    case &#x27;loading&#x27;: return &#x27;Loading&#x27;;
+    case &#x27;ready&#x27;: return state.value.name;
+    case &#x27;failed&#x27;: return state.message;
+  }
+}</code></pre></div>
+<p>Practice with <code>null</code>, <code>{id: &#x27;3&#x27;, name: &#x27;Ada&#x27;}</code>, a blank name and a valid object. Only the valid object should produce a User. A production schema validator may supply nested validation and structured errors; it still needs a policy for unknown fields and schema evolution.</p>
+<p>Know <code>unknown</code> versus <code>any</code>, generic constraints, union narrowing, optional properties, <code>keyof</code>, <code>Pick</code>, <code>Omit</code>, modules and <code>strictNullChecks</code>. Distinguish an absent property from an explicit null when designing patch requests.</p>
+<blockquote class="note-quote callout-gotcha"><p><code>readonly</code> is a compile-time restriction on that view. It does not recursively freeze objects or stop another alias from mutating them.</p></blockquote>
+<p>Use discriminated unions for meaningful alternatives. Avoid several unrelated booleans that permit contradictory states such as loading and successfully loaded at the same time.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>Validate once, narrow deliberately</h3><div class="flow"><div class="node a"><b>Unknown JSON</b><small>Untrusted values and missing fields</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Validation</b><small>Reject or normalize by explicit rules</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Typed state</b><small>Represent only supported outcomes</small></div></div><p class="viz-cap">Types help inside the application after runtime evidence establishes the external contract.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">Why does HttpClient.get&lt;User&gt;() not prove that the response is a valid User?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The generic argument tells TypeScript what the developer expects; it supplies no runtime schema check. Parse unknown data at a boundary and handle invalid responses explicitly. Keep authentication and authoritative business validation on the server as well.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Boundary → runtime evidence → typed use. Show one malformed response that passes an assertion and fails the parser, then explain how the UI represents that failure.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does a type assertion convert a string into a number?</strong> No; conversion and validation are separate operations.</li><li><strong>Can readonly prevent mutations through another reference?</strong> No; consider ownership and runtime immutability separately.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Event loop, closures and asynchronous ownership</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Predict execution order and identify who owns callbacks, subscriptions and pending work before debugging a delayed UI.</p>
+<div class="lesson-explanation prose"><h3 id="event-loop-closures-and-asynchronous-ownership">Event loop, closures and asynchronous ownership<a class="anchor" href="#event-loop-closures-and-asynchronous-ownership" aria-label="Link">#</a></h3>
+<p>JavaScript execution on the main browser thread is run-to-completion for a task. Promise reactions run through the microtask queue; timers schedule later tasks. Neither a Promise constructor nor the async keyword moves CPU-intensive code to a worker.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-javascript">JavaScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-javascript">console.log(&#x27;A&#x27;);
+setTimeout(() =&gt; console.log(&#x27;timer&#x27;), 0);
+Promise.resolve().then(() =&gt; console.log(&#x27;microtask&#x27;));
+console.log(&#x27;B&#x27;);
+// Expected: A, B, microtask, timer</code></pre></div>
+<p>Closures retain their captured bindings across calls:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-javascript">JavaScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-javascript">function makeCounter() {
+  let count = 0;
+  return () =&gt; ++count;
+}
+const next = makeCounter();
+console.log(next(), next()); // 1, 2: both calls use the same captured binding</code></pre></div>
+<p>Explain lexical scope, <code>let</code>/<code>const</code> versus function-scoped <code>var</code>, the temporal dead zone, and closures retaining bindings. Arrow functions capture lexical <code>this</code>; a normal function's <code>this</code> depends on how it is called. Extracting an instance method into a callback can therefore lose its receiver.</p>
+<p>Use async functions for promise-based I/O. Own rejection handling, cancellation through supported APIs such as AbortSignal, and cleanup of event listeners. An Angular component should also own subscriptions and separately launched timers. Unsubscribing a stream does not undo a server-side mutation already committed.</p>
+<blockquote class="note-quote callout-gotcha"><p>A long synchronous loop freezes interaction even inside an async function. Break work into appropriate chunks or use a Web Worker when its communication and serialization costs are justified.</p></blockquote>
+<p><strong>Interview drill:</strong> predict ordering for two resolved promises and two timers, then explain why repeatedly queuing microtasks can delay rendering. Diagnose the execution boundary instead of adding arbitrary delays.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>A simplified browser scheduling turn</h3><div class="flow"><div class="node a"><b>Current task</b><small>Synchronous statements complete</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Microtasks</b><small>Promise reactions drain</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Next opportunity</b><small>Browser may render and run another task</small></div></div><p class="viz-cap">A callback executes to completion. A zero-delay timer is eligible later, rather than interrupting current execution.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">Why does adding async not fix a CPU-heavy Angular handler?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Async changes the function result and suspension behavior around awaited work. The synchronous CPU work still executes on the current thread and can block rendering. Profile the handler and choose a better algorithm, bounded chunks or a worker where appropriate.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Predict the timeline, identify the blocking section, then justify an execution strategy and how its result is cancelled or discarded after navigation.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does await always suspend?</strong> It schedules continuation through promise/await semantics; it does not provide CPU parallelism.</li><li><strong>Does setTimeout(..., 0) run immediately?</strong> No; current execution and earlier scheduling work must finish.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Semantic HTML, layout and browser security</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Build a usable browser interface before adding framework abstractions. Semantics and server contracts remain visible underneath Angular.</p>
+<div class="lesson-explanation prose"><h3 id="semantic-html-layout-and-browser-security">Semantic HTML, layout and browser security<a class="anchor" href="#semantic-html-layout-and-browser-security" aria-label="Link">#</a></h3>
+<p>Use buttons for actions and links for navigation. Associate labels with controls, provide useful validation messages, maintain visible keyboard focus, and test the interface at narrow widths and increased text size. Do not rely on color alone to communicate invalid input.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-html">HTML</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-html">&lt;form&gt;
+  &lt;label for=&quot;email&quot;&gt;Email address&lt;/label&gt;
+  &lt;input id=&quot;email&quot; name=&quot;email&quot; type=&quot;email&quot;
+         autocomplete=&quot;email&quot; aria-describedby=&quot;email-help&quot;&gt;
+  &lt;p id=&quot;email-help&quot;&gt;We use this address for order updates.&lt;/p&gt;
+  &lt;button type=&quot;submit&quot;&gt;Continue&lt;/button&gt;
+&lt;/form&gt;</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-css">CSS</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-css">.results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+}
+button:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }</code></pre></div>
+<p>Know the box model, normal flow, specificity, flex versus grid, overflow and responsive layout. A fixed width that looks right on one monitor is not a layout contract. Inspect computed styles and the network panel before blaming framework change detection.</p>
+<p>Treat HTML insertion as a security boundary. Prefer text binding; do not bypass Angular sanitization to display untrusted content. Cookie flags, same-origin rules and CORS solve different problems. Token storage choices must account for both XSS and CSRF risks, with authorization enforced at the API.</p>
+<blockquote class="note-quote callout-gotcha"><p>Disabling a button improves interaction but does not secure an endpoint or prevent duplicate requests from another caller. Enforce authorization and idempotency on the backend.</p></blockquote>
+<p><strong>Practice:</strong> build the form without a mouse, inspect its accessible name, submit invalid values, and test 200% zoom. Explain which checks belong in the browser and which must be repeated at the API.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Three layers of a form contract</h3><div class="flow"><div class="node a"><b>HTML semantics</b><small>Label, focus, keyboard and feedback</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Request</b><small>Encode data and handle failure</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Server decision</b><small>Validate, authorize and commit</small></div></div><p class="viz-cap">Usability, transport and authoritative validation complement one another.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">What would you review in an Angular form beyond whether it submits?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Check accessible labels and keyboard behavior, invalid and pending states, repeated submission, error recovery and narrow layouts. Inspect the resulting request and the API validation and authorization contract. Test meaningful behavior rather than the component merely existing.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>User interaction → request behavior → authoritative decision. Demonstrate an invalid and a duplicate submission and explain the expected feedback.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can placeholder text replace a label?</strong> It does not supply the same persistent usable label.</li><li><strong>Does CORS authorize a user?</strong> No; it governs browser response sharing, while the API enforces permissions.</li></ul></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://www.typescriptlang.org/docs/handbook/2/narrowing.html" target="_blank" rel="noopener noreferrer">TypeScript narrowing</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Execution_model" target="_blank" rel="noopener noreferrer">JavaScript execution model</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/Accessibility" target="_blank" rel="noopener noreferrer">MDN accessibility</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/lld-realtime-chat.html"><small>← Previous</small><span>LLD: Real-time Chat</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dotnet-testing.html"><small>Next →</small><span>.NET Unit, API &amp; Database Testing</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

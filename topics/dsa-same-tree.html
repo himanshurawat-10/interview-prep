@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Same Tree · Knowledge Hub</title>
+<meta name="description" content="Decide whether two trees have identical structure and values.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-same-tree">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Trees</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty easy">Easy</span><span class="muted">Trees</span></div><h1>Same Tree</h1><p class="lesson-intro">Decide whether two trees have identical structure and values.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-same-tree"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-1">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Decide whether two trees have identical structure and values. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/same-tree/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[2, 1, 3], [2, 1, 3]]
+Expected: true</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>The same traversal values do not guarantee the same tree shape.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Trees [2,1,3] and [2,1,3]</h3><div class="dsa-state"><div class="dsa-cell">roots2 match</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Compare left subtrees</h3><div class="dsa-state"><div class="dsa-cell">1 matches1</div><div class="dsa-cell">null children match</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Compare right subtrees</h3><div class="dsa-state"><div class="dsa-cell">3 matches3 → equal</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Corresponding null structure and values must both agree recursively.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Depth First Search. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Depth First Search</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n)</code></td><td><code>O(h)</code></td></tr><tr><td><a href="#approach-2">2. Iterative DFS</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-3">3. Breadth First Search</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution" open><summary><span class="qa-num">1</span><span>Depth First Search · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>Two binary trees are the same if:</p>
+<ol><li>Their structure is identical.</li><li>Their corresponding nodes have the same values.</li></ol>
+<p>So at every position:</p>
+<ul><li>If both nodes are <code>null</code> → they match.</li><li>If one is <code>null</code> but the other isn't → mismatch.</li><li>If both exist but values differ → mismatch.</li><li>Otherwise, compare their left subtrees and right subtrees recursively.</li></ul>
+<p>This is a direct structural + value-based DFS comparison.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>If both <code>p</code> and <code>q</code> are <code>null</code>, return <code>true</code>.</li><li>If only one is <code>null</code>, return <code>false</code>.</li><li>If their values differ, return <code>false</code>.</li><li>Recursively compare:
+<ul><li><code>p.left</code> with <code>q.left</code></li><li><code>p.right</code> with <code>q.right</code></li></ul></li><li>Return <code>true</code> only if both subtree comparisons are <code>true</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/same-tree/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Depth First Search · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     int val;
+ *     TreeNode left;
+ *     TreeNode right;
+ *     TreeNode() {}
+ *     TreeNode(int val) { this.val = val; }
+ *     TreeNode(int val, TreeNode left, TreeNode right) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+class Solution {
+    public boolean isSameTree(TreeNode p, TreeNode q) {
+        if (p == null &amp;&amp; q == null) {
+            return true;
+        }
+        if (p != null &amp;&amp; q != null &amp;&amp; p.val == q.val) {
+            return isSameTree(p.left, q.left) &amp;&amp; isSameTree(p.right, q.right);
+        } else {
+            return false;
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/same-tree/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Depth First Search · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     public int val;
+ *     public TreeNode left;
+ *     public TreeNode right;
+ *     public TreeNode(int val=0, TreeNode left=null, TreeNode right=null) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public bool IsSameTree(TreeNode p, TreeNode q) {
+        if (p == null &amp;&amp; q == null) {
+            return true;
+        }
+        if (p != null &amp;&amp; q != null &amp;&amp; p.val == q.val) {
+            return IsSameTree(p.left, q.left) &amp;&amp; IsSameTree(p.right, q.right);
+        } else {
+            return false;
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(h)</code>
+<ul><li>Best Case (<a href="https://www.geeksforgeeks.org/balanced-binary-tree/" target="_blank" rel="noopener">balanced tree</a>): <code>O(log(n))</code></li><li>Worst Case (<a href="https://www.geeksforgeeks.org/introduction-to-degenerate-binary-tree/" target="_blank" rel="noopener">degenerate tree</a>): <code>O(n)</code></li></ul></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the number of nodes in the tree and <code>h</code> is the height of the tree.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Iterative DFS</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>Instead of using recursion, we can use an explicit stack to compare the two trees.
+Each stack entry contains a pair of nodes—one from each tree—that should match.</p>
+<p>For every pair:</p>
+<ul><li>If both are <code>null</code>, they match → continue.</li><li>If only one is <code>null</code>, or their values differ → trees are not the same.</li><li>If they match, push their children in the same order:
+<ul><li>Left child pair</li><li>Right child pair</li></ul></li></ul>
+<p>If we finish processing all pairs with no mismatch, the trees are identical.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize a stack with the pair <code>(p, q)</code>.</li><li>While the stack is not empty:
+<ul><li>Pop a pair <code>(node1, node2)</code>.</li><li>If both are <code>null</code>, continue.</li><li>If exactly one is <code>null</code>, return <code>false</code>.</li><li>If <code>node1.val != node2.val</code>, return <code>false</code>.</li><li>Push:
+<ul><li><code>(node1.left, node2.left)</code></li><li><code>(node1.right, node2.right)</code></li></ul></li></ul></li><li>After the loop finishes, return <code>true</code> (all nodes matched).</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/same-tree/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Iterative DFS · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     int val;
+ *     TreeNode left;
+ *     TreeNode right;
+ *     TreeNode() {}
+ *     TreeNode(int val) { this.val = val; }
+ *     TreeNode(int val, TreeNode left, TreeNode right) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public boolean isSameTree(TreeNode p, TreeNode q) {
+        Stack&lt;TreeNode[]&gt; stack = new Stack&lt;&gt;();
+        stack.push(new TreeNode[]{p, q});
+
+        while (!stack.isEmpty()) {
+            TreeNode[] nodes = stack.pop();
+            TreeNode node1 = nodes[0], node2 = nodes[1];
+
+            if (node1 == null &amp;&amp; node2 == null) continue;
+            if (node1 == null || node2 == null || node1.val != node2.val) {
+                return false;
+            }
+            stack.push(new TreeNode[]{node1.right, node2.right});
+            stack.push(new TreeNode[]{node1.left, node2.left});
+        }
+
+        return true;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/same-tree/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Iterative DFS · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     public int val;
+ *     public TreeNode left;
+ *     public TreeNode right;
+ *     public TreeNode(int val=0, TreeNode left=null, TreeNode right=null) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public bool IsSameTree(TreeNode p, TreeNode q) {
+        var stack = new Stack&lt;(TreeNode, TreeNode)&gt;();
+        stack.Push((p, q));
+
+        while (stack.Count &gt; 0) {
+            var (node1, node2) = stack.Pop();
+
+            if (node1 == null &amp;&amp; node2 == null) continue;
+            if (node1 == null || node2 == null || node1.val != node2.val) {
+                return false;
+            }
+            stack.Push((node1.right, node2.right));
+            stack.Push((node1.left, node2.left));
+        }
+
+        return true;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Breadth First Search</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>BFS (level-order traversal) lets us compare the two trees <strong>level by level</strong>.
+We maintain two queues—one for each tree. At every step, we remove a pair of nodes
+that should match:</p>
+<ul><li>If both nodes are <code>null</code>, they match → continue.</li><li>If only one is <code>null</code>, or their values differ → trees are not the same.</li><li>If they match, we push their children into their respective queues
+<strong>in the same order</strong>: left child first, then right child.</li></ul>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize two queues:
+<ul><li><code>q1</code> containing the root of the first tree.</li><li><code>q2</code> containing the root of the second tree.</li></ul></li><li>While both queues are non-empty:
+<ul><li>Pop one node from each queue: <code>nodeP</code>, <code>nodeQ</code>.</li><li>If both are <code>null</code>, continue.</li><li>If only one is <code>null</code>, return <code>false</code>.</li><li>If their values differ, return <code>false</code>.</li><li>Enqueue their children:
+<ul><li>Left children of both trees.</li><li>Right children of both trees.</li></ul></li></ul></li><li>After BFS completes with no mismatch, return <code>true</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/same-tree/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Breadth First Search · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     int val;
+ *     TreeNode left;
+ *     TreeNode right;
+ *     TreeNode() {}
+ *     TreeNode(int val) { this.val = val; }
+ *     TreeNode(int val, TreeNode left, TreeNode right) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public boolean isSameTree(TreeNode p, TreeNode q) {
+        Queue&lt;TreeNode&gt; q1 = new LinkedList&lt;&gt;();
+        Queue&lt;TreeNode&gt; q2 = new LinkedList&lt;&gt;();
+        q1.add(p);
+        q2.add(q);
+
+        while (!q1.isEmpty() &amp;&amp; !q2.isEmpty()) {
+            for (int i = q1.size(); i &gt; 0; i--) {
+                TreeNode nodeP = q1.poll();
+                TreeNode nodeQ = q2.poll();
+
+                if (nodeP == null &amp;&amp; nodeQ == null) continue;
+                if (nodeP == null || nodeQ == null || nodeP.val != nodeQ.val)
+                    return false;
+
+                q1.add(nodeP.left);
+                q1.add(nodeP.right);
+                q2.add(nodeQ.left);
+                q2.add(nodeQ.right);
+            }
+        }
+
+        return true;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/same-tree/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Breadth First Search · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     public int val;
+ *     public TreeNode left;
+ *     public TreeNode right;
+ *     public TreeNode(int val=0, TreeNode left=null, TreeNode right=null) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public bool IsSameTree(TreeNode p, TreeNode q) {
+        var q1 = new Queue&lt;TreeNode&gt;(new[] { p });
+        var q2 = new Queue&lt;TreeNode&gt;(new[] { q });
+
+        while (q1.Count &gt; 0 &amp;&amp; q2.Count &gt; 0) {
+            for (int i = q1.Count; i &gt; 0; i--) {
+                var nodeP = q1.Dequeue();
+                var nodeQ = q2.Dequeue();
+
+                if (nodeP == null &amp;&amp; nodeQ == null) continue;
+                if (nodeP == null || nodeQ == null || nodeP.val != nodeQ.val) {
+                    return false;
+                }
+
+                q1.Enqueue(nodeP.left);
+                q1.Enqueue(nodeP.right);
+                q2.Enqueue(nodeQ.left);
+                q2.Enqueue(nodeQ.right);
+            }
+        }
+
+        return true;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Corresponding null structure and values must both agree recursively.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>The same traversal values do not guarantee the same tree shape.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Depth First Search. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/same-binary-tree.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-balanced-binary-tree.html"><small>← Previous</small><span>Balanced Binary Tree</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-subtree-of-another-tree.html"><small>Next →</small><span>Subtree of Another Tree</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

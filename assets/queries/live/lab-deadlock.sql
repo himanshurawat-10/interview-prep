@@ -1,0 +1,5 @@
+-- Session A: BEGIN; UPDATE query_lab.accounts SET balance=balance+1 WHERE id=1;
+-- Session B: BEGIN; UPDATE query_lab.accounts SET balance=balance+1 WHERE id=2;
+-- A: UPDATE query_lab.accounts SET balance=balance+1 WHERE id=2; -- waits
+-- B: UPDATE query_lab.accounts SET balance=balance+1 WHERE id=1; -- deadlock
+-- Victim: ROLLBACK; survivor: COMMIT; retry the complete victim transaction only if safe.

@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search In Rotated Sorted Array · Knowledge Hub</title>
+<meta name="description" content="Search a rotated sorted array with distinct values.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-search-in-rotated-sorted-array">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Binary Search</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Binary Search</span></div><h1>Search In Rotated Sorted Array</h1><p class="lesson-intro">Search a rotated sorted array with distinct values.</p><p class="muted">4 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-search-in-rotated-sorted-array"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-4">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Search a rotated sorted array with distinct values. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/search-in-rotated-sorted-array/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[4, 5, 1, 2], 2]
+Expected: 3</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Do not apply ordinary binary search to the whole rotated sequence without the sorted-half test.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Search 2 in [4,5,1,2]</h3><div class="dsa-state"><div class="dsa-cell">mid1=5</div><div class="dsa-cell">left half sorted</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Target is outside [4,5]</h3><div class="dsa-state"><div class="dsa-cell">search right half [1,2]</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Mid2 then mid3</h3><div class="dsa-state"><div class="dsa-cell">discard 1</div><div class="dsa-cell">find index3</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>At least one half is sorted, so its value range determines whether it can contain the target.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Binary Search (One Pass). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O(n)</code></td><td><code>O(1)</code></td></tr><tr><td><a href="#approach-2">2. Binary Search</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(log n)</code></td><td><code>O(1)</code></td></tr><tr><td><a href="#approach-3">3. Binary Search (Two Pass)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(log n)</code></td><td><code>O(1)</code></td></tr><tr><td><a href="#approach-4">4. Binary Search (One Pass)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(log n)</code></td><td><code>O(1)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>The simplest way to search for a value in an array is to <strong>check every element one by one</strong>.
+If we find the target, we return its index.
+If we reach the end without finding it, the target is not present.</p>
+<p>This method always works, but it's not efficient for large arrays.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Loop through the array from left to right.</li><li>For each index, compare the element with the target.</li><li>If they match, return that index.</li><li>If the loop finishes without a match, return <code>-1</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/search-in-rotated-sorted-array/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">class Solution {
+    public int search(int[] nums, int target) {
+        for (int i = 0; i &lt; nums.length; i++) {
+            if (nums[i] == target) {
+                return i;
+            }
+        }
+        return -1;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/search-in-rotated-sorted-array/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int Search(int[] nums, int target) {
+        for (int i = 0; i &lt; nums.Length; i++) {
+            if (nums[i] == target) {
+                return i;
+            }
+        }
+        return -1;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Binary Search</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>A rotated sorted array is basically two sorted subarrays joined together.
+So the idea is:</p>
+<ol><li><strong>Find the pivot</strong> — the index of the smallest element.
+This tells us where the rotation happened.</li><li>After finding the pivot, the array becomes:
+<ul><li>A sorted left half  </li><li>A sorted right half  </li></ul></li><li>Now we can perform a <strong>normal binary search</strong> on the correct half where the target could lie.</li></ol>
+<p>By combining these two binary searches, we efficiently find the target in logarithmic time.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Use binary search to find the <strong>pivot</strong>:
+<ul><li>Compare middle element with the rightmost element.</li><li>If <code>nums[mid] &gt; nums[right]</code>, the pivot is in the right half.</li><li>Otherwise, it's in the left half.</li></ul></li><li>Once the pivot is identified:
+<ul><li>The subarray before the pivot is one sorted half.</li><li>The subarray starting at the pivot is the other sorted half.</li></ul></li><li>Perform a standard binary search on:
+<ul><li>The left half; if found, return the index.</li><li>Otherwise, search the right half.</li></ul></li><li>If the target is not in either half, return <code>-1</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/search-in-rotated-sorted-array/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Binary Search · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int search(int[] nums, int target) {
+        int l = 0, r = nums.length - 1;
+
+        while (l &lt; r) {
+            int m = (l + r) / 2;
+            if (nums[m] &gt; nums[r]) {
+                l = m + 1;
+            } else {
+                r = m;
+            }
+        }
+
+        int pivot = l;
+
+        int result = binarySearch(nums, target, 0, pivot - 1);
+        if (result != -1) {
+            return result;
+        }
+
+        return binarySearch(nums, target, pivot, nums.length - 1);
+    }
+
+    public int binarySearch(int[] nums, int target, int left, int right) {
+        while (left &lt;= right) {
+            int mid = (left + right) / 2;
+            if (nums[mid] == target) {
+                return mid;
+            } else if (nums[mid] &lt; target) {
+                left = mid + 1;
+            } else {
+                right = mid - 1;
+            }
+        }
+        return -1;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/search-in-rotated-sorted-array/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Binary Search · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int Search(int[] nums, int target) {
+        int l = 0, r = nums.Length - 1;
+
+        while (l &lt; r) {
+            int m = (l + r) / 2;
+            if (nums[m] &gt; nums[r]) {
+                l = m + 1;
+            } else {
+                r = m;
+            }
+        }
+
+        int pivot = l;
+
+        int result = BinarySearch(nums, target, 0, pivot - 1);
+        if (result != -1) {
+            return result;
+        }
+
+        return BinarySearch(nums, target, pivot, nums.Length - 1);
+    }
+
+    public int BinarySearch(int[] nums, int target, int left, int right) {
+        while (left &lt;= right) {
+            int mid = (left + right) / 2;
+            if (nums[mid] == target) {
+                return mid;
+            } else if (nums[mid] &lt; target) {
+                left = mid + 1;
+            } else {
+                right = mid - 1;
+            }
+        }
+        return -1;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(log n)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Binary Search (Two Pass)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>A rotated sorted array is really two sorted arrays stuck together.
+So we break the problem into <strong>two simple binary searches</strong>:</p>
+<ol><li><strong>First binary search</strong>:
+Find the pivot — the index of the smallest element.
+This tells us where the array was rotated.</li><li><strong>Second binary search</strong>:
+Decide which sorted half may contain the target,
+then run a standard binary search only on that half.</li></ol>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Use binary search to locate the <strong>pivot</strong>:
+<ul><li>Compare middle and right elements.</li><li>If <code>nums[mid] &gt; nums[right]</code>, the pivot is to the right.</li><li>Otherwise, it's to the left (including <code>mid</code>).</li></ul></li><li>After finding the pivot:
+<ul><li>If the target lies between <code>nums[pivot]</code> and the last element, search the <strong>right half</strong>.</li><li>Otherwise, search the <strong>left half</strong>.</li></ul></li><li>Perform a standard binary search on the selected half.</li><li>Return the index if found, else <code>-1</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/search-in-rotated-sorted-array/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Binary Search (Two Pass) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int search(int[] nums, int target) {
+        int l = 0, r = nums.length - 1;
+
+        while (l &lt; r) {
+            int m = (l + r) / 2;
+            if (nums[m] &gt; nums[r]) {
+                l = m + 1;
+            } else {
+                r = m;
+            }
+        }
+
+        int pivot = l;
+        l = 0;
+        r = nums.length - 1;
+
+        if (target &gt;= nums[pivot] &amp;&amp; target &lt;= nums[r]) {
+            l = pivot;
+        } else {
+            r = pivot - 1;
+        }
+
+        while (l &lt;= r) {
+            int m = (l + r) / 2;
+            if (nums[m] == target) {
+                return m;
+            } else if (nums[m] &lt; target) {
+                l = m + 1;
+            } else {
+                r = m - 1;
+            }
+        }
+
+        return -1;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/search-in-rotated-sorted-array/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Binary Search (Two Pass) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int Search(int[] nums, int target) {
+        int l = 0, r = nums.Length - 1;
+
+        while (l &lt; r) {
+            int m = (l + r) / 2;
+            if (nums[m] &gt; nums[r]) {
+                l = m + 1;
+            } else {
+                r = m;
+            }
+        }
+
+        int pivot = l;
+        l = 0;
+        r = nums.Length - 1;
+
+        if (target &gt;= nums[pivot] &amp;&amp; target &lt;= nums[r]) {
+            l = pivot;
+        } else {
+            r = pivot - 1;
+        }
+
+        while (l &lt;= r) {
+            int m = (l + r) / 2;
+            if (nums[m] == target) {
+                return m;
+            } else if (nums[m] &lt; target) {
+                l = m + 1;
+            } else {
+                r = m - 1;
+            }
+        }
+
+        return -1;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(log n)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution" open><summary><span class="qa-num">4</span><span>Binary Search (One Pass) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/search-in-rotated-sorted-array/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Binary Search (One Pass) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">class Solution {
+    public int search(int[] nums, int target) {
+        int l = 0;
+        int r = nums.length - 1;
+
+        while(l &lt;= r) {
+
+            int mid = (l + r) / 2;
+
+            if (nums[mid] == target) {
+                return mid;
+            }
+
+            if (nums[l] &lt;= nums[mid]) {
+                if (target &gt; nums[mid] || target &lt; nums[l]) {
+                    l = mid + 1;
+                } else {
+                    r = mid - 1;
+                }
+            } else {
+                if (target &lt; nums[mid] || target &gt; nums [r]) {
+                    r = mid - 1;
+                } else {
+                    l = mid + 1;
+                }
+            }
+
+        }
+
+        return -1;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/search-in-rotated-sorted-array/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Binary Search (One Pass) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int Search(int[] nums, int target) {
+        int l = 0, r = nums.Length - 1;
+
+        while (l &lt;= r) {
+            int mid = (l + r) / 2;
+            if (target == nums[mid]) {
+                return mid;
+            }
+
+            if (nums[l] &lt;= nums[mid]) {
+                if (target &gt; nums[mid] || target &lt; nums[l]) {
+                    l = mid + 1;
+                } else {
+                    r = mid - 1;
+                }
+            } else {
+                if (target &lt; nums[mid] || target &gt; nums[r]) {
+                    r = mid - 1;
+                } else {
+                    l = mid + 1;
+                }
+            }
+        }
+        return -1;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(log n)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>At least one half is sorted, so its value range determines whether it can contain the target.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Do not apply ordinary binary search to the whole rotated sequence without the sorted-half test.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Binary Search (One Pass). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/find-target-in-rotated-sorted-array.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-find-minimum-in-rotated-sorted-array.html"><small>← Previous</small><span>Find Minimum In Rotated Sorted Array</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-time-based-key-value-store.html"><small>Next →</small><span>Time Based Key Value Store</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mutex Class · Knowledge Hub</title>
+<meta name="description" content="`Mutex` is a **kernel object with an owner thread** — use it only when you need a **named, cross-process** lock (single-instance apps, shared machine resources); in-process use `lock`. **Thread affinity**: the thread that acquired it must `ReleaseMutex()` — so never hold a `Mutex` across `await`. `A">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="mutex-class">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧵 Multithreading</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧵 Multithreading</span></div><h1>Mutex Class</h1><div class="tags"><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=threads">#threads</a><a class="tag" href="../index.html?tag=locking">#locking</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=dotnet">#dotnet</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Multithreading/mutex-class.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Named ownership and single-instance apps</a><a href="#lesson-2">Scope, affinity and primitive choice</a><a href="#lesson-3">Abandonment and recovery</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li><code>Mutex</code> is a <strong>kernel object with an owner thread</strong> — use it only when you need a <strong>named, cross-process</strong> lock (single-instance apps, shared machine resources); in-process use <code>lock</code>.</li><li><strong>Thread affinity</strong>: the thread that acquired it must <code>ReleaseMutex()</code> — so never hold a <code>Mutex</code> across <code>await</code>.</li><li><code>AbandonedMutexException</code> means you <strong>now own</strong> the mutex but the protected state may be corrupt — validate, then still release it.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Named ownership and single-instance apps</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">A named mutex coordinates processes through an operating-system object. Trace two processes competing for the same name and then inspect the single-instance example.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-a-lock-that-lives-in-the-os-not-in-your-process">The mental model: a lock that lives in the OS, not in your process<a class="anchor" href="#the-mental-model-a-lock-that-lives-in-the-os-not-in-your-process" aria-label="Link">#</a></h3>
+<p><code>lock</code>/<code>Monitor</code> is a word in your object's header plus a managed wait queue — it exists only inside one process and costs ~20 ns when uncontended. A <code>Mutex</code> is a <strong>kernel object</strong> with three pieces of state: an <strong>owner thread id</strong>, a <strong>recursion count</strong>, and an <strong>abandoned flag</strong>. Every <code>WaitOne()</code>/<code>ReleaseMutex()</code> is a system call (~1 µs, roughly 50× slower). You pay that price for exactly one feature: a <strong>name</strong>. A named mutex lives in the OS object namespace, so any process on the same machine that opens <code>&quot;Global\\MyApp&quot;</code> gets a handle to the <em>same</em> lock.</p>
+<p>So the decision is simple: <strong>if both sides of the lock are in the same process, a <code>Mutex</code> is the wrong tool.</strong> If the other side is a different process on the same machine, it is the right one. If the other side is on a different machine, it is <em>also</em> the wrong tool (see below).</p>
+<p>Other properties worth knowing:</p>
+<ul><li><strong>Re-entrant:</strong> the owning thread can call <code>WaitOne()</code> again; it must call <code>ReleaseMutex()</code> the same number of times.</li><li><strong>Thread affinity:</strong> only the owner may release. Another thread calling <code>ReleaseMutex()</code> gets an <code>ApplicationException</code>.</li><li><strong>Name prefixes (Windows):</strong> <code>Global\</code> = visible across all terminal-server/RDP sessions; <code>Local\</code> (the default) = current session only. Named mutexes also work on Linux/macOS in .NET Core+ (named <code>Semaphore</code>/<code>EventWaitHandle</code> do not).</li></ul></div>
+<div class="lesson-note note-body" data-source="Multithreading/mutex-class.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="c-mutex-class---complete-interview-guide">C# Mutex Class - Complete Interview Guide<a class="anchor" href="#c-mutex-class---complete-interview-guide" aria-label="Link">#</a></h3>
+<hr></details><h3 id="topic-overview">📌 Topic Overview</h3><p>A <strong><code>Mutex</code> (Mutual Exclusion)</strong> is an OS-level synchronization primitive represented by <code>System.Threading.Mutex</code> (inheriting from <code>WaitHandle</code>).</p>
+<p>Unlike <code>lock</code> and <code>Monitor</code> (which only synchronize threads within the <strong>same process</strong>), a <strong>Named Mutex</strong> can synchronize threads across <strong>multiple separate processes</strong> operating on the same operating system.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text"> ┌──────────────────────────────────────────────────────────────────────────────────┐
+ │                          CROSS-PROCESS SYNCHRONIZATION                           │
+ ├────────────────────────────────────────┬─────────────────────────────────────────┤
+ │         PROCESS 1 (App.exe)            │           PROCESS 2 (App.exe)           │
+ │       Thread 1 ──► WaitOne()           │         Thread 2 ──► WaitOne()          │
+ └───────────────────┬────────────────────┴────────────────────┬────────────────────┘
+                     │                                         │
+                     ▼                                         ▼
+ ┌──────────────────────────────────────────────────────────────────────────────────┐
+ │                     OS NAMED MUTEX (&quot;Global\\MyUniqueAppName&quot;)                     │
+ │               Allows ONLY ONE Process/Thread to access at a time                 │
+ └──────────────────────────────────────────────────────────────────────────────────┘</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/mutex-class.md"><h3 id="code-example-1-single-instance-application-enforcement">💻 Code Example 1: Single-Instance Application Enforcement</h3><p>The most common real-world use case for <code>Mutex</code> is ensuring that <strong>only one instance of a desktop application runs at a time</strong>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Threading;
+
+public class Program
+{
+    // Unique system-wide name. &quot;Global\&quot; makes it available across RDP sessions.
+    private const string MutexName = &quot;Global\\MyUniqueAppInstanceGuid_123456&quot;;
+
+    public static void Main()
+    {
+        // &#x27;createdNew&#x27; is set to true if THIS process created the named mutex first
+        using var mutex = new Mutex(initiallyOwned: true, name: MutexName, out bool createdNew);
+
+        if (!createdNew)
+        {
+            Console.WriteLine(&quot;⚠️ Another instance of this application is ALREADY running!&quot;);
+            Console.WriteLine(&quot;Exiting now...&quot;);
+            return;
+        }
+
+        try
+        {
+            Console.WriteLine(&quot;✅ Application started successfully (Single Instance).&quot;);
+            Console.WriteLine(&quot;Press ENTER to exit.&quot;);
+            Console.ReadLine();
+        }
+        finally
+        {
+            // Release the mutex when closing
+            mutex.ReleaseMutex();
+        }
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1--a-robust-single-instance-desktoptray-app">Real-world example 1 — a robust single-instance desktop/tray app<a class="anchor" href="#real-world-example-1--a-robust-single-instance-desktoptray-app" aria-label="Link">#</a></h3>
+<p>The notes show the classic pattern. Production versions add three things: keep the mutex <strong>rooted</strong> for the app's lifetime, treat an abandoned mutex as "the previous instance crashed — go ahead", and use a GUID-style name so nobody collides with you by accident.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">internal static class Program
+{
+    // Static field = rooted for the whole process lifetime (GC can&#x27;t collect it)
+    private static Mutex? _instanceMutex;
+    private const string Name = @&quot;Global\Contoso.InvoiceAgent.{7D3B2E0A-4C55-4E8B-9F0E-2B1A6C0D9E11}&quot;;
+
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        _instanceMutex = new Mutex(initiallyOwned: false, Name);
+        bool owned;
+        try
+        {
+            owned = _instanceMutex.WaitOne(TimeSpan.Zero);        // try, don&#x27;t block
+        }
+        catch (AbandonedMutexException)
+        {
+            owned = true;   // previous instance crashed; we now own it
+        }
+
+        if (!owned)
+        {
+            NotifyRunningInstance(args);   // e.g. named pipe: &quot;bring yourself to front&quot;
+            return 1;
+        }
+
+        try
+        {
+            Application.Run(new MainForm());   // UI thread == the thread that owns the mutex
+            return 0;
+        }
+        finally
+        {
+            _instanceMutex.ReleaseMutex();     // same thread that acquired it ✅
+            _instanceMutex.Dispose();
+        }
+    }
+}</code></pre></div>
+<blockquote class="note-quote callout-gotcha"><p>The "single instance stopped working in Release builds" bug: <code>var m = new Mutex(true, name, out var createdNew);</code> followed by code that never touches <code>m</code> again. The JIT considers <code>m</code> dead after its last use, the GC collects and finalizes it, the handle closes — and a second instance starts happily an hour later. Keep it in a <strong>static field</strong>, a <code>using var</code> that spans <code>Main</code>, or call <code>GC.KeepAlive(m)</code> at the end.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>One name, one kernel object, many processes</h3>
+  <p class="viz-sub">Each process gets its own <em>handle</em>, but every handle points to the same kernel mutex with a single owner thread.</p>
+  <svg viewBox="0 0 820 330" role="img" aria-label="Process A thread 7 owns the named mutex Global MyApp; Process B thread 3 is blocked in WaitOne on the same kernel object">
+    <defs>
+      <marker id="mutex-class-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-g"/></marker>
+      <marker id="mutex-class-arr-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-r"/></marker>
+    </defs>
+    <rect x="20" y="16" width="300" height="120" rx="10" class="s-box-a"/>
+    <text x="170" y="40" text-anchor="middle" class="s-tb">Process A — InvoiceAgent.exe (PID 4120)</text>
+    <rect x="45" y="56" width="250" height="62" rx="8" class="s-box"/>
+    <text x="170" y="80" text-anchor="middle" class="s-mono">Thread 7: WaitOne() ✓</text>
+    <text x="170" y="102" text-anchor="middle" class="s-tg">owner — doing work</text>
+    <rect x="500" y="16" width="300" height="120" rx="10" class="s-box-p"/>
+    <text x="650" y="40" text-anchor="middle" class="s-tb">Process B — InvoiceAgent.exe (PID 5388)</text>
+    <rect x="525" y="56" width="250" height="62" rx="8" class="s-box"/>
+    <text x="650" y="80" text-anchor="middle" class="s-mono">Thread 3: WaitOne(5s) …</text>
+    <text x="650" y="102" text-anchor="middle" class="s-tr">blocked in kernel wait</text>
+    <rect x="20" y="196" width="780" height="118" rx="12" class="s-box-y"/>
+    <text x="410" y="220" text-anchor="middle" class="s-tb">OS kernel object namespace</text>
+    <rect x="250" y="232" width="320" height="70" rx="10" class="s-box-g"/>
+    <text x="410" y="254" text-anchor="middle" class="s-mono">Mutex "Global\MyApp"</text>
+    <text x="410" y="274" text-anchor="middle" class="s-t">owner = PID 4120 / TID 7 · recursion = 1</text>
+    <text x="410" y="292" text-anchor="middle" class="s-tm">abandoned = false · waiters = [PID 5388 / TID 3]</text>
+    <line x1="170" y1="138" x2="300" y2="228" class="s-line-g" marker-end="url(#mutex-class-arr)"/>
+    <text x="205" y="178" text-anchor="end" class="s-tg">handle 0x2A4</text>
+    <line x1="650" y1="138" x2="520" y2="228" class="s-line-r s-dash" marker-end="url(#mutex-class-arr-r)"/>
+    <text x="615" y="178" class="s-tr">handle 0x1F8 (waiting)</text>
+    <text x="60" y="270" class="s-tm">Local\ = this session</text>
+    <text x="60" y="288" class="s-tm">Global\ = all sessions</text>
+    <text x="760" y="270" text-anchor="end" class="s-tm">Process dies while owning →</text>
+    <text x="760" y="288" text-anchor="end" class="s-tm">abandoned = true</text>
+  </svg>
+  <p class="viz-cap">This is why a mutex works across processes but not across machines: the shared state lives in one machine's kernel.</p>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">How do you enforce a single instance of an application, and what can go wrong?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Create a named mutex at startup (<code>new Mutex(false, @&quot;Global\Company.App.{guid}&quot;)</code>) and try <code>WaitOne(TimeSpan.Zero)</code>; if it fails, another instance owns it, so signal that instance (named pipe) and exit. Pitfalls: (1) the mutex variable is collected by the GC in Release builds if it isn't kept alive — store it in a static field; (2) <code>Local\</code> vs <code>Global\</code> decides whether a second RDP session counts as "another instance"; (3) an abandoned mutex after a crash throws <code>AbandonedMutexException</code>, which you should treat as "acquired"; (4) release it on the same thread that acquired it.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Give the 5-line pattern first, then show seniority with the pitfalls — the GC/<code>KeepAlive</code> bug is the one that impresses interviewers because it only appears in optimized builds.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why a GUID in the name?</strong> Avoid accidental collisions — or a malicious app pre-creating the name to block you.</li><li><strong><code>createdNew</code> vs <code>WaitOne(0)</code>?</strong> <code>createdNew</code> only tells you who created it; <code>WaitOne</code> tells you who owns it — after a crash they differ.</li><li><strong>ASP.NET Core has <code>IHost</code> — use a mutex there?</strong> For a Windows Service on one box, yes; for scaled-out services, a distributed lock.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Scope, affinity and primitive choice</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">The coordination scope must match the deployment scope. Compare one-machine mutex ownership with in-process async coordination and a job running on several hosts.</p>
+<div class="lesson-note note-body" data-source="Multithreading/mutex-class.md"><h3 id="lock--monitor-vs-mutex">⚖️ <code>lock</code> / <code>Monitor</code> vs. <code>Mutex</code></h3><div class="table-wrap"><table><thead><tr><th>Feature</th><th><code>lock</code> / <code>Monitor</code></th><th><code>Mutex</code></th></tr></thead><tbody><tr><td><strong>Synchronization Scope</strong></td><td><strong>In-Process</strong> (Same App Domain).</td><td><strong>Cross-Process</strong> (OS-wide) via Named Mutex.</td></tr><tr><td><strong>Performance Overhead</strong></td><td>Extremely fast (lightweight managed lock).</td><td>Heavy (OS Kernel context switch).</td></tr><tr><td><strong>Ownership</strong></td><td>Thread affinity.</td><td>Thread affinity (must be released by owner thread).</td></tr><tr><td><strong>Primary Use Case</strong></td><td>In-memory data structures / critical sections.</td><td><strong>Single-instance application enforcement</strong> or shared OS resources.</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/mutex-class.md"><h3 id="code-example-2-multithreaded-resource-locking-waitone--releasemutex">💻 Code Example 2: Multithreaded Resource Locking (<code>WaitOne</code> &amp; <code>ReleaseMutex</code>)</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Threading;
+
+public class MutexDemo
+{
+    private static readonly Mutex _mutex = new Mutex();
+
+    public static void Main()
+    {
+        for (int i = 1; i &lt;= 3; i++)
+        {
+            Thread t = new Thread(ProcessTask) { Name = $&quot;Thread {i}&quot; };
+            t.Start();
+        }
+    }
+
+    private static void ProcessTask()
+    {
+        Console.WriteLine($&quot;{Thread.CurrentThread.Name} requesting Mutex...&quot;);
+
+        // WaitOne() blocks until the Mutex is available
+        if (_mutex.WaitOne(TimeSpan.FromSeconds(3)))
+        {
+            try
+            {
+                Console.WriteLine($&quot;✅ {Thread.CurrentThread.Name} acquired Mutex. Processing...&quot;);
+                Thread.Sleep(1000);
+            }
+            finally
+            {
+                // ALWAYS release the Mutex in a finally block!
+                _mutex.ReleaseMutex();
+                Console.WriteLine($&quot;🚪 {Thread.CurrentThread.Name} released Mutex.&quot;);
+            }
+        }
+        else
+        {
+            Console.WriteLine($&quot;❌ {Thread.CurrentThread.Name} timed out waiting for Mutex!&quot;);
+        }
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2--two-processes-sharing-one-machine-resource">Real-world example 2 — two processes sharing one machine resource<a class="anchor" href="#real-world-example-2--two-processes-sharing-one-machine-resource" aria-label="Link">#</a></h3>
+<p>A Windows Service and a CLI admin tool both rewrite the same local cache file / COM port / licence file. A file lock alone is not enough because the "read-modify-write" spans several I/O calls. Wrap the mutex in a small helper so the release is guaranteed and the timeout is explicit:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public sealed class CrossProcessLock : IDisposable
+{
+    private readonly Mutex _mutex;
+    private bool _owned;
+
+    public CrossProcessLock(string name, TimeSpan timeout)
+    {
+        _mutex = new Mutex(false, @&quot;Global\&quot; + name);
+        try
+        {
+            _owned = _mutex.WaitOne(timeout);
+        }
+        catch (AbandonedMutexException)
+        {
+            _owned = true;                       // we own it — but state may be half-written
+            Log.Warning(&quot;Previous owner of {Name} crashed; validating cache file&quot;, name);
+        }
+        if (!_owned) { _mutex.Dispose(); throw new TimeoutException($&quot;Lock &#x27;{name}&#x27; busy&quot;); }
+    }
+
+    public void Dispose()
+    {
+        if (_owned) _mutex.ReleaseMutex();       // must run on the acquiring thread
+        _mutex.Dispose();
+    }
+}
+
+// Synchronous code only — no await inside the using block!
+using (new CrossProcessLock(&quot;Contoso.RateCache&quot;, TimeSpan.FromSeconds(5)))
+{
+    var cache = RateCache.Load(path);
+    cache.Merge(newRates);
+    cache.SaveAtomically(path);                 // write temp file + File.Replace
+}</code></pre></div>
+<blockquote class="note-quote callout-gotcha"><p><strong><code>Mutex</code> + <code>await</code> = <code>ApplicationException</code>.</strong> After an <code>await</code>, the continuation usually resumes on a <em>different</em> thread-pool thread, which does not own the mutex, so <code>ReleaseMutex()</code> throws (and the real owner thread has moved on — the mutex stays held until that thread exits and it becomes abandoned). For async code use <code>SemaphoreSlim(1,1)</code> in-process; if you truly need a cross-process lock in async code, acquire and release it on one dedicated thread.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p>A <code>Mutex</code> is <strong>machine-local</strong>. Two instances of your API behind a load balancer, or two Kubernetes pods, each have their own kernel — a named mutex protects nothing between them. Use a distributed lock: SQL Server <code>sp_getapplock</code>, a Redis lock with expiry, or an Azure Blob lease.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="when-to-use--when-not-to">When to use / when not to<a class="anchor" href="#when-to-use--when-not-to" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Use</th></tr></thead><tbody><tr><td>Threads in one process, sync code</td><td><code>lock</code> (or <code>System.Threading.Lock</code> on .NET 9+)</td></tr><tr><td>Mutual exclusion across <code>await</code></td><td><code>SemaphoreSlim(1,1)</code> + <code>WaitAsync</code></td></tr><tr><td>Only one copy of a desktop app / tool per machine</td><td><strong>Named <code>Mutex</code></strong></td></tr><tr><td>Two processes on one machine touching one resource</td><td><strong>Named <code>Mutex</code></strong> (with timeout)</td></tr><tr><td>Limit N processes on one Windows machine</td><td>Named <code>Semaphore</code> (Windows only)</td></tr><tr><td>Multiple servers / pods</td><td>Distributed lock (<code>sp_getapplock</code>, Redis, blob lease)</td></tr></tbody></table></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Picking the primitive</h3>
+  <p class="viz-sub">Same goal (protect a critical section) — very different scope, cost and rules.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th></th><th><code>lock</code> / <code>Monitor</code></th><th><code>Mutex</code></th><th><code>SemaphoreSlim(1,1)</code></th><th><code>Semaphore</code> (named)</th></tr></thead>
+    <tbody>
+      <tr><td><b>Scope</b></td><td>1 process</td><td class="hl-g">Cross-process (machine)</td><td>1 process</td><td class="hl-g">Cross-process (Windows only)</td></tr>
+      <tr><td><b>Owner / affinity</b></td><td>Yes</td><td>Yes — owner must release</td><td class="hl">No owner</td><td class="hl">No owner</td></tr>
+      <tr><td><b>Re-entrant</b></td><td>Yes</td><td>Yes (count)</td><td class="hl-r">No — self-deadlock</td><td class="hl-r">No</td></tr>
+      <tr><td><b>Works across <code>await</code></b></td><td class="hl-r">No (won't compile)</td><td class="hl-r">No (throws on release)</td><td class="hl-g">Yes — <code>WaitAsync</code></td><td class="hl-r">No</td></tr>
+      <tr><td><b>Crash safety</b></td><td>Released by <code>finally</code></td><td class="hl-g">Abandoned → next waiter notified</td><td>Leaked slot</td><td>Leaked slot</td></tr>
+      <tr><td><b>Uncontended cost</b></td><td><span class="pill g">~20 ns</span></td><td><span class="pill r">~1 µs syscall</span></td><td><span class="pill g">~20–50 ns</span></td><td><span class="pill r">~1 µs syscall</span></td></tr>
+    </tbody>
+  </table></div>
+  <p class="viz-cap">Rule of thumb: in-process sync → <code>lock</code>; in-process async → <code>SemaphoreSlim</code>; cross-process → named <code>Mutex</code>; cross-machine → distributed lock.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">When would you choose a <code>Mutex</code> over the <code>lock</code> statement?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Only when the threads that must be serialized live in <strong>different processes</strong> on the same machine — single-instance applications, or a service and a tool sharing a local file, device or licence. A named <code>Mutex</code> is a kernel object found by name, so every process gets a handle to the same lock. Inside one process <code>lock</code> is ~50× cheaper, simpler, and cannot be leaked across processes, so a <code>Mutex</code> there is a design smell (the only niche use is passing it to <code>WaitHandle.WaitAny/WaitAll</code>).</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Scope → cost → rule.</em> "<code>lock</code> is a managed, in-process monitor; <code>Mutex</code> is an OS object with a name. I reach for a named mutex only when the other party is another process — the classic case is enforcing one instance of a desktop app. For anything inside one process I use <code>lock</code>, or <code>SemaphoreSlim</code> if there's an <code>await</code> inside."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is <code>Mutex</code> re-entrant?</strong> Yes — the owner can wait again; it must release the same number of times.</li><li><strong>Does it work on Linux?</strong> Named mutexes yes (.NET Core+); named semaphores/events are Windows-only.</li><li><strong>Across two servers?</strong> No — use a distributed lock (<code>sp_getapplock</code>, Redis, blob lease).</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">Why can't you use a <code>Mutex</code> inside an <code>async</code> method? What do you use instead?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><code>Mutex</code> has thread affinity — only the owning thread may call <code>ReleaseMutex()</code>. After an <code>await</code> the continuation typically resumes on a different thread-pool thread, so the release throws <code>ApplicationException</code>, and the mutex stays owned by the original thread (eventually becoming abandoned). In-process, use <code>SemaphoreSlim(1,1)</code> with <code>await WaitAsync()</code> / <code>Release()</code> in <code>finally</code>, which has no owner. If you truly need a cross-process lock in async code, isolate acquire/release on a dedicated thread (or use a file lock / distributed lock that isn't thread-bound).</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>State the rule (thread affinity), show the failure (resumption on another thread), then the replacement. "The compiler protects you with <code>lock</code> — it refuses <code>await</code> inside a <code>lock</code> block — but nothing stops you doing it with <code>Mutex</code>, so it fails at runtime instead."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does <code>ConfigureAwait(true)</code> fix it?</strong> Only where a single-threaded <code>SynchronizationContext</code> exists (UI); never in ASP.NET Core or console apps.</li><li><strong>Is <code>SemaphoreSlim</code> re-entrant?</strong> No — waiting twice in the same flow deadlocks.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">Your nightly billing job must never run twice concurrently. It currently uses a named <code>Mutex</code>, and you are moving it to three Kubernetes pods. What changes?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A named mutex is scoped to one machine's kernel, so three pods would each acquire their own and all run the job. Replace it with a distributed lock: SQL Server <code>sp_getapplock</code> (session-scoped, auto-released when the connection dies), a Redis <code>SET key value NX PX ttl</code> lock with a fencing token, or an Azure Blob lease. Add a lease/TTL so a crashed pod doesn't block forever, and make the job idempotent because no distributed lock is perfect (GC pauses, network partitions).</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Show you understand <em>why</em> the mutex breaks (shared kernel state), propose a concrete replacement you've used, and close with the senior caveat: "locks reduce duplicates, idempotency guarantees correctness."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why a fencing token?</strong> A paused holder whose lease expired can wake and write stale data; the token lets the resource reject it.</li><li><strong>Simpler alternative?</strong> A Kubernetes <code>CronJob</code> with <code>concurrencyPolicy: Forbid</code>, or a queue with a single consumer.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Abandonment and recovery</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Acquiring a mutex after its owner dies does not prove the protected data is consistent. Follow the abandonment path and separate ownership recovery from application-state recovery.</p>
+<div class="lesson-note note-body" data-source="Multithreading/mutex-class.md"><h3 id="what-is-an-abandonedmutexexception">⚠️ What is an <code>AbandonedMutexException</code>?</h3><p>If a thread acquires ownership of a <code>Mutex</code> and dies/terminates (e.g. unhandled crash or <code>Thread.Abort()</code>) <strong>without calling <code>ReleaseMutex()</code></strong>, the OS marks the Mutex as <strong>abandoned</strong>.</p>
+<p>When the next waiting thread calls <code>WaitOne()</code>, the OS grants it ownership but throws an <strong><code>AbandonedMutexException</code></strong>.</p>
+<ul><li><strong>Handling</strong>: Catch <code>AbandonedMutexException</code>, repair any corrupted shared state, and ensure the resource remains safe.</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">try
+{
+    _mutex.WaitOne();
+}
+catch (AbandonedMutexException)
+{
+    Console.WriteLine(&quot;Warning: Previous owner thread terminated without releasing Mutex. Resource state inspected.&quot;);
+}</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/mutex-class.md"><h3 id="interview-questions--answers">🎯 Interview Questions &amp; Answers</h3><h5 id="q1-can-a-mutex-be-released-by-a-thread-different-from-the-thread-that-acquired-it">Q1: Can a <code>Mutex</code> be released by a thread different from the thread that acquired it?<a class="anchor" href="#q1-can-a-mutex-be-released-by-a-thread-different-from-the-thread-that-acquired-it" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer</strong>: <strong>NO!</strong> <code>Mutex</code> has strict <strong>thread affinity</strong>. Calling <code>ReleaseMutex()</code> from a thread that does not currently own the Mutex throws an <code>ApplicationException</code> (<code>&quot;Attempt to release mutex not owned by caller&quot;</code>).</li></ul>
+<h5 id="q2-when-should-you-use-a-mutex-over-a-semaphore">Q2: When should you use a <code>Mutex</code> over a <code>Semaphore</code>?<a class="anchor" href="#q2-when-should-you-use-a-mutex-over-a-semaphore" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer</strong>: Use a <code>Mutex</code> when you need <strong>exclusive 1-thread access with ownership rules</strong> across processes. Use a <code>Semaphore</code> when you want to allow a <strong>specified maximum number (N)</strong> of concurrent threads/processes to access a resource.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/mutex-class.md"><h3 id="notes--best-practices-summary">📝 Notes &amp; Best Practices Summary</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">===================================================================================
+                        MUTEX CLASS CHEAT SHEET
+===================================================================================
+
+• Mutex Scope          ➜ Cross-Process OS-wide locking (via Named Mutex).
+• Single Instance App  ➜ Best tool for ensuring only one copy of an app runs at a time.
+• WaitOne()            ➜ Acquires ownership (Inherited from WaitHandle).
+• ReleaseMutex()       ➜ Releases ownership. MUST be called on the SAME owning thread.
+• AbandonedMutex      ➜ Occurs if owning thread crashes without releasing Mutex.
+===================================================================================</code></pre></div></div>
+<div class="lesson-explanation prose"><h3 id="corrections--nuances-to-the-notes">Corrections &amp; nuances to the notes<a class="anchor" href="#corrections--nuances-to-the-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> after <code>AbandonedMutexException</code> the catching thread <strong>owns</strong> the mutex. The notes' snippet catches the exception and logs, but never does the work under a <code>try/finally</code> or calls <code>ReleaseMutex()</code> — that leaks the lock. Treat the catch as "acquired", repair state, and release it as usual.</li><li><strong>Correction:</strong> <code>Thread.Abort()</code> is not supported on .NET Core / .NET 5+ (it throws <code>PlatformNotSupportedException</code>). Abandonment today comes from a thread that simply <strong>exits</strong> while still owning the mutex, or from a process that crashes or is killed.</li><li><strong>Correction:</strong> the comparison table says "Same App Domain" — AppDomains do not exist in modern .NET; the scope of <code>lock</code> is simply <strong>one process</strong>.</li><li><strong>Nuance:</strong> example 2 in the notes uses an <em>unnamed</em> <code>Mutex</code> to coordinate threads inside one process. It works, but it is ~50× slower than <code>lock</code> for zero benefit — an unnamed mutex is only useful when you need to pass it as a <code>WaitHandle</code> to <code>WaitHandle.WaitAny/WaitAll</code>.</li></ul></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Abandoned mutex: what actually happens</h3>
+  <p class="viz-sub">The exception is a <em>warning with ownership attached</em>, not a failure to acquire.</p>
+  <div class="timeline">
+    <div class="tl-item g"><b>T1 / Process A: <code>WaitOne()</code></b>owner = T1, recursion = 1. Starts rewriting the shared cache file.</div>
+    <div class="tl-item r"><b>Process A is killed (or T1 exits) mid-write</b>No <code>ReleaseMutex()</code> ran. The kernel marks the mutex <i>abandoned</i> and frees it.</div>
+    <div class="tl-item y"><b>T3 / Process B: <code>WaitOne()</code> throws <code>AbandonedMutexException</code></b>…but T3 is now the <strong>owner</strong>. The file may be half-written.</div>
+    <div class="tl-item a"><b>T3: validate / repair state</b>e.g. discard temp file, reload last good snapshot, log a warning.</div>
+    <div class="tl-item g"><b>T3: <code>ReleaseMutex()</code> in <code>finally</code></b>Mutex is clean again. Forgetting this step leaks the lock until T3 exits.</div>
+  </div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">What is <code>AbandonedMutexException</code> and how should you handle it?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>If a thread or process terminates while owning a mutex, the OS marks it abandoned and hands it to the next waiter — whose <code>WaitOne()</code> throws <code>AbandonedMutexException</code>. Crucially, that waiter <strong>now owns</strong> the mutex. The exception exists to tell you the protected data might be inconsistent (the previous owner died mid-update). Handle it by treating the lock as acquired, validating or repairing the shared state, and still calling <code>ReleaseMutex()</code> in <code>finally</code>.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Cause → what the exception really means → handling steps.</em> Emphasize the counter-intuitive part — "it's thrown <em>and</em> you get the lock" — and that <code>Monitor</code> has no equivalent because a <code>lock</code> can't outlive its process.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Which wait APIs report it?</strong> <code>WaitOne</code>, <code>WaitAny</code> (via exception with <code>MutexIndex</code>) and <code>WaitAll</code>.</li><li><strong>What causes it in .NET 8 if <code>Thread.Abort</code> is gone?</strong> A thread exiting without releasing, or the owning process crashing/being killed.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/monitor-class.html"><small>← Previous</small><span>Monitor Class</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/semaphore-class.html"><small>Next →</small><span>Semaphore Class</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

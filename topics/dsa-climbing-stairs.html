@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Climbing Stairs · Knowledge Hub</title>
+<meta name="description" content="Count ways to climb n steps using jumps of one or two.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-climbing-stairs">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>1-D Dynamic Programming</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty easy">Easy</span><span class="muted">1-D Dynamic Programming</span></div><h1>Climbing Stairs</h1><p class="lesson-intro">Count ways to climb n steps using jumps of one or two.</p><p class="muted">6 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-climbing-stairs"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-4">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Count ways to climb n steps using jumps of one or two. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/climbing-stairs/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [5]
+Expected: 8</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Clarify the zero-step base case; floating closed forms can lose integer precision.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>n=5</h3><div class="dsa-state"><div class="dsa-cell">ways0=1</div><div class="dsa-cell">ways1=1</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Fill recurrence</h3><div class="dsa-state"><div class="dsa-cell">ways2=2</div><div class="dsa-cell">ways3=3</div><div class="dsa-cell">ways4=5</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Final step</h3><div class="dsa-state"><div class="dsa-cell">ways5=ways4+ways3=8</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Every path ends with either a one-step jump or a two-step jump, giving disjoint cases.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Rolling integer DP avoids recursion and floating-point rounding. Matrix exponentiation is asymptotically faster for large n; the closed form needs numerical care.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Recursion</a><small class="dsa-role">Baseline</small></td><td><code>O(2 ^ n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-2">2. Dynamic Programming (Top-Down)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-3">3. Dynamic Programming (Bottom-Up)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-4">4. Dynamic Programming (Space Optimized)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n)</code></td><td><code>O(1)</code></td></tr><tr><td><a href="#approach-5">5. Matrix Exponentiation</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(log n)</code></td><td><code>O(1)</code></td></tr><tr><td><a href="#approach-6">6. Math</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(log n)</code></td><td><code>O(1)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Recursion</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>At every step, you have <strong>two choices</strong>:</p>
+<ul><li>climb <strong>1 step</strong></li><li>climb <strong>2 steps</strong></li></ul>
+<p>So from any step <code>i</code>, the number of ways to reach the top is:</p>
+<ul><li>ways from <code>i + 1</code></li><li>plus ways from <code>i + 2</code></li></ul>
+<p>This naturally forms a <strong>binary recursion tree</strong> where we try all possible paths.</p>
+<ul><li>If we land <strong>exactly on step <code>n</code></strong>, that path counts as <strong>1 valid way</strong></li><li>If we cross <code>n</code>, it’s an <strong>invalid path</strong></li></ul>
+<p>This is a classic example of <strong>exploring all possibilities</strong> using recursion.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Start from step <code>0</code>.</li><li>Define a recursive function <code>dfs(i)</code>:
+<ul><li>If <code>i == n</code>, return <code>1</code> (one valid way).</li><li>If <code>i &gt; n</code>, return <code>0</code> (invalid path).</li></ul></li><li>Recursively compute:
+<ul><li><code>dfs(i + 1)</code> → take 1 step</li><li><code>dfs(i + 2)</code> → take 2 steps</li></ul></li><li>Return the sum of both choices.</li><li>The answer is <code>dfs(0)</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/climbing-stairs/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Recursion · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int climbStairs(int n) {
+        return dfs(n, 0);
+    }
+
+    public int dfs(int n, int i) {
+        if (i &gt;= n) return i == n ? 1 : 0;
+        return dfs(n, i + 1) + dfs(n, i + 2);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/climbing-stairs/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Recursion · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int ClimbStairs(int n) {
+        return Dfs(n, 0);
+    }
+
+    public int Dfs(int n, int i) {
+        if (i &gt;= n) return i == n ? 1 : 0;
+        return Dfs(n, i + 1) + Dfs(n, i + 2);
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(2 ^ n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Dynamic Programming (Top-Down)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>This is the <strong>optimized version of the recursive solution</strong>.</p>
+<p>The key observation is:</p>
+<ul><li>While exploring choices (1 step or 2 steps), the same subproblems repeat many times.</li><li>For example, the number of ways from step <code>i</code> is always the same whenever we reach <code>i</code>.</li></ul>
+<p>So instead of recomputing, we <strong>store the result</strong> the first time we compute it and reuse it later.
+This is exactly what <strong>Top-Down Dynamic Programming (Memoization)</strong> does.</p>
+<p>We still think recursively, but we avoid redundant work.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create a cache array <code>cache</code> of size <code>n</code> initialized with <code>-1</code>.</li><li>Define a recursive function <code>dfs(i)</code>:
+<ul><li>If <code>i == n</code>, return <code>1</code> (valid way).</li><li>If <code>i &gt; n</code>, return <code>0</code> (invalid path).</li><li>If <code>cache[i] != -1</code>, return the cached value.</li></ul></li><li>Otherwise:
+<ul><li>Compute <code>dfs(i + 1) + dfs(i + 2)</code></li><li>Store the result in <code>cache[i]</code></li></ul></li><li>Return <code>dfs(0)</code> as the final answer.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/climbing-stairs/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Top-Down) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    int[] cache;
+    public int climbStairs(int n) {
+        cache = new int[n];
+        for (int i = 0; i &lt; n; i++) {
+            cache[i] = -1;
+        }
+        return dfs(n, 0);
+    }
+
+    public int dfs(int n, int i) {
+        if (i &gt;= n) return i == n ? 1 : 0;
+        if (cache[i] != -1) return cache[i];
+        return cache[i] = dfs(n, i + 1) + dfs(n, i + 2);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/climbing-stairs/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Top-Down) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    int[] cache;
+    public int ClimbStairs(int n) {
+        cache = new int[n];
+        for (int i = 0; i &lt; n; i++) {
+            cache[i] = -1;
+        }
+        return Dfs(n, 0);
+    }
+
+    public int Dfs(int n, int i) {
+        if (i &gt;= n) return i == n ? 1 : 0;
+        if (cache[i] != -1) return cache[i];
+        return cache[i] = Dfs(n, i + 1) + Dfs(n, i + 2);
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Dynamic Programming (Bottom-Up)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>To reach step <code>i</code>, you can only come from:</p>
+<ul><li>step <code>i - 1</code> (1 step)</li><li>step <code>i - 2</code> (2 steps)</li></ul>
+<p>So the total ways to reach step <code>i</code> is the <strong>sum of ways to reach the previous two steps</strong>.
+This forms a <strong>Fibonacci-like pattern</strong>.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>If <code>n &lt;= 2</code>, return <code>n</code>.</li><li>Create a DP array where <code>dp[i]</code> = number of ways to reach step <code>i</code>.</li><li>Initialize:
+<ul><li><code>dp[1] = 1</code></li><li><code>dp[2] = 2</code></li></ul></li><li>For <code>i</code> from <code>3</code> to <code>n</code>:
+<ul><li><code>dp[i] = dp[i - 1] + dp[i - 2]</code></li></ul></li><li>Return <code>dp[n]</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/climbing-stairs/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Bottom-Up) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int climbStairs(int n) {
+        if (n &lt;= 2) {
+            return n;
+        }
+        int[] dp = new int[n + 1];
+        dp[1] = 1;
+        dp[2] = 2;
+        for (int i = 3; i &lt;= n; i++) {
+            dp[i] = dp[i - 1] + dp[i - 2];
+        }
+        return dp[n];
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/climbing-stairs/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Bottom-Up) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int ClimbStairs(int n) {
+        if (n &lt;= 2) {
+            return n;
+        }
+        int[] dp = new int[n + 1];
+        dp[1] = 1;
+        dp[2] = 2;
+        for (int i = 3; i &lt;= n; i++) {
+            dp[i] = dp[i - 1] + dp[i - 2];
+        }
+        return dp[n];
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution" open><summary><span class="qa-num">4</span><span>Dynamic Programming (Space Optimized) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>At any step, the number of ways depends only on the <strong>previous two steps</strong>.
+So instead of storing all values in a DP array, we can just keep <strong>two variables</strong> that represent:</p>
+<ul><li>ways to reach the previous step</li><li>ways to reach the step before that</li></ul>
+<p>This is the same Fibonacci idea, but optimized to use constant space.</p>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize two variables:
+<ul><li><code>one</code> -&gt; ways to reach the current step</li><li><code>two</code> -&gt; ways to reach the previous step</li></ul></li><li>Start both as <code>1</code> (base case).</li><li>Repeat <code>n - 1</code> times:
+<ul><li>New ways = <code>one + two</code></li><li>Shift variables forward.</li></ul></li><li>Return <code>one</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/climbing-stairs/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Space Optimized) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int climbStairs(int n) {
+        int one = 1, two = 1;
+
+        for (int i = 0; i &lt; n - 1; i++) {
+            int temp = one;
+            one = one + two;
+            two = temp;
+        }
+
+        return one;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/climbing-stairs/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Space Optimized) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int ClimbStairs(int n) {
+        int one = 1, two = 1;
+
+        for (int i = 0; i &lt; n - 1; i++) {
+            int temp = one;
+            one = one + two;
+            two = temp;
+        }
+
+        return one;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-5"><details class="dsa-solution"><summary><span class="qa-num">5</span><span>Matrix Exponentiation</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a4-intuition">Intuition<a class="anchor" href="#a4-intuition" aria-label="Link">#</a></h3>
+<p>The number of ways to climb stairs follows the <strong>Fibonacci sequence</strong>:</p>
+<ul><li>To reach step <code>n</code>, you can come from <code>n-1</code> or <code>n-2</code></li><li>So, <code>ways(n) = ways(n-1) + ways(n-2)</code></li></ul>
+<p>Fibonacci numbers can be computed efficiently using <strong>matrix exponentiation</strong>, which reduces the time from linear to logarithmic.</p>
+<h3 id="a4-algorithm">Algorithm<a class="anchor" href="#a4-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Use the Fibonacci matrix:
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">|1 1|
+|1 0|</code></pre></div></li><li>Raise this matrix to power <code>n</code> using <strong>binary exponentiation</strong>.</li><li>Matrix exponentiation repeatedly squares the matrix to reduce work.</li><li>The value at position <code>[0][0]</code> of the final matrix is the answer.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/climbing-stairs/4/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Matrix Exponentiation · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int climbStairs(int n) {
+        if (n == 1) return 1;
+
+        int[][] M = {{1, 1}, {1, 0}};
+        int[][] result = matrixPow(M, n);
+
+        return result[0][0];
+    }
+
+    private int[][] matrixMult(int[][] A, int[][] B) {
+        return new int[][] {
+            {A[0][0] * B[0][0] + A[0][1] * B[1][0],
+             A[0][0] * B[0][1] + A[0][1] * B[1][1]},
+            {A[1][0] * B[0][0] + A[1][1] * B[1][0],
+             A[1][0] * B[0][1] + A[1][1] * B[1][1]}
+        };
+    }
+
+    private int[][] matrixPow(int[][] M, int p) {
+        int[][] result = {{1, 0}, {0, 1}};
+        int[][] base = M;
+
+        while (p &gt; 0) {
+            if (p % 2 == 1) {
+                result = matrixMult(result, base);
+            }
+            base = matrixMult(base, base);
+            p /= 2;
+        }
+
+        return result;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/climbing-stairs/4/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Matrix Exponentiation · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int ClimbStairs(int n) {
+        if (n == 1) return 1;
+
+        int[,] M = new int[,] {{1, 1}, {1, 0}};
+        int[,] result = MatrixPow(M, n);
+
+        return result[0, 0];
+    }
+
+    private int[,] MatrixMult(int[,] A, int[,] B) {
+        return new int[,] {
+            {A[0, 0] * B[0, 0] + A[0, 1] * B[1, 0],
+             A[0, 0] * B[0, 1] + A[0, 1] * B[1, 1]},
+            {A[1, 0] * B[0, 0] + A[1, 1] * B[1, 0],
+             A[1, 0] * B[0, 1] + A[1, 1] * B[1, 1]}
+        };
+    }
+
+    private int[,] MatrixPow(int[,] M, int p) {
+        int[,] result = new int[,] {{1, 0}, {0, 1}};
+        int[,] baseM = M;
+
+        while (p &gt; 0) {
+            if (p % 2 == 1) {
+                result = MatrixMult(result, baseM);
+            }
+            baseM = MatrixMult(baseM, baseM);
+            p /= 2;
+        }
+
+        return result;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(log n)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-6"><details class="dsa-solution"><summary><span class="qa-num">6</span><span>Math</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a5-intuition">Intuition<a class="anchor" href="#a5-intuition" aria-label="Link">#</a></h3>
+<p>The number of ways to climb stairs follows the <strong>Fibonacci sequence</strong>.
+There is a <strong>closed-form mathematical formula</strong> (called <strong>Binet’s Formula</strong>) that directly computes the nth Fibonacci number using powers and square roots, without loops or recursion.</p>
+<p>This works because Fibonacci numbers can be expressed using two constants derived from the golden ratio.</p>
+<h3 id="a5-algorithm">Algorithm<a class="anchor" href="#a5-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Compute the golden ratio <code>φ = (1 + √5) / 2</code> and its conjugate <code>ψ = (1 − √5) / 2</code>.</li><li>Use Binet’s Formula to compute the Fibonacci value directly.</li><li>Since climbing stairs corresponds to <code>Fib(n+1)</code>, adjust <code>n</code> accordingly.</li><li>Round the result to handle floating-point precision.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/climbing-stairs/5/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Math · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int climbStairs(int n) {
+        double sqrt5 = Math.sqrt(5);
+        double phi = (1 + sqrt5) / 2;
+        double psi = (1 - sqrt5) / 2;
+        n++;
+        return (int) Math.round((Math.pow(phi, n) -
+                     Math.pow(psi, n)) / sqrt5);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/climbing-stairs/5/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Math · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int ClimbStairs(int n) {
+        double sqrt5 = Math.Sqrt(5);
+        double phi = (1 + sqrt5) / 2;
+        double psi = (1 - sqrt5) / 2;
+        n++;
+        return (int) Math.Round((Math.Pow(phi, n) -
+                     Math.Pow(psi, n)) / sqrt5);
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(log n)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Every path ends with either a one-step jump or a two-step jump, giving disjoint cases.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Clarify the zero-step base case; floating closed forms can lose integer precision.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Rolling integer DP avoids recursion and floating-point rounding. Matrix exponentiation is asymptotically faster for large n; the closed form needs numerical care.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/climbing-stairs.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-cheapest-flights-within-k-stops.html"><small>← Previous</small><span>Cheapest Flights Within K Stops</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-min-cost-climbing-stairs.html"><small>Next →</small><span>Min Cost Climbing Stairs</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

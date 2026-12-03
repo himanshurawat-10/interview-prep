@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PostgreSQL Schema Design &amp; Data Integrity · Knowledge Hub</title>
+<meta name="description" content="Model relationships and business invariants explicitly; database constraints protect every writer. Use tenant-aware keys and parameterized operations; application filters alone do not establish isolation. Choose concurrency and transaction boundaries from the invariant, with a defined conflict respo">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="postgres-modeling">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🗄️ PostgreSQL &amp; Databases</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🗄️ PostgreSQL &amp; Databases</span></div><h1>PostgreSQL Schema Design &amp; Data Integrity</h1><div class="tags"><a class="tag" href="../index.html?tag=postgres">#postgres</a><a class="tag" href="../index.html?tag=sql">#sql</a><a class="tag" href="../index.html?tag=database">#database</a><a class="tag" href="../index.html?tag=modeling">#modeling</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Relational design and order history</a><a href="#lesson-2">Tenant boundaries, keys and schema-enforced integrity</a><a href="#lesson-3">Lost updates and transaction boundaries</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Model relationships and business invariants explicitly; database constraints protect every writer.</li><li>Use tenant-aware keys and parameterized operations; application filters alone do not establish isolation.</li><li>Choose concurrency and transaction boundaries from the invariant, with a defined conflict response.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Relational design and order history</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Separate entities by their dependencies, and decide which values describe current state versus a historical business event.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="relational-design-and-order-history">Relational design and order history<a class="anchor" href="#relational-design-and-order-history" aria-label="Link">#</a></h3>
+<p>Start from questions the system must answer. A product has a current catalogue price; an order line records the price accepted for that order. Re-reading the current product price cannot reconstruct historical revenue. Normalize shared facts while retaining deliberate snapshots whose meaning differs.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">CREATE TABLE customers (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  email text NOT NULL UNIQUE
+);
+CREATE TABLE products (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name text NOT NULL,
+  current_price numeric(12,2) NOT NULL CHECK (current_price &gt;= 0)
+);
+CREATE TABLE orders (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  customer_id bigint NOT NULL REFERENCES customers(id),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE order_lines (
+  order_id bigint NOT NULL REFERENCES orders(id),
+  line_no integer NOT NULL CHECK (line_no &gt; 0),
+  product_id bigint NOT NULL REFERENCES products(id),
+  quantity integer NOT NULL CHECK (quantity &gt; 0),
+  unit_price numeric(12,2) NOT NULL CHECK (unit_price &gt;= 0),
+  PRIMARY KEY (order_id, line_no)
+);</code></pre></div>
+<p>This laboratory schema omits currencies, taxes, product-name snapshots, addresses and lifecycle states so their policies can be discussed rather than invented. Add them from requirements. Explain 1NF, 2NF and 3NF through functional dependencies and update anomalies, not memorized definitions alone. A many-to-many association usually becomes an explicit relation that can own attributes and constraints.</p>
+<p>Choose deletion behavior deliberately: deleting a catalogue product must not silently erase financial history. Add indexes for measured access paths; a foreign key's referencing columns may need their own index. A uniqueness rule on email also needs a case and normalization policy.</p>
+<blockquote class="note-quote callout-gotcha"><p>CHECK conditions and NOT NULL solve different cases. A nullable column can satisfy a check with an unknown result; add NOT NULL when absence is invalid.</p></blockquote>
+<p><strong>Exercise:</strong> explain which invalid inserts fail and which valid business cases the simplified schema cannot yet express. Then add a constraint for one stated rule and test it directly with SQL.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>Current facts and historical facts</h3><div class="flow"><div class="node a"><b>Customer → order</b><small>One customer can place many orders</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Order → lines</b><small>Each line owns quantity and accepted price</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Line → product</b><small>Product identity connects to current catalogue data</small></div></div><p class="viz-cap">The price accepted for an order is a deliberate historical snapshot, not an accidental duplicate of current catalogue state.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">When is storing unit_price on an order line appropriate despite normalization?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>When it records the price agreed for that specific transaction. Its meaning differs from the product current price, so a later catalogue update must not rewrite the historical amount. Define the currency, tax and rounding contract as well. Avoid duplicating a fact whose authoritative meaning is actually the same.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Meaning → dependency → change scenario. Change the catalogue price and show which historical answer must remain stable.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does a foreign key automatically create the child-side access index?</strong> Do not assume it; inspect PostgreSQL indexes and query needs.</li><li><strong>Is every denormalization wrong?</strong> No; state its authority, update policy and consistency cost.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Tenant boundaries, keys and schema-enforced integrity</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Put the tenant relationship into the key structure when the data model requires every reference to remain inside a tenant.</p>
+<div class="lesson-explanation prose"><h3 id="tenant-boundaries-keys-and-schema-enforced-integrity">Tenant boundaries, keys and schema-enforced integrity<a class="anchor" href="#tenant-boundaries-keys-and-schema-enforced-integrity" aria-label="Link">#</a></h3>
+<p>Tenant isolation is both an authorization problem and a data-integrity problem. The API must derive an allowed tenant from authenticated context, while the schema can reject a cross-tenant reference even when a future importer bypasses ordinary application code.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">CREATE TABLE tenant_customers (
+  tenant_id uuid NOT NULL,
+  id bigint NOT NULL,
+  name text NOT NULL,
+  PRIMARY KEY (tenant_id, id)
+);
+CREATE TABLE tenant_orders (
+  tenant_id uuid NOT NULL,
+  id bigint NOT NULL,
+  customer_id bigint NOT NULL,
+  PRIMARY KEY (tenant_id, id),
+  FOREIGN KEY (tenant_id, customer_id)
+    REFERENCES tenant_customers(tenant_id, id)
+);
+CREATE INDEX ix_tenant_orders_customer
+  ON tenant_orders (tenant_id, customer_id);</code></pre></div>
+<p>A foreign key on customer_id alone would not express this relationship. The API still needs an allowed-tenant predicate in every relevant read and mutation, including caches, exports and background jobs. Never accept an arbitrary request header as proof of tenant access. A compound foreign key does not authorize a caller.</p>
+<p>Know natural versus surrogate keys, unique versus primary keys, nullable uniqueness semantics, many-to-many tables, composite indexes, check constraints and cascading actions. Choose numeric precision and timestamp semantics from the domain. <code>timestamptz</code> represents an instant; keep a separate time-zone identifier when local calendar rules matter. JSONB is useful for flexible attributes, but it does not remove the need to define, validate and index important fields.</p>
+<blockquote class="note-quote callout-gotcha"><p>A generated ID is an identity mechanism, not an access-control mechanism. A hard-to-guess ID also needs an authorization check.</p></blockquote>
+<p><strong>Exercise:</strong> insert two tenants with the same local customer ID, then attempt an order referencing a customer missing from its own tenant. Explain the expected constraint failure and the separate API access test.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Two independent protections</h3><div class="flow"><div class="node a"><b>Caller policy</b><small>Which tenant may this principal access?</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Scoped operation</b><small>Tenant predicate and validated input</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Database invariant</b><small>Compound key keeps references in tenant</small></div></div><p class="viz-cap">Authorization decides who may act; schema constraints decide whether stored relationships are valid.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">How do you prevent cross-tenant references and cross-tenant reads?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Use authenticated tenant context and scoped application operations for access decisions. Where the model requires it, compound keys and foreign keys constrain tenant relationships. Consider additional database isolation such as row-level security with carefully managed connection context. Test both authorization and stored integrity; neither alone establishes the other.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Caller → allowed tenant → query predicate → constraint. Show a forbidden read and a rejected cross-tenant insert as different tests.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does a global query filter protect raw SQL automatically?</strong> No; inspect every access path.</li><li><strong>Does a compound key replace authorization?</strong> No; it expresses a relationship invariant.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Lost updates and transaction boundaries</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Connect concurrent writes to a business conflict policy instead of assuming a request-wide database context supplies a transaction.</p>
+<div class="lesson-explanation prose"><h3 id="lost-updates-and-transaction-boundaries">Lost updates and transaction boundaries<a class="anchor" href="#lost-updates-and-transaction-boundaries" aria-label="Link">#</a></h3>
+<p>Optimistic concurrency detects that the edited version changed. A successful conditional update must use the version the client actually observed, not a new version fetched immediately before saving. Decide how to represent the conflict to the user and whether an automatic retry would change their intent.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">CREATE TABLE articles (
+  id bigint PRIMARY KEY,
+  title text NOT NULL,
+  version bigint NOT NULL DEFAULT 1
+);
+INSERT INTO articles (id, title) VALUES (42, &#x27;Draft&#x27;);
+PREPARE edit_article(text, bigint, bigint) AS
+  UPDATE articles
+  SET title = $1, version = version + 1
+  WHERE id = $2 AND version = $3
+  RETURNING version;
+
+EXECUTE edit_article(&#x27;First edit&#x27;, 42, 1);  -- returns version 2
+EXECUTE edit_article(&#x27;Stale edit&#x27;, 42, 1);  -- returns zero rows</code></pre></div>
+<p>In application code, pass parameters through the driver. Decide separately whether zero affected rows means a missing entity, a forbidden entity or a stale version, without leaking resource existence to an unauthorized caller.</p>
+<p>Use a transaction when several database changes must commit together. Read Committed, Repeatable Read and Serializable protect different outcomes; PostgreSQL Repeatable Read is stronger than the minimum standard around phantom reads, but can still permit serialization anomalies. Retry an entire failed serializable transaction where appropriate, with bounded attempts and logical idempotency. External API effects are not rolled back by a PostgreSQL rollback.</p>
+<blockquote class="note-quote callout-gotcha"><p>Retrying a concurrency conflict blindly can overwrite a user decision. Re-read and merge, reject, or retry only under a stated business rule.</p></blockquote>
+<p><strong>Two-session drill:</strong> read version 1 in both sessions, commit one update, then submit the second edit with version 1. Describe the API conflict response and the UI recovery without silently replacing the first edit.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Optimistic edit contract</h3><div class="flow"><div class="node a"><b>Read version</b><small>Editor receives version 1</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Conditional write</b><small>UPDATE WHERE version = 1</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Result</b><small>New version or a conflict to resolve</small></div></div><p class="viz-cap">The original observed version is the condition; the server returns a deliberate conflict outcome when it no longer matches.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">Why does loading the newest row immediately before SaveChanges not protect a stale client edit?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>If the application replaces the original concurrency token with the newest value, the database checks the wrong observation. It can accept a stale client overwrite because the token now matches. Preserve the version the editor saw and enforce that version in the write condition.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Timeline with two editors → token used by the write → conflict policy. Distinguish a user conflict from a retryable infrastructure failure.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is a DbContext lifetime a transaction boundary?</strong> Not by itself; inspect the operations and explicit transaction.</li><li><strong>Can database rollback undo an email already sent?</strong> No; use a durable hand-off and duplicate policy.</li></ul></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://www.postgresql.org/docs/current/ddl-constraints.html" target="_blank" rel="noopener noreferrer">PostgreSQL constraints</a></li><li><a href="https://www.postgresql.org/docs/current/datatype.html" target="_blank" rel="noopener noreferrer">PostgreSQL data types</a></li><li><a href="https://www.postgresql.org/docs/current/transaction-iso.html" target="_blank" rel="noopener noreferrer">Transaction isolation</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/angular-testing-production.html"><small>← Previous</small><span>Angular Testing, Rendering &amp; Accessibility</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/postgres-query-labs.html"><small>Next →</small><span>PostgreSQL Query &amp; Performance Labs</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

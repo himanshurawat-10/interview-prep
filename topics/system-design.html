@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System Design · Knowledge Hub</title>
+<meta name="description" content="Turn user counts into peak request rates, concurrency, storage, and latency objectives before selecting infrastructure. Define authoritative state, atomic commit boundaries, idempotency, and recovery for every asynchronous handoff. Scale measured bottlenecks; caches, replicas, queues, signed uploads">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="system-design">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🎯 Interview Prep QnA</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🎯 Interview Prep QnA</span></div><h1>System Design</h1><div class="tags"><a class="tag" href="../index.html?tag=system-design">#system-design</a><a class="tag" href="../index.html?tag=architecture">#architecture</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Interview Prep QnA/system-design.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Workload, capacity and read-path design</a><a href="#lesson-2">Durable notifications and side effects</a><a href="#lesson-3">Uploads, scanning and publication</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Turn user counts into peak request rates, concurrency, storage, and latency objectives before selecting infrastructure.</li><li>Define authoritative state, atomic commit boundaries, idempotency, and recovery for every asynchronous handoff.</li><li>Scale measured bottlenecks; caches, replicas, queues, signed uploads, and extra API instances each introduce distinct failure and consistency contracts.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Workload, capacity and read-path design</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">State the workload and promises before drawing boxes. Apply that starting point to a URL shortener, API scaling and a million-user scenario with explicit read-consistency trade-offs.</p>
+<div class="lesson-visual"><div class="viz"><h3>A URL redirect has a read path and a policy</h3><div class="flow"><div class="node a"><b>Short code</b><small>Validate format and request budget</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Resolve mapping</b><small>Cache or authoritative store</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Redirect decision</b><small>Destination, expiration and response policy</small></div></div><p class="viz-cap">Caching improves the common read path, but expiration, abuse controls and destination updates still need explicit behavior.</p></div></div>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="design-the-promises-before-drawing-the-boxes">Design the promises before drawing the boxes<a class="anchor" href="#design-the-promises-before-drawing-the-boxes" aria-label="Link">#</a></h3>
+<p><strong>Practical gap drills.</strong> <a href="design-distributed-scenarios.html">Tenant Isolation, Partitioning &amp; Sagas</a>, <a href="design-capacity-recovery.html">Capacity, Consistency &amp; Verified Recovery</a>. See the <a href="../coverage-audit.html">six-track coverage audit</a> for runnable code, checked outcomes and verification limits.
+Apply this method to the new real-project drills: <a href="large-data-scenarios.html">move or process a5GB file with limited RAM</a>, <a href="database-choice-scenarios.html">justify PostgreSQL versus MySQL</a>, <a href="api-incident-scenarios.html">diagnose a slow API</a>, and <a href="production-failure-scenarios.html">handle cache, queue and rolling-deployment failures</a>. Each scenario places the problem, interview answer, code, outcome and visual together.</p>
+<p>A system-design answer is a set of promises supported by capacity estimates and failure behavior. Start with operations and users: who creates or reads data, what must be fresh, what may be delayed, and what must never happen twice. Then identify the authoritative store, transaction boundaries, and asynchronous handoffs. Only after that should a cache, replica, broker, or shard appear in the diagram.</p>
+<p>The source scenarios share a useful structure: a synchronous path returns an immediate answer or durable acceptance, and background work handles expensive or retryable tasks. URL redirects need a durable mapping and a fast lookup; notifications need durable intent and controlled vendor calls; uploads need authorized staging and safe publication. These systems differ primarily in their correctness and latency contracts, not their number of boxes.</p></div>
+<div class="lesson-explanation prose"><h3 id="quantify-a-workload-you-can-defend">Quantify a workload you can defend<a class="anchor" href="#quantify-a-workload-you-can-defend" aria-label="Link">#</a></h3>
+<p>One million daily users making ten requests each is about 116 average requests/second. A tenfold peak is about 1160, not a million simultaneous connections. If that peak spends an average 0.2 seconds in the service, Little's Law suggests about 232 in-flight requests under steady stable conditions. That is a starting estimate, not a replacement for load testing or a claim about tail latency.</p>
+<p>Separate request classes, payload sizes, and dependency visits. A request that makes four database calls imposes a different load from a cached redirect. Connection budgets grow across replicas: 20 API nodes each allowed 200 active connections can collectively pressure the database with 4000 connections. Autoscaling the frontend can worsen a saturated shared backend. Measure p95/p99 latency, error rate, CPU, allocation, dependency saturation, and queue age together.</p></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/system-design.md"><h3 id="comprehensive-system-design-interview-preparation-guide-net--c-focus">Comprehensive System Design Interview Preparation Guide (.NET / C# Focus)</h3><p>This guide covers 5 essential System Design interview topics tailored for Senior C# / .NET Developers. Each section includes deep-dive architectural explanations, different technical approaches, real project examples, C# implementation contexts, performance strategies, interview Q&amp;A, tricky scenario questions, and an <strong>Interview Answer Guide (How to answer in 5 minutes)</strong>.</p>
+<hr>
+<h4 id="table-of-contents">Table of Contents<a class="anchor" href="#table-of-contents" aria-label="Link">#</a></h4>
+<ol><li><a href="#1-design-a-url-shortener">Design a URL Shortener (TinyURL / Bitly)</a></li><li><a href="#2-design-a-notification-system">Design a Notification System (Email, SMS, Push, In-App)</a></li><li><a href="#3-how-would-you-scale-an-api">How Would You Scale an API?</a></li><li><a href="#4-how-would-you-handle-1-million-users">How Would You Handle 1 Million Users?</a></li><li><a href="#5-how-would-you-design-a-file-upload-service">How Would You Design a File Upload Service?</a></li></ol>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/system-design.md"><h3 id="1-design-a-url-shortener">1. Design a URL Shortener</h3><h4 id="topic-explanation">Topic Explanation<a class="anchor" href="#topic-explanation" aria-label="Link">#</a></h4>
+<h5 id="what-is-a-url-shortener">What is a URL Shortener?<a class="anchor" href="#what-is-a-url-shortener" aria-label="Link">#</a></h5>
+<p>A URL shortener converts a long URL (e.g., <code>https://www.example.com/products/electronics/laptops/gaming-laptop-2026?referrer=email_marketing_campaign_987</code>) into a compact, unique URL (e.g., <code>https://tiny.url/Ab3x9K</code>). When a user visits the short URL, the service issues an HTTP redirect (301 or 302) to the original long URL.</p>
+<h5 id="why-build-one">Why Build One?<a class="anchor" href="#why-build-one" aria-label="Link">#</a></h5>
+<ul><li><strong>Space Optimization:</strong> Crucial for character-constrained channels (SMS notifications, X/Twitter, QR codes).</li><li><strong>Analytics &amp; Tracking:</strong> Capture click counts, geolocations, user agents, referral sources, and conversion rates.</li><li><strong>Link Obfuscation:</strong> Hide long, ugly tracking query strings.</li></ul>
+<h5 id="key-functional-requirements">Key Functional Requirements<a class="anchor" href="#key-functional-requirements" aria-label="Link">#</a></h5>
+<ol><li><strong>Shorten URL:</strong> Input a long URL $\rightarrow$ Output a unique 7-character short URL.</li><li><strong>Redirect:</strong> Accessing <code>http://short.url/{shortKey}</code> redirects to the original destination URL.</li><li><strong>High Availability &amp; Low Latency:</strong> Read operations (redirects) heavily outnumber writes (shortening) with a ~100:1 read-to-write ratio. Redirects must execute under 20ms.</li><li><strong>Analytics (Optional/Extended):</strong> Track link metrics without impacting redirect speed.</li></ol>
+<h5 id="real-project-scenario">Real Project Scenario<a class="anchor" href="#real-project-scenario" aria-label="Link">#</a></h5>
+<p>An enterprise e-commerce platform sends transactional and marketing SMS messages to 5 million users daily. Long product URLs cost extra SMS segment fees. The C# service must generate millions of unique short links and resolve incoming customer clicks instantly during flash sales.</p>
+<hr>
+<h4 id="solutions--approaches">Solutions &amp; Approaches<a class="anchor" href="#solutions--approaches" aria-label="Link">#</a></h4>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">+----------------+      1. GET /Ab3x9K      +-------------------+
+|  User Browser  | ------------------------&gt; | API Gateway / YARP|
++----------------+                          +-------------------+
+        ^                                             |
+        | 301/302 Redirect                            v
+        +----------------------------------- +-------------------+
+                                             |  ASP.NET Core API |
+                                             +-------------------+
+                                                       |
+                                            +----------+----------+
+                                            | (Check Cache First) |
+                                            v                     v
+                                   +-----------------+   +------------------+
+                                   |  Redis Cache    |   | Relational/NoSQL |
+                                   |  (Hot Key-Value)|   | DB (Long URL Map)|
+                                   +-----------------+   +------------------+</code></pre></div>
+<h5 id="approach-1-hashing-md5--sha-256-with-truncation-naive">Approach 1: Hashing (MD5 / SHA-256) with Truncation (Naive)<a class="anchor" href="#approach-1-hashing-md5--sha-256-with-truncation-naive" aria-label="Link">#</a></h5>
+<ul><li><strong>Concept:</strong> Compute <code>MD5(longUrl)</code> $\rightarrow$ Take first 7 characters $\rightarrow$ Store mapping in database.</li><li><strong>Pros:</strong> Simple to implement.</li><li><strong>Cons:</strong> <strong>Hash Collisions!</strong> Two different long URLs can produce the same initial 7 characters. Resolving collisions requires appending strings or re-hashing, introducing DB round-trips and locking overhead.</li></ul>
+<h5 id="approach-2-database-auto-increment-id--base62-encoding-scalable">Approach 2: Database Auto-Increment ID + Base62 Encoding (Scalable)<a class="anchor" href="#approach-2-database-auto-increment-id--base62-encoding-scalable" aria-label="Link">#</a></h5>
+<ul><li><strong>Concept:</strong> Store the long URL in an auto-incrementing DB table. Convert the numeric ID (e.g., <code>125964821</code>) into Base62 (<code>[a-z, A-Z, 0-9]</code>).</li><li><strong>Base62 Capacity:</strong> $62^7 \approx 3.52 \text{ Trillion}$ unique URLs.</li><li><strong>Pros:</strong> Guaranteed unique keys; zero collision risk.</li><li><strong>Cons:</strong> DB auto-increment PK creates a write bottleneck at scale. Sequential IDs make URLs predictable (users can guess <code>http://short.url/1001</code>, <code>1002</code>).</li></ul>
+<h5 id="approach-3-pre-generated-token-service--range-handler-production-grade">Approach 3: Pre-Generated Token Service / Range Handler (Production-Grade)<a class="anchor" href="#approach-3-pre-generated-token-service--range-handler-production-grade" aria-label="Link">#</a></h5>
+<ul><li><strong>Concept:</strong> Maintain a <strong>Token Generator Service (KGS - Key Generation Service)</strong> or range allocator (e.g., Apache ZooKeeper / Redis Atomic Increment).</li><li>Each Web API instance acquires a reserved block of numeric IDs (e.g., Server 1 gets IDs <code>1,000,000</code> to <code>2,000,000</code>).</li><li>The C# API encodes the numeric ID locally to Base62 in memory using zero-allocation code (<code>Span&lt;char&gt;</code>).</li><li><strong>Pros:</strong> Zero DB locking on write, sub-millisecond key generation, zero collisions, no predictable sequence across load-balanced nodes.</li></ul>
+<hr>
+<h4 id="c--net-implementation-highlights">C# / .NET Implementation Highlights<a class="anchor" href="#c--net-implementation-highlights" aria-label="Link">#</a></h4>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public static class Base62Converter
+{
+    private const string Alphabet = &quot;0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ&quot;;
+
+    public static string Encode(long id)
+    {
+        if (id == 0) return Alphabet[0].ToString();
+
+        Span&lt;char&gt; result = stackalloc char[11]; // Max length for long in Base62
+        int index = result.Length;
+
+        while (id &gt; 0)
+        {
+            result[--index] = Alphabet[(int)(id % 62)];
+            id /= 62;
+        }
+
+        return new string(result.Slice(index));
+    }
+}
+
+// Fast Minimal API Endpoint in ASP.NET Core
+app.MapGet(&quot;/{shortKey}&quot;, async (string shortKey, IDistributedCache cache, AppDbContext db) =&gt;
+{
+    // 1. Read from Redis Cache first
+    string? cachedUrl = await cache.GetStringAsync($&quot;url:{shortKey}&quot;);
+    if (!string.IsNullOrEmpty(cachedUrl))
+    {
+        return Results.Redirect(cachedUrl, permanent: false); // 302 redirect for click metrics
+    }
+
+    // 2. Fallback to DB
+    var mapping = await db.UrlMappings.AsNoTracking()
+        .FirstOrDefaultAsync(u =&gt; u.ShortKey == shortKey);
+
+    if (mapping is null) return Results.NotFound();
+
+    // 3. Cache asynchronously for subsequent requests
+    await cache.SetStringAsync($&quot;url:{shortKey}&quot;, mapping.LongUrl, new DistributedCacheEntryOptions
+    {
+        AbsoluteExpirationRelativeToNow = TimeSpan.FromDays(7)
+    });
+
+    return Results.Redirect(mapping.LongUrl, permanent: false);
+});</code></pre></div>
+<hr>
+<h4 id="performance-approaches">Performance Approaches<a class="anchor" href="#performance-approaches" aria-label="Link">#</a></h4>
+<ol><li><strong>HTTP 301 vs HTTP 302 Redirect:</strong>
+<ul><li><strong>HTTP 301 (Moved Permanently):</strong> Browser caches the redirect locally. Subsequent clicks never touch your server. <em>Pros:</em> Lowest server load. <em>Cons:</em> Cannot track analytics after first click.</li><li><strong>HTTP 302 (Found / Temporary):</strong> Every request hits the server. <em>Pros:</em> Perfect analytics. <em>Cons:</em> Higher server load (mitigated with Redis).</li></ul></li><li><strong>Caching Strategy:</strong> 80/20 Pareto rule—20% of short links generate 80% of click traffic. Store hot short keys in Redis LRU (Least Recently Used) cache.</li><li><strong>Database Indexing:</strong> Create a clustered or non-clustered hash index on <code>ShortKey</code>.</li></ol>
+<hr>
+<h4 id="interview-questions--answers">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers" aria-label="Link">#</a></h4>
+<h5 id="q1-how-do-you-handle-high-read-to-write-traffic-ratio">Q1: How do you handle high read-to-write traffic ratio?<a class="anchor" href="#q1-how-do-you-handle-high-read-to-write-traffic-ratio" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong> We decouple reads and writes. Writes (creating short links) go through a Token Service and persist asynchronously to a primary write database. Reads are served 99% of the time from a distributed Redis cache cluster layer with 302 redirects. If a cache miss occurs, the API queries DB read-replicas and populates Redis.</p>
+<h5 id="q2-what-if-two-users-shorten-the-exact-same-long-url">Q2: What if two users shorten the exact same long URL?<a class="anchor" href="#q2-what-if-two-users-shorten-the-exact-same-long-url" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong> You can handle this in two ways depending on requirements:</p>
+<ol><li><em>Deduplication:</em> Hash the long URL (e.g., SHA-256) and check if it already exists in DB. Return the existing short key.</li><li><em>Unique Per User:</em> Generate a unique short URL every time if analytics must be tracked per user/campaign separately.</li></ol>
+<hr>
+<h4 id="tricky--situational-questions">Tricky &amp; Situational Questions<a class="anchor" href="#tricky--situational-questions" aria-label="Link">#</a></h4>
+<h5 id="tricky-scenario-1-what-happens-when-the-redis-cache-goes-down-under-peak-load">Tricky Scenario 1: What happens when the Redis cache goes down under peak load?<a class="anchor" href="#tricky-scenario-1-what-happens-when-the-redis-cache-goes-down-under-peak-load" aria-label="Link">#</a></h5>
+<ul><li><strong>Problem:</strong> Thundering herd problem—millions of read requests hit the SQL/NoSQL database directly, causing DB connection pool exhaustion and crash.</li><li><strong>Solution:</strong> Use <strong>Cache Stampede Protection</strong> (SingleFlight pattern or <code>SemaphoreSlim</code> in C#) so only <em>one</em> thread queries the DB for a missing cache key while other requests wait for that single result to populate Redis.</li></ul>
+<h5 id="tricky-scenario-2-how-do-you-prevent-malicious-users-from-spamming-short-url-generation">Tricky Scenario 2: How do you prevent malicious users from spamming short URL generation?<a class="anchor" href="#tricky-scenario-2-how-do-you-prevent-malicious-users-from-spamming-short-url-generation" aria-label="Link">#</a></h5>
+<ul><li><strong>Solution:</strong> Implement <strong>Rate Limiting</strong> via ASP.NET Core <code>System.Threading.RateLimiting</code> middleware (e.g., Token Bucket: 10 requests per minute per IP/API Key) and integrate Cloudflare Web Application Firewall (WAF) to block bad bots.</li></ul>
+<hr>
+<h4 id="notes--best-practices">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices" aria-label="Link">#</a></h4>
+<ul><li><strong>DB Selection:</strong> Key-Value NoSQL (DynamoDB / Redis / Cassandra) or PostgreSQL with Index on <code>ShortKey</code>.</li><li><strong>Security:</strong> Do not use sequential numeric IDs directly; always use Base62 + pre-allocated random range blocks to avoid URL enumeration.</li></ul>
+<hr>
+<h4 id="interview-answer-guide-how-to-answer-in-5-mins">💡 Interview Answer Guide (How to answer in 5 mins)<a class="anchor" href="#interview-answer-guide-how-to-answer-in-5-mins" aria-label="Link">#</a></h4>
+<ol><li><strong>Clarify Scope (30s):</strong> Ask read vs write ratio, lifetime of URLs, expected RPS, length of short key (7 chars = ~3.5T combinations).</li><li><strong>High-Level Design (1m):</strong> Draw Client $\rightarrow$ Load Balancer $\rightarrow$ Stateless ASP.NET Core API $\rightarrow$ Redis Cache $\rightarrow$ DB.</li><li><strong>Core Algorithm (1.5m):</strong> Explain Base62 encoding with a pre-allocated ID range service (KGS) to prevent DB locks and collisions.</li><li><strong>Deep Dive &amp; Performance (1m):</strong> Detail 302 vs 301 redirects, Redis caching strategy (LRU), singleflight cache stampede protection, and index optimization.</li><li><strong>Trade-offs &amp; Wrap-up (30s):</strong> Mention analytics tracking via async message queue (Kafka/RabbitMQ) off main redirect thread.</li></ol>
+<hr>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/system-design.md"><h3 id="3-how-would-you-scale-an-api">3. How Would You Scale an API?</h3><h4 id="topic-explanation-2">Topic Explanation<a class="anchor" href="#topic-explanation-2" aria-label="Link">#</a></h4>
+<h5 id="what-does-scaling-an-api-mean">What does Scaling an API mean?<a class="anchor" href="#what-does-scaling-an-api-mean" aria-label="Link">#</a></h5>
+<p>Scaling an API means expanding its capability to handle increasing traffic loads (requests per second - RPS), data volume, and concurrent users without breaking, slowing down, or suffering outages.</p>
+<h5 id="why-scale">Why Scale?<a class="anchor" href="#why-scale" aria-label="Link">#</a></h5>
+<ul><li>Traffic growth, seasonal spikes (Black Friday, flash sales), and hardware capacity boundaries on single servers.</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">                   +---------------------------+
+                   | Cloudflare / CDN (Static) |
+                   +---------------------------+
+                                 |
+                                 v
+                 +--------------------------------+
+                 | YARP / Nginx Load Balancer     |
+                 +--------------------------------+
+                                 |
+           +---------------------+---------------------+
+           |                                           |
+           v                                           v
++----------------------+                    +----------------------+
+| Stateless ASP.NET    |                    | Stateless ASP.NET    |
+| Core Web API Node 1  |                    | Core Web API Node 2  |
++----------------------+                    +----------------------+
+           |                                           |
+           +---------------------+---------------------+
+                                 |
+           +---------------------+---------------------+
+           |                                           |
+           v                                           v
++----------------------+                    +----------------------+
+| Redis Cache Cluster  |                    | DB Read Replica      |
+| (Hot Data)           |                    | (PostgreSQL/SQL Server)
++----------------------+                    +----------------------+</code></pre></div>
+<hr>
+<h4 id="the-5-pillars-of-api-scaling">The 5 Pillars of API Scaling<a class="anchor" href="#the-5-pillars-of-api-scaling" aria-label="Link">#</a></h4>
+<h5 id="pillar-1-statelessness--horizontal-scaling">Pillar 1: Statelessness &amp; Horizontal Scaling<a class="anchor" href="#pillar-1-statelessness--horizontal-scaling" aria-label="Link">#</a></h5>
+<ul><li><strong>What:</strong> Remove all in-memory user sessions (<code>HttpContext.Session</code>) from API web nodes. Use JWT (JSON Web Tokens) or external Redis for state.</li><li><strong>Why:</strong> Allows adding 100+ ASP.NET Core API instances seamlessly behind a Load Balancer (YARP / Azure App Gateway / Nginx).</li></ul>
+<h5 id="pillar-2-multi-level-caching-strategy">Pillar 2: Multi-Level Caching Strategy<a class="anchor" href="#pillar-2-multi-level-caching-strategy" aria-label="Link">#</a></h5>
+<ul><li><strong>L1 Cache (In-Memory <code>IMemoryCache</code>):</strong> Extremely fast for static reference data (Country lists, configuration).</li><li><strong>L2 Cache (Distributed <code>Redis</code>):</strong> Shared cache for dynamic hot data across all API nodes.</li><li><strong>L3 Cache (CDN / Edge):</strong> Cache GET API responses at edge servers (Cloudflare / Azure CDN) using Cache-Control headers.</li></ul>
+<h5 id="pillar-3-asynchronous-non-blocking-processing">Pillar 3: Asynchronous Non-Blocking Processing<a class="anchor" href="#pillar-3-asynchronous-non-blocking-processing" aria-label="Link">#</a></h5>
+<ul><li><strong>What:</strong> Use C# <code>async / await</code> keywords throughout the entire stack (Controller $\rightarrow$ Service $\rightarrow$ EF Core $\rightarrow$ SQL/Redis).</li><li><strong>Why:</strong> Prevents <strong>Thread Pool Starvation</strong>. While waiting for DB I/O, the thread returns to the .NET thread pool to serve other incoming HTTP requests.</li><li><strong>Offload Heavy Work:</strong> Use RabbitMQ/Azure Queues for heavy tasks (PDF generation, analytics logging).</li></ul>
+<h5 id="pillar-4-database-bottleneck-elimination">Pillar 4: Database Bottleneck Elimination<a class="anchor" href="#pillar-4-database-bottleneck-elimination" aria-label="Link">#</a></h5>
+<ul><li><strong>Read Replicas:</strong> 90% of web traffic is reads. Route read queries (<code>AsNoTracking()</code>) to DB Read Replicas, route writes to Primary DB.</li><li><strong>Connection Pooling:</strong> Tune connection pools (<code>Max Pool Size=200</code>) and use PgBouncer or Azure SQL Elastic Pools.</li><li><strong>CQRS &amp; Indexes:</strong> Separate read models from write models.</li></ul>
+<h5 id="pillar-5-rate-limiting--resilience">Pillar 5: Rate Limiting &amp; Resilience<a class="anchor" href="#pillar-5-rate-limiting--resilience" aria-label="Link">#</a></h5>
+<ul><li>Protect APIs from abusive traffic using <code>.NET 7+ Rate Limiting Middleware</code> and Polly retry/circuit breaker policies.</li></ul>
+<hr>
+<h4 id="c--net-implementation-highlights-2">C# / .NET Implementation Highlights<a class="anchor" href="#c--net-implementation-highlights-2" aria-label="Link">#</a></h4>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Program.cs in ASP.NET Core 8 / 9
+var builder = WebApplication.CreateBuilder(args);
+
+// 1. Add Rate Limiting
+builder.Services.AddRateLimiter(options =&gt;
+{
+    options.AddFixedWindowLimiter(&quot;StrictPolicy&quot;, opt =&gt;
+    {
+        opt.PermitLimit = 100;
+        opt.Window = TimeSpan.FromMinutes(1);
+        opt.QueueLimit = 10;
+    });
+});
+
+// 2. Add Output Caching (HTTP API Level Caching)
+builder.Services.AddOutputCache(options =&gt;
+{
+    options.AddBasePolicy(b =&gt; b.Expire(TimeSpan.FromSeconds(30)));
+});
+
+var app = builder.Build();
+
+app.UseRateLimiter();
+app.UseOutputCache();
+
+// Efficient Async Endpoint with EF Core AsNoTracking
+app.MapGet(&quot;/api/products&quot;, async (AppDbContext db, CancellationToken ct) =&gt;
+{
+    return await db.Products
+        .AsNoTracking() // Bypasses EF Core tracking overhead
+        .Select(p =&gt; new ProductDto(p.Id, p.Name, p.Price))
+        .ToListAsync(ct);
+}).RequireRateLimiting(&quot;StrictPolicy&quot;).CacheOutput();</code></pre></div>
+<hr>
+<h4 id="interview-questions--answers-2">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-2" aria-label="Link">#</a></h4>
+<h5 id="q1-what-is-thread-pool-starvation-in-net-and-how-does-it-ruin-api-scalability">Q1: What is thread pool starvation in .NET and how does it ruin API scalability?<a class="anchor" href="#q1-what-is-thread-pool-starvation-in-net-and-how-does-it-ruin-api-scalability" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong> Thread pool starvation occurs when synchronous blocking calls (e.g., <code>.Result</code>, <code>.Wait()</code>, or blocking I/O calls) occupy all available threads in the .NET ThreadPool. Incoming requests are queued up, causing high latency, timeouts, and eventual API server crash. Fixing this requires 100% async/await non-blocking code.</p>
+<h5 id="q2-how-do-you-scale-database-reads-for-a-high-traffic-aspnet-core-api">Q2: How do you scale database reads for a high-traffic ASP.NET Core API?<a class="anchor" href="#q2-how-do-you-scale-database-reads-for-a-high-traffic-aspnet-core-api" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong> Implement CQRS with Read Replicas. Configure EF Core DB Context with a primary connection string for writes and a read-replica connection string for <code>AsNoTracking()</code> queries. Wrap frequent queries with Redis distributed caching.</p>
+<hr>
+<h4 id="tricky--situational-questions-2">Tricky &amp; Situational Questions<a class="anchor" href="#tricky--situational-questions-2" aria-label="Link">#</a></h4>
+<h5 id="tricky-scenario-your-api-is-scaled-horizontally-to-20-nodes-but-response-times-are-degradation-spikes-every-5-minutes-what-is-the-root-cause">Tricky Scenario: Your API is scaled horizontally to 20 nodes, but response times are degradation spikes every 5 minutes. What is the root cause?<a class="anchor" href="#tricky-scenario-your-api-is-scaled-horizontally-to-20-nodes-but-response-times-are-degradation-spikes-every-5-minutes-what-is-the-root-cause" aria-label="Link">#</a></h5>
+<ul><li><strong>Root Causes &amp; Diagnostics:</strong>
+<ol><li><strong>Garbage Collection (GC) Pauses:</strong> Check for high allocations causing Server GC triggers. (Use <code>DotNet-Counters</code> / Application Insights to check GC Heap Size &amp; Pause Time). Solution: Use <code>ArrayPool&lt;T&gt;</code>, <code>Span&lt;T&gt;</code>, and avoid unnecessary object allocations.</li><li><strong>Cache Expiration Stampede:</strong> If cache TTL is set to 5 minutes, thousands of concurrent requests miss Redis simultaneously every 5 minutes. Solution: Add random jitter to cache expiration (e.g., 5 mins $\pm$ random 30 seconds).</li></ol></li></ul>
+<hr>
+<h4 id="notes--best-practices-2">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-2" aria-label="Link">#</a></h4>
+<ul><li>Always use <code>CancellationToken</code> in C# controller actions so cancelled HTTP requests abort DB queries immediately.</li><li>Use <strong>YARP (Yet Another Reverse Proxy)</strong> in .NET for high-performance custom API Gateway routing.</li></ul>
+<hr>
+<h4 id="interview-answer-guide-how-to-answer-in-5-mins-2">💡 Interview Answer Guide (How to answer in 5 mins)<a class="anchor" href="#interview-answer-guide-how-to-answer-in-5-mins-2" aria-label="Link">#</a></h4>
+<ol><li><strong>Framework (30s):</strong> State that scaling requires a holistic strategy: API Layer, Cache Layer, Async Processing, DB Layer, and Infrastructure.</li><li><strong>Stateless API &amp; Load Balancing (1m):</strong> Explain stateless ASP.NET Core nodes behind YARP/Nginx with JWT authentication.</li><li><strong>Caching &amp; Non-blocking I/O (1.5m):</strong> Highlight 100% <code>async/await</code> to avoid thread pool starvation, plus multi-level caching (Redis + CDN).</li><li><strong>Database Scaling (1m):</strong> Discuss Read Replicas, <code>AsNoTracking()</code>, CQRS, and Connection Pooling.</li><li><strong>Resilience (30s):</strong> Conclude with Rate Limiting and Polly Circuit Breakers for fault tolerance.</li></ol>
+<hr>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/system-design.md"><h3 id="4-how-would-you-handle-1-million-users">4. How Would You Handle 1 Million Users?</h3><h4 id="topic-explanation-3">Topic Explanation<a class="anchor" href="#topic-explanation-3" aria-label="Link">#</a></h4>
+<h5 id="what-does-1-million-users-mean-technically">What does 1 Million Users mean technically?<a class="anchor" href="#what-does-1-million-users-mean-technically" aria-label="Link">#</a></h5>
+<p>Handling 1 million users is an architecture benchmark. We must break down raw user counts into technical metrics:</p>
+<ul><li><strong>DAU (Daily Active Users):</strong> e.g., 1,000,000 users logging in within 24 hours.</li><li><strong>Average RPS (Requests Per Second):</strong>
+$$\text{Average RPS} = \frac{1,000,000 \times 10 \text{ requests/day}}{86,400 \text{ seconds}} \approx 116 \text{ RPS}$$</li><li><strong>Peak Traffic RPS:</strong> Peak events (flash sales, notifications) cause 10x–50x spikes $\rightarrow$ <strong>1,000 to 10,000 RPS</strong>.</li></ul>
+<h5 id="core-architecture-goal">Core Architecture Goal<a class="anchor" href="#core-architecture-goal" aria-label="Link">#</a></h5>
+<p>Maintain sub-100ms response latency, high availability (99.99%), zero thread starvation, and database stability under high concurrent user load.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">                       +-----------------------------+
+                       | Cloudflare DNS &amp; Anycast CDN|
+                       +-----------------------------+
+                                      |
+                                      v
+                       +-----------------------------+
+                       | Kubernetes Cluster (K8s HPA)|
+                       |  ASP.NET Core Pods (10-50)  |
+                       +-----------------------------+
+                                      |
+                 +--------------------+--------------------+
+                 |                                         |
+                 v                                         v
+     +-----------------------+                 +-----------------------+
+     | Redis Sentinel Cluster|                 | DB Sharding / Cluster |
+     | (Session / Cache)     |                 | Primary + 3 Replicas  |
+     +-----------------------+                 +-----------------------+</code></pre></div>
+<hr>
+<h4 id="step-by-step-architecture-for-1-million-users">Step-by-Step Architecture for 1 Million Users<a class="anchor" href="#step-by-step-architecture-for-1-million-users" aria-label="Link">#</a></h4>
+<h5 id="step-1-cdn--edge-layer">Step 1: CDN &amp; Edge Layer<a class="anchor" href="#step-1-cdn--edge-layer" aria-label="Link">#</a></h5>
+<ul><li>Static assets (JS, CSS, Images, Videos) served via CDN (Cloudflare/AWS CloudFront). Reduces 70% of network traffic to servers.</li></ul>
+<h5 id="step-2-auto-scaling-stateless-api-layer">Step 2: Auto-Scaling Stateless API Layer<a class="anchor" href="#step-2-auto-scaling-stateless-api-layer" aria-label="Link">#</a></h5>
+<ul><li>Deploy ASP.NET Core Web APIs inside Docker containers managed by <strong>Kubernetes (K8s)</strong> or <strong>Azure App Service Auto-Scale</strong>.</li><li><strong>Horizontal Pod Autoscaler (HPA):</strong> Scale pod count dynamically based on CPU utilization (&gt; 60%) or HTTP request queue length.</li></ul>
+<h5 id="step-3-high-performance-net-runtime-tuning">Step 3: High-Performance .NET Runtime Tuning<a class="anchor" href="#step-3-high-performance-net-runtime-tuning" aria-label="Link">#</a></h5>
+<ul><li>Enable <strong>Server GC</strong> (<code>System.GC.Server = true</code> in <code>.csproj</code>) for multi-core memory optimization.</li><li>Use <strong>System.Text.Json</strong> instead of Newtonsoft.Json for 2x-5x faster serialization with lower allocations.</li><li>Replace heavy EF Core queries with <strong>Dapper</strong> or compiled EF Core queries for high-frequency hot endpoints.</li></ul>
+<h5 id="step-4-distributed-caching-layer">Step 4: Distributed Caching Layer<a class="anchor" href="#step-4-distributed-caching-layer" aria-label="Link">#</a></h5>
+<ul><li>Cluster of Redis instances running Redis Sentinel / Redis Cluster.</li><li>Store user profiles, session states, permissions, and hot feeds.</li></ul>
+<h5 id="step-5-database-partitioning--sharding">Step 5: Database Partitioning &amp; Sharding<a class="anchor" href="#step-5-database-partitioning--sharding" aria-label="Link">#</a></h5>
+<ul><li><strong>Vertical Partitioning:</strong> Split big tables across separate databases (e.g., User DB, Order DB, Analytics DB).</li><li><strong>Horizontal Sharding:</strong> Partition data across multiple DB nodes using <code>UserId % ShardCount</code>.</li></ul>
+<hr>
+<h4 id="c--net-implementation-highlights-3">C# / .NET Implementation Highlights<a class="anchor" href="#c--net-implementation-highlights-3" aria-label="Link">#</a></h4>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// High-Performance Dapper Query for High-Concurrency Endpoint
+public class UserReadRepository
+{
+    private readonly IDbConnection _dbConnection;
+    private readonly IDistributedCache _cache;
+
+    public UserReadRepository(IDbConnection dbConnection, IDistributedCache cache)
+    {
+        _dbConnection = dbConnection;
+        _cache = cache;
+    }
+
+    public async Task&lt;UserProfileDto?&gt; GetUserProfileAsync(long userId)
+    {
+        string cacheKey = $&quot;user:profile:{userId}&quot;;
+
+        // 1. Redis Cache Lookup
+        var cachedJson = await _cache.GetStringAsync(cacheKey);
+        if (cachedJson != null)
+        {
+            return JsonSerializer.Deserialize&lt;UserProfileDto&gt;(cachedJson);
+        }
+
+        // 2. High-performance direct SQL via Dapper (Bypasses EF Core overhead)
+        const string sql = &quot;SELECT Id, Username, Email, CreatedAt FROM Users WHERE Id = @UserId&quot;;
+        var user = await _dbConnection.QueryFirstOrDefaultAsync&lt;UserProfileDto&gt;(sql, new { UserId = userId });
+
+        if (user != null)
+        {
+            await _cache.SetStringAsync(
+                cacheKey, 
+                JsonSerializer.Serialize(user), 
+                new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(15) }
+            );
+        }
+
+        return user;
+    }
+}</code></pre></div>
+<hr>
+<h4 id="interview-questions--answers-3">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-3" aria-label="Link">#</a></h4>
+<h5 id="q1-how-do-you-prevent-database-connection-pool-exhaustion-when-serving-1-million-active-users">Q1: How do you prevent database connection pool exhaustion when serving 1 million active users?<a class="anchor" href="#q1-how-do-you-prevent-database-connection-pool-exhaustion-when-serving-1-million-active-users" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong></p>
+<ol><li>Keep DB transactions as short as possible.</li><li>Use connection pooling with tuned limits (<code>Max Pool Size=200</code>).</li><li>Offload 80%+ of read requests to Redis Caching.</li><li>Enforce strict <code>async/await</code> so connection sockets are returned to the pool immediately upon command execution completion.</li><li>Use DB Proxy technologies like PgBouncer for PostgreSQL or Azure SQL Database Proxy.</li></ol>
+<h5 id="q2-what-gc-settings-would-you-configure-for-a-c-api-serving-10000-rps">Q2: What GC settings would you configure for a C# API serving 10,000 RPS?<a class="anchor" href="#q2-what-gc-settings-would-you-configure-for-a-c-api-serving-10000-rps" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong> Enable <strong>Server Garbage Collection</strong> (<code>&lt;ServerGarbageCollection&gt;true&lt;/ServerGarbageCollection&gt;</code>) and <strong>Concurrent GC</strong> in <code>.csproj</code>. Server GC creates separate GC heaps and threads per CPU core, dramatically increasing throughput for high-concurrency server environments.</p>
+<hr>
+<h4 id="tricky--situational-questions-3">Tricky &amp; Situational Questions<a class="anchor" href="#tricky--situational-questions-3" aria-label="Link">#</a></h4>
+<h5 id="tricky-scenario-a-push-notification-triggers-500000-users-to-open-the-app-within-10-seconds-thundering-herd--sudden-traffic-spike-how-does-your-system-survive-without-crashing">Tricky Scenario: A push notification triggers 500,000 users to open the app within 10 seconds (Thundering Herd / Sudden Traffic Spike). How does your system survive without crashing?<a class="anchor" href="#tricky-scenario-a-push-notification-triggers-500000-users-to-open-the-app-within-10-seconds-thundering-herd--sudden-traffic-spike-how-does-your-system-survive-without-crashing" aria-label="Link">#</a></h5>
+<ul><li><strong>Resilience Strategy:</strong>
+<ol><li><strong>Queueing Traffic (Load Shedding / Rate Limiting):</strong> API Gateway applies Rate Limiting (HTTP 429) to drop non-essential requests.</li><li><strong>Static Edge Responses:</strong> Serve cached home screen payloads directly from CDN edge nodes.</li><li><strong>Auto-scaling Pre-warm:</strong> Pre-scale Kubernetes API pods prior to sending the broadcast push notification.</li><li><strong>Degraded Mode:</strong> Turn off expensive features (e.g., real-time recommendation widget) using <strong>Feature Flags</strong> (LaunchDarkly / Microsoft.FeatureManagement) during peak traffic.</li></ol></li></ul>
+<hr>
+<h4 id="notes--best-practices-3">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-3" aria-label="Link">#</a></h4>
+<ul><li>Monitor GC metrics: <code>% Time in GC</code> should stay under 5%. High GC time indicates excessive object allocations.</li><li>Prefer <code>ValueTask</code> or <code>Span&lt;T&gt;</code> in hot code paths.</li></ul>
+<hr>
+<h4 id="interview-answer-guide-how-to-answer-in-5-mins-3">💡 Interview Answer Guide (How to answer in 5 mins)<a class="anchor" href="#interview-answer-guide-how-to-answer-in-5-mins-3" aria-label="Link">#</a></h4>
+<ol><li><strong>Quantify Metrics (30s):</strong> Break 1M users into DAU and RPS (~116 RPS avg, 5,000+ RPS peak).</li><li><strong>Layered Architecture (1m):</strong> CDN $\rightarrow$ K8s Auto-scaled ASP.NET Core APIs $\rightarrow$ Distributed Redis Cluster $\rightarrow$ Sharded DB / Read Replicas.</li><li><strong>.NET Optimizations (1m):</strong> Server GC, <code>System.Text.Json</code>, <code>AsNoTracking()</code>, Dapper for hot paths, and 100% async/await.</li><li><strong>Database Strategy (1m):</strong> Caching hot data, DB Connection Pooling, Read-Write separation.</li><li><strong>Handling Spikes (30s):</strong> Feature Flags (Graceful Degradation), Rate Limiting, and pre-warmed auto-scaling.</li></ol>
+<hr>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="refine-the-other-source-scenarios">Refine the other source scenarios<a class="anchor" href="#refine-the-other-source-scenarios" aria-label="Link">#</a></h3>
+<p>For a URL shortener, a unique database constraint remains the final collision guard. Base62 encodes an identifier; it does not encrypt it or make sequential identifiers unpredictable. Random tokens need collision handling and abuse controls. Do not return a short link as usable before the durable mapping is available to the redirect path. Read replicas can lag after creation, so decide how read-after-write is satisfied.</p>
+<p>For API scaling, distinguish stateless compute from state placement. Session storage can be external without requiring JWT everywhere. AsNoTracking affects entity tracking, not replica routing. Async I/O can reduce blocked application threads, but a connection remains occupied until the provider/transaction releases it. Use bounded concurrency, deadlines, circuit breaking, and load shedding to protect dependencies during outages.</p>
+<p>For notifications, prioritize by deadline and user intent. A password-reset notification has a short useful lifetime; retrying it hours later can be wrong. Track accepted, attempted, provider-accepted, and delivered states separately. Provider acceptance is not evidence the user received or read a message. Keep preferences and authorization in the decision path and avoid sensitive content in diagnostic logs.</p></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">How do you start a system-design answer for one million users?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Clarify active users, operations per user, peak rates, payload sizes, latency objectives, and consistency needs. Convert those into request, dependency, storage, and concurrency estimates. Identify the first likely bottleneck and validate it with measurements. A user count alone does not prescribe microservices, Kubernetes, or sharding.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Requirements → arithmetic → critical path → bottleneck.</em> "One million daily users at ten operations each averages about 116 RPS. I then size the peak and dependency visits before drawing scaling layers." State assumptions visibly.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does average RPS size the peak?</strong> No; use a separate peak model.</li><li><strong>Can more API replicas hurt?</strong> Yes; they can multiply database connections and contention.</li><li><strong>Does lower mean latency prove good tails?</strong> No; track percentiles and errors.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">What trade-offs do caches and read replicas introduce?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Caches create copies with explicit freshness and invalidation rules; replicas can lag authoritative writes. Both need outage behavior and bounded fallback so failures do not overload the primary. A recently created short link may need a primary read or another read-after-write strategy. Routing, consistency, and authorization must be designed independently of ORM tracking settings.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Read contract → stale window → failure amplification.</em> "I cache a redirect mapping only under a known expiry/update policy and ensure creation is durably visible. During a cache outage, I cap database fallback instead of letting every node stampede it." Explain which data tolerates delay.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does AsNoTracking choose a replica?</strong> No.</li><li><strong>Does Base62 hide sequential IDs?</strong> No; it is an encoding.</li><li><strong>Is a local semaphore a distributed limiter?</strong> No; its scope is one process.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Durable notifications and side effects</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Separate acceptance of business state from delivery of a notification. The outbox example and diagram show the durable hand-off and the duplicate-processing contract.</p>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/system-design.md"><h3 id="2-design-a-notification-system">2. Design a Notification System</h3><h4 id="topic-explanation-4">Topic Explanation<a class="anchor" href="#topic-explanation-4" aria-label="Link">#</a></h4>
+<h5 id="what-is-a-notification-system">What is a Notification System?<a class="anchor" href="#what-is-a-notification-system" aria-label="Link">#</a></h5>
+<p>A Notification System delivers timely transactional or promotional alerts to users across multiple delivery channels: <strong>Push Notifications</strong> (Mobile/Web via APNs/FCM), <strong>SMS</strong> (Twilio/Plivo), <strong>Email</strong> (SendGrid/AWS SES), and <strong>In-App Alerts</strong> (WebSockets/SignalR).</p>
+<h5 id="why-build-one-2">Why Build One?<a class="anchor" href="#why-build-one-2" aria-label="Link">#</a></h5>
+<ul><li><strong>Decoupling:</strong> Prevents core application services (Order Processing, Payment) from being coupled to third-party notification vendors.</li><li><strong>Reliability &amp; Rate Limiting:</strong> Third-party providers have rate limits, network failures, and latency spikes. A notification system manages queuing, retries, and fallback channels.</li><li><strong>User Preferences:</strong> Enforces user notification preferences (e.g., "SMS disabled, Email enabled").</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">+--------------------+      Publish Event      +--------------------+
+|  Payment/Order API | ---------------------&gt; | RabbitMQ / Kafka   |
++--------------------+                        +--------------------+
+                                                        |
+                                                        v
+                                              +--------------------+
+                                              | Worker Service     |
+                                              | (C# MassTransit)   |
+                                              +--------------------+
+                                                        |
+                         +------------------------------+------------------------------+
+                         |                              |                              |
+                         v                              v                              v
+                +-----------------+            +-----------------+            +-----------------+
+                | Firebase / FCM  |            | Twilio (SMS)    |            | SendGrid (Email)|
+                | (Push)          |            |                 |            |                 |
+                +-----------------+            +-----------------+            +-----------------+</code></pre></div>
+<hr>
+<h4 id="solutions--approaches-2">Solutions &amp; Approaches<a class="anchor" href="#solutions--approaches-2" aria-label="Link">#</a></h4>
+<h5 id="approach-1-synchronous-direct-integration-naive">Approach 1: Synchronous Direct Integration (Naive)<a class="anchor" href="#approach-1-synchronous-direct-integration-naive" aria-label="Link">#</a></h5>
+<ul><li><strong>Concept:</strong> Call Twilio/SendGrid REST APIs directly inside HTTP request handlers.</li><li><strong>Pros:</strong> Quick to build initially.</li><li><strong>Cons:</strong> Blocking I/O slows HTTP response times. Provider outages cause transaction failures in the main app. Zero retry guarantees.</li></ul>
+<h5 id="approach-2-asynchronous-distributed-queue-architecture-production-grade">Approach 2: Asynchronous Distributed Queue Architecture (Production-Grade)<a class="anchor" href="#approach-2-asynchronous-distributed-queue-architecture-production-grade" aria-label="Link">#</a></h5>
+<ul><li><strong>Concept:</strong> Core services publish notification events to a high-throughput Message Broker (RabbitMQ / Kafka / Azure Service Bus). Independent background consumer workers process messages asynchronously.</li><li><strong>Components:</strong>
+<ol><li><strong>Notification Router:</strong> Validates user settings and decides delivery channels.</li><li><strong>Template Engine:</strong> Merges dynamic JSON payload with templates (e.g., Razor / Fluid engine).</li><li><strong>Rate Limiter &amp; Vendor Adapters:</strong> Throttle calls to stay within Twilio/SendGrid vendor tiers.</li><li><strong>Dead Letter Queue (DLQ):</strong> Stores failed messages after max retries for manual review or secondary fallback.</li></ol></li></ul>
+<hr>
+<h4 id="c--net-implementation-highlights-4">C# / .NET Implementation Highlights<a class="anchor" href="#c--net-implementation-highlights-4" aria-label="Link">#</a></h4>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// MassTransit Consumer in C# .NET Background Worker
+public class SendNotificationConsumer : IConsumer&lt;SendNotificationEvent&gt;
+{
+    private readonly ISmsProvider _smsProvider;
+    private readonly IUserPreferenceRepository _preferenceRepo;
+    private readonly ILogger&lt;SendNotificationConsumer&gt; _logger;
+
+    public SendNotificationConsumer(
+        ISmsProvider smsProvider, 
+        IUserPreferenceRepository preferenceRepo,
+        ILogger&lt;SendNotificationConsumer&gt; logger)
+    {
+        _smsProvider = smsProvider;
+        _preferenceRepo = preferenceRepo;
+        _logger = logger;
+    }
+
+    public async Task Consume(ConsumeContext&lt;SendNotificationEvent&gt; context)
+    {
+        var msg = context.Message;
+
+        // 1. Check User Preference
+        var prefs = await _preferenceRepo.GetAsync(msg.UserId);
+        if (!prefs.IsSmsEnabled) return;
+
+        // 2. Send SMS with Polly Retry Policy
+        bool sent = await _smsProvider.SendSmsAsync(prefs.PhoneNumber, msg.Content);
+
+        if (!sent)
+        {
+            _logger.LogWarning(&quot;SMS failed for user {UserId}. Pushing to retry pipeline.&quot;, msg.UserId);
+            throw new Exception(&quot;Vendor API transient failure&quot;); // Triggers MassTransit retry / DLQ
+        }
+    }
+}</code></pre></div>
+<hr>
+<h4 id="performance--reliability-approaches">Performance &amp; Reliability Approaches<a class="anchor" href="#performance--reliability-approaches" aria-label="Link">#</a></h4>
+<ol><li><strong>Deduplication / Idempotency:</strong> Use Redis with a key like <code>idempotency:notif:{eventId}</code> (TTL 24 hours). If a duplicate event arrives, skip processing to avoid double SMS/Email charges.</li><li><strong>Prioritization Queues:</strong> Maintain separate queues for <strong>High Priority</strong> (OTP, Password Reset) vs <strong>Low Priority</strong> (Marketing Newsletter).</li><li><strong>SignalR for In-App Push:</strong> Scale SignalR WebSockets nodes using a Redis Backplane or Azure SignalR Service for backplane pub/sub.</li></ol>
+<hr>
+<h4 id="interview-questions--answers-4">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-4" aria-label="Link">#</a></h4>
+<h5 id="q1-how-do-you-guarantee-notification-delivery">Q1: How do you guarantee notification delivery?<a class="anchor" href="#q1-how-do-you-guarantee-notification-delivery" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong> We guarantee <em>at-least-once</em> delivery by combining durable message queues (RabbitMQ with persistent queues or Kafka), idempotent consumers in C#, exponential backoff retry policies (using Polly/MassTransit), and Dead-Letter Queues (DLQ) for unrecoverable failures.</p>
+<h5 id="q2-how-do-you-prevent-duplicate-notifications-from-being-sent-to-a-user">Q2: How do you prevent duplicate notifications from being sent to a user?<a class="anchor" href="#q2-how-do-you-prevent-duplicate-notifications-from-being-sent-to-a-user" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong> Assign a unique <code>EventId</code> or <code>CorrelationId</code> to each notification request. Before delivering via vendor SDK, consumer checks Redis <code>IDistributedCache.SetStringAsync(key, val, NX)</code>. If key exists, discard the message.</p>
+<hr>
+<h4 id="tricky--situational-questions-4">Tricky &amp; Situational Questions<a class="anchor" href="#tricky--situational-questions-4" aria-label="Link">#</a></h4>
+<h5 id="tricky-scenario-twilio-sms-provider-is-completely-down-globally-how-does-your-system-react">Tricky Scenario: Twilio SMS provider is completely down globally. How does your system react?<a class="anchor" href="#tricky-scenario-twilio-sms-provider-is-completely-down-globally-how-does-your-system-react" aria-label="Link">#</a></h5>
+<ul><li><strong>Solution:</strong>
+<ol><li><strong>Circuit Breaker Pattern (Polly in C#):</strong> When Twilio failure rate exceeds 50%, open circuit to stop calling Twilio.</li><li><strong>Channel Fallback:</strong> Automatically route urgent notifications to an alternative channel (e.g., Push Notification or secondary vendor like Infobip/Plivo).</li><li><strong>Queue Backpressure:</strong> Buffer low-priority SMS in RabbitMQ until the provider recovers.</li></ol></li></ul>
+<hr>
+<h4 id="notes--best-practices-4">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-4" aria-label="Link">#</a></h4>
+<ul><li>Use <strong>RazorLight</strong> or <strong>Fluid</strong> templates in .NET for fast HTML email rendering.</li><li>Encrypt PII (Phone numbers, Email addresses) at rest and in logs for GDPR/HIPAA compliance.</li></ul>
+<hr>
+<h4 id="interview-answer-guide-how-to-answer-in-5-mins-4">💡 Interview Answer Guide (How to answer in 5 mins)<a class="anchor" href="#interview-answer-guide-how-to-answer-in-5-mins-4" aria-label="Link">#</a></h4>
+<ol><li><strong>Clarify Scope (30s):</strong> Support Push, SMS, Email, In-App. Expected volume (e.g., 10M notifications/day). Rate limits, prioritization.</li><li><strong>High-Level Diagram (1m):</strong> Producer Apps $\rightarrow$ Message Bus (RabbitMQ/Kafka) $\rightarrow$ C# Consumer Workers $\rightarrow$ Provider Adapters (Twilio/SendGrid/FCM).</li><li><strong>Core Workflow (1.5m):</strong> Step through deduplication (Redis), user preference check, template compilation, and delivery.</li><li><strong>Reliability &amp; Edge Cases (1m):</strong> Discuss Retry + Circuit Breaker (Polly), Dead Letter Queue, and vendor fallback strategies.</li><li><strong>Monitoring (30s):</strong> Track delivery rates, latency, vendor status codes via Prometheus/Grafana.</li></ol>
+<hr>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-1-commit-order-state-and-notification-intent-together">Example 1: commit order state and notification intent together<a class="anchor" href="#example-1-commit-order-state-and-notification-intent-together" aria-label="Link">#</a></h3>
+<p>This SQL Server sketch uses a caller-supplied expected version and a unique EventId. The schema must enforce the event ID's uniqueness. It records the intent to notify in the same transaction as the order change; a separate worker publishes committed outbox rows.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+
+UPDATE Orders
+SET Status = &#x27;Confirmed&#x27;
+WHERE Id = @OrderId
+  AND TenantId = @TenantId
+  AND RowVersion = @ExpectedVersion;
+
+IF @@ROWCOUNT &lt;&gt; 1
+    THROW 50001, &#x27;Order changed or is unavailable.&#x27;, 1;
+
+INSERT INTO Outbox(EventId, AggregateId, EventType, CreatedAtUtc)
+VALUES (@EventId, @OrderId, &#x27;OrderConfirmed&#x27;, SYSUTCDATETIME());
+
+COMMIT TRANSACTION;</code></pre></div>
+<p>Authorization, allowed status transitions, and input validation happen at the appropriate boundary and must also be represented in a guarded update where relevant. The outbox worker needs bounded leasing/retry and recovery after a crash. Publishing and marking sent are not atomic across a normal database and broker, so consumers must tolerate redelivery. A unique message ID is different from a broad correlation ID shared by many events.</p>
+<blockquote class="note-quote callout-gotcha"><p>“Check Redis, send SMS, mark complete” has a race and a crash window. Reserving a key before sending can lose delivery after a crash; recording it after sending can duplicate delivery. Use provider idempotency when available and a durable operation state machine with explicit reconciliation for ambiguous outcomes.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>Durable acceptance separates two paths</h3><p class="viz-sub">The business change and outbox intent commit together; delivery has its own lifecycle.</p><div class="flow"><div class="node a"><b>Authorized command</b><small>Validate invariant and version</small></div><div class="arrow">→</div><div class="node p"><b>Database transaction</b><small>Business row + outbox</small></div><div class="arrow">→</div><div class="node g"><b>Durable response</b><small>Accepted/committed meaning</small></div></div><div class="flow" style="margin-top:12px"><div class="node p"><b>Outbox worker</b><small>Lease, publish, retry</small></div><div class="arrow">→</div><div class="node y"><b>Consumer</b><small>Idempotent handling</small></div><div class="arrow">→</div><div class="node g"><b>External provider</b><small>Acceptance ≠ user delivery</small></div></div></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">How do you prevent lost events and duplicate side effects?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Commit business state and event intent in one local transaction with an outbox. Publish with recoverable workers and expect redelivery. Consumers need stable operation IDs and atomic handling relative to their own state. External effects still require provider idempotency or a durable reconciliation process for ambiguous outcomes.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Dual-write window → outbox → redelivery → external effect.</em> "A transaction solves business-row/event-intent consistency, not exactly-once SMS. I make retry and reconciliation behavior explicit." Walk through a crash after provider success.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is a correlation ID always a dedupe key?</strong> No; many logical messages can share it.</li><li><strong>Does SET NX alone guarantee delivery?</strong> No; reserving and performing the effect still have a failure window.</li><li><strong>Does a DLQ mean the user was notified?</strong> No; it is unresolved work requiring a policy.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Uploads, scanning and publication</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Treat an upload as a versioned state transition rather than just a successful byte transfer. Publish only the object version whose validation completed.</p>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/system-design.md"><h3 id="5-how-would-you-design-a-file-upload-service">5. How Would You Design a File Upload Service?</h3><h4 id="topic-explanation-5">Topic Explanation<a class="anchor" href="#topic-explanation-5" aria-label="Link">#</a></h4>
+<h5 id="what-is-a-file-upload-service">What is a File Upload Service?<a class="anchor" href="#what-is-a-file-upload-service" aria-label="Link">#</a></h5>
+<p>A specialized platform designed to handle file uploads (Images, Documents, Videos up to several Gigabytes) securely, efficiently, and resiliently, while providing thumbnail previews, virus scanning, and global access.</p>
+<h5 id="why-not-upload-files-directly-through-standard-api-controllers">Why Not Upload Files Directly Through standard API Controllers?<a class="anchor" href="#why-not-upload-files-directly-through-standard-api-controllers" aria-label="Link">#</a></h5>
+<ul><li><strong>Server Memory &amp; CPU Exhaustion:</strong> Reading massive byte streams into API web servers consumes memory and CPU threads, leading to slow response times for other endpoints.</li><li><strong>Timeouts:</strong> HTTP connections drop frequently during large file transfers over unstable mobile networks.</li><li><strong>Bandwidth Waste:</strong> API servers become a useless middleman passing bytes from client to Cloud Object Storage.</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">STEP 1: Request Presigned Upload URL
++--------+   GET /api/files/upload-url   +--------------------+
+| Client | ----------------------------&gt; | ASP.NET Core API   |
++--------+ &lt;---------------------------- +--------------------+
+              Presigned S3/Blob URL
+
+STEP 2: Direct Upload
++--------+         PUT Large Byte Stream         +--------------------+
+| Client | ------------------------------------&gt; | AWS S3 / Azure     |
++--------+                                       | Blob Storage       |
+                                                 +--------------------+
+                                                           |
+                                                           | Event Trigger
+                                                           v
+                                                 +--------------------+
+                                                 | Azure Event Grid / |
+                                                 | S3 Notification    |
+                                                 +--------------------+
+                                                           |
+                                                           v
+                                                 +--------------------+
+                                                 | Background Worker  |
+                                                 | (Resize, Virus Scan|
+                                                 +--------------------+</code></pre></div>
+<hr>
+<h4 id="solutions--approaches-3">Solutions &amp; Approaches<a class="anchor" href="#solutions--approaches-3" aria-label="Link">#</a></h4>
+<h5 id="approach-1-upload-through-api-server-naive">Approach 1: Upload Through API Server (Naive)<a class="anchor" href="#approach-1-upload-through-api-server-naive" aria-label="Link">#</a></h5>
+<ul><li><strong>Concept:</strong> Client sends Multipart Form Data to ASP.NET Core API controller $\rightarrow$ API saves file to local disk or streams it to S3.</li><li><strong>Pros:</strong> Easy to code.</li><li><strong>Cons:</strong> High API server memory utilization, bandwidth bottlenecks, severe security risk (filling server disk space), single point of failure.</li></ul>
+<h5 id="approach-2-presigned-direct-upload--event-driven-background-processing-production-grade">Approach 2: Presigned Direct Upload + Event-Driven Background Processing (Production-Grade)<a class="anchor" href="#approach-2-presigned-direct-upload--event-driven-background-processing-production-grade" aria-label="Link">#</a></h5>
+<ul><li><strong>Concept:</strong>
+<ol><li>Client calls API: <em>"I want to upload a 50MB PDF named report.pdf"</em>.</li><li>API validates file type, user quota, generates a <strong>Presigned Upload URL</strong> (AWS S3 Presigned URL / Azure SAS Token) valid for 15 minutes, and returns it to client.</li><li>Client uploads file <strong>directly from browser/mobile app to S3/Blob Storage</strong>, completely bypassing API server bandwidth.</li><li>S3 fires an Event Notification to a <strong>Background Worker (C# Service)</strong> to scan for viruses and generate thumbnails asynchronously.</li></ol></li></ul>
+<hr>
+<h4 id="chunked--resumable-uploads-for-large-files--100mb">Chunked / Resumable Uploads for Large Files (&gt; 100MB)<a class="anchor" href="#chunked--resumable-uploads-for-large-files--100mb" aria-label="Link">#</a></h4>
+<p>For multi-GB files, split files into smaller chunks (e.g., 5MB chunks) using the <strong>Tus Protocol</strong> or <strong>S3 Multipart Upload API</strong>:</p>
+<ol><li>Client splits file locally into 10 chunks.</li><li>Uploads chunks concurrently to Cloud Object Storage.</li><li>If Chunk 4 fails due to network drop, client retries <strong>only Chunk 4</strong>, not the entire multi-GB file.</li><li>Cloud storage assembles chunks into the final file once complete.</li></ol>
+<hr>
+<h4 id="c--net-implementation-highlights-5">C# / .NET Implementation Highlights<a class="anchor" href="#c--net-implementation-highlights-5" aria-label="Link">#</a></h4>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ASP.NET Core Controller generating AWS S3 Presigned Upload URL
+[ApiController]
+[Route(&quot;api/[controller]&quot;)]
+public class FilesController : ControllerBase
+{
+    private readonly IAmazonS3 _s3Client;
+    private const string BucketName = &quot;my-enterprise-uploads-bucket&quot;;
+
+    public FilesController(IAmazonS3 s3Client)
+    {
+        _s3Client = s3Client;
+    }
+
+    [HttpPost(&quot;presigned-url&quot;)]
+    public IActionResult GetPresignedUrl([FromBody] UploadRequestDto request)
+    {
+        // 1. Validate File Extension &amp; Size Limits
+        var allowedExtensions = new[] { &quot;.jpg&quot;, &quot;.png&quot;, &quot;.pdf&quot;, &quot;.mp4&quot; };
+        var ext = Path.GetExtension(request.FileName).ToLower();
+        if (!allowedExtensions.Contains(ext)) return BadRequest(&quot;Invalid file type.&quot;);
+
+        // 2. Generate Unique Storage Key
+        string objectKey = $&quot;uploads/{Guid.NewGuid()}{ext}&quot;;
+
+        // 3. Create Presigned Upload URL (Valid for 15 mins)
+        var presignedRequest = new GetPreSignedUrlRequest
+        {
+            BucketName = BucketName,
+            Key = objectKey,
+            Verb = HttpVerb.PUT,
+            Expires = DateTime.UtcNow.AddMinutes(15),
+            ContentType = request.ContentType
+        };
+
+        string uploadUrl = _s3Client.GetPreSignedUrl(presignedRequest);
+
+        return Ok(new { UploadUrl = uploadUrl, FileKey = objectKey });
+    }
+}</code></pre></div>
+<hr>
+<h4 id="interview-questions--answers-5">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-5" aria-label="Link">#</a></h4>
+<h5 id="q1-how-do-you-prevent-users-from-uploading-malicious-executable-files-exe-malware">Q1: How do you prevent users from uploading malicious executable files (.exe, malware)?<a class="anchor" href="#q1-how-do-you-prevent-users-from-uploading-malicious-executable-files-exe-malware" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong></p>
+<ol><li><strong>Validation at API Level:</strong> Validate file extension against an explicit whitelist and check MIME type.</li><li><strong>Presigned URL Restrictions:</strong> Restrict Presigned URLs by enforcing <code>Content-Type</code> headers in S3/Blob storage policies.</li><li><strong>Async Virus Scanning:</strong> Cloud Storage triggers a background C# worker or AWS Lambda running ClamAV / Azure Defender to scan newly uploaded files before setting their status to <code>Public/Approved</code>.</li></ol>
+<h5 id="q2-how-do-you-securely-serve-private-uploaded-files-to-authorized-users-only">Q2: How do you securely serve private uploaded files to authorized users only?<a class="anchor" href="#q2-how-do-you-securely-serve-private-uploaded-files-to-authorized-users-only" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong> Never make object storage buckets publicly accessible. Store files in a private S3 bucket / Blob container. When an authorized user requests a file download, the C# API generates a short-lived <strong>Presigned Download URL</strong> (SAS Token) valid for 5 minutes after verifying the user's JWT permissions.</p>
+<hr>
+<h4 id="tricky--situational-questions-5">Tricky &amp; Situational Questions<a class="anchor" href="#tricky--situational-questions-5" aria-label="Link">#</a></h4>
+<h5 id="tricky-scenario-a-user-loses-internet-connectivity-at-95-while-uploading-a-2gb-video-file-how-do-you-design-the-system-so-they-dont-start-over-from-0">Tricky Scenario: A user loses internet connectivity at 95% while uploading a 2GB video file. How do you design the system so they don't start over from 0%?<a class="anchor" href="#tricky-scenario-a-user-loses-internet-connectivity-at-95-while-uploading-a-2gb-video-file-how-do-you-design-the-system-so-they-dont-start-over-from-0" aria-label="Link">#</a></h5>
+<ul><li><strong>Solution:</strong> Implement <strong>Multipart Chunked Uploads (Tus Protocol / AWS S3 Multipart API)</strong>. The client uploads 5MB chunks and tracks completed chunk ETags in <code>LocalStorage</code> or SQLite on mobile. When connection drops and reconnects, the client queries S3 for completed parts (<code>ListPartsAsync</code>), determines Chunk 19 was missing, and resumes uploading from Chunk 19 onwards.</li></ul>
+<hr>
+<h4 id="notes--best-practices-5">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-5" aria-label="Link">#</a></h4>
+<ul><li>Enable <strong>S3 Lifecycle Rules</strong> to move old files to AWS Glacier / Cold Storage for cost optimization.</li><li>Distribute public assets via <strong>Cloudflare / Amazon CloudFront CDN</strong>.</li></ul>
+<hr>
+<h4 id="interview-answer-guide-how-to-answer-in-5-mins-5">💡 Interview Answer Guide (How to answer in 5 mins)<a class="anchor" href="#interview-answer-guide-how-to-answer-in-5-mins-5" aria-label="Link">#</a></h4>
+<ol><li><strong>Identify Pitfalls (30s):</strong> State why streaming files through API servers is bad (memory spikes, bandwidth bottlenecks, timeouts).</li><li><strong>Core Solution (1.5m):</strong> Propose <strong>Presigned Upload URLs (Direct-to-S3 / Azure Blob)</strong>. Explain the 3-step workflow (API Token Request $\rightarrow$ Direct S3 PUT Upload $\rightarrow$ Event Grid Notification).</li><li><strong>Handling Large Files (1m):</strong> Detail Chunked &amp; Resumable Uploads (Tus Protocol / S3 Multipart API) for multi-GB files.</li><li><strong>Security &amp; Validation (1m):</strong> Extension whitelisting, MIME checks, private buckets + Presigned Download URLs, and async virus scanning.</li><li><strong>Post-Processing (30s):</strong> Event-driven background queue (RabbitMQ/Lambda) for video transcoding and thumbnail generation.</li></ol></div>
+<div class="lesson-explanation prose"><h3 id="example-2-publish-only-the-object-version-that-was-scanned">Example 2: publish only the object version that was scanned<a class="anchor" href="#example-2-publish-only-the-object-version-that-was-scanned" aria-label="Link">#</a></h3>
+<p>A direct-upload service issues a narrow upload grant after validating membership and reserving quota. The resulting object remains private and quarantined. A scanner records the exact immutable object version it inspected, then conditionally advances metadata to Ready. This EF Core fragment assumes Uploads exposes the shown fields and the scan worker has authenticated its work item.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">int changed = await db.Uploads
+    .Where(upload =&gt; upload.Id == uploadId
+        &amp;&amp; upload.TenantId == tenantId
+        &amp;&amp; upload.Status == &quot;Quarantined&quot;
+        &amp;&amp; upload.ObjectVersion == scannedVersion)
+    .ExecuteUpdateAsync(setters =&gt; setters
+        .SetProperty(upload =&gt; upload.Status, &quot;Ready&quot;), ct);
+
+if (changed == 0)
+{
+    // Reload metadata: duplicate completion, replacement, or invalid state.
+    // Do not publish a different version merely because this scan succeeded.
+    await reconciliation.RecordAsync(uploadId, scannedVersion, ct);
+}</code></pre></div>
+<p>The download endpoint must serve the approved version, not an overwritten mutable key. Verify actual bytes, size, checksum/type policy, and quota; the filename and declared Content-Type are hints. Signed URLs are bearer capabilities and generally reusable until expiry. Narrow their scope, avoid logging them, and reconcile abandoned multipart uploads. A valid upload grant is not a declaration that uploaded bytes are safe to serve.</p>
+<blockquote class="note-quote callout-gotcha"><p>Object-created notifications can be duplicated and delivery can be out of order. Idempotent transitions keyed by object/version and startup/periodic reconciliation close gaps that event delivery alone cannot. A retry must not turn a rejected upload into approved content without a new validated scan.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="corrections-and-choice-table">Corrections and choice table<a class="anchor" href="#corrections-and-choice-table" aria-label="Link">#</a></h3>
+<p><strong>Correction:</strong> IDistributedCache.SetStringAsync has no atomic NX option. Atomic reservation requires a provider-specific primitive or transactional store design. A local SemaphoreSlim coordinates one process, not the whole fleet.</p>
+<p><strong>Correction:</strong> Redis Sentinel manages failover; Redis Cluster provides partitioning with its own constraints. They are not interchangeable names for sharding. Likewise, ordinary SQL Server indexes are not generic “clustered hash indexes”; pick an index type supported by the actual engine/table.</p>
+<p><strong>Correction:</strong> HTTP 302 does not guarantee every request reaches your server or perfect analytics. Cache headers, browser behavior, bots, retries, and telemetry loss affect measurements. Choose redirect/cache policy intentionally and record what the metric actually measures.</p>
+<div class="table-wrap"><table><thead><tr><th>Requirement</th><th>Start with</th><th>Add only when justified</th></tr></thead><tbody><tr><td>Fast reads</td><td>Appropriate indexes and bounded DTO queries</td><td>Cache with freshness and outage rules</td></tr><tr><td>More API throughput</td><td>Stateless replicas plus dependency budgets</td><td>Autoscaling driven by meaningful saturation metrics</td></tr><tr><td>Durable delayed work</td><td>Transactional intent plus recoverable workers</td><td>Broker topology and independent scaling</td></tr><tr><td>Large uploads</td><td>Bounded streaming or direct upload</td><td>Multipart resume, scanning, and lifecycle cleanup</td></tr><tr><td>Database growth</td><td>Query/index tuning and partition reasoning</td><td>Sharding with migration/rebalancing strategy</td></tr></tbody></table></div>
+<p>Treat latency targets, availability, volumes, and speedups in the source as hypothetical interview assumptions. They are not observed results for this workspace. A convincing interview answer states what evidence would cause the design to change and how recovery is tested.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Upload state is version-specific</h3><p class="viz-sub">A scan result belongs to the bytes/version it inspected.</p><div class="flow"><div class="node a"><b>Reserved</b><small>Authorized quota and key</small></div><div class="arrow">→</div><div class="node y"><b>Quarantined</b><small>Private uploaded version</small></div><div class="arrow">→</div><div class="node p"><b>Scan exact version</b><small>Validate size and content</small></div><div class="arrow">→</div><div class="node g"><b>Ready</b><small>Serve approved version only</small></div></div><p class="viz-cap">Failed, expired, replaced, and duplicate events need explicit transitions and reconciliation.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">How do you secure a large-file upload architecture?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Authorize the upload and reserve quota before issuing a narrow short-lived grant. Keep bytes private/quarantined, validate actual content and size, and scan the exact immutable version before publication. Serve only the approved version after download authorization. Reconcile abandoned uploads and duplicated or out-of-order completion events.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Grant → bytes → validation → publication → access.</em> "A signed upload URL lets the client write to a constrained location. It does not certify the content or imply that it is ready for download." Explain the version binding.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is Content-Type proof of safe content?</strong> No.</li><li><strong>Are presigned URLs automatically single-use?</strong> No.</li><li><strong>Must every upload bypass the API?</strong> No; bounded streaming can fit some workloads and controls.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/docker-kubernetes.html"><small>← Previous</small><span>Docker &amp; Kubernetes</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/tech-scenarios.html"><small>Next →</small><span>Senior Technical Scenarios</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

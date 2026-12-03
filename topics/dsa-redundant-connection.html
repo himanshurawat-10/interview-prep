@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redundant Connection · Knowledge Hub</title>
+<meta name="description" content="Find the extra edge that creates a cycle in an otherwise tree-like graph.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-redundant-connection">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Graphs</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Graphs</span></div><h1>Redundant Connection</h1><p class="lesson-intro">Find the extra edge that creates a cycle in an otherwise tree-like graph.</p><p class="muted">4 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-redundant-connection"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-4">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Find the extra edge that creates a cycle in an otherwise tree-like graph. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/redundant-connection/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[[1, 2], [2, 3], [1, 3]]]
+Expected: [1, 3]</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Check roots before union; comparing raw parent entries is insufficient without finding representatives.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Edges (1,2),(2,3),(1,3)</h3><div class="dsa-state"><div class="dsa-cell">initial components {1},{2},{3}</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Union first two edges</h3><div class="dsa-state"><div class="dsa-cell">all three share one representative</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Examine(1,3)</h3><div class="dsa-state"><div class="dsa-cell">same component → redundant edge</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Union-find represents connectivity formed only by edges already accepted.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Disjoint Set Union. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Cycle Detection (DFS)</a><small class="dsa-role">Baseline</small></td><td><code>O(E * (V + E))</code></td><td><code>O(V + E)</code></td></tr><tr><td><a href="#approach-2">2. Depth First Search (Optimal)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(V + E)</code></td><td><code>O(V + E)</code></td></tr><tr><td><a href="#approach-3">3. Topological Sort (Kahn&#x27;s Algorithm)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(V + E)</code></td><td><code>O(V + E)</code></td></tr><tr><td><a href="#approach-4">4. Disjoint Set Union</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(V + (E * α(V)))</code></td><td><code>O(V)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Cycle Detection (DFS)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>A <strong>tree</strong> cannot contain a cycle.
+While adding edges one by one, the <strong>first edge that creates a cycle</strong> is the redundant connection.</p>
+<p>For each new edge <code>(u, v)</code>:</p>
+<ul><li>Temporarily add it to the graph</li><li>Run <code>dfs</code> to check if a cycle exists</li><li>If <code>dfs</code> revisits a node (not coming from its parent), a cycle is formed
+→ that edge is the answer</li></ul>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize an empty adjacency list.</li><li>For each edge <code>(u, v)</code> in order:
+<ul><li>Add <code>(u, v)</code> to the graph.</li><li>Run <code>dfs</code> starting from <code>u</code> to detect a cycle:
+<ul><li>Track visited nodes.</li><li>Ignore the parent node during traversal.</li><li>If a visited node is reached again, a cycle exists.</li></ul></li></ul></li><li>Return the first edge that causes a cycle.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/redundant-connection/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Cycle Detection (DFS) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int[] findRedundantConnection(int[][] edges) {
+        int n = edges.length;
+        List&lt;List&lt;Integer&gt;&gt; adj = new ArrayList&lt;&gt;();
+        for (int i = 0; i &lt;= n; i++) {
+            adj.add(new ArrayList&lt;&gt;());
+        }
+
+        for (int[] edge : edges) {
+            int u = edge[0], v = edge[1];
+            adj.get(u).add(v);
+            adj.get(v).add(u);
+            boolean[] visit = new boolean[n + 1];
+
+            if (dfs(u, -1, adj, visit)) {
+                return edge;
+            }
+        }
+        return new int[0];
+    }
+
+    private boolean dfs(int node, int parent,
+                        List&lt;List&lt;Integer&gt;&gt; adj, boolean[] visit) {
+        if (visit[node]) {
+            return true;
+        }
+
+        visit[node] = true;
+        for (int nei : adj.get(node)) {
+            if (nei == parent) {
+                continue;
+            }
+            if (dfs(nei, node, adj, visit)) {
+                return true;
+            }
+        }
+        return false;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/redundant-connection/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Cycle Detection (DFS) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int[] FindRedundantConnection(int[][] edges) {
+        int n = edges.Length;
+        List&lt;List&lt;int&gt;&gt; adj = new List&lt;List&lt;int&gt;&gt;();
+        for (int i = 0; i &lt;= n; i++) {
+            adj.Add(new List&lt;int&gt;());
+        }
+
+        foreach (var edge in edges) {
+            int u = edge[0], v = edge[1];
+            adj[u].Add(v);
+            adj[v].Add(u);
+            bool[] visit = new bool[n + 1];
+
+            if (Dfs(u, -1, adj, visit)) {
+                return new int[] { u, v };
+            }
+        }
+        return new int[0];
+    }
+
+    private bool Dfs(int node, int parent,
+                     List&lt;List&lt;int&gt;&gt; adj, bool[] visit) {
+        if (visit[node]) return true;
+        visit[node] = true;
+        foreach (int nei in adj[node]) {
+            if (nei == parent) continue;
+            if (Dfs(nei, node, adj, visit)) return true;
+        }
+        return false;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(E * (V + E))</code></li><li>Space complexity: <code>O(V + E)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>V</code> is the number of vertices and <code>E</code> is the number of edges in the graph.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Depth First Search (Optimal)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>Instead of checking for a cycle <strong>after every edge</strong>, we build the whole graph once and find the <strong>cycle nodes</strong> in a single <code>dfs</code>.</p>
+<p>Key idea:</p>
+<ul><li>In an undirected graph made from <code>n</code> edges on <code>n</code> nodes, there is exactly <strong>one cycle</strong>.</li><li>During <code>dfs</code>, if we reach a node that is already <code>visited</code>, we just found the <strong>start of the cycle</strong>.</li><li>While recursion "unwinds" back, we mark every node on that return path as part of the cycle, until we come back to the cycle start.</li></ul>
+<p>After we have the set <code>cycle</code> (all nodes that lie on the cycle):</p>
+<ul><li>The redundant edge must connect <strong>two cycle nodes</strong>.</li><li>The problem asks for the edge that appears <strong>last</strong> in the input among the cycle edges,
+so we scan edges from the end and return the first edge <code>(u, v)</code> where <code>u</code> and <code>v</code> are both in <code>cycle</code>.</li></ul>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Build an adjacency list for all edges.</li><li>Run <code>dfs</code> once to detect the cycle:
+<ul><li>Maintain <code>visited[]</code>.</li><li>If <code>dfs</code> enters an already visited node, mark it as <code>cycleStart</code>.</li><li>While returning from recursion, add nodes to <code>cycle</code> until reaching <code>cycleStart</code>, then stop marking.</li></ul></li><li>Iterate edges in reverse order:
+<ul><li>Return the first edge <code>(u, v)</code> where both endpoints are in <code>cycle</code>.</li></ul></li><li>If none found, return <code>[]</code> (shouldn't happen for valid inputs).</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/redundant-connection/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Depth First Search (Optimal) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    private boolean[] visit;
+    private List&lt;List&lt;Integer&gt;&gt; adj;
+    private Set&lt;Integer&gt; cycle;
+    private int cycleStart;
+
+    public int[] findRedundantConnection(int[][] edges) {
+        int n = edges.length;
+        adj = new ArrayList&lt;&gt;();
+        for (int i = 0; i &lt;= n; i++)
+            adj.add(new ArrayList&lt;&gt;());
+
+        for (int[] edge : edges) {
+            int u = edge[0], v = edge[1];
+            adj.get(u).add(v);
+            adj.get(v).add(u);
+        }
+
+        visit = new boolean[n + 1];
+        cycle = new HashSet&lt;&gt;();
+        cycleStart = -1;
+        dfs(1, -1);
+
+        for (int i = edges.length - 1; i &gt;= 0; i--) {
+            int u = edges[i][0], v = edges[i][1];
+            if (cycle.contains(u) &amp;&amp; cycle.contains(v)) {
+                return new int[]{u, v};
+            }
+        }
+        return new int[0];
+    }
+
+    private boolean dfs(int node, int par) {
+        if (visit[node]) {
+            cycleStart = node;
+            return true;
+        }
+        visit[node] = true;
+        for (int nei : adj.get(node)) {
+            if (nei == par) continue;
+            if (dfs(nei, node)) {
+                if (cycleStart != -1) cycle.add(node);
+                if (node == cycleStart) {
+                    cycleStart = -1;
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/redundant-connection/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Depth First Search (Optimal) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int[] FindRedundantConnection(int[][] edges) {
+        int n = edges.Length;
+        List&lt;int&gt;[] adj = new List&lt;int&gt;[n + 1];
+        for (int i = 0; i &lt;= n; i++) adj[i] = new List&lt;int&gt;();
+
+        foreach (var edge in edges) {
+            int u = edge[0], v = edge[1];
+            adj[u].Add(v);
+            adj[v].Add(u);
+        }
+
+        bool[] visit = new bool[n + 1];
+        HashSet&lt;int&gt; cycle = new HashSet&lt;int&gt;();
+        int cycleStart = -1;
+
+        bool Dfs(int node, int par) {
+            if (visit[node]) {
+                cycleStart = node;
+                return true;
+            }
+            visit[node] = true;
+            foreach (int nei in adj[node]) {
+                if (nei == par) continue;
+                if (Dfs(nei, node)) {
+                    if (cycleStart != -1) cycle.Add(node);
+                    if (node == cycleStart) {
+                        cycleStart = -1;
+                    }
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        Dfs(1, -1);
+
+        for (int i = edges.Length - 1; i &gt;= 0; i--) {
+            int u = edges[i][0], v = edges[i][1];
+            if (cycle.Contains(u) &amp;&amp; cycle.Contains(v)) {
+                return new int[] { u, v };
+            }
+        }
+        return new int[0];
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(V + E)</code></li><li>Space complexity: <code>O(V + E)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>V</code> is the number of vertices and <code>E</code> is the number of edges in the graph.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Topological Sort (Kahn&#x27;s Algorithm)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>This uses the <strong>"peel off leaves"</strong> idea (often called topological trimming).
+Even though the graph is undirected, we can still remove nodes with degree <code>1</code> repeatedly:</p>
+<ul><li>Nodes with degree <code>1</code> <strong>cannot</strong> be inside a cycle (a cycle needs every node to have degree ≥ 2).</li><li>So we push all degree-1 nodes into a queue and remove them.</li><li>When we remove a node, its neighbor's degree decreases; that neighbor might become a new leaf (degree 1), so we remove it next.</li><li>After this process finishes, the only nodes left with degree &gt; 0 are exactly the <strong>cycle nodes</strong>.</li></ul>
+<p>Finally, the redundant edge must be an edge whose both ends are still in the cycle.
+Because we need the <strong>last such edge</strong> in input order, we scan <code>edges</code> in reverse and return the first edge connecting two remaining cycle nodes.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Build the graph (adjacency list) and compute <code>indegree</code>/<code>degree</code> of every node.</li><li>Add all nodes with degree <code>1</code> to a queue.</li><li>While the queue is not empty:
+<ul><li>Pop a leaf node <code>x</code> and "remove" it (decrease its degree).</li><li>For each neighbor <code>y</code> of <code>x</code>, decrease <code>y</code>'s degree.</li><li>If <code>y</code> becomes degree <code>1</code>, push <code>y</code> into the queue.</li></ul></li><li>Now, nodes with degree &gt; 0 are cycle nodes.</li><li>Traverse edges from the end:
+<ul><li>Return the first edge <code>(u, v)</code> where both <code>degree[u] &gt; 0</code> and <code>degree[v] &gt; 0</code>.</li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/redundant-connection/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Topological Sort (Kahn&#x27;s Algorithm) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int[] findRedundantConnection(int[][] edges) {
+        int n = edges.length;
+        int[] indegree = new int[n + 1];
+        List&lt;List&lt;Integer&gt;&gt; adj = new ArrayList&lt;&gt;(n + 1);
+        for (int i = 0; i &lt;= n; i++) adj.add(new ArrayList&lt;&gt;());
+        for (int[] edge : edges) {
+            int u = edge[0], v = edge[1];
+            adj.get(u).add(v);
+            adj.get(v).add(u);
+            indegree[u]++;
+            indegree[v]++;
+        }
+
+        Queue&lt;Integer&gt; q = new LinkedList&lt;&gt;();
+        for (int i = 1; i &lt;= n; i++) {
+            if (indegree[i] == 1) q.offer(i);
+        }
+
+        while (!q.isEmpty()) {
+            int node = q.poll();
+            indegree[node]--;
+            for (int nei : adj.get(node)) {
+                indegree[nei]--;
+                if (indegree[nei] == 1) q.offer(nei);
+            }
+        }
+
+        for (int i = edges.length - 1; i &gt;= 0; i--) {
+            int u = edges[i][0], v = edges[i][1];
+            if (indegree[u] == 2 &amp;&amp; indegree[v] &gt; 0)
+                return new int[]{u, v};
+        }
+        return new int[0];
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/redundant-connection/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Topological Sort (Kahn&#x27;s Algorithm) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int[] FindRedundantConnection(int[][] edges) {
+        int n = edges.Length;
+        int[] indegree = new int[n + 1];
+        List&lt;int&gt;[] adj = new List&lt;int&gt;[n + 1];
+        for (int i = 0; i &lt;= n; i++) adj[i] = new List&lt;int&gt;();
+        foreach (var edge in edges) {
+            int u = edge[0], v = edge[1];
+            adj[u].Add(v);
+            adj[v].Add(u);
+            indegree[u]++;
+            indegree[v]++;
+        }
+
+        Queue&lt;int&gt; q = new Queue&lt;int&gt;();
+        for (int i = 1; i &lt;= n; i++) {
+            if (indegree[i] == 1) q.Enqueue(i);
+        }
+
+        while (q.Count &gt; 0) {
+            int node = q.Dequeue();
+            indegree[node]--;
+            foreach (int nei in adj[node]) {
+                indegree[nei]--;
+                if (indegree[nei] == 1) q.Enqueue(nei);
+            }
+        }
+
+        for (int i = edges.Length - 1; i &gt;= 0; i--) {
+            int u = edges[i][0], v = edges[i][1];
+            if (indegree[u] == 2 &amp;&amp; indegree[v] &gt; 0)
+                return new int[] {u, v};
+        }
+        return new int[0];
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(V + E)</code></li><li>Space complexity: <code>O(V + E)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>V</code> is the number of vertices and <code>E</code> is the number of edges in the graph.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution" open><summary><span class="qa-num">4</span><span>Disjoint Set Union · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>Use <strong>Disjoint Set Union (Union-Find)</strong> to track connected components while adding edges one by one.</p>
+<ul><li>Initially, every node is its own component.</li><li>When we add an edge <code>(u, v)</code>:
+<ul><li>If <code>u</code> and <code>v</code> are already in the <strong>same component</strong>, adding this edge creates a <strong>cycle</strong>.</li><li>That edge is exactly the <strong>redundant connection</strong>.</li></ul></li><li>If they are in different components, we safely merge them.</li></ul>
+<p>Because edges are processed in order, the <strong>first edge that fails to union</strong> is the answer.</p>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize DSU where each node is its own parent.</li><li>For each edge <code>(u, v)</code>:
+<ul><li>Find the parent of <code>u</code> and <code>v</code>.</li><li>If both parents are the same:
+<ul><li>Return <code>(u, v)</code> → this edge creates a cycle.</li></ul></li><li>Otherwise, union the two components.</li></ul></li><li>The first edge that cannot be unioned is the redundant edge.</li></ol>
+<p>This works because a tree with <code>n</code> nodes has exactly <code>n - 1</code> edges, and any extra edge must form a cycle.</p></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/redundant-connection/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Disjoint Set Union · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int[] findRedundantConnection(int[][] edges) {
+        int[] par = new int[edges.length + 1];
+        int[] rank = new int[edges.length + 1];
+        for (int i = 0; i &lt; par.length; i++) {
+            par[i] = i;
+            rank[i] = 1;
+        }
+
+        for (int[] edge : edges) {
+            if (!union(par, rank, edge[0], edge[1]))
+                return new int[]{edge[0], edge[1]};
+        }
+        return new int[0];
+    }
+
+    private int find(int[] par, int n) {
+        int p = par[n];
+        while (p != par[p]) {
+            par[p] = par[par[p]];
+            p = par[p];
+        }
+        return p;
+    }
+
+    private boolean union(int[] par, int[] rank, int n1, int n2) {
+        int p1 = find(par, n1);
+        int p2 = find(par, n2);
+
+        if (p1 == p2)
+            return false;
+        if (rank[p1] &gt; rank[p2]) {
+            par[p2] = p1;
+            rank[p1] += rank[p2];
+        } else {
+            par[p1] = p2;
+            rank[p2] += rank[p1];
+        }
+        return true;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/redundant-connection/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Disjoint Set Union · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+
+    public int[] FindRedundantConnection(int[][] edges) {
+        int[] par = new int[edges.Length + 1];
+        int[] rank = new int[edges.Length + 1];
+        for (int i = 0; i &lt; par.Length; i++) {
+            par[i] = i;
+            rank[i] = 1;
+        }
+
+        foreach (var edge in edges) {
+            if (!Union(par, rank, edge[0], edge[1]))
+                return new int[]{ edge[0], edge[1] };
+        }
+        return new int[0];
+    }
+
+    private int Find(int[] par, int n) {
+        int p = par[n];
+        while (p != par[p]) {
+            par[p] = par[par[p]];
+            p = par[p];
+        }
+        return p;
+    }
+
+    private bool Union(int[] par, int[] rank, int n1, int n2) {
+        int p1 = Find(par, n1);
+        int p2 = Find(par, n2);
+
+        if (p1 == p2)
+            return false;
+        if (rank[p1] &gt; rank[p2]) {
+            par[p2] = p1;
+            rank[p1] += rank[p2];
+        } else {
+            par[p1] = p2;
+            rank[p2] += rank[p1];
+        }
+        return true;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(V + (E * α(V)))</code></li><li>Space complexity: <code>O(V)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>V</code> is the number of vertices and <code>E</code> is the number of edges in the graph. <code>α()</code> is used for amortized complexity.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Union-find represents connectivity formed only by edges already accepted.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Check roots before union; comparing raw parent entries is insufficient without finding representatives.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Disjoint Set Union. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/redundant-connection.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-course-schedule-ii.html"><small>← Previous</small><span>Course Schedule II</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-number-of-connected-components-in-an-undirected-graph.html"><small>Next →</small><span>Number of Connected Components In An Undirected Graph</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

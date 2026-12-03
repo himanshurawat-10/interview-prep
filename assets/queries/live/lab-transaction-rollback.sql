@@ -1,0 +1,1 @@
+BEGIN;CREATE TEMP TABLE transfer_demo(id int PRIMARY KEY,balance numeric) ON COMMIT PRESERVE ROWS;INSERT INTO transfer_demo VALUES(1,100),(2,100);SAVEPOINT before_transfer;UPDATE transfer_demo SET balance=balance-30 WHERE id=1;UPDATE transfer_demo SET balance=balance+30 WHERE id=2;ROLLBACK TO before_transfer;SELECT * FROM transfer_demo ORDER BY id;ROLLBACK;

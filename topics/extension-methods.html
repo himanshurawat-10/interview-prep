@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extension Methods · Knowledge Hub</title>
+<meta name="description" content="C# 12 extension methods are static methods selected from the receiver&#x27;s compile-time type; they add syntax, not virtual members. Define a clear null contract and keep query predicates as expressions when the provider must translate them. Use extensions for cohesive helpers and registration APIs; kee">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="extension-methods">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧬 OOPS</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧬 OOPS</span></div><h1>Extension Methods</h1><div class="tags"><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=oop">#oop</a><a class="tag" href="../index.html?tag=linq">#linq</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=dotnet">#dotnet</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>OOPS/ExtensionMethods.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Static binding and receiver syntax</a><a href="#lesson-2">Query composition and API boundaries</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>C# 12 extension methods are static methods selected from the receiver's compile-time type; they add syntax, not virtual members.</li><li>Define a clear null contract and keep query predicates as expressions when the provider must translate them.</li><li>Use extensions for cohesive helpers and registration APIs; keep stateful business decisions in explicit services or domain objects.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Static binding and receiver syntax</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">An extension is a static method selected by the compiler. Work through normalization with a null receiver and distinguish convenient call syntax from inheritance or private-member access.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="a-convenient-call-syntax-not-a-change-to-the-type">A convenient call syntax, not a change to the type<a class="anchor" href="#a-convenient-call-syntax-not-a-change-to-the-type" aria-label="Link">#</a></h3>
+<p>When the compiler accepts <code>orders.WhereActive()</code>, it resolves a static method whose first parameter accepts the compile-time receiver type. The receiver is passed as a normal argument. No member is injected into the original assembly, no private state becomes accessible, and no override slot is created. This distinction explains why extensions can work on interfaces and null references, yet do not provide runtime dispatch based on the receiver's concrete type.</p>
+<p>An extension is most helpful when it expresses a small, stable operation in the vocabulary of the receiving API. Examples include a query combinator, a framework registration method, or a formatting helper. If an operation needs a database, clock, authorization service, or tenant context, make that dependency explicit instead of hiding a service locator behind a fluent method name.</p></div>
+<div class="lesson-note note-body" data-source="OOPS/ExtensionMethods.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="c-extension-methods---complete-interview-guide">C# Extension Methods - Complete Interview Guide<a class="anchor" href="#c-extension-methods---complete-interview-guide" aria-label="Link">#</a></h3>
+<hr></details><h3 id="topic-overview">📌 Topic Overview</h3><p><strong>Extension Methods</strong> in C# allow developers to add new functionality to existing types (classes, interfaces, structs, or primitives) <strong>without modifying their original source code</strong>, inheriting from them, or recompiling them.</p>
+<p>Extension methods are static methods invoked using instance method syntax (<code>instance.Method()</code>).</p>
+<h5 id="key-rules">Key Rules<a class="anchor" href="#key-rules" aria-label="Link">#</a></h5>
+<ul><li>Defined inside a non-generic <strong><code>static class</code></strong>.</li><li>Declared as a <strong><code>static</code> method</strong>.</li><li>The first parameter specifies the target type being extended, preceded by the <strong><code>this</code> modifier</strong> (e.g., <code>public static bool IsHighValue(this Order order)</code>).</li><li>Resolved at <strong>compile-time</strong> (Static Binding).</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="OOPS/ExtensionMethods.md"><h3 id="real-world-analogy--usage">📱 Real-World Analogy &amp; Usage</h3><h5 id="the-smartphone-lens-analogy">The Smartphone Lens Analogy<a class="anchor" href="#the-smartphone-lens-analogy" aria-label="Link">#</a></h5>
+<p>Imagine a sealed smartphone (e.g., iPhone). You cannot open the sealed body to solder new hardware onto its internal motherboard (Modifying source code is impossible). However, you can attach a clip-on macro lens (<code>this</code> attachment). From the user's perspective, the phone now seamlessly behaves as if it has a macro camera (<code>phone.TakeMacroPhoto()</code>), even though the original factory code was completely untouched.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="OOPS/ExtensionMethods.md"><h3 id="code-examples">💻 Code Examples</h3><h5 id="example-1-custom-string-helper">Example 1: Custom String Helper<a class="anchor" href="#example-1-custom-string-helper" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+
+public static class StringExtensions
+{
+    // Extends string type
+    public static string ToUpperFirst(this string input)
+    {
+        if (string.IsNullOrEmpty(input)) 
+            return input;
+
+        return char.ToUpper(input[0]) + input.Substring(1);
+    }
+}
+
+public class Program
+{
+    public static void Main()
+    {
+        string name = &quot;himanshu&quot;;
+        // Invoked like an instance method on &#x27;string&#x27;
+        Console.WriteLine(name.ToUpperFirst()); // Output: Himanshu
+    }
+}</code></pre></div>
+<hr>
+<h5 id="example-2-domain-entity-helper-order-processing-system">Example 2: Domain Entity Helper (Order Processing System)<a class="anchor" href="#example-2-domain-entity-helper-order-processing-system" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Order
+{
+    public double Amount { get; set; }
+}
+
+public static class OrderExtensions
+{
+    // Extends Order class
+    public static bool IsHighValue(this Order order)
+    {
+        return order != null &amp;&amp; order.Amount &gt; 10000;
+    }
+}
+
+public class Usage
+{
+    public static void CheckOrder()
+    {
+        Order order = new Order { Amount = 15000 };
+
+        // Clean, readable, no modification to original class
+        if (order.IsHighValue())
+        {
+            Console.WriteLine(&quot;High value order detected.&quot;);
+        }
+    }
+}</code></pre></div>
+<hr>
+<h5 id="example-3-extending-interfaces-ilogger">Example 3: Extending Interfaces (<code>ILogger</code>)<a class="anchor" href="#example-3-extending-interfaces-ilogger" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public interface ILogger
+{
+    void Log(string message);
+}
+
+public static class LoggerExtensions
+{
+    // Extends ILogger interface — works for ALL implementations of ILogger!
+    public static void LogError(this ILogger logger, string errorDetails)
+    {
+        logger?.Log($&quot;[ERROR]: {errorDetails}&quot;);
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-1-normalize-an-optional-external-reference">Example 1: normalize an optional external reference<a class="anchor" href="#example-1-normalize-an-optional-external-reference" aria-label="Link">#</a></h3>
+<p>This helper defines null and whitespace as absent, trims surrounding whitespace, and rejects oversized references. It is intended for a documented integration identifier contract, not for arbitrary personal names or human-language title casing.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public static class ExternalReferenceExtensions
+{
+    public static string? NormalizeExternalReference(this string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        string normalized = value.Trim();
+        if (normalized.Length &gt; 80)
+            throw new ArgumentException(&quot;External reference is too long.&quot;, nameof(value));
+        return normalized;
+    }
+}
+
+string? suppliedReference = null;
+string? reference = suppliedReference.NormalizeExternalReference(); // null</code></pre></div>
+<p>Calling this on null is valid because the receiver becomes the static method's <code>value</code> argument. By contrast, <code>suppliedReference?.NormalizeExternalReference()</code> skips the method when the receiver is null. Both return null here, but they would differ if the helper supplied a default or deliberately threw on null. Document that behavior rather than assuming every extension must either tolerate null or reject it.</p>
+<blockquote class="note-quote callout-gotcha"><p>An extension does not make a type safe to dereference. A method that immediately uses <code>value.Length</code> still throws for a null receiver. Nullable annotations describe intended inputs; runtime validation implements the contract.</p></blockquote>
+<p>The original first-character capitalization helper is a demonstration, not complete Unicode title casing. A first UTF-16 code unit is not necessarily a complete user-perceived character, and casing can depend on culture. For display names, define the actual formatting requirement and use suitable text/culture APIs rather than promoting a small string trick into a universal rule.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>What the compiler resolves</h3><p class="viz-sub">The receiver is an argument to a static helper.</p><div class="cmp"><div class="bad"><h4>Call-site syntax</h4><pre>reference.NormalizeExternalReference()</pre></div><div class="good"><h4>Equivalent static form</h4><pre>ExternalReferenceExtensions
+    .NormalizeExternalReference(reference)</pre></div></div><p class="viz-cap">The helper handles null because it chooses to; the call syntax alone provides no validation.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">Can an extension method override a virtual method or access private members?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>No. It is a static helper using public or otherwise normally accessible members. Its selection uses compile-time lookup, not a virtual slot on the receiver. It can call a virtual member, whose separate invocation may dispatch dynamically.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Syntax → static call → boundary.</em> "The type has not changed; the compiler passes the receiver as an argument. If I need runtime substitution, I use an interface or virtual method." Separate helper selection from calls made inside it.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>What wins over an extension?</strong> An applicable instance member in normal lookup.</li><li><strong>Can it target an interface?</strong> Yes; its implementation uses that interface contract.</li><li><strong>Can it be generic?</strong> The method can be generic; the containing class follows C# 12 extension rules.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">Why can an extension method be invoked with a null receiver?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The receiver is passed as an ordinary argument to a static method. Invocation does not itself dereference that argument. The helper can reject null, return a default, or dereference it and fail according to its implementation. Null-conditional invocation can skip the helper entirely.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Desugaring → contract → example.</em> "My optional-reference helper accepts null, while a required query helper throws ArgumentNullException. I choose the contract for the operation." Explain the question-mark behavior.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Do nullable annotations enforce runtime checks?</strong> No.</li><li><strong>Should every helper silently tolerate null?</strong> No; hiding missing required state can mask a bug.</li><li><strong>Can an extension be called in static form?</strong> Yes; that also clarifies ambiguous imports.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Query composition and API boundaries</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Keep the query provider visible when extending IQueryable. Connect the predicate example to translation, overload selection and the point where a dependency deserves an explicit service.</p>
+<div class="lesson-note note-body" data-source="OOPS/ExtensionMethods.md"><h3 id="enterprise--framework-usage">🌐 Enterprise &amp; Framework Usage</h3><ol><li><strong>LINQ (Language Integrated Query)</strong>: Built entirely using extension methods on <code>IEnumerable&lt;T&gt;</code>.
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">var result = list.Where(x =&gt; x &gt; 10).ToList(); 
+// Where() and ToList() are static extension methods on Enumerable!</code></pre></div></li><li><strong>ASP.NET Core Middleware &amp; Service Registrations</strong>:
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">builder.Services.AddControllers(); // Extension method on IServiceCollection
+app.UseRouting();                   // Extension method on IApplicationBuilder</code></pre></div></li></ol>
+<hr></div>
+<div class="lesson-note note-body" data-source="OOPS/ExtensionMethods.md"><h3 id="tricky-interview-scenarios--traps">🚨 Tricky Interview Scenarios &amp; Traps 🔥</h3><h5 id="1-method-priority-trap-instance-vs-extension-method">1. Method Priority Trap (Instance vs. Extension Method)<a class="anchor" href="#1-method-priority-trap-instance-vs-extension-method" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p>💡 <strong>Golden Rule</strong>: <strong>Instance methods ALWAYS take priority over extension methods.</strong></p></blockquote>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">class Test
+{
+    public void Show() =&gt; Console.WriteLine(&quot;Instance Method&quot;);
+}
+
+public static class Extensions
+{
+    public static void Show(this Test t) =&gt; Console.WriteLine(&quot;Extension Method&quot;);
+}
+
+// Usage:
+Test t = new Test();
+t.Show(); 
+
+// 👉 Output: &quot;Instance Method&quot; (Extension method is shadowed and never called)</code></pre></div>
+<hr>
+<h5 id="2-the-null-reference-trap">2. The <code>null</code> Reference Trap<a class="anchor" href="#2-the-null-reference-trap" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p>💡 <strong>Golden Rule</strong>: <strong>Extension methods CAN be called on <code>null</code> instances without throwing an automatic <code>NullReferenceException</code> at invocation site.</strong></p></blockquote>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public static class Extensions
+{
+    public static bool IsNullOrEmpty(this string input)
+    {
+        // Must handle null explicitly inside the method body!
+        return string.IsNullOrEmpty(input); 
+    }
+}
+
+// Usage:
+string str = null;
+bool result = str.IsNullOrEmpty(); // ✅ Does NOT throw! Returns true.</code></pre></div>
+<p><em>Why?</em> Because extension methods are static calls under the hood (<code>Extensions.IsNullOrEmpty(str)</code>). The <code>NullReferenceException</code> occurs only if you dereference <code>input</code> inside the method without null-checking.</p>
+<hr>
+<h5 id="3-static-binding-vs-runtime-polymorphism-trap">3. Static Binding vs. Runtime Polymorphism Trap<a class="anchor" href="#3-static-binding-vs-runtime-polymorphism-trap" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p>💡 <strong>Golden Rule</strong>: <strong>Extension methods are bound at COMPILE-TIME based on the declared reference type, NOT the runtime instance type.</strong></p></blockquote>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">class Animal { }
+class Dog : Animal { }
+
+public static class Extensions
+{
+    public static void Speak(this Animal a) =&gt; Console.WriteLine(&quot;Animal Extension&quot;);
+    public static void Speak(this Dog d) =&gt; Console.WriteLine(&quot;Dog Extension&quot;);
+}
+
+// Usage:
+Animal a = new Dog();
+a.Speak(); 
+
+// 👉 Output: &quot;Animal Extension&quot; (Compiler resolves based on reference type &#x27;Animal&#x27;)</code></pre></div>
+<hr>
+<h5 id="4-extension-method-not-found-namespace-trap">4. Extension Method Not Found (Namespace Trap)<a class="anchor" href="#4-extension-method-not-found-namespace-trap" aria-label="Link">#</a></h5>
+<p>If an extension method doesn't appear in IntelliSense or fails to compile:</p>
+<ul><li>Ensure the static class namespace is imported with <code>using YourNamespace;</code>.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="OOPS/ExtensionMethods.md"><h3 id="common-mistakes--best-practices-summary">📝 Common Mistakes &amp; Best Practices Summary</h3><h5 id="common-mistakes-to-avoid">❌ Common Mistakes to Avoid<a class="anchor" href="#common-mistakes-to-avoid" aria-label="Link">#</a></h5>
+<ul><li>❌ Thinking extension methods can override existing instance methods.</li><li>❌ Forgetting the <code>this</code> keyword on the first parameter.</li><li>❌ Forgetting to import the extension class namespace.</li><li>❌ Assuming extension methods support runtime dynamic polymorphism.</li><li>❌ Overusing extension methods for core domain business logic (keep domain logic inside domain models!).</li></ul>
+<h5 id="best-practices">✅ Best Practices<a class="anchor" href="#best-practices" aria-label="Link">#</a></h5>
+<ul><li>✅ Use for utility/helper methods on framework or third-party classes.</li><li>✅ Use for extending interfaces to provide helper methods across all implementations.</li><li>✅ Use for organizing ASP.NET Core <code>IServiceCollection</code> registrations and custom middleware.</li><li>✅ Always include <code>null</code> checks on the <code>this</code> target parameter inside the extension method body.</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="example-2-compose-a-database-predicate-without-moving-it-into-memory">Example 2: compose a database predicate without moving it into memory<a class="anchor" href="#example-2-compose-a-database-predicate-without-moving-it-into-memory" aria-label="Link">#</a></h3>
+<p>The generic method below can live in a non-generic static class while its own type parameter varies. It preserves <code>IQueryable&lt;T&gt;</code> and <code>Expression&lt;Func&lt;T, bool&gt;&gt;</code>, allowing the provider to inspect supported predicates.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System.Linq.Expressions;
+
+public static class QueryExtensions
+{
+    public static IQueryable&lt;T&gt; WhereIf&lt;T&gt;(
+        this IQueryable&lt;T&gt; query, bool condition,
+        Expression&lt;Func&lt;T, bool&gt;&gt; predicate)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(predicate);
+        return condition ? query.Where(predicate) : query;
+    }
+}
+
+// Application query excerpt; Order exposes Total and TenantId.
+var query = db.Orders
+    .Where(order =&gt; order.TenantId == currentTenant)
+    .WhereIf(minimumTotal.HasValue,
+        order =&gt; order.Total &gt;= minimumTotal!.Value);
+var page = await query.OrderBy(order =&gt; order.Id).Take(50).ToListAsync(ct);</code></pre></div>
+<p>The optional total filter is a convenience; the tenant filter is mandatory and is applied separately. Do not put authorization constraints behind an optional boolean supplied by the client. For a present total, the provider still needs to support the expression and numeric mapping. Inspect generated SQL and query plans when performance matters. Returning IQueryable delays execution, so the context must remain alive until materialization.</p>
+<blockquote class="note-quote callout-gotcha"><p>Changing this signature to <code>IEnumerable&lt;T&gt;</code> with <code>Func&lt;T, bool&gt;</code> can select local Enumerable operators and pull data into the process. A fluent call chain can hide that boundary. Preserve the intended provider until the deliberate materialization point.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="binding-and-api-evolution">Binding and API evolution<a class="anchor" href="#binding-and-api-evolution" aria-label="Link">#</a></h3>
+<p><strong>Correction:</strong> “Instance methods always win” means applicable instance members take precedence during normal member lookup and overload resolution. An unrelated instance overload does not prevent every possible extension call. If an instance member with a matching applicable shape is added in a dependency upgrade, recompilation can select it instead of your extension. A qualified static call can make the intended helper explicit.</p>
+<p><strong>Correction:</strong> LINQ is not exclusively a collection of extensions over IEnumerable. Queryable operators build expression trees, query syntax follows a compiler translation pattern, and custom query types may expose applicable instance methods. The execution contract matters more than the surface syntax.</p>
+<div class="table-wrap"><table><thead><tr><th>Requirement</th><th>Prefer</th><th>Reason</th></tr></thead><tbody><tr><td>Helper on a third-party type</td><td>Narrowly named extension</td><td>Improves discovery without modifying the type</td></tr><tr><td>Shared convenience for interface implementations</td><td>Interface extension using public contract</td><td>Works across implementations without private access</td></tr><tr><td>ASP.NET Core feature registration</td><td>Cohesive IServiceCollection extension</td><td>Groups explicit registrations and options</td></tr><tr><td>Runtime-varying domain behavior</td><td>Interface/virtual method or injected strategy</td><td>Extension selection itself is static</td></tr><tr><td>Stateful workflow with permissions</td><td>Application service</td><td>Makes dependencies and failure semantics visible</td></tr></tbody></table></div>
+<p>Keep extension namespaces focused to reduce ambiguity. Two equally applicable extensions imported from different namespaces can fail compilation. Avoid universal <code>object</code> extensions that pollute every type's completion list. This page uses the C# 12 static-method form; newer extension syntax is outside the study baseline.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Keep the query-provider boundary visible</h3><p class="viz-sub">The extension's parameter types determine what remains inspectable.</p><div class="grid-2"><div class="mini-card g"><h4>IQueryable + Expression</h4>Build provider query → translate supported nodes → execute → materialize.</div><div class="mini-card y"><h4>IEnumerable + Func</h4>Enumerate upstream data → run compiled predicate locally → produce results.</div></div></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">How can a query extension cause a production performance regression?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A helper accepting IEnumerable and a compiled Func may move filtering into local enumeration. It can fetch far more data than a translated IQueryable expression. Keep provider-compatible expressions until materialization, bound the result, and inspect the SQL. Translation still depends on the provider supporting the expression.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Signature → execution boundary → measurement.</em> "I review the helper's types, not just its fluent name. I verify that the tenant and pagination predicates remain in SQL." Use WhereIf as the concrete example.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does Compile help translation?</strong> No; it produces a local delegate.</li><li><strong>Can the context be disposed before enumeration?</strong> Not when the query still needs it.</li><li><strong>Should mandatory tenant filters be optional?</strong> No; keep authorization constraints unconditional.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">When should an extension become an explicit service instead?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Prefer a service when the operation owns state, accesses external dependencies, or makes domain/security decisions. Extensions work well for cohesive stateless helpers and registration convenience. Hiding scoped dependencies behind global state makes testing and lifetimes harder. Namespace and versioning behavior also form part of the API design.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Dependencies → lifetime → discoverability.</em> "A normalization helper fits an extension; approving an invoice belongs in a service with explicit dependencies. I keep the pleasant call syntax from hiding a workflow." Mention dependency upgrades changing member lookup.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can registration extensions add services?</strong> Yes; registration is their explicit purpose.</li><li><strong>Does static imply thread-safe?</strong> No; any shared mutable state still needs protection.</li><li><strong>What if two imports offer the same signature?</strong> Qualify the static method or narrow the imports.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/abstract-classes-interfaces.html"><small>← Previous</small><span>Abstract Classes &amp; Interfaces</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/inheritance.html"><small>Next →</small><span>Inheritance</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evaluate Reverse Polish Notation · Knowledge Hub</title>
+<meta name="description" content="Evaluate a postfix expression using integer arithmetic.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-evaluate-reverse-polish-notation">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Stack</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Stack</span></div><h1>Evaluate Reverse Polish Notation</h1><p class="lesson-intro">Evaluate a postfix expression using integer arithmetic.</p><p class="muted">4 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-evaluate-reverse-polish-notation"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-4">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Evaluate a postfix expression using integer arithmetic. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/evaluate-reverse-polish-notation/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[&quot;4&quot;, &quot;2&quot;, &quot;/&quot;, &quot;3&quot;, &quot;+&quot;]]
+Expected: 5</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>For subtraction and division, the first popped value is the right operand; division truncates toward zero.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Read 4 then 2</h3><div class="dsa-state"><div class="dsa-cell">stack [4,2]</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Apply division</h3><div class="dsa-state"><div class="dsa-cell">pop right 2</div><div class="dsa-cell">left 4 → stack [2]</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Read 3 then plus</h3><div class="dsa-state"><div class="dsa-cell">2+3 → 5</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Each stack entry is the value of a completely evaluated subexpression.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Stack. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O(n ^ 2)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-2">2. Doubly Linked List</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-3">3. Recursion</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-4">4. Stack</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>Reverse Polish Notation (RPN) evaluates expressions without parentheses by applying each operator to the two most recent numbers.
+The brute-force idea is to repeatedly scan the list until we find an operator.
+When we do, we take the two numbers before it, compute the result, and replace all three tokens with the result.
+We continue compressing the list this way until only one value remains—the final answer.
+This approach works but is slow because we repeatedly rebuild and rescan the list.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>While more than one token exists:
+<ul><li>Scan the list from left to right.</li><li>When an operator is found:
+<ul><li>Take the two numbers immediately before it.</li><li>Apply the operator to compute a result.</li><li>Replace the pattern <code>[number, number, operator]</code> with the computed value.</li><li>Restart scanning.</li></ul></li></ul></li><li>When only one token is left, return it as the final result.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/evaluate-reverse-polish-notation/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int evalRPN(String[] tokens) {
+        List&lt;String&gt; tokenList = new ArrayList&lt;&gt;(Arrays.asList(tokens));
+
+        while (tokenList.size() &gt; 1) {
+            for (int i = 0; i &lt; tokenList.size(); i++) {
+                String token = tokenList.get(i);
+
+                if (&quot;+-*/&quot;.contains(token)) {
+                    int a = Integer.parseInt(tokenList.get(i - 2));
+                    int b = Integer.parseInt(tokenList.get(i - 1));
+                    int result = 0;
+
+                    if (token.equals(&quot;+&quot;)) {
+                        result = a + b;
+                    } else if (token.equals(&quot;-&quot;)) {
+                        result = a - b;
+                    } else if (token.equals(&quot;*&quot;)) {
+                        result = a * b;
+                    } else if (token.equals(&quot;/&quot;)) {
+                        result = a / b;
+                    }
+
+                    tokenList.set(i - 2, String.valueOf(result));
+                    tokenList.remove(i);
+                    tokenList.remove(i - 1);
+                    break;
+                }
+            }
+        }
+        return Integer.parseInt(tokenList.get(0));
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/evaluate-reverse-polish-notation/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int EvalRPN(string[] tokens) {
+        List&lt;string&gt; tokenList = new List&lt;string&gt;(tokens);
+
+        while (tokenList.Count &gt; 1) {
+            for (int i = 0; i &lt; tokenList.Count; i++) {
+                if (&quot;+-*/&quot;.Contains(tokenList[i])) {
+                    int a = int.Parse(tokenList[i - 2]);
+                    int b = int.Parse(tokenList[i - 1]);
+                    int result = 0;
+                    switch (tokenList[i]) {
+                        case &quot;+&quot;:
+                            result = a + b;
+                            break;
+                        case &quot;-&quot;:
+                            result = a - b;
+                            break;
+                        case &quot;*&quot;:
+                            result = a * b;
+                            break;
+                        case &quot;/&quot;:
+                            result = a / b;
+                            break;
+                    }
+                    tokenList.RemoveRange(i - 2, 3);
+                    tokenList.Insert(i - 2, result.ToString());
+                    break;
+                }
+            }
+        }
+        return int.Parse(tokenList[0]);
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Doubly Linked List</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>In Reverse Polish Notation, every operator works on the two most recent numbers before it.
+A doubly linked list lets us move <strong>both left and right</strong> easily, so when we find an operator, we can quickly reach the two numbers before it.</p>
+<p>The idea is:</p>
+<ul><li>Build a doubly linked list of all tokens (numbers and operators).</li><li>Walk through the list:
+<ul><li>When we see an operator, we look at the previous two nodes (the two operands),
+compute the result, and <strong>replace those three nodes</strong> (<code>left</code>, <code>right</code>, <code>operator</code>)
+with a single node containing the result.</li></ul></li><li>We keep doing this until we've processed all operators and are left with just one value.</li></ul>
+<p>This behaves like the usual RPN evaluation but uses linked list navigation instead of a stack.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create a doubly linked list from the tokens in order.</li><li>Set a pointer <code>curr</code> to the head of the list.</li><li>While the list still needs evaluation:
+<ul><li>If <code>curr</code> is an operator:
+<ul><li>Let the two nodes before <code>curr</code> be the <code>left</code> and <code>right</code> operands.</li><li>Compute the result of <code>left (op) right</code>.</li><li>Replace the three nodes (<code>left</code>, <code>right</code>, <code>operator</code>) with a single node holding the result:
+<ul><li>Relink the <code>prev</code> and <code>next</code> pointers around them.</li><li>Set <code>curr</code> to this result node.</li></ul></li></ul></li><li>Move <code>curr</code> to the next node and continue.</li></ul></li><li>When only one node with a number remains, return its value as the final result.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/evaluate-reverse-polish-notation/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Doubly Linked List · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">class DoublyLinkedList {
+    String val;
+    DoublyLinkedList next;
+    DoublyLinkedList prev;
+
+    DoublyLinkedList(String val, DoublyLinkedList next, DoublyLinkedList prev) {
+        this.val = val;
+        this.next = next;
+        this.prev = prev;
+    }
+}
+
+public class Solution {
+    public int evalRPN(String[] tokens) {
+        DoublyLinkedList head = new DoublyLinkedList(tokens[0], null, null);
+        DoublyLinkedList curr = head;
+
+        for (int i = 1; i &lt; tokens.length; i++) {
+            curr.next = new DoublyLinkedList(tokens[i], null, curr);
+            curr = curr.next;
+        }
+
+        int ans = 0;
+        while (head != null) {
+            if (&quot;+-*/&quot;.contains(head.val)) {
+                int l = Integer.parseInt(head.prev.prev.val);
+                int r = Integer.parseInt(head.prev.val);
+                int res = 0;
+                if (head.val.equals(&quot;+&quot;)) {
+                    res = l + r;
+                } else if (head.val.equals(&quot;-&quot;)) {
+                    res = l - r;
+                } else if (head.val.equals(&quot;*&quot;)) {
+                    res = l * r;
+                } else {
+                    res = l / r;
+                }
+
+                head.val = String.valueOf(res);
+                head.prev = head.prev.prev.prev;
+                if (head.prev != null) {
+                    head.prev.next = head;
+                }
+            }
+
+            ans = Integer.parseInt(head.val);
+            head = head.next;
+        }
+
+        return ans;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/evaluate-reverse-polish-notation/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Doubly Linked List · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class DoublyLinkedList {
+    public string val;
+    public DoublyLinkedList next;
+    public DoublyLinkedList prev;
+
+    public DoublyLinkedList(string val, DoublyLinkedList next = null,
+                            DoublyLinkedList prev = null) {
+        this.val = val;
+        this.next = next;
+        this.prev = prev;
+    }
+}
+
+public class Solution {
+    public int EvalRPN(string[] tokens) {
+        DoublyLinkedList head = new DoublyLinkedList(tokens[0]);
+        DoublyLinkedList curr = head;
+
+        for (int i = 1; i &lt; tokens.Length; i++) {
+            curr.next = new DoublyLinkedList(tokens[i], null, curr);
+            curr = curr.next;
+        }
+
+        int ans = 0;
+        while (head != null) {
+            if (&quot;+-*/&quot;.Contains(head.val)) {
+                int l = int.Parse(head.prev.prev.val);
+                int r = int.Parse(head.prev.val);
+                int res = 0;
+                if (head.val == &quot;+&quot;) {
+                    res = l + r;
+                } else if (head.val == &quot;-&quot;) {
+                    res = l - r;
+                } else if (head.val == &quot;*&quot;) {
+                    res = l * r;
+                } else {
+                    res = l / r;
+                }
+
+                head.val = res.ToString();
+                head.prev = head.prev.prev.prev;
+                if (head.prev != null) {
+                    head.prev.next = head;
+                }
+            }
+
+            ans = int.Parse(head.val);
+            head = head.next;
+        }
+
+        return ans;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Recursion</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>Reverse Polish Notation works naturally with recursion because every operator applies to the <strong>two most recent values</strong> that come before it.
+If we process the expression from the end, every time we see:</p>
+<ul><li>a <strong>number</strong> → it is simply returned as a value</li><li>an <strong>operator</strong> → we recursively evaluate the two values that belong to it</li></ul>
+<p>This creates a natural evaluation tree:</p>
+<ul><li>Each operator becomes a recursive call,</li><li>Each number becomes a base case,</li><li>And the final return value is the fully evaluated expression.</li></ul>
+<p>This approach is clean, elegant, and mirrors the structure of RPN itself.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Start from the end of the token list.</li><li>Recursively:
+<ul><li>Pop a token.</li><li>If it is a number, return it.</li><li>If it is an operator:
+<ul><li>Recursively compute the <code>right</code> operand.</li><li>Recursively compute the <code>left</code> operand.</li><li>Apply the operator to both results.</li><li>Return the computed value.</li></ul></li></ul></li><li>The first completed call returns the final answer.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/evaluate-reverse-polish-notation/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Recursion · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int evalRPN(String[] tokens) {
+        List&lt;String&gt; tokenList = new ArrayList&lt;&gt;(Arrays.asList(tokens));
+        return dfs(tokenList);
+    }
+
+    private int dfs(List&lt;String&gt; tokens) {
+        String token = tokens.remove(tokens.size() - 1);
+
+        if (!&quot;+-*/&quot;.contains(token)) {
+            return Integer.parseInt(token);
+        }
+
+        int right = dfs(tokens);
+        int left = dfs(tokens);
+
+        switch (token) {
+            case &quot;+&quot;:
+                return left + right;
+            case &quot;-&quot;:
+                return left - right;
+            case &quot;*&quot;:
+                return left * right;
+            case &quot;/&quot;:
+                return left / right;
+        }
+
+        return 0;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/evaluate-reverse-polish-notation/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Recursion · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int EvalRPN(string[] tokens) {
+        List&lt;string&gt; tokenList = new List&lt;string&gt;(tokens);
+        return DFS(tokenList);
+    }
+
+    public int DFS(List&lt;string&gt; tokens) {
+        string token = tokens[tokens.Count - 1];
+        tokens.RemoveAt(tokens.Count - 1);
+
+        if (token != &quot;+&quot; &amp;&amp; token != &quot;-&quot; &amp;&amp;
+         token != &quot;*&quot; &amp;&amp; token != &quot;/&quot;) {
+            return int.Parse(token);
+        }
+
+        int right = DFS(tokens);
+        int left = DFS(tokens);
+
+        if (token == &quot;+&quot;) {
+            return left + right;
+        } else if (token == &quot;-&quot;) {
+            return left - right;
+        } else if (token == &quot;*&quot;) {
+            return left * right;
+        } else {
+            return left / right;
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution" open><summary><span class="qa-num">4</span><span>Stack · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>A stack fits Reverse Polish Notation perfectly because the most recent numbers are always the ones used next.
+As we scan the tokens:</p>
+<ul><li>When we see a <strong>number</strong>, we push it onto the stack.</li><li>When we see an <strong>operator</strong>, we pop the top two numbers, apply the operation, and push the result back.</li></ul>
+<p>This way, the stack always holds the intermediate results, and the final remaining value is the answer.
+It is clean, efficient, and directly follows how RPN is meant to be evaluated.</p>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create an empty stack.</li><li>For each token:
+<ul><li>If it is a <strong>number</strong>, convert it to an integer and push it onto the stack.</li><li>If it is an <strong>operator</strong>:
+<ul><li>Pop the top two numbers.</li><li>Apply the operator in the correct order.</li><li>Push the result back onto the stack.</li></ul></li></ul></li><li>After processing all tokens, the stack contains exactly one value — return it.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/evaluate-reverse-polish-notation/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Stack · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">class Solution {
+    public int evalRPN(String[] tokens) {
+        Stack&lt;Integer&gt; stack = new Stack&lt;&gt;();
+        for (String c : tokens) {
+            if (c.equals(&quot;+&quot;)) {
+                stack.push(stack.pop() + stack.pop());
+            } else if (c.equals(&quot;-&quot;)) {
+                int a = stack.pop();
+                int b = stack.pop();
+                stack.push(b - a);
+            } else if (c.equals(&quot;*&quot;)) {
+                stack.push(stack.pop() * stack.pop());
+            } else if (c.equals(&quot;/&quot;)) {
+                int a = stack.pop();
+                int b = stack.pop();
+                stack.push(b / a);
+            } else {
+                stack.push(Integer.parseInt(c));
+            }
+        }
+        return stack.pop();
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/evaluate-reverse-polish-notation/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Stack · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int EvalRPN(string[] tokens) {
+        Stack&lt;int&gt; stack = new Stack&lt;int&gt;();
+        foreach (string c in tokens) {
+            if (c == &quot;+&quot;) {
+                stack.Push(stack.Pop() + stack.Pop());
+            } else if (c == &quot;-&quot;) {
+                int a = stack.Pop();
+                int b = stack.Pop();
+                stack.Push(b - a);
+            } else if (c == &quot;*&quot;) {
+                stack.Push(stack.Pop() * stack.Pop());
+            } else if (c == &quot;/&quot;) {
+                int a = stack.Pop();
+                int b = stack.Pop();
+                stack.Push((int) ((double) b / a));
+            } else {
+                stack.Push(int.Parse(c));
+            }
+        }
+        return stack.Pop();
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Each stack entry is the value of a completely evaluated subexpression.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>For subtraction and division, the first popped value is the right operand; division truncates toward zero.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Stack. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/evaluate-reverse-polish-notation.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-min-stack.html"><small>← Previous</small><span>Min Stack</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-generate-parentheses.html"><small>Next →</small><span>Generate Parentheses</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

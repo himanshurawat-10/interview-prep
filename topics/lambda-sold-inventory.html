@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AWS Lambda: Sold Inventory Processor · Knowledge Hub</title>
+<meta name="description" content="The sample fetches sold inventory, builds normalized event/section seat maps, invokes a processor, then updates event status. Current broad exception handling can mark failed or skipped events completed; success must follow committed per-event results. Missing helper modules prevent standalone execu">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="lambda-sold-inventory">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Code Examples</span><span>›</span><span>🐍 Python / AWS</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-example">Code Example</span><span class="muted">🐍 Python / AWS</span></div><h1>AWS Lambda: Sold Inventory Processor</h1><div class="tags"><a class="tag" href="../index.html?tag=python">#python</a><a class="tag" href="../index.html?tag=aws">#aws</a><a class="tag" href="../index.html?tag=lambda">#lambda</a><a class="tag" href="../index.html?tag=database">#database</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>test.py</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Observed input pipeline and false completion</a><a href="#lesson-2">Idempotent results, retries and operations</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>The sample fetches sold inventory, builds normalized event/section seat maps, invokes a processor, then updates event status.</li><li>Current broad exception handling can mark failed or skipped events completed; success must follow committed per-event results.</li><li>Missing helper modules prevent standalone execution here; retries, idempotency, transaction ownership, and trigger semantics need explicit contracts.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Observed input pipeline and false completion</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Trace what the supplied handler actually does, including the missing helper boundaries. Keep input validation and failed processing distinct from an event with no work.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="follow-the-real-data-path-before-discussing-lambda-scaling">Follow the real data path before discussing Lambda scaling<a class="anchor" href="#follow-the-real-data-path-before-discussing-lambda-scaling" aria-label="Link">#</a></h3>
+<p>The active part of test.py imports configuration/database helpers and an inventory processor. At module initialization it loads configuration, swallowing a configuration failure into an empty dictionary. The handler obtains an engine, fetches sold inventory, builds a section map from pending fulfillment records, runs process_sold_inventory, and marks events completed. A commented older implementation follows the active code; it is not another executed handler.</p>
+<p>The section map uses <code>(str(event_id), normalized_section)</code> keys and includes seat lists plus venue/event metadata. That grouping can reduce repeated inventory lookups per event and gives the downstream processor a stable lookup shape. The business rules inside process_sold_inventory and the database schema are not present in this trimmed workspace. Therefore, their risk algorithm, query parameterization, transaction behavior, and delivery side effects cannot be verified from this file.</p></div>
+<div class="lesson-note note-body" data-source="test.py"><details class="note-sec code-file" id="file-testpy" open><summary>📄 test.py<span class="muted small"> — test.py</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><span class="code-title">test.py</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python"># Optimized Lambda Function
+
+from collections import defaultdict
+import json
+import logging
+import os
+
+from read_config import read_config
+
+from db_handler import (
+    get_db_connection,
+    fetch_sold_inventory,
+    update_processing_status,
+    fetch_inventory_by_event_id
+)
+
+from inventory_processor import process_sold_inventory
+
+# Required for AWS Lambda temp storage operations
+os.environ[&#x27;HOME&#x27;] = &#x27;/tmp&#x27;
+
+# Configure logger for AWS CloudWatch
+logger = logging.getLogger()
+logger.setLevel(logging.INFO)
+
+# Load application configuration
+try:
+
+    config = read_config()
+
+    logger.info(&quot;Configuration loaded successfully&quot;)
+
+except Exception:
+
+    logger.exception(&quot;Failed loading configuration&quot;)
+
+    config = {}
+
+
+# Build section-wise seat mapping from DB inventory data
+def build_section_map_from_db(
+    engine,
+    sold_inventory: list
+):
+
+    try:
+
+        # Final section map
+        section_map = {}
+
+        # Track processed event ids
+        processed_event_ids = set()
+
+        try:
+            # Extract unique event ids having pending fulfillment
+            unique_event_ids = {
+                record[&quot;event_id&quot;]
+                for record in sold_inventory
+                if str(
+                    record.get(&quot;fulfillment&quot;, &quot;&quot;)
+                ).strip().lower() == &quot;pending&quot;
+            }
+
+        except Exception:
+            logger.exception(
+                &quot;Failed building unique event ids&quot;
+            )
+            return {}, set()
+
+        # Process each event individually
+        for event_id in unique_event_ids:
+
+            try:
+
+                logger.info(
+                    f&quot;Fetching inventory data &quot;
+                    f&quot;for event_id={event_id}&quot;
+                )
+
+                # Fetch inventory data from DB
+                data = fetch_inventory_by_event_id(
+                    engine,
+                    str(event_id)
+                )
+
+                # Skip if no data found
+                if not data:
+
+                    logger.warning(
+                        f&quot;No NEW data for event_id={event_id}&quot;
+                    )
+
+                    continue
+
+                try:
+                    # Mark event as in progress
+                    update_processing_status(
+                        engine,
+                        event_id,
+                        &quot;in_progress&quot;
+                    )
+
+                except Exception:
+                    logger.exception(
+                        f&quot;Failed updating processing status &quot;
+                        f&quot;to in_progress &quot;
+                        f&quot;for event_id={event_id}&quot;
+                    )
+
+                # Track processed event id
+                processed_event_ids.add(event_id)
+
+                # Raw seat data from DB
+                seat_data_raw = data.get(
+                    &quot;seat_data&quot;,
+                    []
+                )
+
+                seats = []
+
+                try:
+
+                    # Already parsed list
+                    if isinstance(seat_data_raw, list):
+
+                        seats = seat_data_raw
+
+                    # Nested JSON dictionary
+                    elif isinstance(seat_data_raw, dict):
+
+                        seats = json.loads(
+                            seat_data_raw.get(
+                                &quot;origin&quot;,
+                                &quot;[]&quot;
+                            )
+                        )
+
+                    # JSON string
+                    elif isinstance(seat_data_raw, str):
+
+                        seats = json.loads(
+                            seat_data_raw
+                        )
+
+                    else:
+
+                        logger.warning(
+                            f&quot;Unsupported seat_data type &quot;
+                            f&quot;for event_id={event_id}&quot;
+                        )
+
+                except Exception:
+
+                    logger.exception(
+                        f&quot;Seat data parse error &quot;
+                        f&quot;for event_id={event_id}&quot;
+                    )
+
+                    seats = []
+
+                # Group seats section-wise
+                section_seats_map = defaultdict(list)
+
+                for seat in seats:
+
+                    try:
+
+                        # Normalize section name
+                        section = str(
+                            seat.get(&quot;section&quot;, &quot;&quot;)
+                        ).strip().upper()
+
+                        if section:
+                            section_seats_map[
+                                section
+                            ].append(seat)
+
+                    except Exception:
+                        logger.exception(
+                            f&quot;Failed processing seat={seat}&quot;
+                        )
+
+                # Build final section map
+                for section, seat_list in section_seats_map.items():
+
+                    try:
+
+                        section_key = (
+                            str(event_id),
+                            str(section).strip().upper()
+                        )
+
+                        section_map[section_key] = {
+
+                            # Available seat list
+                            &quot;seat_list&quot;: seat_list,
+
+                            # Event metadata
+                            &quot;venue_name&quot;: data.get(
+                                &quot;venue_name&quot;,
+                                &quot;N/A&quot;
+                            ),
+
+                            &quot;event_name&quot;: data.get(
+                                &quot;event_name&quot;,
+                                &quot;N/A&quot;
+                            ),
+
+                            &quot;event_date&quot;: data.get(
+                                &quot;event_date&quot;,
+                                &quot;N/A&quot;
+                            ),
+
+                            &quot;event_time&quot;: data.get(
+                                &quot;event_time&quot;,
+                                &quot;N/A&quot;
+                            ),
+                        }
+
+                    except Exception:
+                        logger.exception(
+                            f&quot;Failed building section map &quot;
+                            f&quot;for event_id={event_id}, &quot;
+                            f&quot;section={section}&quot;
+                        )
+
+            except Exception:
+                logger.exception(
+                    f&quot;Failed processing event_id={event_id}&quot;
+                )
+
+        logger.info(
+            f&quot;Section map built successfully | &quot;
+            f&quot;total_sections={len(section_map)}&quot;
+        )
+
+        return section_map, processed_event_ids
+
+    except Exception:
+
+        logger.exception(
+            &quot;build_section_map_from_db failed&quot;
+        )
+
+        return {}, set()
+
+
+# Main Lambda handler
+def lambda_handler(event, context):
+
+    logger.info(
+        f&quot;Lambda triggered. &quot;
+        f&quot;Event: {json.dumps(event)}&quot;
+    )
+
+    try:
+
+        # Create DB connection
+        try:
+
+            engine = get_db_connection(config)
+
+        except Exception:
+
+            logger.exception(
+                &quot;Database connection initialization failed&quot;
+            )
+
+            raise
+
+        logger.info(
+            &quot;STEP 1: Fetch sold inventory&quot;
+        )
+
+        try:
+            # Fetch active sold inventory
+            sold_inventory = fetch_sold_inventory(
+                engine
+            )
+
+        except Exception:
+
+            logger.exception(
+                &quot;Failed fetching sold inventory&quot;
+            )
+
+            sold_inventory = []
+
+        logger.info(
+            f&quot;Fetched {len(sold_inventory)} rows&quot;
+        )
+
+        logger.info(
+            &quot;STEP 2: Build section map&quot;
+        )
+
+        try:
+
+            # Build event-section seat map
+            section_map, processed_event_ids = (
+                build_section_map_from_db(
+                    engine,
+                    sold_inventory
+                )
+            )
+
+        except Exception:
+
+            logger.exception(
+                &quot;Failed building section map&quot;
+            )
+
+            section_map = {}
+            processed_event_ids = set()
+
+        logger.info(
+            &quot;STEP 3: Process inventory&quot;
+        )
+
+        try:
+
+            # Process inventory risk logic
+            results = process_sold_inventory(
+                engine,
+                sold_inventory,
+                section_map
+            )
+
+        except Exception:
+
+            logger.exception(
+                &quot;Inventory processing failed&quot;
+            )
+
+            results = []
+
+        # Mark all processed events completed
+        for record in sold_inventory:
+
+            try:
+
+                event_id = record.get(&quot;event_id&quot;)
+
+                if not event_id:
+                    continue
+
+                # Update processing status
+                update_processing_status(
+                    engine,
+                    event_id,
+                    &quot;completed&quot;
+                )
+
+            except Exception:
+
+                logger.exception(
+                    f&quot;Failed marking event_id={event_id} &quot;
+                    f&quot;as completed&quot;
+                )
+
+        logger.info(
+            f&quot;Lambda execution completed successfully | &quot;
+            f&quot;total_processed={len(results)}&quot;
+        )
+
+        return {
+            &quot;statusCode&quot;: 200,
+
+            &quot;body&quot;: json.dumps({
+
+                &quot;message&quot;:
+                    &quot;Risk validation complete.&quot;,
+
+                &quot;total_processed&quot;:
+                    len(results),
+
+                &quot;results&quot;:
+                    results
+            })
+        }
+
+    except Exception as e:
+
+        logger.exception(
+            &quot;Lambda execution failed&quot;
+        )
+
+        return {
+            &quot;statusCode&quot;: 500,
+
+            &quot;body&quot;: json.dumps({
+                &quot;error&quot;: str(e)
+            })
+        }
+
+
+
+
+
+# # new optimized version 
+
+# from collections import defaultdict
+# import json
+# import logging
+# import os
+# from read_config import read_config
+# from db_handler import get_db_connection, fetch_sold_inventory, update_processing_status, fetch_inventory_by_event_id
+# from inventory_processor import process_sold_inventory
+
+# os.environ[&#x27;HOME&#x27;] = &#x27;/tmp&#x27;
+# logger = logging.getLogger()
+# logger.setLevel(logging.INFO)
+# config = read_config()
+
+
+# def build_section_map_from_db(engine, sold_inventory: list):
+#     section_map = {}
+#     processed_event_ids = set()
+
+#     unique_event_ids = {
+#         record[&quot;event_id&quot;]
+#         for record in sold_inventory
+#         if str(record.get(&quot;fulfillment&quot;, &quot;&quot;)).strip().lower() == &quot;pending&quot;
+#     }
+
+#     for event_id in unique_event_ids:
+#         data = fetch_inventory_by_event_id(engine, str(event_id))
+#         if not data:
+#             logger.warning(f&quot;No NEW data for event_id={event_id}&quot;)
+#             continue
+
+#         update_processing_status(engine, event_id, &quot;in_progress&quot;)
+#         processed_event_ids.add(event_id)
+
+#         seat_data_raw = data.get(&quot;seat_data&quot;, [])
+#         seats = []
+#         try:
+#             if isinstance(seat_data_raw, list):
+#                 seats = seat_data_raw
+#             elif isinstance(seat_data_raw, dict):
+#                 seats = json.loads(seat_data_raw.get(&quot;origin&quot;, &quot;[]&quot;))
+#             elif isinstance(seat_data_raw, str):
+#                 seats = json.loads(seat_data_raw)
+#         except Exception as e:
+#             logger.error(f&quot;Seat data parse error: {str(e)}&quot;)
+
+#         # NEW: group raw seats by section instead of counting
+#         section_seats_map = defaultdict(list)
+#         for seat in seats:
+#             section = str(seat.get(&quot;section&quot;, &quot;&quot;)).strip().upper()
+#             if section:
+#                 section_seats_map[section].append(seat)
+
+#         for section, seat_list in section_seats_map.items():
+
+#             section_key = (str(event_id), str(section).strip().upper())
+
+#             section_map[section_key] = {
+#                 &quot;seat_list&quot;:   seat_list,
+#                 &quot;venue_name&quot;:  data.get(&quot;venue_name&quot;, &quot;N/A&quot;),
+#                 &quot;event_name&quot;:  data.get(&quot;event_name&quot;, &quot;N/A&quot;),
+#                 &quot;event_date&quot;:  data.get(&quot;event_date&quot;, &quot;N/A&quot;),
+#                 &quot;event_time&quot;:  data.get(&quot;event_time&quot;, &quot;N/A&quot;),
+#             }
+
+#     return section_map, processed_event_ids
+
+# def lambda_handler(event, context):
+#     logger.info(f&quot;Lambda triggered. Event: {json.dumps(event)}&quot;)
+
+#     try:
+#         engine = get_db_connection(config)
+
+#         logger.info(&quot;STEP 1: Fetch sold inventory&quot;)
+#         # fetching sold inventory data from the sold inventory table
+#         sold_inventory = fetch_sold_inventory(engine)
+#         logger.info(f&quot;Fetched {len(sold_inventory)} rows&quot;)
+
+#         logger.info(&quot;STEP 2: Build section map&quot;)
+#         section_map, processed_event_ids = build_section_map_from_db(engine, sold_inventory)
+
+#         logger.info(&quot;STEP 3: Process inventory&quot;)
+#         results = process_sold_inventory(engine, sold_inventory, section_map)
+
+#         # Mark all events completed
+#         for record in sold_inventory:
+#             event_id = record.get(&quot;event_id&quot;)
+#             update_processing_status(engine, event_id, &quot;completed&quot;)
+
+#         return {
+#             &quot;statusCode&quot;: 200,
+#             &quot;body&quot;: json.dumps({
+#                 &quot;message&quot;: &quot;Risk validation complete.&quot;,
+#                 &quot;total_processed&quot;: len(results),
+#                 &quot;results&quot;: results
+#             })
+#         }
+
+#     except Exception as e:
+#         logger.error(f&quot;Lambda execution failed: {str(e)}&quot;)
+#         return {
+#             &quot;statusCode&quot;: 500,
+#             &quot;body&quot;: json.dumps({&quot;error&quot;: str(e)})
+#         }</code></pre></div></details></div>
+<div class="lesson-explanation prose"><h3 id="example-1-parse-supported-input-shapes-without-disguising-invalid-data">Example 1: parse supported input shapes without disguising invalid data<a class="anchor" href="#example-1-parse-supported-input-shapes-without-disguising-invalid-data" aria-label="Link">#</a></h3>
+<p>The original parser accepts a list, a dictionary containing origin JSON, or a JSON string. It catches parse failures and substitutes an empty list. The proposed helper below instead distinguishes valid empty data from malformed data, and verifies that every seat is an object before grouping it.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">import json
+from collections import defaultdict
+from typing import Any
+
+def normalized_sections(raw: Any) -&gt; dict[str, list[dict[str, Any]]]:
+    if isinstance(raw, dict):
+        if &quot;origin&quot; not in raw:
+            raise ValueError(&quot;Missing seat-data origin&quot;)
+        raw = raw[&quot;origin&quot;]
+    if isinstance(raw, str):
+        raw = json.loads(raw)
+    if not isinstance(raw, list):
+        raise ValueError(&quot;Seat data must be a list&quot;)
+
+    sections: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for seat in raw:
+        if not isinstance(seat, dict):
+            raise ValueError(&quot;Each seat must be an object&quot;)
+        name = seat.get(&quot;section&quot;)
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(&quot;Seat section is required&quot;)
+        sections[name.strip().upper()].append(dict(seat))
+    return dict(sections)</code></pre></div>
+<p>The shallow dict copy separates the top-level seat mapping, not arbitrary nested data. Define limits for JSON size, seat count, section length, event identity, and required seat fields before accepting production input. Normalization must match the domain: uppercasing section labels is appropriate only if those labels are case-insensitive. Preserve raw source data or a safe reference for rejected records without logging full sensitive payloads.</p>
+<blockquote class="note-quote callout-gotcha"><p>An empty result can mean “no work,” “valid zero seats,” or “a dependency/parse failure was hidden.” Do not use the same empty list for all three outcomes and then advance the event to completed.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>Observed pipeline and the risky completion edge</h3><p class="viz-sub">The current handler can continue after a required step fails.</p><div class="flow"><div class="node a"><b>Fetch sold rows</b><small>Failure becomes empty list</small></div><div class="arrow">→</div><div class="node p"><b>Build section map</b><small>Event/section grouping</small></div><div class="arrow">→</div><div class="node y"><b>Process inventory</b><small>Failure becomes empty results</small></div><div class="arrow">→</div><div class="node r"><b>Mark all rows' events complete</b><small>Not tied to per-event success</small></div></div></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">What does this Lambda example actually do, and what is missing?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>It fetches sold inventory, groups inventory seat data by normalized event/section, invokes an imported processor, and updates event statuses. Configuration/database/processor helpers and deployment infrastructure are absent here. Therefore, the file establishes orchestration shape but not the processor's business algorithm or deployment guarantees. The commented older version is inactive.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Observed flow → data structure → evidence limit.</em> "I can explain the event/section map and handler stages from this file. I would inspect the missing helpers before claiming transaction safety or a specific risk algorithm." Avoid inventing production metrics.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can this copy run independently?</strong> Not with the helper imports missing.</li><li><strong>Does the handler name prove its trigger?</strong> No.</li><li><strong>Does optimized in a comment prove a speedup?</strong> No; measure the workload.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">What is the most serious correctness flaw in the status handling?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Completion is not conditioned on successful per-event processing. Several failures are converted to empty containers, and the final loop marks events from all sold rows completed. The collected processed_event_ids is unused and does not itself represent committed results. Tie terminal status to the result and ownership/version transition.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Failure path → false success → invariant.</em> "A processor exception currently becomes an empty result followed by completed statuses. I make completion mean a committed result for that event/version." Explain how invalid data differs from no work.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is logging the exception sufficient?</strong> No; state and invocation outcome still need the correct failure contract.</li><li><strong>Does marking in_progress reserve work atomically?</strong> Not without a guarded claim/ownership protocol.</li><li><strong>Can duplicated sold rows repeat status writes?</strong> Yes.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Idempotent results, retries and operations</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Tie completed status to a committed event-version result. Use the safer lifecycle to define ownership, duplicate handling and trigger-specific failure behavior.</p>
+<div class="lesson-explanation prose"><h3 id="example-2-commit-completion-with-the-result">Example 2: commit completion with the result<a class="anchor" href="#example-2-commit-completion-with-the-result" aria-label="Link">#</a></h3>
+<p>This is an illustrative application adapter contract, not a claim about the missing db_handler module. The repository transaction must roll back on exceptions; lock_event protects the specific event/version from concurrent processors, and save_result_and_complete commits the result and terminal status together. Validation here is bounded local work, not a slow external API call under a database lock.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">def process_event(repo, event_id: str, source_version: str, validate):
+    with repo.transaction() as transaction:
+        record = repo.lock_event(transaction, event_id, source_version)
+        if record is None:
+            raise LookupError(&quot;Event/version is unavailable&quot;)
+        if record.status == &quot;completed&quot;:
+            return record.result
+        if record.status != &quot;pending&quot;:
+            raise RuntimeError(&quot;Event is not ready for processing&quot;)
+
+        sections = normalized_sections(record.seat_data)
+        result = validate(record.sold_inventory, sections)
+        repo.save_result_and_complete(
+            transaction, event_id, source_version, result
+        )
+        return result</code></pre></div>
+<p>Use a unique event/version or stable business-operation key rather than an invocation request ID: a new Lambda invocation can be a retry of the same work. If processing requires long external calls, replace a long-held database transaction with a durable lease/state machine, fencing/ownership token, and idempotent effect handling. A timeout can interrupt the process without executing Python cleanup, so abandoned in-progress records need expiry and reconciliation.</p>
+<blockquote class="note-quote callout-gotcha"><p>Returning <code>{&quot;statusCode&quot;: 500}</code> is an application payload, not universally a Lambda invocation failure. API Gateway proxy integration can map it to HTTP status, while asynchronous triggers and event-source mappings use their own failure contracts. A swallowed exception can suppress the retry behavior the workflow expected.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="corrections-to-the-active-sample">Corrections to the active sample<a class="anchor" href="#corrections-to-the-active-sample" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> processed_event_ids is populated when an event has fetched data, not when processing succeeded; it is then ignored by the completion loop. The handler marks every nonempty event ID in sold_inventory completed, including skipped events and cases where process_sold_inventory failed and results became [].</li><li><strong>Correction:</strong> Failure to mark in_progress is logged but processing continues. That does not claim work exclusively, and a second invocation can process the same event. Use an atomic state/version predicate and ownership protocol.</li><li><strong>Correction:</strong> A top-level fetch failure becomes an empty sold list, which can produce a successful “Risk validation complete” response. Required configuration, database, and processing failures must remain distinguishable from a valid no-work invocation.</li><li><strong>Correction:</strong> Event IDs are deduplicated for inventory fetches, but repeated records can still cause repeated completed updates. Set iteration also has no stable processing-order guarantee; sort only if ordering is needed and define the actual ordering key.</li><li><strong>Correction:</strong> The source logs the full invocation event and some raw seat objects, and returns raw exception strings. Prefer request/operation identifiers and aggregate counts in logs, with a safe public error contract at HTTP boundaries.</li><li><strong>Correction:</strong> Setting HOME to /tmp does not make every temporary output safe or durable. Lambda temporary storage can persist across warm invocations but is not authoritative storage; use invocation-scoped names and cleanup rules when needed. The hub leaves the source unchanged.</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="operational-contracts-to-make-explicit">Operational contracts to make explicit<a class="anchor" href="#operational-contracts-to-make-explicit" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Concern</th><th>Required decision</th><th>Evidence available here</th></tr></thead><tbody><tr><td>Trigger</td><td>HTTP, scheduled async, queue, or stream contract</td><td>Handler signature alone does not prove deployment trigger</td></tr><tr><td>Configuration</td><td>Required values and refresh/lifetime policy</td><td>Import-time read with empty-dict fallback</td></tr><tr><td>Database resource</td><td>Engine reuse, connections per invocation, cleanup</td><td>Helper implementation absent</td></tr><tr><td>Event ownership</td><td>Atomic claim, lease, expiry, retry key</td><td>Status writes shown; atomicity not shown</td></tr><tr><td>Result completion</td><td>Per-event committed success</td><td>Current all-record completion loop is too broad</td></tr><tr><td>Recovery</td><td>Retriable versus invalid input, failed-event destination</td><td>Not established by this file</td></tr></tbody></table></div>
+<p>The imports read_config, db_handler, and inventory_processor are unavailable in this copy, so do not deploy or run this file as if it were self-contained. A useful verification plan exercises malformed JSON, missing inventory, duplicate events, simultaneous invocations, processor exceptions, timeout after side effects, and recovery of stale ownership. Measure database calls, processed-versus-failed counts, oldest pending age, and retry attempts. Report only measured improvements; “optimized” in the heading is not a benchmark.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>A safer event/version lifecycle</h3><p class="viz-sub">Completion represents committed work, not merely an attempted fetch.</p><div class="timeline"><div class="tl-item a"><b>Pending</b>Stable event/version identifies logical work.</div><div class="tl-item y"><b>Claimed or transactionally locked</b>Only the current owner may advance the operation.</div><div class="tl-item g"><b>Result + completed commit together</b>A retry can return the saved result.</div><div class="tl-item r"><b>Invalid, failed, or abandoned</b>Reject, retry, or reconcile under an explicit policy; do not silently mark success.</div></div></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">How do you make retries safe across concurrent invocations?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Use a durable logical operation key such as event plus source version. Enforce atomic ownership or locking, persist result and completed status consistently, and return the saved result on a duplicate. Long processing needs leases, recovery, and potentially idempotent external effects. An invocation ID alone is not the same as the business operation identity.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Identity → ownership → commit → reconciliation.</em> "A retry should find the prior outcome rather than reapply an inventory change. If a worker times out while owning work, a bounded lease/reconciliation policy restores progress." State transaction versus long-workflow choices.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can a local set coordinate separate Lambda environments?</strong> No.</li><li><strong>Does finally always run after Lambda timeout?</strong> Do not rely on it for durable recovery.</li><li><strong>Can a new source version reuse old completed status?</strong> Only if the operation key/version contract permits it.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">How should errors and monitoring depend on the Lambda trigger?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>HTTP integrations may interpret statusCode/body, while asynchronous and queue/stream triggers have different failure and retry contracts. Do not disguise an invocation failure as a successful returned dictionary when retries are required. Keep safe operation IDs and outcome counts in logs, and configure failed-work recovery appropriate to the trigger. Protect database capacity as Lambda concurrency grows.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Trigger → failure signal → retry → observability.</em> "I identify the invoker before choosing whether to raise or return an HTTP response. I monitor completed, failed, retried, and oldest pending work separately." Explain the source's false-success logging risk.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does returning statusCode 500 always trigger retry?</strong> No.</li><li><strong>Should full events and raw exceptions be public logs/responses?</strong> Review/redact sensitive data and return a safe contract.</li><li><strong>Is /tmp durable shared state?</strong> No.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/ng-app-shell.html"><small>← Previous</small><span>App Shell, Routing &amp; Feature Components</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><span></span></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

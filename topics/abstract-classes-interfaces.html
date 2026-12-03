@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Abstract Classes &amp; Interfaces · Knowledge Hub</title>
+<meta name="description" content="**Abstract class** = a half-built base with **state, constructors and shared logic** (single inheritance). **Interface** = a **capability contract** a type can implement many of. Since C# 8 interfaces can hold **default/static/private members** — but still **no instance state**; DIMs are only callab">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="abstract-classes-interfaces">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧬 OOPS</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧬 OOPS</span></div><h1>Abstract Classes &amp; Interfaces</h1><div class="tags"><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=oop">#oop</a><a class="tag" href="../index.html?tag=design-patterns">#design-patterns</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>OOPS/Abstract-classes-and-Interface.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">State, contracts and template methods</a><a href="#lesson-2">Interface evolution and static contracts</a><a href="#lesson-3">Explicit implementation and design traps</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li><strong>Abstract class</strong> = a half-built base with <strong>state, constructors and shared logic</strong> (single inheritance). <strong>Interface</strong> = a <strong>capability contract</strong> a type can implement many of.</li><li>Since C# 8 interfaces can hold <strong>default/static/private members</strong> — but still <strong>no instance state</strong>; DIMs are only callable through the <strong>interface type</strong>.</li><li>Modern pattern: <strong>interface for the contract (DI, mocking) + optional abstract base for shared plumbing</strong> (Template Method).</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. State, contracts and template methods</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">An interface is a consumer-facing contract; an abstract base can own common state and a fixed workflow. Follow the payment example while checking constructor and override boundaries.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-what-it-is-vs-what-it-can-do--and-who-owns-the-state">The mental model: "what it is" vs "what it can do" — and who owns the state<a class="anchor" href="#the-mental-model-what-it-is-vs-what-it-can-do--and-who-owns-the-state" aria-label="Link">#</a></h3>
+<p>Before C# 8 the rule was easy: interfaces had no code, abstract classes did. Default interface methods (DIM) blurred that line, so the sharper question today is <strong>who owns state and construction?</strong></p>
+<ul><li>An <strong>abstract class</strong> is a <em>partially built object</em>. It can have fields, constructors, <code>protected</code> helpers, and an algorithm skeleton whose steps subclasses fill in. A class can have <strong>only one</strong> base class, so choosing an abstract base is a strong, permanent commitment.</li><li>An <strong>interface</strong> is a <em>promise of capability</em>. It can now carry behaviour (default methods, static members), but <strong>never instance fields or constructors</strong>, so it cannot hold per-object state. A type can implement <strong>many</strong> interfaces, and <strong>structs</strong> can implement them too.</li></ul>
+<p>Rule of thumb: depend on <strong>interfaces</strong> (that's what DI containers, mocks and consumers see); use an <strong>abstract base class</strong> behind them only when several implementations genuinely share state or a workflow.</p></div>
+<div class="lesson-note note-body" data-source="OOPS/Abstract-classes-and-Interface.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="c-abstract-classes--interfaces---complete-interview-guide">C# Abstract Classes &amp; Interfaces - Complete Interview Guide<a class="anchor" href="#c-abstract-classes--interfaces---complete-interview-guide" aria-label="Link">#</a></h3>
+<hr></details><h3 id="topic-overview">📌 Topic Overview</h3><p>Both <strong>Abstract Classes</strong> and <strong>Interfaces</strong> are core mechanisms in C# used to achieve <strong>Abstraction</strong> and enforce <strong>Contracts</strong>. However, they serve fundamentally different design purposes:</p>
+<ul><li><strong>Abstract Class</strong>: Represents an <strong>"IS-A" relationship</strong>. Used to share <strong>common implementation logic</strong>, <strong>instance state (fields)</strong>, and <strong>constructors</strong> across closely related classes in a single inheritance hierarchy.</li><li><strong>Interface</strong>: Represents a <strong>"CAN-DO" / "HAS-A CAPABILITY" contract</strong>. Used to define behavioral contracts for unrelated classes, supporting <strong>multiple inheritance</strong> and loose coupling via Dependency Injection.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="OOPS/Abstract-classes-and-Interface.md"><h3 id="section-1-abstract-classes--abstract-methods">🛠️ Section 1: Abstract Classes &amp; Abstract Methods</h3><h5 id="1-what-is-an-abstract-class">1. What is an Abstract Class?<a class="anchor" href="#1-what-is-an-abstract-class" aria-label="Link">#</a></h5>
+<p>An <strong>abstract class</strong> is a base class declared with the <code>abstract</code> keyword that <strong>cannot be instantiated directly</strong> using <code>new</code>. It is designed to be inherited by child classes.</p>
+<h5 id="2-what-is-an-abstract-method">2. What is an Abstract Method?<a class="anchor" href="#2-what-is-an-abstract-method" aria-label="Link">#</a></h5>
+<p>An <strong>abstract method</strong> is a method signature declared with the <code>abstract</code> keyword inside an abstract class. It <strong>has no method body <code>{}</code></strong> and <strong>MUST be overridden</strong> (<code>override</code>) by concrete derived classes.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public abstract class Account
+{
+    // Abstract property contract
+    public abstract string AccountType { get; }
+
+    // Abstract method contract (Must be overridden by child)
+    public abstract void CalculateInterest();
+}</code></pre></div>
+<hr>
+<h5 id="3-can-an-abstract-class-have-constructors">3. Can an Abstract Class have Constructors?<a class="anchor" href="#3-can-an-abstract-class-have-constructors" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p>💡 <strong>Answer</strong>: <strong>YES!</strong></p></blockquote>
+<p>Abstract class constructors are used to initialize shared base fields and execute setup logic. When a derived class object is created using <code>new DerivedClass()</code>, the base abstract class constructor runs <strong>first</strong>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public abstract class Account
+{
+    public string AccountNumber { get; protected set; }
+
+    // Base Abstract Constructor
+    public Account(string accountNumber)
+    {
+        AccountNumber = accountNumber ?? throw new ArgumentNullException(nameof(accountNumber));
+        Console.WriteLine($&quot;[BASE CONSTRUCTOR]: Account {AccountNumber} initialized.&quot;);
+    }
+}
+
+public class SavingsAccount : Account
+{
+    // Invokes base constructor via : base(accNo)
+    public SavingsAccount(string accNo) : base(accNo)
+    {
+        Console.WriteLine(&quot;[CHILD CONSTRUCTOR]: SavingsAccount created.&quot;);
+    }
+}
+
+// Execution Output when &#x27;new SavingsAccount(&quot;ACC-101&quot;)&#x27; is called:
+// [BASE CONSTRUCTOR]: Account ACC-101 initialized.
+// [CHILD CONSTRUCTOR]: SavingsAccount created.</code></pre></div>
+<hr>
+<h5 id="4-when-must-a-class-be-declared-as-abstract-in-c">4. When MUST a Class be Declared as Abstract in C#?<a class="anchor" href="#4-when-must-a-class-be-declared-as-abstract-in-c" aria-label="Link">#</a></h5>
+<p>A class <strong>MUST</strong> be declared as <code>abstract</code> in any of these 3 scenarios:</p>
+<ol><li><strong>Has Abstract Members</strong>: If the class defines at least one <code>abstract</code> method or property.</li><li><p><strong>Partial Base Implementation</strong>: If a child class inherits from an abstract base class but does <strong>not</strong> implement all inherited abstract methods.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public abstract class A 
+{
+    public abstract void Method1();
+    public abstract void Method2();
+}
+
+// Class B MUST be abstract because Method2 is not implemented!
+public abstract class B : A 
+{
+    public override void Method1() { /* Implemented */ }
+    // Method2 is left un-implemented
+}</code></pre></div></li><li><p><strong>Partial Interface Implementation</strong>: If a class implements an interface but delegates one or more interface methods to its own child classes by declaring them <code>abstract</code>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public interface IWorker { void Work(); void Rest(); }
+
+public abstract class BaseWorker : IWorker
+{
+    public void Rest() =&gt; Console.WriteLine(&quot;Resting...&quot;);
+    public abstract void Work(); // Delegated to child classes!
+}</code></pre></div></li></ol>
+<hr>
+<h5 id="5-member-rules-for-abstract-classes">5. Member Rules for Abstract Classes<a class="anchor" href="#5-member-rules-for-abstract-classes" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Member Type</th><th>Allowed in Abstract Class?</th><th>Notes</th></tr></thead><tbody><tr><td><strong>Instance Fields / Variables</strong></td><td>✅ Yes</td><td>Can hold private/protected/public instance state.</td></tr><tr><td><strong>Constructors (Static &amp; Instance)</strong></td><td>✅ Yes</td><td>Static and instance constructors supported.</td></tr><tr><td><strong>Concrete (Non-abstract) Methods</strong></td><td>✅ Yes</td><td>Full method bodies allowed.</td></tr><tr><td><strong>Virtual Methods</strong></td><td>✅ Yes</td><td>Can provide default behavior that child can override.</td></tr><tr><td><strong>Abstract Methods</strong></td><td>✅ Yes</td><td><strong>Cannot be static or private!</strong> Must be public/protected.</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1--interface--abstract-base-template-method-for-payment-providers">Real-world example 1 — interface + abstract base (Template Method) for payment providers<a class="anchor" href="#real-world-example-1--interface--abstract-base-template-method-for-payment-providers" aria-label="Link">#</a></h3>
+<p>Consumers depend on <code>IPaymentProcessor</code>. Every provider must validate, log, charge and publish an event in the same order — that shared workflow lives once in an abstract base; each provider overrides only the step that differs.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public interface IPaymentProcessor
+{
+    string Provider { get; }
+    Task&lt;PaymentResult&gt; ProcessAsync(PaymentRequest request, CancellationToken ct);
+}
+
+public abstract class PaymentProcessorBase(ILogger logger, IEventBus bus) : IPaymentProcessor
+{
+    public abstract string Provider { get; }
+
+    // The workflow is fixed (not virtual) — subclasses can&#x27;t skip validation or auditing
+    public async Task&lt;PaymentResult&gt; ProcessAsync(PaymentRequest request, CancellationToken ct)
+    {
+        Validate(request);
+        logger.LogInformation(&quot;Charging {Amount} via {Provider}&quot;, request.Amount, Provider);
+
+        PaymentResult result = await ChargeAsync(request, ct);          // the varying step
+
+        await bus.PublishAsync(new PaymentProcessed(request.OrderId, Provider, result.Success), ct);
+        return result;
+    }
+
+    protected virtual void Validate(PaymentRequest r)                  // optional hook
+    {
+        if (r.Amount &lt;= 0) throw new ArgumentOutOfRangeException(nameof(r.Amount));
+    }
+
+    protected abstract Task&lt;PaymentResult&gt; ChargeAsync(PaymentRequest r, CancellationToken ct);
+}
+
+public sealed class StripeProcessor(StripeClient stripe, ILogger&lt;StripeProcessor&gt; log, IEventBus bus)
+    : PaymentProcessorBase(log, bus)
+{
+    public override string Provider =&gt; &quot;Stripe&quot;;
+    protected override async Task&lt;PaymentResult&gt; ChargeAsync(PaymentRequest r, CancellationToken ct)
+        =&gt; await stripe.CreateChargeAsync(r.Amount, r.Currency, r.Token, ct);
+}
+
+// Registration: consumers only ever see the interface
+builder.Services.AddScoped&lt;IPaymentProcessor, StripeProcessor&gt;();</code></pre></div>
+<p>Tests mock <code>IPaymentProcessor</code>; a new provider written from scratch (not using the base) is still possible because the contract is the interface, not the class.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>What each can contain (C# 12)</h3>
+  <p class="viz-sub">The real dividing line today is instance state and construction — not "has code / has no code".</p>
+  <svg viewBox="0 0 860 380" role="img" aria-label="Abstract class contains fields, constructors, abstract, virtual and concrete members; interface contains abstract members, default methods, private and static members, static abstract members but no instance state; StripeProcessor derives from one abstract class and implements many interfaces">
+    <defs>
+      <marker id="abstract-classes-interfaces-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-p"/></marker>
+      <marker id="abstract-classes-interfaces-arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-a"/></marker>
+    </defs>
+    <rect x="20" y="16" width="380" height="210" rx="12" class="s-box-p"/>
+    <text x="210" y="40" text-anchor="middle" class="s-tb">abstract class PaymentProcessorBase</text>
+    <text x="40" y="70" class="s-tg">✓</text><text x="60" y="70" class="s-t">instance fields &amp; auto-properties (state)</text>
+    <text x="40" y="94" class="s-tg">✓</text><text x="60" y="94" class="s-t">constructors (run before derived ctor body)</text>
+    <text x="40" y="118" class="s-tg">✓</text><text x="60" y="118" class="s-t">abstract members (must override)</text>
+    <text x="40" y="142" class="s-tg">✓</text><text x="60" y="142" class="s-t">virtual hooks + concrete/sealed methods</text>
+    <text x="40" y="166" class="s-tg">✓</text><text x="60" y="166" class="s-t">any access: protected, private protected…</text>
+    <text x="40" y="190" class="s-tr">✗</text><text x="60" y="190" class="s-t">more than ONE base class per type</text>
+    <text x="40" y="212" class="s-tr">✗</text><text x="60" y="212" class="s-t">structs can't inherit it</text>
+    <rect x="460" y="16" width="380" height="210" rx="12" class="s-box-a"/>
+    <text x="650" y="40" text-anchor="middle" class="s-tb">interface INotificationChannel</text>
+    <text x="480" y="70" class="s-tg">✓</text><text x="500" y="70" class="s-t">abstract members (implicitly public)</text>
+    <text x="480" y="94" class="s-tg">✓</text><text x="500" y="94" class="s-t">default methods — C# 8 (interface-only)</text>
+    <text x="480" y="118" class="s-tg">✓</text><text x="500" y="118" class="s-t">private / static members, static fields — C# 8</text>
+    <text x="480" y="142" class="s-tg">✓</text><text x="500" y="142" class="s-t">static abstract / virtual members — C# 11</text>
+    <text x="480" y="166" class="s-tg">✓</text><text x="500" y="166" class="s-t">implemented MANY times, also by structs</text>
+    <text x="480" y="190" class="s-tr">✗</text><text x="500" y="190" class="s-t">instance fields (no per-object state)</text>
+    <text x="480" y="212" class="s-tr">✗</text><text x="500" y="212" class="s-t">instance constructors</text>
+    <rect x="180" y="296" width="500" height="66" rx="12" class="s-box-g"/>
+    <text x="430" y="322" text-anchor="middle" class="s-mono">sealed class StripeProcessor</text>
+    <text x="430" y="346" text-anchor="middle" class="s-mono">: PaymentProcessorBase, IRefundable, IWebhookHandler</text>
+    <line x1="300" y1="292" x2="210" y2="232" class="s-line-p" marker-end="url(#abstract-classes-interfaces-arr)"/>
+    <text x="196" y="270" text-anchor="middle" class="s-tp">extends exactly 1</text>
+    <line x1="560" y1="292" x2="650" y2="232" class="s-line-a s-dash" marker-end="url(#abstract-classes-interfaces-arr-a)"/>
+    <text x="680" y="270" text-anchor="middle" class="s-ta">implements 0..N</text>
+  </svg>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">When would you choose an abstract class over an interface in modern C#?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Use an interface for the <strong>contract</strong> consumers depend on — it supports multiple implementation, structs, DI and mocking. Use an abstract class when several implementations share <strong>instance state, constructor logic or a fixed workflow</strong> (Template Method), because interfaces still cannot hold instance fields or constructors. Often you do both: <code>IPaymentProcessor</code> as the contract and <code>PaymentProcessorBase : IPaymentProcessor</code> as optional shared plumbing. Remember a class gets only one base class, so an abstract base is a bigger commitment.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Contract vs shared implementation → the state/constructor dividing line → combined pattern with an example.</em> Mention that C# 8 DIMs changed the old "interfaces have no code" answer — interviewers test whether you know that.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can't DIMs replace abstract classes now?</strong> No — no instance state, no constructors, no <code>protected</code> fields; DIMs are for evolution, not shared state.</li><li><strong>Performance difference?</strong> Negligible; interface dispatch is slightly costlier than virtual but often devirtualized (sealed types, PGO).</li><li><strong>Abstract class implementing an interface without implementing it?</strong> Allowed — declare the member <code>abstract</code> (see the screenshot).</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">Can an abstract class have a constructor? Why would it, and what is the danger?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Yes. It can't be called with <code>new</code> directly, but derived constructors chain to it (<code>: base(...)</code>), and it runs <strong>before</strong> the derived constructor body. It's used to validate and initialize shared state (e.g. required <code>AccountNumber</code>, injected <code>ILogger</code>) so every subclass is guaranteed a consistent base. Make it <code>protected</code> to signal intent. The danger: calling a virtual/abstract member from it executes the derived override while the derived constructor hasn't run yet, so derived fields assigned in the constructor are still default — a classic <code>NullReferenceException</code> source.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Yes → how it's invoked (chaining order) → why → pitfall.</em> Draw the order: derived field initializers → base ctor → derived ctor body.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Should the constructor be <code>public</code>?</strong> <code>protected</code> is clearer; <code>public</code> on an abstract class is effectively protected anyway.</li><li><strong>Static constructor allowed?</strong> Yes, runs once per closed type before first use.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Interface evolution and static contracts</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Modern interfaces can provide behavior and static abstract contracts without becoming per-instance state holders. Connect default methods and generic math to their actual invocation rules.</p>
+<div class="lesson-note note-body" data-source="OOPS/Abstract-classes-and-Interface.md"><h3 id="section-2-interfaces-in-c">🔌 Section 2: Interfaces in C</h3><h5 id="1-what-is-an-interface">1. What is an Interface?<a class="anchor" href="#1-what-is-an-interface" aria-label="Link">#</a></h5>
+<p>An <strong>interface</strong> is a contract defined using the <code>interface</code> keyword that specifies <em>what</em> capabilities an implementing class or struct must provide, without dictating <em>how</em> instance state is managed.</p>
+<h5 id="2-key-characteristics">2. Key Characteristics<a class="anchor" href="#2-key-characteristics" aria-label="Link">#</a></h5>
+<ul><li>Cannot be instantiated directly (<code>new IShape()</code>).</li><li>Supports <strong>Multiple Interface Implementation</strong> on a single class or struct.</li><li>Contains no instance fields or instance constructors.</li><li>Promotes <strong>Loose Coupling</strong> and <strong>Dependency Injection</strong>.</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public interface IPayment
+{
+    void Pay(double amount);
+}
+
+public class UpiPayment : IPayment
+{
+    public void Pay(double amount) =&gt; Console.WriteLine($&quot;Paid {amount:C} via UPI&quot;);
+}
+
+public class CreditCardPayment : IPayment
+{
+    public void Pay(double amount) =&gt; Console.WriteLine($&quot;Paid {amount:C} via Card&quot;);
+}</code></pre></div>
+<hr>
+<h5 id="3-c-access-modifier-defaults">3. C# Access Modifier Defaults<a class="anchor" href="#3-c-access-modifier-defaults" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Context</th><th>Default Access Modifier</th></tr></thead><tbody><tr><td><strong>Class Members</strong></td><td><code>private</code></td></tr><tr><td><strong>Top-Level Class / Struct</strong></td><td><code>internal</code></td></tr><tr><td><strong>Interface Members</strong></td><td><code>public</code> (C# 8+ supports <code>private</code> helper methods)</td></tr><tr><td><strong>Struct Members</strong></td><td><code>private</code></td></tr><tr><td><strong>Enum Members</strong></td><td><code>public</code></td></tr></tbody></table></div>
+<hr>
+<h5 id="4-modern-interface-features-c-80">4. Modern Interface Features (C# 8.0+)<a class="anchor" href="#4-modern-interface-features-c-80" aria-label="Link">#</a></h5>
+<h6 id="a-default-interface-methods-dim---c-80">A. Default Interface Methods (DIM - C# 8.0)<a class="anchor" href="#a-default-interface-methods-dim---c-80" aria-label="Link">#</a></h6>
+<p>Interfaces can provide default method implementations to enable <strong>API Evolution</strong> without breaking existing client classes.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public interface ILogger
+{
+    void Log(string message);
+
+    // Default method implementation (C# 8.0+)
+    void LogError(string error)
+    {
+        Log($&quot;[DEFAULT ERROR]: {error}&quot;);
+    }
+}</code></pre></div>
+<h6 id="b-private-helper-methods-in-interfaces-c-80">B. Private Helper Methods in Interfaces (C# 8.0)<a class="anchor" href="#b-private-helper-methods-in-interfaces-c-80" aria-label="Link">#</a></h6>
+<p>Interfaces can contain <code>private</code> helper methods to share code between Default Interface Methods.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public interface INotifier
+{
+    void Notify(string msg) =&gt; InternalSend(&quot;Notify: &quot; + msg);
+
+    // Private method inside interface
+    private void InternalSend(string formattedMsg)
+    {
+        Console.WriteLine(formattedMsg);
+    }
+}</code></pre></div>
+<h6 id="c-static-members-in-interfaces-c-80--c-11">C. Static Members in Interfaces (C# 8.0 / C# 11)<a class="anchor" href="#c-static-members-in-interfaces-c-80--c-11" aria-label="Link">#</a></h6>
+<p>Interfaces can define static methods, static properties, and static abstract operators (<code>INumber&lt;T&gt;</code>).</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public interface IUtility
+{
+    static void PrintHeader() =&gt; Console.WriteLine(&quot;=== SYSTEM UTILITY ===&quot;);
+}</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2--evolving-a-published-interface-with-a-default-method">Real-world example 2 — evolving a published interface with a default method<a class="anchor" href="#real-world-example-2--evolving-a-published-interface-with-a-default-method" aria-label="Link">#</a></h3>
+<p>A NuGet package exposes <code>INotificationChannel</code>. Adding a member to an interface used to break every implementer. A DIM lets you ship <code>SendBatchAsync</code> without breaking anyone; efficient implementations can override it.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public interface INotificationChannel
+{
+    Task SendAsync(Notification n, CancellationToken ct);
+
+    // v2: new member with a default body — existing implementations still compile
+    async Task SendBatchAsync(IReadOnlyList&lt;Notification&gt; batch, CancellationToken ct)
+    {
+        foreach (var n in batch)
+            await SendAsync(n, ct);
+    }
+}
+
+public sealed class SmsChannel : INotificationChannel
+{
+    public Task SendAsync(Notification n, CancellationToken ct) =&gt; /* ... */ Task.CompletedTask;
+}
+
+var sms = new SmsChannel();
+// sms.SendBatchAsync(list, ct);                          ❌ CS1061: not a member of SmsChannel
+await ((INotificationChannel)sms).SendBatchAsync(list, ct); // ✅ DIMs live on the interface</code></pre></div>
+<blockquote class="note-quote callout-gotcha"><p>A default interface method is <strong>not inherited by the class</strong>. It is reachable only through an interface-typed reference. This surprises people when they <code>var x = new SmsChannel()</code> and the method "doesn't exist". It's by design — that's what keeps DIM from becoming multiple inheritance of classes.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p>Calling a DIM on a <strong>struct</strong> through the interface <strong>boxes</strong> the struct, and the default body operates on the boxed copy — mutations made by the default method are lost. Keep DIMs on struct-implemented interfaces side-effect free, or implement the member in the struct.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p>Calling an <code>abstract</code>/<code>virtual</code> member from an abstract class <strong>constructor</strong> runs the derived override <strong>before the derived constructor body has executed</strong> — fields set in the derived constructor are still default. Keep base constructors to field assignment; use the Template Method from a normal method instead.</p></blockquote></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>How interfaces grew up</h3>
+  <p class="viz-sub">Each step answered a real problem — useful when an interviewer asks "why do DIMs exist?"</p>
+  <div class="timeline">
+    <div class="tl-item a"><b>C# 1 — pure contracts</b>Only method/property/event/indexer signatures. Adding a member breaks every implementer.</div>
+    <div class="tl-item p"><b>C# 8 / .NET Core 3.0 — default interface methods</b>API evolution without breaking changes (and interop with Java/Swift-style APIs). Also <code>private</code>, <code>static</code> members and static fields.</div>
+    <div class="tl-item g"><b>C# 11 / .NET 7 — static abstract &amp; static virtual members</b>Generic math (<code>INumber&lt;T&gt;</code>), <code>IParsable&lt;T&gt;</code>: call <code>T.Parse(...)</code> or <code>a + b</code> on a generic <code>T</code>.</div>
+    <div class="tl-item y"><b>Still never</b>Instance fields or instance constructors — the line that keeps interfaces from becoming classes.</div>
+  </div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">What are default interface methods, and what are their limitations?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Since C# 8 an interface member can have a body. The main purpose is <strong>API evolution</strong>: you can add a member to a published interface without breaking existing implementers, who can override it if they have a better implementation. Limitations: no instance state (a DIM can only use other interface members), the method is only callable through an interface-typed reference (not on the class), calling it on a struct boxes it, it requires runtime support (.NET Core 3.0+, not .NET Framework), and diamond inheritance can require an explicit most-specific implementation.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Why they exist → how they're invoked → limitations.</em> Give the <code>SendBatchAsync</code> example and the "not visible on the class" gotcha; that shows you've used them, not just read about them.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can a class call the default implementation from its override?</strong> Not with <code>base.</code> syntax on interfaces in C# 12 — extract the default logic into a static helper on the interface.</li><li><strong>Do DIMs work on .NET Framework?</strong> No — they need runtime support.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">What problem do <code>static abstract</code> interface members (C# 11) solve?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Before C# 11 you couldn't express "every <code>T</code> has a static <code>Parse</code> method or a <code>+</code> operator" in a generic constraint, so generic code over numbers or parseable IDs needed reflection or duplication. <code>static abstract</code> members let an interface require static members, and generic code can call them on the type parameter: <code>T.Parse(s, null)</code>, <code>T.Zero</code>, <code>a + b</code>. This powers .NET 7 generic math (<code>INumber&lt;T&gt;</code>) and <code>IParsable&lt;T&gt;</code>, and is handy for things like strongly-typed IDs (<code>static abstract TSelf Create(Guid value)</code>).</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Show the before/after with a tiny generic <code>Sum&lt;T&gt;(IEnumerable&lt;T&gt;) where T : INumber&lt;T&gt;</code> and note they're resolved via constrained calls on the generic type, not through an interface reference.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can you call a static abstract member through an interface variable?</strong> No — only through a type parameter constrained to the interface.</li><li><strong>Are they allowed in abstract classes?</strong> No — <code>static abstract</code> exists only in interfaces.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Explicit implementation and design traps</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Resolve name collisions and public API shape deliberately. Use the source examples and corrected comparison to explain what a caller can access through each type view.</p>
+<div class="lesson-note note-body" data-source="OOPS/Abstract-classes-and-Interface.md"><h3 id="section-3-abstract-class-vs-interface-matrix">📊 Section 3: Abstract Class vs. Interface Matrix</h3><div class="table-wrap"><table><thead><tr><th>Feature</th><th>Abstract Class</th><th>Interface</th></tr></thead><tbody><tr><td><strong>Relationship Type</strong></td><td><strong>IS-A</strong> (Identity)</td><td><strong>CAN-DO / HAS-A</strong> (Capability Contract)</td></tr><tr><td><strong>Multiple Inheritance</strong></td><td>❌ No (Single class inheritance)</td><td>✅ Yes (Multiple interface implementation)</td></tr><tr><td><strong>Instance Fields / State</strong></td><td>✅ Yes (Supports private/protected fields)</td><td>❌ No (Cannot hold instance state/fields)</td></tr><tr><td><strong>Constructors</strong></td><td>✅ Yes (Instance &amp; static constructors)</td><td>❌ No (No instance constructors)</td></tr><tr><td><strong>Access Modifiers</strong></td><td>✅ <code>public</code>, <code>protected</code>, <code>internal</code>, <code>private</code></td><td>Default <code>public</code> (C# 8+ allows private/protected)</td></tr><tr><td><strong>Struct Support</strong></td><td>❌ No (Structs cannot inherit classes)</td><td>✅ Yes (Structs can implement interfaces)</td></tr><tr><td><strong>Primary Purpose</strong></td><td>Sharing code &amp; state across related classes</td><td>Decoupling API contracts for DI &amp; testing</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="OOPS/Abstract-classes-and-Interface.md"><h3 id="section-4-deep-tricky-interview-scenarios">🚨 Section 4: Deep Tricky Interview Scenarios 🔥</h3><h5 id="1-explicit-interface-implementation-name-collision-case">1. Explicit Interface Implementation (Name Collision Case)<a class="anchor" href="#1-explicit-interface-implementation-name-collision-case" aria-label="Link">#</a></h5>
+<p>When a class implements two interfaces with the exact same method signature:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public interface IPrinter { void Print(); }
+public interface IScanner { void Print(); }
+
+public class MultiFunctionMachine : IPrinter, IScanner
+{
+    // Explicit Implementation (No access modifier allowed!)
+    void IPrinter.Print() =&gt; Console.WriteLine(&quot;Printer Printing...&quot;);
+    void IScanner.Print() =&gt; Console.WriteLine(&quot;Scanner Printing...&quot;);
+}
+
+// Usage:
+MultiFunctionMachine machine = new MultiFunctionMachine();
+// machine.Print(); ❌ COMPILE ERROR! Not directly accessible on class reference
+
+IPrinter printer = machine;
+printer.Print(); // Output: Printer Printing...
+
+IScanner scanner = machine;
+scanner.Print(); // Output: Scanner Printing...</code></pre></div>
+<hr>
+<h5 id="2-interface-reference-restriction-trap">2. Interface Reference Restriction Trap<a class="anchor" href="#2-interface-reference-restriction-trap" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p>💡 <strong>Golden Rule</strong>: An interface reference variable can <strong>ONLY</strong> access methods defined on that interface!</p></blockquote>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public interface ITest { void Show(); }
+
+public class Test : ITest
+{
+    public void Show() =&gt; Console.WriteLine(&quot;Show&quot;);
+    public void Extra() =&gt; Console.WriteLine(&quot;Extra&quot;);
+}
+
+// Usage:
+ITest obj = new Test();
+obj.Show();   // ✅ Accessible
+// obj.Extra(); ❌ COMPILE ERROR! Extra() is not part of ITest.
+
+((Test)obj).Extra(); // ✅ Cast to concrete class to access Extra()</code></pre></div>
+<hr>
+<h5 id="3-default-interface-method-ambiguity-resolution">3. Default Interface Method Ambiguity Resolution<a class="anchor" href="#3-default-interface-method-ambiguity-resolution" aria-label="Link">#</a></h5>
+<p>If a class implements two interfaces that both provide conflicting Default Interface Methods:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public interface IA { void Show() =&gt; Console.WriteLine(&quot;IA&quot;); }
+public interface IB { void Show() =&gt; Console.WriteLine(&quot;IB&quot;); }
+
+// Class MUST explicitly implement or override Show() to resolve ambiguity!
+public class Test : IA, IB
+{
+    public void Show() =&gt; Console.WriteLine(&quot;Resolved Ambiguity&quot;);
+}</code></pre></div>
+<hr>
+<h5 id="4-interface-vs-class-method-priority">4. Interface vs. Class Method Priority<a class="anchor" href="#4-interface-vs-class-method-priority" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p>💡 <strong>Golden Rule</strong>: <strong>Class implementations ALWAYS take priority over Default Interface Methods.</strong></p></blockquote>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public interface ITest
+{
+    void Show() =&gt; Console.WriteLine(&quot;Interface Default&quot;);
+}
+
+public class Test : ITest
+{
+    public void Show() =&gt; Console.WriteLine(&quot;Class Implementation&quot;);
+}
+
+// Usage:
+Test t = new Test();
+t.Show(); // 👉 Output: &quot;Class Implementation&quot;</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="OOPS/Abstract-classes-and-Interface.md"><h3 id="notes--best-practices-summary">📝 Notes &amp; Best Practices Summary</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">===================================================================================
+               ABSTRACT CLASS VS INTERFACE CHEAT SHEET
+===================================================================================
+
+1. ARCHITECTURAL MENTAL MODEL:
+   • Interface      ➜ Defines WHAT to do (Contract).
+   • Abstract Class ➜ Defines HOW to do shared parts (Base logic &amp; State).
+   • Concrete Class ➜ Fulfills execution (Complete Implementation).
+
+2. BEST PRACTICES:
+   ✔ Rule #1: &quot;Program to interfaces, not implementations&quot; to enable Dependency Injection.
+   ✔ Rule #2: Keep interfaces small and focused (Interface Segregation Principle - ISP).
+   ✔ Rule #3: Use Abstract Classes to eliminate code duplication across related classes.
+   ✔ Rule #4: Combine both! Use Interface for contract, Abstract Base Class for shared logic.
+===================================================================================</code></pre></div></div>
+<div class="lesson-explanation prose"><h3 id="corrections--nuances-to-the-notes">Corrections &amp; nuances to the notes<a class="anchor" href="#corrections--nuances-to-the-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction (DIM ambiguity, scenario 3):</strong> two <em>unrelated</em> interfaces <code>IA</code> and <code>IB</code> that each declare their own <code>Show()</code> with a default body <strong>do not conflict</strong> — <code>class Test : IA, IB { }</code> compiles; <code>((IA)t).Show()</code> prints "IA", <code>((IB)t).Show()</code> prints "IB". The compile error (CS8705, "no most specific implementation") occurs only in the <strong>diamond</strong> case: <code>IA</code> and <code>IB</code> both <em>override</em> the same member of a common base interface <code>IBase</code>. Then the class (or a more derived interface) must provide the implementation.</li><li><strong>Correction (member table):</strong> abstract members cannot be <code>private</code> (or <code>static</code> in a class), but they are not limited to <code>public</code>/<code>protected</code> — <code>internal</code>, <code>protected internal</code> and <code>private protected</code> are allowed. <code>static abstract</code> members exist only in <strong>interfaces</strong> (C# 11).</li><li><strong>Correction (screenshots below):</strong> the comment in both images reads <em>"As class B does implement Method2…"</em> — it should be <em>does <strong>not</strong> implement</em>; that is exactly why <code>B</code> must be <code>abstract</code>.</li><li><strong>Nuance (scenario 4):</strong> "class wins over DIM" is shown with a <code>Test</code>-typed variable, where the DIM wasn't even accessible. The interesting case is <code>ITest i = new Test(); i.Show();</code> — it still prints "Class Implementation", because the class's public method is the most specific implementation of <code>ITest.Show</code>.</li><li><strong>Nuance:</strong> interfaces can contain <strong>static fields</strong> (C# 8) — just not instance fields.</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="when-to-use-which">When to use which<a class="anchor" href="#when-to-use-which" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Choose</th></tr></thead><tbody><tr><td>Contract consumed via DI / mocked in tests</td><td>Interface</td></tr><tr><td>Unrelated types share a capability (<code>IComparable</code>, <code>IDisposable</code>)</td><td>Interface</td></tr><tr><td>Structs must participate</td><td>Interface</td></tr><tr><td>Several implementations share fields + a fixed workflow</td><td>Abstract base class (often behind an interface)</td></tr><tr><td>Need constructor logic / protected helpers</td><td>Abstract base class</td></tr><tr><td>Add a member to a published interface without breaking implementers</td><td>Default interface method</td></tr><tr><td>"Static polymorphism" (<code>T.Parse</code>, operators on generic <code>T</code>)</td><td><code>static abstract</code> interface members</td></tr></tbody></table></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>From my notes</h3>
+  <p class="viz-sub">A subclass that doesn't implement every abstract member — from an abstract base (top) or an interface (bottom) — must itself be <code>abstract</code>. (The comments should read "does <b>not</b> implement Method2".)</p>
+  <img class="note-img" src="../assets/img/image.png" alt="Abstract class A with abstract Method1 and Method2; abstract class B overrides only Method1 so it must stay abstract">
+  <img class="note-img" src="../assets/img/image-1.png" alt="Interface A with Method1 and Method2; abstract class B implements Method1 and re-declares Method2 as public abstract">
+  <p class="viz-cap">Note the difference: against an abstract base, B can simply omit <code>Method2</code>; against an interface, B must still <em>declare</em> it — as <code>public abstract void Method2();</code> — to satisfy the contract.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">What is explicit interface implementation, and when do you use it?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Implementing a member as <code>void IPrinter.Print()</code> (no access modifier) makes it callable only through that interface type. Uses: (1) resolve <strong>name collisions</strong> when two interfaces declare the same signature with different meaning; (2) <strong>hide</strong> members that don't fit the class's public surface (e.g. <code>IEnumerable.GetEnumerator()</code> non-generic alongside the generic one, or <code>ICollection&lt;T&gt;.IsReadOnly</code> on a read-only type); (3) provide a strongly-typed public method while satisfying a weakly-typed interface member.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Give the collision example briefly, then the more senior uses (hiding legacy/non-generic members, strongly-typed overloads). Mention calls through the interface on structs box.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can explicit members be virtual?</strong> No — to allow overriding, have them call a <code>protected virtual</code> method.</li><li><strong>Can a class call its own explicit member?</strong> Only via a cast: <code>((IPrinter)this).Print()</code>.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/multithreading-questions.html"><small>← Previous</small><span>Multithreading Interview Questions</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/extension-methods.html"><small>Next →</small><span>Extension Methods</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

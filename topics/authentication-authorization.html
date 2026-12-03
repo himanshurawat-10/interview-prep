@@ -1,0 +1,850 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Authentication &amp; Authorization · Knowledge Hub</title>
+<meta name="description" content="Authentication establishes a trusted principal; authorization checks that principal against an operation, tenant, and resource. Validate access-token signature, issuer, audience, and lifetime; an ID token belongs to the client, not your API. Use reusable policies plus resource checks; refresh-token ">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="authentication-authorization">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧱 Backend Principles</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧱 Backend Principles</span></div><h1>Authentication &amp; Authorization</h1><div class="tags"><a class="tag" href="../index.html?tag=backend">#backend</a><a class="tag" href="../index.html?tag=security">#security</a><a class="tag" href="../index.html?tag=auth">#auth</a><a class="tag" href="../index.html?tag=jwt">#jwt</a><a class="tag" href="../index.html?tag=aspnet-core">#aspnet-core</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Backend Principles/authentication-authorization.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Identity, tokens and authentication</a><a href="#lesson-2">Permissions and resource ownership</a><a href="#lesson-3">Session lifetime and refresh rotation</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Authentication establishes a trusted principal; authorization checks that principal against an operation, tenant, and resource.</li><li>Validate access-token signature, issuer, audience, and lifetime; an ID token belongs to the client, not your API.</li><li>Use reusable policies plus resource checks; refresh-token rotation needs atomic consumption and replay detection.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Identity, tokens and authentication</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Start with who issued the credential and what the API must validate. Connect JWT internals, OAuth flows and Identity to the actual token-validation pipeline.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="treat-identity-and-permission-as-separate-decisions">Treat identity and permission as separate decisions<a class="anchor" href="#treat-identity-and-permission-as-separate-decisions" aria-label="Link">#</a></h3>
+<p>Authentication turns credentials into a <code>ClaimsPrincipal</code> using a selected scheme. Authorization evaluates a rule against that principal and, sometimes, a loaded resource. A valid token establishes who issued the claims and who may consume them; it does not prove that the caller owns order 42. Keep these decisions separate so that replacing cookies with bearer tokens does not rewrite business permissions.</p>
+<p>OAuth 2.0 delegates API access. OpenID Connect adds user authentication and an ID token intended for the client. JWT is a token format, not a login protocol. An access token can be opaque or JWT-shaped; the API must support the issuer's contract rather than decode arbitrary text and trust its claims.</p></div>
+<div class="lesson-note note-body" data-source="Backend Principles/authentication-authorization.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="authentication--authorization-in-aspnet-core">Authentication &amp; Authorization in ASP.NET Core<a class="anchor" href="#authentication--authorization-in-aspnet-core" aria-label="Link">#</a></h3>
+<blockquote class="note-quote"><p>Senior-level guide covering JWT internals, OAuth2 flows, ASP.NET Core Identity, policy-based authorization, API Key auth, and security pitfalls — with C# examples, diagrams, and interview Q&amp;A.</p></blockquote>
+<hr></details><h3 id="concept-map">📌 Concept Map</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Authentication &amp; Authorization
+├── JWT
+│   ├── Structure (Header.Payload.Signature)
+│   ├── Signing (RS256 vs HS256)
+│   ├── Claims
+│   └── Validation Pipeline (AddJwtBearer)
+├── Refresh Token Pattern
+│   ├── Storage
+│   ├── Rotation
+│   └── Revocation
+├── OAuth2
+│   ├── Authorization Code + PKCE
+│   ├── Client Credentials
+│   └── Flow selection guide
+├── ASP.NET Core Identity
+├── Authorization
+│   ├── Role-Based
+│   ├── Claims-Based
+│   └── Policy-Based
+├── API Key Authentication
+└── Security Pitfalls</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/authentication-authorization.md"><h3 id="1-jwt-internals">1. JWT Internals</h3><h5 id="overview">Overview<a class="anchor" href="#overview" aria-label="Link">#</a></h5>
+<p>A JSON Web Token (JWT) is a compact, self-contained token for securely transmitting information between parties as a JSON object. It is digitally signed so the receiver can verify integrity without a database call.</p>
+<h5 id="structure-headerpayloadsignature">Structure: Header.Payload.Signature<a class="anchor" href="#structure-headerpayloadsignature" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9   ← Base64Url(Header)
+.
+eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ
+.                                                                    ↑ Base64Url(Payload)
+SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c                       ← Signature</code></pre></div>
+<h6 id="header">Header<a class="anchor" href="#header" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;alg&quot;: &quot;RS256&quot;,   // Signing algorithm
+  &quot;typ&quot;: &quot;JWT&quot;      // Token type
+}</code></pre></div>
+<h6 id="payload-claims">Payload (Claims)<a class="anchor" href="#payload-claims" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;sub&quot;: &quot;user-uuid-here&quot;,        // Subject (who the token is about)
+  &quot;name&quot;: &quot;Alice Smith&quot;,
+  &quot;email&quot;: &quot;alice@example.com&quot;,
+  &quot;roles&quot;: [&quot;Admin&quot;, &quot;Editor&quot;],
+  &quot;iat&quot;: 1716239022,              // Issued At (Unix timestamp)
+  &quot;exp&quot;: 1716242622,              // Expiration (Unix timestamp)
+  &quot;nbf&quot;: 1716239022,              // Not Before
+  &quot;iss&quot;: &quot;https://myapp.com&quot;,     // Issuer
+  &quot;aud&quot;: &quot;https://api.myapp.com&quot;  // Audience
+}</code></pre></div>
+<h6 id="signature">Signature<a class="anchor" href="#signature" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">RS256: RSASSA-PKCS1-v1_5(SHA-256(Base64Url(header) + &quot;.&quot; + Base64Url(payload)), privateKey)
+HS256: HMAC-SHA256(Base64Url(header) + &quot;.&quot; + Base64Url(payload), sharedSecret)</code></pre></div>
+<h5 id="rs256-vs-hs256">RS256 vs HS256<a class="anchor" href="#rs256-vs-hs256" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">HS256 (Symmetric)                    RS256 (Asymmetric)
+─────────────────                    ──────────────────
+Single shared secret                 Private key (signs) + Public key (verifies)
+   │                                        │
+Same key signs &amp; verifies                   ▼
+   │                              Auth Server signs with private key
+   ▼                              Any service verifies with public key
+If secret leaks → anyone               (public key safely distributed)
+can forge tokens
+   │                              Better for microservices —
+   ▼                              resource servers don&#x27;t need secret
+Simple, fast                      Slightly slower (RSA math)
+OK for monoliths                  Preferred for distributed systems</code></pre></div>
+<p><strong>Rule of thumb:</strong> Use RS256 in microservices (each service verifies with public key, only auth service has private key). Use HS256 in simple monoliths with a strong, rotated secret.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// RS256 token generation
+using var rsa = RSA.Create(2048);
+var privateKey = rsa.ExportRSAPrivateKeyPem();  // Store securely
+var publicKey  = rsa.ExportRSAPublicKeyPem();   // Distribute to services
+
+var signingCredentials = new SigningCredentials(
+    new RsaSecurityKey(rsa),
+    SecurityAlgorithms.RsaSha256);
+
+var token = new JwtSecurityToken(
+    issuer: &quot;https://auth.myapp.com&quot;,
+    audience: &quot;https://api.myapp.com&quot;,
+    claims: claims,
+    notBefore: DateTime.UtcNow,
+    expires: DateTime.UtcNow.AddMinutes(15),
+    signingCredentials: signingCredentials);
+
+return new JwtSecurityTokenHandler().WriteToken(token);</code></pre></div>
+<h5 id="standard-vs-custom-claims">Standard vs Custom Claims<a class="anchor" href="#standard-vs-custom-claims" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">var claims = new List&lt;Claim&gt;
+{
+    // Standard registered claims (use these names)
+    new(JwtRegisteredClaimNames.Sub,   user.Id.ToString()),
+    new(JwtRegisteredClaimNames.Email, user.Email),
+    new(JwtRegisteredClaimNames.Jti,   Guid.NewGuid().ToString()), // JWT ID (for revocation)
+    new(JwtRegisteredClaimNames.Iat,
+        DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(),
+        ClaimValueTypes.Integer64),
+
+    // Custom claims (your domain)
+    new(&quot;tenant_id&quot;, user.TenantId.ToString()),
+    new(&quot;plan&quot;,      user.SubscriptionPlan),
+
+    // Roles (ASP.NET Core reads ClaimTypes.Role for [Authorize(Roles=...)])
+    new(ClaimTypes.Role, &quot;Admin&quot;),
+    new(ClaimTypes.Role, &quot;Editor&quot;),
+};</code></pre></div>
+<h5 id="interview-qa--jwt-internals">Interview Q&amp;A — JWT Internals<a class="anchor" href="#interview-qa--jwt-internals" aria-label="Link">#</a></h5>
+<p><strong>Q: Is JWT encrypted? Can I store sensitive data in it?</strong>
+A: By default JWT is <strong>signed, not encrypted</strong> (JWS — JSON Web Signature). The payload is Base64Url-encoded, not encrypted — anyone can decode it. Never put passwords, SSNs, or secrets in a JWT payload. For encrypted JWTs use JWE (JSON Web Encryption) with <code>JsonWebEncryption</code> in Microsoft.IdentityModel.</p>
+<p><strong>Q: What does the Jti claim do?</strong>
+A: <code>jti</code> (JWT ID) is a unique identifier per token. It enables revocation: store issued <code>jti</code> values in a denylist (Redis set). On each request, check if <code>jti</code> is in the denylist. This bypasses JWTs being stateless but is necessary for immediate logout/revocation.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/authentication-authorization.md"><h3 id="2-jwt-validation-pipeline-in-aspnet-core">2. JWT Validation Pipeline in ASP.NET Core</h3><h5 id="addjwtbearer-configuration">AddJwtBearer Configuration<a class="anchor" href="#addjwtbearer-configuration" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Program.cs
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =&gt;
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            // Issuer validation
+            ValidateIssuer = true,
+            ValidIssuer = &quot;https://auth.myapp.com&quot;,
+            // OR multiple issuers:
+            // ValidIssuers = new[] { &quot;https://auth.myapp.com&quot;, &quot;https://auth2.myapp.com&quot; },
+
+            // Audience validation
+            ValidateAudience = true,
+            ValidAudience = &quot;https://api.myapp.com&quot;,
+
+            // Lifetime validation
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30), // Default is 5 min — reduce it!
+
+            // Signature validation
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(
+                Encoding.UTF8.GetBytes(builder.Configuration[&quot;Jwt:Secret&quot;]!)),
+            // OR for RS256:
+            // IssuerSigningKey = new RsaSecurityKey(rsa)
+
+            // Role claim type (maps JWT claim → ASP.NET Core role system)
+            RoleClaimType = ClaimTypes.Role,
+            NameClaimType = ClaimTypes.Name,
+        };
+
+        // Events for custom logic
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async ctx =&gt;
+            {
+                // Check jti denylist (revocation)
+                var jti = ctx.Principal?.FindFirstValue(JwtRegisteredClaimNames.Jti);
+                var denylist = ctx.HttpContext.RequestServices.GetRequiredService&lt;ITokenDenylist&gt;();
+                if (jti is not null &amp;&amp; await denylist.IsRevokedAsync(jti))
+                    ctx.Fail(&quot;Token has been revoked&quot;);
+            },
+
+            OnAuthenticationFailed = ctx =&gt;
+            {
+                if (ctx.Exception is SecurityTokenExpiredException)
+                    ctx.Response.Headers[&quot;Token-Expired&quot;] = &quot;true&quot;;
+                return Task.CompletedTask;
+            },
+
+            // Support tokens from query string (e.g., SignalR, file downloads)
+            OnMessageReceived = ctx =&gt;
+            {
+                var token = ctx.Request.Query[&quot;access_token&quot;];
+                if (!string.IsNullOrEmpty(token) &amp;&amp;
+                    ctx.HttpContext.Request.Path.StartsWithSegments(&quot;/hubs&quot;))
+                    ctx.Token = token;
+                return Task.CompletedTask;
+            }
+        };
+    });</code></pre></div>
+<h5 id="validation-pipeline-internal-flow">Validation Pipeline (Internal Flow)<a class="anchor" href="#validation-pipeline-internal-flow" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">HTTP Request with Authorization: Bearer &lt;token&gt;
+              │
+              ▼
+  JwtBearerHandler.HandleAuthenticateAsync()
+              │
+    ┌─────────▼──────────┐
+    │  Extract token from │
+    │  Authorization header│
+    └─────────┬──────────┘
+              │
+    ┌─────────▼──────────┐
+    │  JwtSecurityToken  │  ← Parse Header.Payload.Signature
+    │  Handler.Validate  │
+    └─────────┬──────────┘
+              │
+    ┌─────────▼─────────────────────────────────────┐
+    │  TokenValidationParameters checks:            │
+    │  1. ValidateIssuer   → iss claim matches      │
+    │  2. ValidateAudience → aud claim matches      │
+    │  3. ValidateLifetime → exp &gt; now (±ClockSkew) │
+    │  4. ValidateSignature→ sig verifies with key  │
+    └─────────┬─────────────────────────────────────┘
+              │
+    ┌─────────▼──────────┐
+    │  OnTokenValidated  │  ← Custom logic (jti denylist, etc.)
+    │  event fires       │
+    └─────────┬──────────┘
+              │
+    ┌─────────▼──────────┐
+    │  ClaimsPrincipal   │  ← Available as HttpContext.User
+    │  set on context    │
+    └────────────────────┘</code></pre></div>
+<h5 id="pitfalls">⚠️ Pitfalls<a class="anchor" href="#pitfalls" aria-label="Link">#</a></h5>
+<ul><li><strong>ClockSkew default is 5 minutes</strong> — an expired token can still validate for 5 minutes; reduce to 30 seconds</li><li><strong>Not validating audience</strong> — a token issued for service A can be used against service B</li><li><strong>Using "none" algorithm</strong> — always set <code>ValidAlgorithms</code> to reject algorithm substitution attacks</li><li><strong>Short-lived tokens without refresh</strong> — users get logged out; implement refresh token pattern</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/authentication-authorization.md"><h3 id="4-oauth2-flows">4. OAuth2 Flows</h3><h5 id="overview-2">Overview<a class="anchor" href="#overview-2" aria-label="Link">#</a></h5>
+<p>OAuth2 is an authorization framework. It defines how a client obtains access tokens from an authorization server on behalf of a resource owner.</p>
+<h5 id="authorization-code--pkce-flow">Authorization Code + PKCE Flow<a class="anchor" href="#authorization-code--pkce-flow" aria-label="Link">#</a></h5>
+<p><strong>Use when:</strong> User-facing apps (web apps, SPAs, mobile apps). The user explicitly grants consent.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">┌──────────┐  1. /authorize?response_type=code   ┌──────────────┐
+│  Client  │    &amp;client_id=...                   │  Auth Server │
+│  (SPA /  │    &amp;redirect_uri=...                │  (Identity   │
+│  Mobile) │    &amp;scope=openid profile            │   Provider)  │
+│          │    &amp;code_challenge=&lt;hash(verifier)&gt; │              │
+│          │    &amp;code_challenge_method=S256       │              │
+│          │ ──────────────────────────────────► │              │
+│          │                                     │  User logs   │
+│          │                                     │  in + grants │
+│          │  2. Redirect back with ?code=...    │  consent     │
+│          │ ◄────────────────────────────────── │              │
+│          │                                     │              │
+│          │  3. POST /token                     │              │
+│          │     grant_type=authorization_code   │              │
+│          │     code=...                        │              │
+│          │     code_verifier=&lt;original&gt;        │              │
+│          │     client_id=...                   │              │
+│          │ ──────────────────────────────────► │              │
+│          │                                     │ Verifies:    │
+│          │  4. { access_token, refresh_token } │ hash(verifier│
+│          │ ◄────────────────────────────────── │ ) == challenge│
+└──────────┘                                     └──────────────┘</code></pre></div>
+<p><strong>PKCE (Proof Key for Code Exchange):</strong></p>
+<ul><li>Client generates random <code>code_verifier</code></li><li>Sends <code>code_challenge = Base64Url(SHA256(code_verifier))</code> in auth request</li><li>Sends <code>code_verifier</code> in token exchange</li><li>Prevents authorization code interception attacks (critical for public clients)</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// PKCE generation (client-side)
+var verifier = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+    .TrimEnd(&#x27;=&#x27;).Replace(&#x27;+&#x27;, &#x27;-&#x27;).Replace(&#x27;/&#x27;, &#x27;_&#x27;);
+
+var challengeBytes = SHA256.HashData(Encoding.ASCII.GetBytes(verifier));
+var challenge = Convert.ToBase64String(challengeBytes)
+    .TrimEnd(&#x27;=&#x27;).Replace(&#x27;+&#x27;, &#x27;-&#x27;).Replace(&#x27;/&#x27;, &#x27;_&#x27;);</code></pre></div>
+<h5 id="client-credentials-flow">Client Credentials Flow<a class="anchor" href="#client-credentials-flow" aria-label="Link">#</a></h5>
+<p><strong>Use when:</strong> Machine-to-machine (M2M), microservice-to-microservice, background jobs. No user involved.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">┌─────────────┐  POST /token                    ┌──────────────┐
+│  Service A  │  grant_type=client_credentials  │  Auth Server │
+│  (Worker /  │  client_id=svc-a                │              │
+│  Microsvce) │  client_secret=...              │              │
+│             │  scope=api:read                 │              │
+│             │ ──────────────────────────────► │              │
+│             │                                 │              │
+│             │  { access_token }               │              │
+│             │ ◄────────────────────────────── │              │
+│             │                                 └──────────────┘
+│             │  API call with Bearer token
+│             │ ──────────────────────────────────────────────►
+└─────────────┘                                          API / Service B</code></pre></div>
+<h5 id="flow-selection-guide">Flow Selection Guide<a class="anchor" href="#flow-selection-guide" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Scenario</th><th>Flow</th></tr></thead><tbody><tr><td>Web app / SPA / Mobile (user login)</td><td>Authorization Code + PKCE</td></tr><tr><td>Backend service calling another service</td><td>Client Credentials</td></tr><tr><td>Legacy app (avoid)</td><td>Resource Owner Password (deprecated)</td></tr><tr><td>Simple device with no browser</td><td>Device Authorization Flow</td></tr><tr><td>First-party app owning both client and auth</td><td>Client Credentials or Password (internal only)</td></tr></tbody></table></div>
+<h5 id="aspnet-core--oauth2-as-resource-server">ASP.NET Core — OAuth2 as Resource Server<a class="anchor" href="#aspnet-core--oauth2-as-resource-server" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Validate tokens from an external OAuth2 server (e.g., Keycloak, Auth0, Entra ID)
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =&gt;
+    {
+        // OIDC discovery: auto-loads signing keys, issuer, etc.
+        options.Authority = &quot;https://login.microsoftonline.com/{tenantId}/v2.0&quot;;
+        options.Audience = &quot;api://my-api-client-id&quot;;
+        options.TokenValidationParameters.ValidateIssuer = true;
+        // Signing keys fetched automatically from /.well-known/openid-configuration
+    });</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/authentication-authorization.md"><h3 id="5-aspnet-core-identity-overview">5. ASP.NET Core Identity Overview</h3><h5 id="what-it-is">What It Is<a class="anchor" href="#what-it-is" aria-label="Link">#</a></h5>
+<p>ASP.NET Core Identity is a membership system that handles user registration, login, password hashing, roles, claims, external logins (OAuth), and two-factor authentication.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Program.cs
+builder.Services.AddIdentity&lt;ApplicationUser, ApplicationRole&gt;(options =&gt;
+{
+    // Password policy
+    options.Password.RequireDigit = true;
+    options.Password.RequiredLength = 12;
+    options.Password.RequireNonAlphanumeric = true;
+
+    // Lockout
+    options.Lockout.MaxFailedAccessAttempts = 5;
+    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+    options.Lockout.AllowedForNewUsers = true;
+
+    // User
+    options.User.RequireUniqueEmail = true;
+    options.SignIn.RequireConfirmedEmail = true;
+})
+.AddEntityFrameworkStores&lt;AppDbContext&gt;()
+.AddDefaultTokenProviders();</code></pre></div>
+<h5 id="key-services">Key Services<a class="anchor" href="#key-services" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// UserManager&lt;T&gt; — user CRUD, password, claims, roles
+await _userManager.CreateAsync(user, password);
+await _userManager.AddToRoleAsync(user, &quot;Admin&quot;);
+await _userManager.AddClaimAsync(user, new Claim(&quot;department&quot;, &quot;engineering&quot;));
+var result = await _userManager.CheckPasswordAsync(user, password);
+
+// SignInManager&lt;T&gt; — sign in/out, 2FA, external logins
+var result = await _signInManager.PasswordSignInAsync(
+    email, password,
+    isPersistent: false,
+    lockoutOnFailure: true);
+
+// RoleManager&lt;T&gt; — role CRUD
+await _roleManager.CreateAsync(new ApplicationRole(&quot;Admin&quot;));</code></pre></div>
+<h5 id="password-hashing">Password Hashing<a class="anchor" href="#password-hashing" aria-label="Link">#</a></h5>
+<p>Identity uses <strong>PBKDF2</strong> with HMACSHA256, 100,000 iterations by default (.NET 8). This is intentionally slow to resist brute force.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Custom hasher (e.g., to support legacy bcrypt hashes during migration)
+builder.Services.AddScoped&lt;IPasswordHasher&lt;ApplicationUser&gt;, BcryptPasswordHasher&gt;();</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-1-validate-an-issuers-access-tokens-and-a-scope">Example 1: validate an issuer's access tokens and a scope<a class="anchor" href="#example-1-validate-an-issuers-access-tokens-and-a-scope" aria-label="Link">#</a></h3>
+<p>This ASP.NET Core 8 fragment assumes the matching <code>Microsoft.AspNetCore.Authentication.JwtBearer</code> package and the normal web-project imports. Deployment configuration supplies the trusted authority and audience; no signing key is embedded in application code. The authority must use HTTPS and expose discovery metadata appropriate to the issuer.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using Microsoft.AspNetCore.Authentication.JwtBearer;
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =&gt;
+    {
+        options.Authority = builder.Configuration[&quot;Auth:Authority&quot;]
+            ?? throw new InvalidOperationException(&quot;Authority is required&quot;);
+        options.Audience = builder.Configuration[&quot;Auth:Audience&quot;]
+            ?? throw new InvalidOperationException(&quot;Audience is required&quot;);
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters.NameClaimType = &quot;name&quot;;
+        options.TokenValidationParameters.RoleClaimType = &quot;roles&quot;;
+        options.TokenValidationParameters.ClockSkew = TimeSpan.FromSeconds(30);
+    });
+
+builder.Services.AddAuthorization(options =&gt;
+{
+    options.AddPolicy(&quot;ReadOrders&quot;, policy =&gt; policy
+        .RequireAuthenticatedUser()
+        .RequireAssertion(context =&gt; context.User.FindAll(&quot;scope&quot;)
+            .SelectMany(claim =&gt; claim.Value.Split(
+                &#x27; &#x27;, StringSplitOptions.RemoveEmptyEntries))
+            .Contains(&quot;orders.read&quot;, StringComparer.Ordinal)));
+});
+
+// After builder.Build():
+app.UseRouting();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapGet(&quot;/orders/status&quot;, () =&gt; Results.Ok(new { available = true }))
+    .RequireAuthorization(&quot;ReadOrders&quot;);</code></pre></div>
+<p>The policy handles space-separated scopes. A plain <code>RequireClaim(&quot;scope&quot;, &quot;orders.read&quot;)</code> matches an entire value and misses <code>orders.read orders.write</code>. Some providers use <code>scp</code>, application permissions, or different role names: configure for the actual issuer. Claim mapping is explicit here so that <code>sub</code>, <code>roles</code>, and scope parsing remain predictable. Match algorithm restrictions to the issuer's supported algorithms and planned key rotation; never trust the header's algorithm merely because the token requests it.</p>
+<blockquote class="note-quote callout-gotcha"><p>Authentication middleware normally establishes identity without rejecting every anonymous request. A protected endpoint triggers a challenge for missing or invalid bearer credentials, usually 401. An authenticated caller failing its policy usually receives 403. Cookie schemes may redirect instead; choose the scheme deliberately.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>Two gates before business data</h3>
+  <p class="viz-sub">Successful token validation does not grant ownership of a requested resource.</p>
+  <div class="flow"><div class="node a"><b>Bearer credential</b><small>Untrusted input</small></div><div class="arrow">→</div><div class="node p"><b>Authenticate</b><small>Signature · issuer · audience · time</small></div><div class="arrow">→</div><div class="node y"><b>Authorize</b><small>Scope · tenant · ownership</small></div><div class="arrow">→</div><div class="node g"><b>Operation</b><small>Read or change data</small></div></div>
+  <div class="grid-2" style="margin-top:16px"><div class="mini-card r"><h4>401: challenge</h4>Missing or invalid bearer credentials on a protected endpoint.</div><div class="mini-card y"><h4>403: forbid</h4>Authenticated caller fails the permission or resource check.</div></div>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">Where do authentication, authorization, OAuth, OIDC, and JWT fit together?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Authentication establishes a principal; authorization decides which operations that principal may perform. OAuth delegates API access, OIDC supplies user authentication on top of OAuth, and JWT is one possible token format. An API validates an access token intended for its audience rather than accepting the client's ID token. Authorization still needs scopes, roles, and resource rules after validation.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Responsibility → protocol → format → concrete request.</em> "I first validate an access token from a trusted issuer for this API. I then check the operation and the requested resource against that principal." Use one invoice request to distinguish identity from ownership.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is a signed JWT confidential?</strong> No; ordinary JWS payloads are readable.</li><li><strong>Does a decoded token prove identity?</strong> No; validation must succeed first.</li><li><strong>Does a service token identify a user?</strong> Client credentials normally identifies the application.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">When should an API return 401 versus 403?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A bearer-protected endpoint challenges unauthenticated callers, normally with 401 and the appropriate authentication header. If a valid authenticated identity lacks permission, it forbids access, normally with 403. The authentication scheme controls challenge and forbid behavior, so browser cookies can behave differently. Public endpoints may accept anonymous callers without either response.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Credentials → permission → scheme.</em> "An expired bearer token produces a challenge; a valid token missing the invoice permission produces a forbid." Explain that the endpoint's policy causes enforcement, while authentication middleware supplies the principal.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can a forbidden resource return 404?</strong> Yes, under a consistent anti-disclosure policy.</li><li><strong>Does CORS replace authorization?</strong> No; non-browser clients are unaffected by browser CORS enforcement.</li><li><strong>Why explicitly select schemes?</strong> It prevents an API from accidentally using a browser redirect scheme.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Permissions and resource ownership</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">An authenticated caller still needs permission for the requested resource. Trace the invoice policy through tenant and ownership checks before applying roles, claims or API-key access.</p>
+<div class="lesson-note note-body" data-source="Backend Principles/authentication-authorization.md"><h3 id="6-role-based-vs-claims-based-vs-policy-based-authorization">6. Role-Based vs Claims-Based vs Policy-Based Authorization</h3><h5 id="role-based-authorization">Role-Based Authorization<a class="anchor" href="#role-based-authorization" aria-label="Link">#</a></h5>
+<p>Simple: user is in a role → access granted.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Assign role
+await _userManager.AddToRoleAsync(user, &quot;Admin&quot;);
+
+// Protect endpoint
+[Authorize(Roles = &quot;Admin&quot;)]
+public IActionResult AdminPanel() { }
+
+[Authorize(Roles = &quot;Admin,Manager&quot;)] // OR logic
+public IActionResult Dashboard() { }</code></pre></div>
+<p><strong>Pros:</strong> Simple, familiar, EF-backed via Identity.
+<strong>Cons:</strong> Roles proliferate ("AdminForTenantA"), coarse-grained, hard to express complex rules.</p>
+<h5 id="claims-based-authorization">Claims-Based Authorization<a class="anchor" href="#claims-based-authorization" aria-label="Link">#</a></h5>
+<p>User carries claims (key-value pairs) in their token/identity. Authorize based on claim presence/value.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Add claim to user
+await _userManager.AddClaimAsync(user, new Claim(&quot;permission&quot;, &quot;products:write&quot;));
+
+// Check claim in controller
+[Authorize]
+public IActionResult EditProduct()
+{
+    if (!User.HasClaim(&quot;permission&quot;, &quot;products:write&quot;))
+        return Forbid();
+    // ...
+}</code></pre></div>
+<h5 id="policy-based-authorization-recommended">Policy-Based Authorization (Recommended)<a class="anchor" href="#policy-based-authorization-recommended" aria-label="Link">#</a></h5>
+<p>Policies define reusable, testable authorization rules. They can combine roles, claims, resource checks, and custom logic.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Program.cs — define policies
+builder.Services.AddAuthorization(options =&gt;
+{
+    // Require a specific claim
+    options.AddPolicy(&quot;CanWriteProducts&quot;, policy =&gt;
+        policy.RequireClaim(&quot;permission&quot;, &quot;products:write&quot;));
+
+    // Require role AND claim
+    options.AddPolicy(&quot;SeniorEditor&quot;, policy =&gt;
+        policy
+            .RequireRole(&quot;Editor&quot;)
+            .RequireClaim(&quot;seniority&quot;, &quot;senior&quot;));
+
+    // Custom requirement
+    options.AddPolicy(&quot;MinimumAge&quot;, policy =&gt;
+        policy.Requirements.Add(new MinimumAgeRequirement(18)));
+
+    // Fallback policy — require auth on ALL endpoints by default
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
+
+// Custom requirement + handler
+public record MinimumAgeRequirement(int MinimumAge) : IAuthorizationRequirement;
+
+public class MinimumAgeHandler : AuthorizationHandler&lt;MinimumAgeRequirement&gt;
+{
+    protected override Task HandleRequirementAsync(
+        AuthorizationHandlerContext ctx,
+        MinimumAgeRequirement requirement)
+    {
+        var dob = ctx.User.FindFirst(&quot;date_of_birth&quot;)?.Value;
+        if (dob is null || !DateOnly.TryParse(dob, out var dateOfBirth))
+            return Task.CompletedTask;
+
+        var age = DateOnly.FromDateTime(DateTime.Today).Year - dateOfBirth.Year;
+        if (age &gt;= requirement.MinimumAge)
+            ctx.Succeed(requirement);
+
+        return Task.CompletedTask;
+    }
+}
+
+// Register handler
+builder.Services.AddScoped&lt;IAuthorizationHandler, MinimumAgeHandler&gt;();
+
+// Use policy
+[Authorize(Policy = &quot;CanWriteProducts&quot;)]
+[HttpPost]
+public async Task&lt;IActionResult&gt; CreateProduct([FromBody] CreateProductDto dto) { }</code></pre></div>
+<h5 id="resource-based-authorization">Resource-Based Authorization<a class="anchor" href="#resource-based-authorization" aria-label="Link">#</a></h5>
+<p>When the authorization decision depends on the resource itself (e.g., "can this user edit THIS document?"):</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class DocumentAuthorizationHandler
+    : AuthorizationHandler&lt;OperationAuthorizationRequirement, Document&gt;
+{
+    protected override Task HandleRequirementAsync(
+        AuthorizationHandlerContext ctx,
+        OperationAuthorizationRequirement requirement,
+        Document document)
+    {
+        var userId = ctx.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (requirement == Operations.Read &amp;&amp; document.IsPublic)
+            ctx.Succeed(requirement);
+        else if (requirement == Operations.Update &amp;&amp; document.OwnerId == userId)
+            ctx.Succeed(requirement);
+
+        return Task.CompletedTask;
+    }
+}
+
+// Usage in controller
+public async Task&lt;IActionResult&gt; Edit(int id)
+{
+    var doc = await _db.Documents.FindAsync(id);
+    var authResult = await _authService.AuthorizeAsync(User, doc, Operations.Update);
+    if (!authResult.Succeeded) return Forbid();
+    // proceed
+}</code></pre></div>
+<h5 id="comparison-matrix">Comparison Matrix<a class="anchor" href="#comparison-matrix" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Type</th><th>Granularity</th><th>Flexibility</th><th>Testability</th><th>Best For</th></tr></thead><tbody><tr><td>Role-Based</td><td>Coarse</td><td>Low</td><td>Medium</td><td>Simple admin/user distinctions</td></tr><tr><td>Claims-Based</td><td>Medium</td><td>Medium</td><td>Medium</td><td>Permission flags, tenant-specific rules</td></tr><tr><td>Policy-Based</td><td>Fine</td><td>High</td><td>High</td><td>Complex, reusable, multi-factor rules</td></tr><tr><td>Resource-Based</td><td>Finest</td><td>Very High</td><td>High</td><td>Per-resource ownership checks</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/authentication-authorization.md"><h3 id="7-api-key-authentication">7. API Key Authentication</h3><h5 id="overview-3">Overview<a class="anchor" href="#overview-3" aria-label="Link">#</a></h5>
+<p>API Key auth is simple token-based auth suitable for M2M, webhooks, public APIs where OAuth2 overhead is undesirable.</p>
+<h5 id="custom-authenticationhandler">Custom AuthenticationHandler<a class="anchor" href="#custom-authenticationhandler" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Handler
+public class ApiKeyAuthHandler(
+    IOptionsMonitor&lt;AuthenticationSchemeOptions&gt; options,
+    ILoggerFactory logger,
+    UrlEncoder encoder,
+    IApiKeyValidator validator)
+    : AuthenticationHandler&lt;AuthenticationSchemeOptions&gt;(options, logger, encoder)
+{
+    public const string SchemeName = &quot;ApiKey&quot;;
+    private const string HeaderName = &quot;X-Api-Key&quot;;
+
+    protected override async Task&lt;AuthenticateResult&gt; HandleAuthenticateAsync()
+    {
+        if (!Request.Headers.TryGetValue(HeaderName, out var apiKey))
+            return AuthenticateResult.NoResult(); // Not our scheme
+
+        var apiKeyValue = apiKey.ToString();
+        var principal = await validator.ValidateAsync(apiKeyValue);
+
+        if (principal is null)
+            return AuthenticateResult.Fail(&quot;Invalid API key&quot;);
+
+        var ticket = new AuthenticationTicket(principal, SchemeName);
+        return AuthenticateResult.Success(ticket);
+    }
+}
+
+// Registration
+builder.Services.AddAuthentication()
+    .AddScheme&lt;AuthenticationSchemeOptions, ApiKeyAuthHandler&gt;(
+        ApiKeyAuthHandler.SchemeName, _ =&gt; { });
+
+// API Key validator — check DB or hash comparison
+public class ApiKeyValidator(AppDbContext db) : IApiKeyValidator
+{
+    public async Task&lt;ClaimsPrincipal?&gt; ValidateAsync(string apiKey)
+    {
+        // Store hashed API keys — never store in plaintext
+        var hashedKey = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(apiKey)));
+
+        var record = await db.ApiKeys
+            .Include(k =&gt; k.User)
+            .FirstOrDefaultAsync(k =&gt; k.HashedKey == hashedKey &amp;&amp; !k.IsRevoked);
+
+        if (record is null || record.ExpiresAt &lt; DateTime.UtcNow)
+            return null;
+
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, record.User.Id.ToString()),
+            new Claim(ClaimTypes.Name, record.User.Email),
+            new Claim(&quot;api_key_id&quot;, record.Id.ToString()),
+            new Claim(&quot;scope&quot;, record.Scopes),
+        };
+
+        return new ClaimsPrincipal(
+            new ClaimsIdentity(claims, ApiKeyAuthHandler.SchemeName));
+    }
+}</code></pre></div>
+<h5 id="multiple-authentication-schemes">Multiple Authentication Schemes<a class="anchor" href="#multiple-authentication-schemes" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Support both JWT and API Key
+builder.Services.AddAuthentication()
+    .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, opts =&gt; { /* ... */ })
+    .AddScheme&lt;AuthenticationSchemeOptions, ApiKeyAuthHandler&gt;(
+        ApiKeyAuthHandler.SchemeName, _ =&gt; { });
+
+// Policy that accepts either scheme
+builder.Services.AddAuthorization(opts =&gt;
+{
+    opts.AddPolicy(&quot;FlexibleAuth&quot;, policy =&gt;
+        policy.AddAuthenticationSchemes(
+            JwtBearerDefaults.AuthenticationScheme,
+            ApiKeyAuthHandler.SchemeName)
+        .RequireAuthenticatedUser());
+});
+
+[Authorize(Policy = &quot;FlexibleAuth&quot;)]
+public IActionResult GetData() { }</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-2-protect-a-particular-invoice">Example 2: protect a particular invoice<a class="anchor" href="#example-2-protect-a-particular-invoice" aria-label="Link">#</a></h3>
+<p>The following handler uses application-defined <code>Invoice</code> data with <code>TenantId</code> and <code>OwnerId</code> string properties. Register the handler once; call authorization after loading the resource and before returning or changing it.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using Microsoft.AspNetCore.Authorization;
+
+public sealed class ReadInvoiceRequirement : IAuthorizationRequirement { }
+
+public sealed class ReadInvoiceHandler
+    : AuthorizationHandler&lt;ReadInvoiceRequirement, Invoice&gt;
+{
+    protected override Task HandleRequirementAsync(
+        AuthorizationHandlerContext context,
+        ReadInvoiceRequirement requirement,
+        Invoice invoice)
+    {
+        var subject = context.User.FindFirst(&quot;sub&quot;)?.Value;
+        var tenant = context.User.FindFirst(&quot;tenant_id&quot;)?.Value;
+        if (context.User.Identity?.IsAuthenticated == true
+            &amp;&amp; subject is not null &amp;&amp; tenant is not null
+            &amp;&amp; tenant == invoice.TenantId &amp;&amp; subject == invoice.OwnerId)
+            context.Succeed(requirement);
+        return Task.CompletedTask;
+    }
+}
+
+// Service registration:
+builder.Services.AddScoped&lt;IAuthorizationHandler, ReadInvoiceHandler&gt;();
+builder.Services.AddAuthorization(options =&gt; options.AddPolicy(
+    &quot;ReadInvoice&quot;, policy =&gt; policy.RequireAuthenticatedUser()
+        .AddRequirements(new ReadInvoiceRequirement())));
+
+// Controller action excerpt; invoice loaded from an authorized tenant scope:
+if (invoice is null) return NotFound();
+var result = await authorization.AuthorizeAsync(User, invoice, &quot;ReadInvoice&quot;);
+if (!result.Succeeded) return Forbid();
+return Ok(invoice);</code></pre></div>
+<p>Apply an authenticated endpoint requirement as well. For writes, ownership and state can change after the check: combine authorization with a tenant-filtered update and optimistic concurrency or an appropriate transaction. Pick a consistent 403/404 disclosure policy so forbidden identifiers do not reveal confidential resource existence.</p>
+<blockquote class="note-quote callout-gotcha"><p>A client-supplied tenant header is a routing hint, not permission. Compare the resolved tenant with trusted membership and resource ownership. Never permit a different tenant simply because the caller changes a header or URL.</p></blockquote></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>A valid identity still has boundaries</h3>
+  <p class="viz-sub">All rows assume a successfully validated access token with the required read scope.</p>
+  <div class="table-wrap"><table><thead><tr><th>Caller tenant</th><th>Invoice tenant</th><th>Caller owns invoice?</th><th>Decision</th></tr></thead><tbody><tr><td>A</td><td>A</td><td>Yes</td><td class="hl-g">Allow</td></tr><tr><td>A</td><td>A</td><td>No</td><td class="hl-r">Deny: ownership</td></tr><tr><td>A</td><td>B</td><td>Any value</td><td class="hl-r">Deny: tenant boundary</td></tr></tbody></table></div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">How would you prevent one tenant from reading another tenant's records?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Require authentication, resolve a trusted tenant context, and constrain data queries to that tenant. Evaluate resource-specific ownership or permission through an authorization handler. Never trust the URL or tenant header as evidence of membership. For updates, enforce the authorized predicate or concurrency version during the write as well.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Threat → data boundary → resource decision → concurrent write.</em> "I assume a caller can change any identifier. I scope queries by tenant and check the loaded resource before disclosing or modifying it." Explain the chosen 403/404 policy.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is an Admin role sufficient?</strong> Only within a deliberately defined tenant or system scope.</li><li><strong>Can permission change mid-request?</strong> Yes; protect sensitive writes with suitable concurrency controls.</li><li><strong>Where do you test it?</strong> Handler unit tests plus integration cases with mismatched tenants and owners.</li></ul></div></div></details></div>
+<div class="lesson-note note-body" data-source="Backend Principles/authentication-authorization.md"><h3 id="8-common-security-pitfalls">8. Common Security Pitfalls</h3><h5 id="storing-secrets">🔒 Storing Secrets<a class="anchor" href="#storing-secrets" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ NEVER commit secrets to source control
+var secret = &quot;my-super-secret-jwt-key&quot;; // appsettings.json committed to git
+
+// ✅ Use environment variables, Secret Manager, Azure Key Vault
+var secret = builder.Configuration[&quot;Jwt:Secret&quot;]; // Loaded from env / Key Vault
+
+// Azure Key Vault integration
+builder.Configuration.AddAzureKeyVault(
+    new Uri(&quot;https://myvault.vault.azure.net/&quot;),
+    new DefaultAzureCredential()); // Uses managed identity in production</code></pre></div>
+<h5 id="token-storage-in-browser">🔒 Token Storage in Browser<a class="anchor" href="#token-storage-in-browser" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Storage</th><th>XSS Risk</th><th>CSRF Risk</th><th>Recommendation</th></tr></thead><tbody><tr><td>localStorage</td><td>High (JS readable)</td><td>None</td><td>❌ Never for auth tokens</td></tr><tr><td>sessionStorage</td><td>High (JS readable)</td><td>None</td><td>❌ Never for auth tokens</td></tr><tr><td>HttpOnly Cookie</td><td>None (JS can't read)</td><td>Medium</td><td>✅ With SameSite=Strict + CSRF token</td></tr><tr><td>In-memory (JS var)</td><td>Low (lost on refresh)</td><td>None</td><td>✅ For access token in SPA</td></tr></tbody></table></div>
+<p><strong>Best pattern for SPAs:</strong></p>
+<ul><li>Access token: in-memory JavaScript variable (short-lived, 15 min)</li><li>Refresh token: HttpOnly, Secure, SameSite=Strict cookie</li></ul>
+<h5 id="csrf-protection">🔒 CSRF Protection<a class="anchor" href="#csrf-protection" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Program.cs
+builder.Services.AddAntiforgery(options =&gt;
+{
+    options.HeaderName = &quot;X-XSRF-TOKEN&quot;; // SPA sends in header
+    options.Cookie.Name = &quot;XSRF-TOKEN&quot;;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+});
+
+// Controller — require antiforgery for state-changing operations
+[HttpPost]
+[ValidateAntiForgeryToken]
+public IActionResult Submit([FromBody] FormData data) { }
+
+// SPA: read cookie and send header
+// document.cookie → XSRF-TOKEN=xxx
+// fetch(&#x27;/api&#x27;, { headers: { &#x27;X-XSRF-TOKEN&#x27;: xsrfToken } })</code></pre></div>
+<h5 id="common-jwt-pitfalls">🔒 Common JWT Pitfalls<a class="anchor" href="#common-jwt-pitfalls" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ Algorithm &quot;none&quot; attack — explicitly allowlist algorithms
+new TokenValidationParameters
+{
+    ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 } // Reject &quot;none&quot;
+};
+
+// ❌ Weak secret (too short)
+// JWT HS256 requires at least 256 bits (32 bytes). Use:
+var secret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+
+// ❌ Not validating audience — token for service A used on service B
+ValidateAudience = true; // Always true in production
+
+// ❌ Large ClockSkew
+ClockSkew = TimeSpan.FromSeconds(30); // NOT the default 5 minutes
+
+// ❌ Logging/exposing tokens
+logger.LogInformation(&quot;Token: {Token}&quot;, token); // Logs plaintext JWT!
+logger.LogInformation(&quot;UserId: {UserId}&quot;, userId); // ✅ Log claims, not tokens</code></pre></div>
+<h5 id="sql-injection-via-claims">🔒 SQL Injection via Claims<a class="anchor" href="#sql-injection-via-claims" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ Trusting claim values without validation
+var sql = $&quot;SELECT * FROM Orders WHERE UserId = &#x27;{User.FindFirst(&quot;sub&quot;)?.Value}&#x27;&quot;;
+
+// ✅ Always use parameterized queries; claims are untrusted input
+var userId = Guid.Parse(User.FindFirst(&quot;sub&quot;)?.Value ?? throw new UnauthorizedException());
+var orders = await db.Orders.Where(o =&gt; o.UserId == userId).ToListAsync();</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="corrections-to-carry-forward-from-the-original-notes">Corrections to carry forward from the original notes<a class="anchor" href="#corrections-to-carry-forward-from-the-original-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> A <code>jti</code> denylist stores <strong>revoked</strong> token IDs, not every issued ID. Expire the entry after the token's acceptance window, including allowed clock skew. Revoking a refresh token alone does not invalidate an already-issued access token.</li><li><strong>Correction:</strong> <code>HttpOnly</code> prevents JavaScript from reading a cookie; it does not make the app XSS-proof. Malicious script can still make authenticated requests. Use Secure cookies, an appropriate SameSite setting, antiforgery protection where needed, and XSS defenses. SameSite=Strict can interfere with external login journeys.</li><li><strong>Correction:</strong> The original refresh sample generates <code>ReplacedByToken</code> independently of the token returned by <code>GenerateRefreshTokenAsync</code>. Those values do not identify the same replacement. Consume the old record and create the actual replacement in one transaction with concurrency protection; store hashes of high-entropy refresh tokens, track a session/family ID, and detect reuse. Revoking every token for a user is broader than revoking one family.</li><li><strong>Correction:</strong> Client credentials represents an application, not a human user. First-party user login still calls for an appropriate interactive flow. The OAuth security BCP (RFC 9700) prohibits the password grant; ownership of both ends does not make it a suitable new design.</li><li><strong>Correction:</strong> ASP.NET Core 8 Identity's default V3 password hasher uses PBKDF2-HMAC-SHA512 with 100,000 iterations, rather than SHA256 as stated in the notes. Fast SHA-256 is suitable for hashing random API keys, not human passwords.</li><li><strong>Correction:</strong> Calculating age by subtracting years ignores whether this year's birthday has occurred. Account for month/day and the agreed date/time rules before authorizing an age-restricted operation.</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="choose-the-boundary">Choose the boundary<a class="anchor" href="#choose-the-boundary" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Useful choice</th><th>Avoid</th></tr></thead><tbody><tr><td>Browser app with its own backend</td><td>Cookie session or backend-for-frontend with OIDC</td><td>Exposing refresh tokens unnecessarily to browser script</td></tr><tr><td>SPA calling an API directly</td><td>Authorization code with PKCE and a deliberate token-storage design</td><td>Client secrets embedded in the SPA</td></tr><tr><td>Background worker</td><td>Client credentials with narrow application permissions</td><td>Pretending the worker is an end user</td></tr><tr><td>Individual document permissions</td><td>Resource handler plus tenant-scoped queries</td><td>A broad role check as the only guard</td></tr><tr><td>Membership/password management</td><td>ASP.NET Core Identity or a managed identity provider</td><td>Assuming Identity alone is a full OAuth/OIDC server</td></tr></tbody></table></div>
+<p>In an interview, describe the trust boundary, issuer, audience, permission source, revocation latency, and failure behavior before discussing token generation. A production answer explains key rollover, unauthorized cross-tenant access, and how policy decisions can be tested without logging credentials.</p></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Session lifetime and refresh rotation</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Treat refresh as a state transition with replay and revocation rules. The rotation diagram supports the failure cases in the questions, including browser storage and concurrent refreshes.</p>
+<div class="lesson-note note-body" data-source="Backend Principles/authentication-authorization.md"><h3 id="3-refresh-token-pattern">3. Refresh Token Pattern</h3><h5 id="overview-4">Overview<a class="anchor" href="#overview-4" aria-label="Link">#</a></h5>
+<p>Access tokens (JWT) should be short-lived (5–15 min). Refresh tokens are long-lived opaque tokens that obtain new access tokens without re-authenticating. They must be stored and managed carefully.</p>
+<h5 id="architecture">Architecture<a class="anchor" href="#architecture" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">┌──────────┐  1. Login (credentials)   ┌──────────────┐
+│  Client  │ ────────────────────────► │  Auth Server │
+│          │                           │              │
+│          │ ◄─────────────────────── │              │
+│          │  2. AccessToken (15min)   │              │
+│          │     RefreshToken (7days)  │              │
+│          │                           └──────────────┘
+│          │
+│          │  3. API call (access token)   ┌──────────┐
+│          │ ─────────────────────────────► │  API     │
+│          │ ◄───────────────────────────── │          │
+│          │  4. 200 OK                     └──────────┘
+│          │
+│          │  5. Access token expires → use refresh token
+│          │ ─────────────────────────────────────────►
+│          │                                Auth Server
+│          │ ◄─────────────────────────────────────────
+│          │  6. New AccessToken + NEW RefreshToken (rotation)
+└──────────┘</code></pre></div>
+<h5 id="implementation">Implementation<a class="anchor" href="#implementation" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Token service
+public class TokenService(
+    IConfiguration config,
+    AppDbContext db,
+    IHttpContextAccessor httpCtx)
+{
+    public string GenerateAccessToken(User user)
+    {
+        var claims = new[]
+        {
+            new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+            new Claim(JwtRegisteredClaimNames.Email, user.Email),
+            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new Claim(ClaimTypes.Role, user.Role),
+        };
+
+        var key = new SymmetricSecurityKey(
+            Encoding.UTF8.GetBytes(config[&quot;Jwt:Secret&quot;]!));
+        var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+        var token = new JwtSecurityToken(
+            issuer: config[&quot;Jwt:Issuer&quot;],
+            audience: config[&quot;Jwt:Audience&quot;],
+            claims: claims,
+            expires: DateTime.UtcNow.AddMinutes(15),
+            signingCredentials: creds);
+
+        return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+
+    public async Task&lt;RefreshToken&gt; GenerateRefreshTokenAsync(Guid userId)
+    {
+        // Cryptographically random opaque token
+        var token = new RefreshToken
+        {
+            Token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64)),
+            UserId = userId,
+            ExpiresAt = DateTime.UtcNow.AddDays(7),
+            CreatedAt = DateTime.UtcNow,
+            CreatedByIp = httpCtx.HttpContext?.Connection.RemoteIpAddress?.ToString()
+        };
+
+        db.RefreshTokens.Add(token);
+        await db.SaveChangesAsync();
+        return token;
+    }
+
+    public async Task&lt;AuthResult&gt; RefreshAsync(string refreshToken, CancellationToken ct)
+    {
+        var stored = await db.RefreshTokens
+            .Include(r =&gt; r.User)
+            .FirstOrDefaultAsync(r =&gt; r.Token == refreshToken, ct);
+
+        if (stored is null || stored.IsExpired || stored.IsRevoked)
+            return AuthResult.Failure(&quot;Invalid or expired refresh token&quot;);
+
+        // Rotate: revoke old, issue new
+        stored.RevokedAt = DateTime.UtcNow;
+        stored.ReplacedByToken = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+
+        var newRefresh = await GenerateRefreshTokenAsync(stored.UserId);
+        var newAccess  = GenerateAccessToken(stored.User);
+
+        await db.SaveChangesAsync(ct);
+
+        return AuthResult.Success(newAccess, newRefresh.Token);
+    }
+}</code></pre></div>
+<h5 id="refresh-token-storage">Refresh Token Storage<a class="anchor" href="#refresh-token-storage" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Storage</th><th>Pros</th><th>Cons</th></tr></thead><tbody><tr><td>HttpOnly Cookie</td><td>XSS-proof, automatic on requests</td><td>CSRF risk (mitigate with SameSite=Strict)</td></tr><tr><td>Database</td><td>Easy revocation, auditable</td><td>DB call per refresh</td></tr><tr><td>Redis</td><td>Fast lookup, easy TTL management</td><td>Extra infrastructure</td></tr><tr><td>In-memory (server)</td><td>Fastest</td><td>Lost on restart, not multi-instance</td></tr></tbody></table></div>
+<p>✅ <strong>Best practice:</strong> Store in HttpOnly, SameSite=Strict cookie + database record for revocation.</p>
+<h5 id="revocation-strategies">Revocation Strategies<a class="anchor" href="#revocation-strategies" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// 1. Individual revocation (logout)
+public async Task RevokeRefreshTokenAsync(string token)
+{
+    var stored = await db.RefreshTokens.FirstAsync(r =&gt; r.Token == token);
+    stored.RevokedAt = DateTime.UtcNow;
+    await db.SaveChangesAsync();
+}
+
+// 2. Family revocation (detect token reuse — security)
+// If a revoked token is presented → revoke the ENTIRE family
+public async Task RevokeTokenFamilyAsync(Guid userId)
+{
+    var tokens = await db.RefreshTokens
+        .Where(r =&gt; r.UserId == userId &amp;&amp; r.RevokedAt == null)
+        .ToListAsync();
+    tokens.ForEach(t =&gt; t.RevokedAt = DateTime.UtcNow);
+    await db.SaveChangesAsync();
+}
+
+// 3. All tokens revocation (password change, compromise)
+public async Task RevokeAllUserTokensAsync(Guid userId)
+    =&gt; await db.RefreshTokens
+        .Where(r =&gt; r.UserId == userId)
+        .ExecuteUpdateAsync(s =&gt; s.SetProperty(r =&gt; r.RevokedAt, DateTime.UtcNow));</code></pre></div>
+<hr></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Refresh rotation is a state transition</h3>
+  <p class="viz-sub">Only one concurrent request may consume a particular active refresh token.</p>
+  <div class="timeline"><div class="tl-item a"><b>Active R1</b>Server stores its hash, expiry, session family, and concurrency marker.</div><div class="tl-item g"><b>Atomic consume → issue R2</b>Mark R1 consumed and save R2's hash and its relationship to R1 in one transaction.</div><div class="tl-item r"><b>R1 appears again</b>Reject reuse and apply the documented family-revocation policy.</div></div>
+  <p class="viz-cap">An already-issued access token remains acceptable until expiry unless the API also performs revocation checks.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">How do you implement refresh rotation and immediate logout safely?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Store a hash of each high-entropy refresh token with expiry, session family, and consumption state. Atomically consume the old token and create the linked replacement so two concurrent refreshes cannot both succeed. Detect reuse and apply the family policy. Logout revokes renewal, while immediate access-token rejection additionally needs shared revocation or introspection checks; short lifetimes only bound the delay.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Lifecycle → race → revocation boundary.</em> "Rotation is a transactional state change. I distinguish ending a refresh session from invalidating the access token already in someone's possession." State the acceptable logout delay and availability trade-off.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does deleting a browser token revoke it?</strong> No; a stolen copy can still be used.</li><li><strong>What if a refresh response is lost?</strong> Define retry/recovery behavior without silently permitting unlimited replay.</li><li><strong>What if the revocation store fails?</strong> Choose fail-closed or bounded degradation explicitly for the operation's risk.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">What makes browser token storage a design trade-off?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>JavaScript-readable storage exposes tokens to script execution, including XSS. HttpOnly cookies protect token readability but are automatically attached to matching requests, so CSRF and cookie policy need attention. A backend-for-frontend can keep provider tokens on the server while the browser uses a session cookie. No storage choice removes the need for XSS defenses and careful logout behavior.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Threats → architecture → residual risk.</em> "I choose storage from the browser/backend boundary and login flow. With a backend-for-frontend I keep provider tokens server-side and secure the session cookie and state-changing requests." Describe the direct-SPA alternative when a backend is unavailable.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is HttpOnly XSS-proof?</strong> No; injected scripts can still issue authenticated requests.</li><li><strong>Does SameSite=Strict always fit?</strong> No; cross-site login redirects and deployment topology matter.</li><li><strong>Does PKCE solve XSS?</strong> No; it binds the code exchange to the initiating client.</li></ul></div></div></details></div>
+<div class="lesson-note note-body" data-source="Backend Principles/authentication-authorization.md"><h3 id="interview-qa--advanced">Interview Q&amp;A — Advanced</h3><p><strong>Q: How would you implement immediate JWT revocation without a database call on every request?</strong>
+A: Use a short access token TTL (5-15 min) + refresh token pattern. For immediate revocation (e.g., account compromise): (1) Revoke the refresh token in the database — no new access tokens issued. (2) For active access tokens: use a Redis denylist of revoked <code>jti</code> values with TTL matching the access token TTL. On validation, check Redis. The Redis check is O(1) and sub-millisecond, much faster than a DB query.</p>
+<p><strong>Q: What is the difference between Authentication and Authorization in ASP.NET Core?</strong>
+A: <strong>Authentication</strong> answers "who are you?" — it establishes identity (validates credentials, JWT, cookie). <strong>Authorization</strong> answers "what can you do?" — it checks if the authenticated identity has permission. In the middleware pipeline: <code>UseAuthentication()</code> runs first and sets <code>HttpContext.User</code>. <code>UseAuthorization()</code> runs after and checks policies/roles against that User.</p>
+<p><strong>Q: Why is PKCE required for public clients in OAuth2?</strong>
+A: Public clients (SPAs, mobile apps) cannot securely store a <code>client_secret</code>. Without PKCE, if an authorization code is intercepted (e.g., via a redirect URI hijack), the attacker can exchange it for tokens. PKCE binds the code to the original requester: only the client that generated the <code>code_verifier</code> can exchange the code, even if intercepted.</p>
+<p><strong>Q: What is token leakage via Referer header?</strong>
+A: If an access token is passed as a query parameter (<code>?token=xxx</code>), it appears in server logs, browser history, and the <code>Referer</code> header of any third-party resource. Always pass tokens in the <code>Authorization</code> header. If query params are unavoidable (SignalR, file downloads), use very short-lived, single-use tokens for that purpose.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/authentication-authorization.md"><h3 id="2-minute-revision-sheet">🔁 2-Minute Revision Sheet</h3><div class="table-wrap"><table><thead><tr><th>Topic</th><th>Key Fact</th></tr></thead><tbody><tr><td>JWT structure</td><td>Header.Payload.Signature — only signed, NOT encrypted</td></tr><tr><td>RS256</td><td>Asymmetric: private key signs, public key verifies — best for microservices</td></tr><tr><td>HS256</td><td>Symmetric: same secret signs and verifies — OK for monoliths</td></tr><tr><td>ClockSkew</td><td>Default = 5 min — reduce to 30s in production</td></tr><tr><td>Refresh token</td><td>Opaque, stored in HttpOnly cookie + DB; rotate on every use</td></tr><tr><td>Token revocation</td><td>Short TTL + Redis jti denylist for immediate revocation</td></tr><tr><td>Auth Code + PKCE</td><td>For user-facing apps; PKCE prevents code interception</td></tr><tr><td>Client Credentials</td><td>For M2M; no user involved; service uses client_id + secret</td></tr><tr><td>Roles</td><td>Coarse-grained; use for simple admin/user distinctions</td></tr><tr><td>Claims</td><td>Key-value pairs in token; use for permission flags</td></tr><tr><td>Policy-based</td><td>Most flexible; combine roles + claims + custom logic; preferred</td></tr><tr><td>Resource-based</td><td>Per-resource ownership check; AuthorizationHandler&lt;TRequirement, TResource&gt;</td></tr><tr><td>API Key storage</td><td>Hash with SHA-256 before storing; never store plaintext</td></tr><tr><td>JWT algorithm none</td><td>Always set ValidAlgorithms to reject none algorithm attack</td></tr><tr><td>SPA token storage</td><td>Access token in JS memory; refresh token in HttpOnly cookie</td></tr></tbody></table></div>
+<p>🚀 <strong>Key Points:</strong></p>
+<ul><li>JWT = signed, not encrypted — never put secrets in payload</li><li>Short access tokens (15 min) + rotating refresh tokens = best balance</li><li>Policy-based authorization is preferred over role-based for complex apps</li><li>PKCE is mandatory for SPAs and mobile apps; not optional</li><li>Hash API keys with SHA-256 before DB storage — same principle as passwords</li></ul></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/http-for-backend.html"><small>← Previous</small><span>HTTP for Backend Engineers</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/caching.html"><small>Next →</small><span>Caching</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>App Shell, Routing &amp; Feature Components · Knowledge Hub</title>
+<meta name="description" content="The root template keeps navigation stable while RouterOutlet renders the selected feature; standalone components declare their own template dependencies. This Angular 19 sample mixes local questionnaire navigation with NgRx-backed answers and a separate store-backed job-screener cursor. Treat missin">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="ng-app-shell">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Code Examples</span><span>›</span><span>🅰️ Angular 19 Examples</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-example">Code Example</span><span class="muted">🅰️ Angular 19 Examples</span></div><h1>App Shell, Routing &amp; Feature Components</h1><div class="tags"><a class="tag" href="../index.html?tag=angular">#angular</a><a class="tag" href="../index.html?tag=routing">#routing</a><a class="tag" href="../index.html?tag=standalone">#standalone</a><a class="tag" href="../index.html?tag=ngrx">#ngrx</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Angualr 19/angular19-features-examples/src/app/app.routes.ts</code>, <code>Angualr 19/angular19-features-examples/src/app/app.config.ts</code>, <code>Angualr 19/angular19-features-examples/src/app/nav-bar</code>, <code>Angualr 19/angular19-features-examples/src/app/home</code>, <code>Angualr 19/angular19-features-examples/src/app/questionnaire</code>, <code>Angualr 19/angular19-features-examples/src/app/job-screener</code>, <code>Angualr 19/angular19-features-examples/src/app/debug-demo</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Bootstrap, routes and standalone scope</a><a href="#lesson-2">Feature state, completion and async errors</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>The root template keeps navigation stable while RouterOutlet renders the selected feature; standalone components declare their own template dependencies.</li><li>This Angular 19 sample mixes local questionnaire navigation with NgRx-backed answers and a separate store-backed job-screener cursor.</li><li>Treat missing routes, duplicate root-store setup, unprovided test dependencies, and the intentional debug exception as explicit demo limitations.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Bootstrap, routes and standalone scope</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Trace providers into routing and the component rendered in the outlet. Review the original navigation and home templates beside the route and import corrections.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="follow-bootstrap-providers-routing-then-feature-state">Follow bootstrap, providers, routing, then feature state<a class="anchor" href="#follow-bootstrap-providers-routing-then-feature-state" aria-label="Link">#</a></h3>
+<p>The root AppComponent template renders NavBarComponent and RouterOutlet. app.config.ts installs routing, HTTP support, zone event coalescing, and NgRx services. app.routes.ts redirects the empty path to home and maps movie, signals, banking, and job-screener routes. Each feature component then declares its own template imports and reads or changes state through local fields or Store actions/selectors.</p>
+<p>This is an Angular 19 learning application, not evidence of a finished authentication or financial-advice product. The navigation component's loginDisplay, isAdmin, and profile image fields are placeholders; the source shown here does not authenticate users or protect routes. The banking and job recommendations are small deterministic demonstration rules. Their existence does not establish a validated recommendation system.</p></div>
+<div class="lesson-note note-body" data-source="Angualr 19/angular19-features-examples/src/app/app.routes.ts"><details class="note-sec code-file" id="file-approutests" open><summary>📄 app.routes.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/app.routes.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">app.routes.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { Routes } from &#x27;@angular/router&#x27;;
+import { MovieSearchComponent } from &#x27;./movie-search/movie-search.component&#x27;;
+import { MovieRecommendationComponent } from &#x27;./movie-recommendation/movie-recommendation.component&#x27;;
+import { HomeComponent } from &#x27;./home/home.component&#x27;;
+import { ContactUsReactiveComponent } from &#x27;./signals/contact-us-reactive/contact-us-reactive.component&#x27;;
+import { SignalsBasicsComponent } from &#x27;./signals/signals-basics/signals-basics.component&#x27;;
+import { QuestionnaireComponent } from &#x27;./questionnaire/questionnaire.component&#x27;;
+import { JobScreenerComponent } from &#x27;./job-screener/job-screener.component&#x27;;
+
+export const routes: Routes = [
+  {
+    path: &#x27;&#x27;,
+    redirectTo: &#x27;home&#x27;,
+    pathMatch: &#x27;full&#x27;,
+  },
+  {
+    path: &#x27;home&#x27;,
+    component: HomeComponent,
+  },
+  { path: &#x27;search/movies&#x27;, component: MovieSearchComponent },
+  {
+    path: &#x27;search/movie/recommendation&#x27;,
+    component: MovieRecommendationComponent,
+  },
+  {
+    path: &#x27;contact-us&#x27;,
+    component: ContactUsReactiveComponent,
+  },
+  {
+    path: &#x27;what-are-signals&#x27;,
+    component: SignalsBasicsComponent,
+  },
+  {
+    path: &#x27;ngrx-state-management/banking-choice-example&#x27;,
+    component: QuestionnaireComponent,
+  },
+  {
+    path: &#x27;ngrx-state-management/job-screener-example&#x27;,
+    component: JobScreenerComponent,
+  },
+];</code></pre></div></details></div>
+<div class="lesson-note note-body" data-source="Angualr 19/angular19-features-examples/src/app/app.config.ts"><details class="note-sec code-file" id="file-appconfigts" open><summary>📄 app.config.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/app.config.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">app.config.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import {
+  ApplicationConfig,
+  provideZoneChangeDetection,
+  isDevMode,
+  importProvidersFrom,
+} from &#x27;@angular/core&#x27;;
+import { provideRouter } from &#x27;@angular/router&#x27;;
+
+import { routes } from &#x27;./app.routes&#x27;;
+import {
+  provideHttpClient,
+  withInterceptorsFromDi,
+} from &#x27;@angular/common/http&#x27;;
+import { provideStore, StoreModule } from &#x27;@ngrx/store&#x27;;
+import { provideStoreDevtools } from &#x27;@ngrx/store-devtools&#x27;;
+import { provideEffects } from &#x27;@ngrx/effects&#x27;;
+import { questionnaireReducer } from &#x27;./store/banking/reducer&#x27;;
+import { jobReducer } from &#x27;./store/job-screener/job.reducer&#x27;;
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideZoneChangeDetection({ eventCoalescing: true }),
+    provideHttpClient(withInterceptorsFromDi()),
+    provideRouter(routes),
+    provideStore(),
+    provideStoreDevtools({ maxAge: 25, logOnly: !isDevMode() }),
+    provideEffects(),
+    importProvidersFrom(
+      StoreModule.forRoot({
+        questionnaire: questionnaireReducer,
+        job: jobReducer,
+      })
+    ),
+  ],
+};</code></pre></div></details></div>
+<div class="lesson-note note-body" data-source="Angualr 19/angular19-features-examples/src/app/nav-bar"><details class="note-sec code-file" id="file-nav-barcomponenthtml" open><summary>📄 nav-bar.component.html<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/nav-bar/nav-bar.component.html</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-html">HTML</span><span class="code-title">nav-bar.component.html</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-html">&lt;nav class=&quot;navbar navbar-expand-lg navbar-light bg-light&quot;&gt;
+    &lt;div class=&quot;container-fluid&quot;&gt;
+      &lt;!-- Brand/Logo --&gt;
+      &lt;a class=&quot;navbar-brand&quot; href=&quot;#&quot;&gt;SmartLearn by Karthik&lt;/a&gt;
+  
+      &lt;!-- Toggler for responsive design --&gt;
+      &lt;button class=&quot;navbar-toggler&quot; type=&quot;button&quot; data-bs-toggle=&quot;collapse&quot; data-bs-target=&quot;#navbarNav&quot;
+        aria-controls=&quot;navbarNav&quot; aria-expanded=&quot;false&quot; aria-label=&quot;Toggle navigation&quot;&gt;
+        &lt;span class=&quot;navbar-toggler-icon&quot;&gt;&lt;/span&gt;
+      &lt;/button&gt;
+  
+      &lt;!-- Navbar Links --&gt;
+      &lt;div class=&quot;collapse navbar-collapse&quot; id=&quot;navbarNav&quot;&gt;
+        &lt;ul class=&quot;navbar-nav me-auto mb-2 mb-lg-0&quot;&gt;
+          &lt;!-- Home --&gt;
+          &lt;li class=&quot;nav-item&quot;&gt;
+            &lt;a class=&quot;nav-link&quot; [routerLink]=&quot;[&#x27;/home&#x27;]&quot; routerLinkActive=&quot;active&quot;
+              [routerLinkActiveOptions]=&quot;{ exact: true }&quot;&gt;Home&lt;/a&gt;
+          &lt;/li&gt;
+  
+        
+          &lt;!-- Update Profile --&gt;
+          &lt;li class=&quot;nav-item&quot; *ngIf=&quot;loginDisplay&quot;&gt;
+            &lt;a class=&quot;nav-link&quot; [routerLink]=&quot;[&#x27;/user/update-profile&#x27;]&quot; routerLinkActive=&quot;router-link-active&quot;&gt;Update
+              Profile&lt;/a&gt;
+          &lt;/li&gt;
+          &lt;li class=&quot;nav-item&quot; *ngIf=&quot;loginDisplay&quot;&gt;
+            &lt;a class=&quot;nav-link&quot; [routerLink]=&quot;[&#x27;/user/chat&#x27;]&quot; routerLinkActive=&quot;router-link-active&quot;&gt;Chat&lt;/a&gt;
+          &lt;/li&gt;
+          &lt;!-- Requests Dropdown --&gt;
+          &lt;li class=&quot;nav-item dropdown&quot;&gt;
+            &lt;a class=&quot;nav-link dropdown-toggle&quot; id=&quot;requestsDropdown&quot; role=&quot;button&quot; data-bs-toggle=&quot;dropdown&quot;
+              aria-expanded=&quot;false&quot;&gt;
+              Signals
+            &lt;/a&gt;
+            &lt;ul class=&quot;dropdown-menu&quot; aria-labelledby=&quot;requestsDropdown&quot;&gt;
+              &lt;li&gt;&lt;a class=&quot;dropdown-item&quot; [routerLink]=&quot;[&#x27;/what-are-signals&#x27;]&quot; routerLinkActive=&quot;active&quot;&gt;what are signals&lt;/a&gt;&lt;/li&gt;
+              &lt;li&gt;&lt;a class=&quot;dropdown-item&quot; [routerLink]=&quot;[&#x27;/contact-us&#x27;]&quot; routerLinkActive=&quot;active&quot;&gt;ContactUs Reactive&lt;/a&gt;&lt;/li&gt;
+            &lt;/ul&gt;
+          &lt;/li&gt;
+  
+        &lt;li class=&quot;nav-item dropdown&quot;&gt;
+            &lt;a class=&quot;nav-link dropdown-toggle&quot; id=&quot;requestsDropdown&quot; role=&quot;button&quot; data-bs-toggle=&quot;dropdown&quot;
+              aria-expanded=&quot;false&quot;&gt;
+              NgRx
+            &lt;/a&gt;
+            &lt;ul class=&quot;dropdown-menu&quot; aria-labelledby=&quot;requestsDropdown&quot;&gt;
+              &lt;li&gt;&lt;a class=&quot;dropdown-item&quot; [routerLink]=&quot;[&#x27;/ngrx-state-management/banking-choice-example&#x27;]&quot; routerLinkActive=&quot;active&quot;&gt;NgRx - Banking Example&lt;/a&gt;&lt;/li&gt;
+              &lt;li&gt;&lt;a class=&quot;dropdown-item&quot; [routerLink]=&quot;[&#x27;/ngrx-state-management/job-screener-example&#x27;]&quot; routerLinkActive=&quot;active&quot;&gt;NgRx - Job Screener Example&lt;/a&gt;&lt;/li&gt;
+            &lt;/ul&gt;
+          &lt;/li&gt;
+  
+          &lt;!-- About and Contact --&gt;
+          &lt;li class=&quot;nav-item&quot;&gt;
+            &lt;a class=&quot;nav-link&quot; [routerLink]=&quot;[&#x27;/about-us&#x27;]&quot; routerLinkActive=&quot;active&quot;&gt;About&lt;/a&gt;
+          &lt;/li&gt;
+          &lt;li class=&quot;nav-item&quot;&gt;
+            &lt;a class=&quot;nav-link&quot; [routerLink]=&quot;[&#x27;/contact-us&#x27;]&quot; routerLinkActive=&quot;active&quot;&gt;Contact Us&lt;/a&gt;
+          &lt;/li&gt;
+  
+          &lt;!-- Pricing --&gt;
+          &lt;li class=&quot;nav-item&quot;&gt;
+            &lt;a class=&quot;nav-link&quot; [routerLink]=&quot;[&#x27;/plans-and-price&#x27;]&quot; routerLinkActive=&quot;active&quot;&gt;Plans &amp;
+              Pricing&lt;/a&gt;
+          &lt;/li&gt;
+        &lt;/ul&gt;
+  
+        &lt;!-- Search Box --&gt;
+        &lt;form class=&quot;d-flex me-3&quot;&gt;
+          &lt;input class=&quot;form-control me-2&quot; type=&quot;search&quot; placeholder=&quot;Search courses&quot; aria-label=&quot;Search&quot; /&gt;
+          &lt;button class=&quot;btn btn-outline-success&quot; type=&quot;submit&quot;&gt;Search&lt;/button&gt;
+        &lt;/form&gt;
+  
+        &lt;!-- Login/Logout --&gt;
+        &lt;ul class=&quot;navbar-nav&quot;&gt;
+          &lt;li class=&quot;nav-item d-flex align-items-center&quot;&gt;
+             &lt;!-- Profile Picture --&gt;
+             &lt;img
+             *ngIf=&quot;profilePictureUrl; else defaultAvatar&quot;
+             [src]=&quot;profilePictureUrl&quot;
+             alt=&quot;Profile Picture&quot;
+             class=&quot;rounded-circle&quot;
+             style=&quot;width: 40px; height: 40px; object-fit: cover;&quot;
+           /&gt;
+  
+           &lt;!-- Default Avatar --&gt;
+           &lt;ng-template #defaultAvatar&gt;
+             &lt;img
+               src=&quot;../../../../assets/images/default-avatar.png&quot;
+               alt=&quot;Default Avatar&quot;
+               class=&quot;rounded-circle&quot;
+               style=&quot;width: 40px; height: 40px; object-fit: cover;&quot;
+             /&gt;
+           &lt;/ng-template&gt;
+           
+          &lt;/li&gt;
+        &lt;/ul&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/nav&gt;</code></pre></div></details>
+<details class="note-sec code-file" id="file-nav-barcomponentts" open><summary>📄 nav-bar.component.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/nav-bar/nav-bar.component.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">nav-bar.component.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { CommonModule } from &#x27;@angular/common&#x27;;
+import { Component } from &#x27;@angular/core&#x27;;
+import { FormsModule } from &#x27;@angular/forms&#x27;;
+import { RouterModule } from &#x27;@angular/router&#x27;;
+
+@Component({
+  selector: &#x27;app-nav-bar&#x27;,
+  imports: [RouterModule, CommonModule, FormsModule],
+  templateUrl: &#x27;./nav-bar.component.html&#x27;,
+  styleUrl: &#x27;./nav-bar.component.css&#x27;
+})
+export class NavBarComponent {
+  isIframe = false;
+  loginDisplay = false;
+  isAdmin = false;
+  
+
+  profilePictureUrl = &#x27;&#x27;;
+}</code></pre></div></details></div>
+<div class="lesson-note note-body" data-source="Angualr 19/angular19-features-examples/src/app/home"><details class="note-sec code-file" id="file-homecomponentcss" open><summary>📄 home.component.css<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/home/home.component.css</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-css">CSS</span><span class="code-title">home.component.css</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-css">.list-group-item {
+    cursor: pointer;
+    transition: background-color 0.3s ease, transform 0.2s ease;
+  }
+  .list-group-item:hover {
+    background-color: #f8f9fa;
+    transform: scale(1.02);
+  }
+  .list-group-item strong {
+    font-size: 1.2rem;
+  }</code></pre></div></details>
+<details class="note-sec code-file" id="file-homecomponenthtml" open><summary>📄 home.component.html<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/home/home.component.html</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-html">HTML</span><span class="code-title">home.component.html</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-html">&lt;div class=&quot;container my-5&quot;&gt;
+    &lt;h2 class=&quot;mb-4&quot;&gt;Welcome to Movie Finder&lt;/h2&gt;
+    &lt;div class=&quot;list-group&quot;&gt;
+      &lt;a class=&quot;list-group-item list-group-item-action&quot; routerLink=&quot;/search/movies&quot; routerLinkActive=&quot;active&quot;&gt;
+        &lt;strong&gt;Search Movies&lt;/strong&gt;
+        &lt;p class=&quot;mb-0 text-muted&quot;&gt;Find your favorite movies by searching for titles.&lt;/p&gt;
+      &lt;/a&gt;
+      &lt;br&gt;
+      &lt;a class=&quot;list-group-item list-group-item-action&quot; routerLink=&quot;/search/movie/recommendation&quot;
+        routerLinkActive=&quot;active&quot;&gt;
+        &lt;strong&gt;Movie Recommendations&lt;/strong&gt;
+        &lt;p class=&quot;mb-0 text-muted&quot;&gt;Get personalized movie recommendations based on your preferences.&lt;/p&gt;
+      &lt;/a&gt;
+    &lt;/div&gt;
+    &lt;hr&gt;
+    &lt;app-debug-demo&gt;&lt;/app-debug-demo&gt;
+  &lt;/div&gt;</code></pre></div></details>
+<details class="note-sec code-file" id="file-homecomponentts" open><summary>📄 home.component.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/home/home.component.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">home.component.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { Component } from &#x27;@angular/core&#x27;;
+import { DebugDemoComponent } from &quot;../debug-demo/debug-demo.component&quot;;
+
+@Component({
+  selector: &#x27;app-home&#x27;,
+  imports: [DebugDemoComponent],
+  templateUrl: &#x27;./home.component.html&#x27;,
+  styleUrl: &#x27;./home.component.css&#x27;
+})
+export class HomeComponent {
+
+}</code></pre></div></details></div>
+<div class="lesson-explanation prose"><h3 id="example-1-route-loading-and-standalone-template-scope">Example 1: route loading and standalone template scope<a class="anchor" href="#example-1-route-loading-and-standalone-template-scope" aria-label="Link">#</a></h3>
+<p>The following is a proposed refinement, not a modification to the source. Lazy-load feature components through loadComponent and make the default redirect exact. A wildcard fallback is a product choice; a real application may prefer a dedicated not-found page instead of returning home.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { Routes } from &#x27;@angular/router&#x27;;
+
+export const improvedRoutes: Routes = [
+  { path: &#x27;&#x27;, redirectTo: &#x27;home&#x27;, pathMatch: &#x27;full&#x27; },
+  {
+    path: &#x27;home&#x27;,
+    loadComponent: () =&gt; import(&#x27;./home/home.component&#x27;)
+      .then(module =&gt; module.HomeComponent),
+  },
+  {
+    path: &#x27;ngrx-state-management/job-screener-example&#x27;,
+    loadComponent: () =&gt; import(&#x27;./job-screener/job-screener.component&#x27;)
+      .then(module =&gt; module.JobScreenerComponent),
+  },
+  { path: &#x27;**&#x27;, redirectTo: &#x27;home&#x27; },
+];</code></pre></div>
+<p>These are example routes, not a replacement preserving every existing route. Route ordering matters because matching evaluates the configured route tree; keep a wildcard last. Lazy loading creates a loading boundary, not an authorization boundary. A guard improves navigation behavior, but protected backend operations must still enforce their own authorization.</p>
+<p>HomeComponent uses routerLink in its template but imports only DebugDemoComponent. Its standalone template needs RouterLink or RouterModule imported locally. Importing RouterModule in AppComponent does not grant directives to every child component. NavBarComponent already imports RouterModule and CommonModule for its own links and structural directives.</p>
+<blockquote class="note-quote callout-gotcha"><p>Angular 19 makes standalone the default for components. Omitting <code>standalone: true</code> in these decorators is not itself an error. The important question is which declarations/directives/pipes are in that component's imports and which services are provided in the relevant injector.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>The shell stays while the outlet changes</h3><p class="viz-sub">Providers configure infrastructure; routes select a feature; standalone imports define each template's scope.</p><div class="layers"><div class="layer a"><b>Application providers</b><span class="chip">Router</span><span class="chip">HTTP</span><span class="chip">Store</span></div><div class="layer p"><b>AppComponent</b><span class="chip">NavBarComponent</span><span class="chip">RouterOutlet</span></div><div class="layer g"><b>Selected feature</b><span class="chip">Home</span><span class="chip">Questionnaire</span><span class="chip">Job screener</span></div></div></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">How does this standalone application select and render a feature?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The application providers install the router with app.routes.ts. AppComponent keeps the navbar and a RouterOutlet in its template. The router matches a route and renders its selected component in the outlet. Each standalone component supplies its own template dependencies.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Bootstrap → providers → route → outlet → feature.</em> "I start from the stable shell, then follow the route into the feature. I check local directive imports rather than assuming the root imports apply everywhere." Point to Home's RouterLink gap.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does importing a component render it?</strong> No.</li><li><strong>Why pathMatch full for the empty redirect?</strong> To avoid matching every URL prefix as the empty route.</li><li><strong>Does Angular 19 require standalone true everywhere?</strong> No; it is the default.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">What would you improve in the routing and provider setup?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Use coherent root NgRx registration, remove unused root imports, and audit links against configured routes. Add deliberate fallback behavior and lazy-load features where it benefits loading. Keep template directive scope correct. Authentication/authorization requires actual guards and server enforcement, not navbar booleans.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Observed issue → behavior → scoped improvement.</em> "I would first fix inert/missing links and duplicate registration style, then add loading boundaries. I would not call a hidden menu item an access-control mechanism." Distinguish proposed code from existing source.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Do lazy routes secure code/data?</strong> No.</li><li><strong>Do Bootstrap data attributes install behavior?</strong> No; the corresponding local implementation is required.</li><li><strong>Does the current table include every navbar target?</strong> No.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Feature state, completion and async errors</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Match state lifetime to who owns it and what must survive navigation. Connect questionnaire completion checks and the debug timer to the boundary that can actually handle the work.</p>
+<div class="lesson-note note-body" data-source="Angualr 19/angular19-features-examples/src/app/questionnaire"><details class="note-sec code-file" id="file-questionnairecomponentcss" open><summary>📄 questionnaire.component.css<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/questionnaire/questionnaire.component.css</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-css">CSS</span><span class="code-title">questionnaire.component.css</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-css">.container {
+  max-width: 600px;
+  margin: 40px auto;
+  padding: 24px;
+  font-family: &#x27;Segoe UI&#x27;, Tahoma, Geneva, Verdana, sans-serif;
+  color: #333;
+}
+
+.title {
+  text-align: center;
+  font-size: 28px;
+  margin-bottom: 10px;
+}
+
+.subtitle {
+  text-align: center;
+  font-size: 16px;
+  color: #555;
+  margin-bottom: 30px;
+}
+
+.question-card {
+  border: 1px solid #ccc;
+  border-radius: 12px;
+  padding: 24px;
+  background-color: #f9f9f9;
+  margin-bottom: 20px;
+}
+
+.question-text {
+  font-size: 20px;
+  margin-bottom: 16px;
+}
+
+.option {
+  margin-bottom: 10px;
+  padding-left: 10px;
+}
+
+.navigation {
+  margin-top: 24px;
+  display: flex;
+  justify-content: space-between;
+}
+
+button {
+  padding: 8px 16px;
+  font-size: 14px;
+  border-radius: 6px;
+  border: none;
+  background-color: #007acc;
+  color: white;
+  cursor: pointer;
+}
+
+button:disabled {
+  background-color: #ccc;
+  cursor: not-allowed;
+}
+
+.result-box {
+  text-align: center;
+  background-color: #e6ffed;
+  border: 1px solid #27ae60;
+  padding: 20px;
+  border-radius: 10px;
+  margin-top: 30px;
+}
+
+.recommendation {
+  font-size: 20px;
+  color: #2c3e50;
+  margin-top: 10px;
+  font-weight: bold;
+}
+
+.footer {
+  text-align: center;
+  margin-top: 40px;
+  font-size: 13px;
+  color: #888;
+}</code></pre></div></details>
+<details class="note-sec code-file" id="file-questionnairecomponenthtml" open><summary>📄 questionnaire.component.html<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/questionnaire/questionnaire.component.html</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-html">HTML</span><span class="code-title">questionnaire.component.html</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-html">&lt;div class=&quot;container&quot;&gt;
+  &lt;h1 class=&quot;title&quot;&gt;💼 Bank Account Type Selection Screener&lt;/h1&gt;
+  &lt;p class=&quot;subtitle&quot;&gt;
+    Answer a few quick questions to help us suggest the most suitable account type for you!
+  &lt;/p&gt;
+
+  &lt;div *ngIf=&quot;currentQuestion as q&quot; class=&quot;question-card&quot;&gt;
+    &lt;h3 class=&quot;question-text&quot;&gt;{{ q.text }}&lt;/h3&gt;
+    &lt;div *ngFor=&quot;let opt of q.options&quot; class=&quot;option&quot;&gt;
+      &lt;label&gt;
+        &lt;input
+          type=&quot;radio&quot;
+          [name]=&quot;&#x27;q&#x27; + q.id&quot;
+          [value]=&quot;opt&quot;
+          [checked]=&quot;(answers$ | async)?.[q.id] === opt&quot;
+          (change)=&quot;onSelect(q.id, opt)&quot;
+        /&gt;
+        {{ opt }}
+      &lt;/label&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;navigation&quot;&gt;
+      &lt;button (click)=&quot;goBack()&quot; [disabled]=&quot;currentQuestionIndex === 0&quot;&gt;
+        ⬅️ Back
+      &lt;/button&gt;
+      &lt;button
+        (click)=&quot;goNext()&quot;
+        [disabled]=&quot;!(answers$ | async)?.[q.id] || currentQuestionIndex === questions.length - 1&quot;
+      &gt;
+        Next ➡️
+      &lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;!-- Final Recommendation --&gt;
+  &lt;div *ngIf=&quot;(answers$ | async) as answers&quot;&gt;
+    &lt;div *ngIf=&quot;hasAnsweredAll(answers)&quot; class=&quot;result-box&quot;&gt;
+      &lt;h2&gt;✅ Based on your answers, we recommend:&lt;/h2&gt;
+      &lt;p class=&quot;recommendation&quot;&gt;{{ getRecommendation(answers) }}&lt;/p&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;div&gt;
+    &lt;pre&gt;Data: {{answers$ | async | json}}&lt;/pre&gt;
+  &lt;/div&gt;
+  &lt;footer class=&quot;footer&quot;&gt;
+    &lt;p&gt;Need help? Contact our career support team at &lt;a href=&quot;#&quot;&gt;learnsmartcoding&amp;#64;gmail.com&lt;/a&gt;&lt;/p&gt;
+  &lt;/footer&gt;
+&lt;/div&gt;</code></pre></div></details>
+<details class="note-sec code-file" id="file-questionnairecomponentts" open><summary>📄 questionnaire.component.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/questionnaire/questionnaire.component.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">questionnaire.component.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { Component } from &#x27;@angular/core&#x27;;
+import { Store } from &#x27;@ngrx/store&#x27;;
+import { Observable } from &#x27;rxjs&#x27;;
+import { answerQuestion } from &#x27;../store/banking/actions&#x27;;
+import { selectAnswers } from &#x27;../store/banking/selectors&#x27;;
+import { CommonModule } from &#x27;@angular/common&#x27;;
+import { FormsModule } from &#x27;@angular/forms&#x27;;
+
+@Component({
+  selector: &#x27;app-questionnaire&#x27;,
+  imports: [CommonModule, FormsModule],
+  templateUrl: &#x27;./questionnaire.component.html&#x27;,
+  styleUrl: &#x27;./questionnaire.component.css&#x27;,
+})
+export class QuestionnaireComponent {
+  answers$: Observable&lt;{ [key: number]: string }&gt;;
+
+  questions = [
+    {
+      id: 1,
+      text: &#x27;What’s your monthly income?&#x27;,
+      options: [&#x27;Below $1000&#x27;, &#x27;$1000–$5000&#x27;, &#x27;Above $5000&#x27;],
+    },
+    {
+      id: 2,
+      text: &#x27;How often will you withdraw money?&#x27;,
+      options: [&#x27;Rarely&#x27;, &#x27;Sometimes&#x27;, &#x27;Frequently&#x27;],
+    },
+    {
+      id: 3,
+      text: &#x27;Are you planning to run a business with this account?&#x27;,
+      options: [&#x27;Yes&#x27;, &#x27;No&#x27;],
+    },
+  ];
+
+  constructor(private store: Store) {
+    this.answers$ = this.store.select(selectAnswers);
+  }
+
+  onSelect(questionId: number, answer: string) {
+    this.store.dispatch(answerQuestion({ questionNumber: questionId, answer }));
+  }
+
+  getRecommendation(answers: { [key: number]: string }): string {
+    if (answers[3] === &#x27;Yes&#x27;) return &#x27;Business Account&#x27;;
+    if (answers[1] === &#x27;Below $1000&#x27;) return &#x27;Savings Account&#x27;;
+    if (answers[1] === &#x27;Above $5000&#x27; &amp;&amp; answers[2] === &#x27;Frequently&#x27;)
+      return &#x27;Checking Account&#x27;;
+    return &#x27;Savings Account&#x27;;
+  }
+
+  hasAnsweredAll(answers: { [key: number]: string }): boolean {
+    return Object.keys(answers).length === 3;
+  }
+
+  currentQuestionIndex = 0;
+
+  get currentQuestion() {
+    return this.questions[this.currentQuestionIndex];
+  }
+
+  goNext() {
+    if (this.currentQuestionIndex &lt; this.questions.length - 1) {
+      this.currentQuestionIndex++;
+    }
+  }
+
+  goBack() {
+    if (this.currentQuestionIndex &gt; 0) {
+      this.currentQuestionIndex--;
+    }
+  }
+}</code></pre></div></details></div>
+<div class="lesson-note note-body" data-source="Angualr 19/angular19-features-examples/src/app/job-screener"><details class="note-sec code-file" id="file-job-screenercomponentcss" open><summary>📄 job-screener.component.css<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/job-screener/job-screener.component.css</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-css">CSS</span><span class="code-title">job-screener.component.css</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-css">.container {
+  max-width: 600px;
+  margin: 40px auto;
+  font-family: &#x27;Segoe UI&#x27;, sans-serif;
+  text-align: center;
+}
+
+.card {
+  padding: 30px;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  background: #fff;
+  margin-top: 20px;
+}
+
+.options button {
+  margin: 12px;
+  padding: 12px 24px;
+  font-size: 16px;
+  border: none;
+  border-radius: 6px;
+  background-color: #1976d2;
+  color: #fff;
+  cursor: pointer;
+  transition: background-color 0.3s ease;
+}
+
+.options button:hover {
+  background-color: #135ba1;
+}
+
+.nav-buttons button {
+  margin-top: 20px;
+  padding: 8px 16px;
+  font-size: 14px;
+}
+
+.result {
+  color: #2e7d32;
+  margin-top: 20px;
+}
+
+.summary {
+  background: #f4f4f4;
+  padding: 12px;
+  margin-top: 10px;
+  text-align: left;
+  border-radius: 8px;
+  font-size: 14px;
+}</code></pre></div></details>
+<details class="note-sec code-file" id="file-job-screenercomponenthtml" open><summary>📄 job-screener.component.html<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/job-screener/job-screener.component.html</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-html">HTML</span><span class="code-title">job-screener.component.html</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-html">&lt;div class=&quot;container&quot;&gt;
+  &lt;h1&gt;Job Role Screener&lt;/h1&gt;
+
+  &lt;div *ngIf=&quot;(currentQuestion$ | async) as current; else loading&quot;&gt;
+    &lt;ng-container *ngIf=&quot;current &lt;= 4; else resultBlock&quot;&gt;
+      &lt;div class=&quot;card&quot;&gt;
+        &lt;h3&gt;{{ questions[current - 1].text }}&lt;/h3&gt;
+        &lt;div class=&quot;options&quot;&gt;
+          &lt;button (click)=&quot;onSelect(current, &#x27;Yes&#x27;)&quot;&gt;Yes&lt;/button&gt;
+          &lt;button (click)=&quot;onSelect(current, &#x27;No&#x27;)&quot;&gt;No&lt;/button&gt;
+        &lt;/div&gt;
+        &lt;div class=&quot;nav-buttons&quot;&gt;
+          &lt;button (click)=&quot;goBack()&quot; [disabled]=&quot;current === 1&quot;&gt;⬅ Back&lt;/button&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/ng-container&gt;
+  &lt;/div&gt;
+
+  &lt;ng-template #resultBlock&gt;
+    &lt;div *ngIf=&quot;(answers$ | async) as answers&quot;&gt;
+      &lt;h2 class=&quot;result&quot;&gt;🎯 Recommended Role: {{ getRecommendation(answers) }}&lt;/h2&gt;
+      &lt;pre class=&quot;summary&quot;&gt;{{ answers | json }}&lt;/pre&gt;
+      &lt;button (click)=&quot;reset()&quot;&gt;🔁 Start Over&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/ng-template&gt;
+
+  &lt;ng-template #loading&gt;
+    &lt;p&gt;Loading...&lt;/p&gt;
+  &lt;/ng-template&gt;
+&lt;/div&gt;</code></pre></div></details>
+<details class="note-sec code-file" id="file-job-screenercomponentts" open><summary>📄 job-screener.component.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/job-screener/job-screener.component.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">job-screener.component.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { Component } from &#x27;@angular/core&#x27;;
+import { Store } from &#x27;@ngrx/store&#x27;;
+
+import { Observable } from &#x27;rxjs&#x27;;
+import { answerJobQuestion, goToPreviousJobQuestion, resetJobScreener } from &#x27;../store/job-screener/job.action&#x27;;
+import { selectCurrentJobQuestion, selectJobAnswers } from &#x27;../store/job-screener/job.selectors&#x27;;
+import { CommonModule } from &#x27;@angular/common&#x27;;
+import { FormsModule } from &#x27;@angular/forms&#x27;;
+
+
+@Component({
+  selector: &#x27;app-job-screener&#x27;,
+  imports: [CommonModule,FormsModule, ],
+  templateUrl: &#x27;./job-screener.component.html&#x27;,
+  styleUrl: &#x27;./job-screener.component.css&#x27;
+})
+export class JobScreenerComponent {
+ currentQuestion$: Observable&lt;number&gt;;
+  answers$: Observable&lt;{ [key: number]: string }&gt;;
+
+  constructor(private store: Store) {
+    // Now that &#x27;store&#x27; is initialized, you can safely assign these
+    this.currentQuestion$ = this.store.select(selectCurrentJobQuestion);
+    this.answers$ = this.store.select(selectJobAnswers);
+  }
+  questions = [
+    { id: 1, text: &#x27;Do you enjoy solving coding problems?&#x27; },
+    { id: 2, text: &#x27;Are you interested in creating UI layouts?&#x27; },
+    { id: 3, text: &#x27;Do you like planning and coordinating tasks?&#x27; },
+    { id: 4, text: &#x27;Do you prefer analyzing data over building UI?&#x27; }
+  ];
+
+  
+
+  onSelect(questionId: number, answer: string) {
+    this.store.dispatch(answerJobQuestion({ questionNumber: questionId, answer }));
+  }
+
+  goBack() {
+    this.store.dispatch(goToPreviousJobQuestion());
+  }
+
+  reset() {
+    this.store.dispatch(resetJobScreener());
+  }
+
+  getRecommendation(answers: { [key: number]: string }): string {
+    const a = answers;
+    if (a[1] === &#x27;Yes&#x27; &amp;&amp; a[2] === &#x27;No&#x27; &amp;&amp; a[3] === &#x27;No&#x27; &amp;&amp; a[4] === &#x27;No&#x27;) return &#x27;Developer&#x27;;
+    if (a[1] === &#x27;No&#x27; &amp;&amp; a[2] === &#x27;Yes&#x27; &amp;&amp; a[3] === &#x27;No&#x27; &amp;&amp; a[4] === &#x27;No&#x27;) return &#x27;UI/UX Designer&#x27;;
+    if (a[1] === &#x27;No&#x27; &amp;&amp; a[2] === &#x27;No&#x27; &amp;&amp; a[3] === &#x27;Yes&#x27; &amp;&amp; a[4] === &#x27;No&#x27;) return &#x27;Project Manager&#x27;;
+    if (a[1] === &#x27;No&#x27; &amp;&amp; a[2] === &#x27;No&#x27; &amp;&amp; a[3] === &#x27;No&#x27; &amp;&amp; a[4] === &#x27;Yes&#x27;) return &#x27;Business Analyst&#x27;;
+    return &#x27;Hybrid Role&#x27;;
+  }
+}</code></pre></div></details></div>
+<div class="lesson-note note-body" data-source="Angualr 19/angular19-features-examples/src/app/debug-demo"><details class="note-sec code-file" id="file-debug-democomponenthtml" open><summary>📄 debug-demo.component.html<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/debug-demo/debug-demo.component.html</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-html">HTML</span><span class="code-title">debug-demo.component.html</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-html">&lt;h2&gt;Debug Demo&lt;/h2&gt;
+
+&lt;p&gt;&lt;strong&gt;Total Users:&lt;/strong&gt; {{ users.length }}&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Active Users:&lt;/strong&gt; {{ activeUsers.length }}&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Average Age:&lt;/strong&gt; {{ averageAge }}&lt;/p&gt;
+
+&lt;ul&gt;
+  &lt;li *ngFor=&quot;let user of activeUsers&quot;&gt;
+    {{ user.name }} ({{ user.age }} years)
+  &lt;/li&gt;
+&lt;/ul&gt;</code></pre></div></details>
+<details class="note-sec code-file" id="file-debug-democomponentts" open><summary>📄 debug-demo.component.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/debug-demo/debug-demo.component.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">debug-demo.component.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { CommonModule } from &#x27;@angular/common&#x27;;
+import { Component, OnInit } from &#x27;@angular/core&#x27;;
+import { of, delay, catchError } from &#x27;rxjs&#x27;;
+import { MockUserService } from &#x27;../Mocks/mock.service&#x27;;
+
+interface User {
+  id: number;
+  name: string;
+  age: number;
+  isActive: boolean;
+}
+
+
+@Component({
+  selector: &#x27;app-debug-demo&#x27;,
+  imports: [CommonModule],
+  templateUrl: &#x27;./debug-demo.component.html&#x27;,
+  styleUrl: &#x27;./debug-demo.component.css&#x27;
+})
+export class DebugDemoComponent implements OnInit {
+
+  users: User[] = [];
+  activeUsers: User[] = [];
+  averageAge: number = 0;
+  
+constructor(private userService: MockUserService) { }
+
+  ngOnInit(): void {
+    this.loadUsers();
+  }
+
+  loadUsers() {
+    this.userService.getUsers()
+    .pipe(
+      catchError(error =&gt; {
+        console.error(&#x27;Error fetching users:&#x27;, error);
+        return of([]); // fallback empty list
+      })
+    )
+    .subscribe(users =&gt; {
+      this.users = users;
+      setTimeout(() =&gt; {
+        this.processUsers(users);
+      }, 500);
+    });
+  }
+  processUsers(users: User[]) {
+    const validUsers = this.filterActiveUsers(users);
+    this.activeUsers = validUsers;
+    this.averageAge = this.calculateAverageAge(validUsers);
+    this.logUserNames(validUsers);
+  
+    const first = this.getFirstActiveUserName(validUsers);
+    console.log(&#x27;First Active User:&#x27;, first);
+  }
+
+  getFirstActiveUserName(users: User[]): string {
+    if (!users || users.length === 0) return &#x27;No active users&#x27;;
+  
+    for (let u of users) {
+      if (u.name.startsWith(&#x27;A&#x27;)) {
+        return u.name;
+      }
+    }
+  
+    // 👇 Intentional bug: trying to access property of undefined
+    return users[10].name;
+  }
+  
+
+  getMockUsers(): User[] {
+    return [
+      { id: 1, name: &#x27;Alice&#x27;, age: 25, isActive: true },
+      { id: 2, name: &#x27;Bob&#x27;, age: 30, isActive: false },
+      { id: 3, name: &#x27;Charlie&#x27;, age: 22, isActive: true },
+      { id: 4, name: &#x27;Daisy&#x27;, age: 28, isActive: true }
+    ];
+  }
+
+  filterActiveUsers(users: User[]): User[] {
+    return users.filter(u =&gt; u.isActive);
+  }
+
+  calculateAverageAge(users: User[]): number {
+    if (users.length === 0) return 0;
+    const total = users.reduce((sum, u) =&gt; sum + u.age, 0);
+    return Math.round(total / users.length);
+  }
+
+  logUserNames(users: User[]) {
+    for (let user of users) {
+      console.log(`User: ${user.name}`);
+    }
+  }
+
+  
+}</code></pre></div></details></div>
+<div class="lesson-explanation prose"><h3 id="example-2-validate-completion-by-expected-questions">Example 2: validate completion by expected questions<a class="anchor" href="#example-2-validate-completion-by-expected-questions" aria-label="Link">#</a></h3>
+<p>The banking questionnaire currently tests whether the answers object contains exactly three keys. That does not prove each required question has a valid answer. Keep a typed pure rule that checks expected IDs and permitted options; it can be reused by a selector or view model.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">type Question = Readonly&lt;{
+  id: number;
+  text: string;
+  options: readonly string[];
+}&gt;;
+type Answers = Readonly&lt;Record&lt;number, string | undefined&gt;&gt;;
+
+export function allAnswered(
+  questions: readonly Question[], answers: Answers,
+): boolean {
+  return questions.length &gt; 0 &amp;&amp; questions.every(question =&gt; {
+    const answer = answers[question.id];
+    return answer !== undefined &amp;&amp; question.options.includes(answer);
+  });
+}
+
+export function firstActiveName(
+  users: readonly { name: string; isActive: boolean }[],
+): string {
+  return users.find(user =&gt; user.isActive)?.name ?? &#x27;No active users&#x27;;
+}</code></pre></div>
+<p>The debug helper is another pure boundary: define whether “first active” means any active user or the first whose name begins with A, then implement that contract. The original method searches for A and, if none matches, accesses users[10].name. A nonempty list can still be shorter than eleven items, so the initial empty-list check does not make this access safe.</p>
+<blockquote class="note-quote callout-gotcha"><p>The source catchError handles failures emitted by getUsers upstream. It does not catch an exception thrown later in a setTimeout callback launched by the subscription. Put transformation/error handling in one owned observable pipeline where possible, and cancel delayed/subscribed work when the component is destroyed.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="choose-state-lifetime-deliberately">Choose state lifetime deliberately<a class="anchor" href="#choose-state-lifetime-deliberately" aria-label="Link">#</a></h3>
+<p>QuestionnaireComponent stores currentQuestionIndex locally while answers come from a root store slice. Leaving the route can recreate the component and reset the cursor while retaining previous answers. JobScreenerComponent obtains both answers and current question from selectors, so its navigation lifetime differs. Neither is inherently wrong; define reset, resume, URL/deep-link behavior, and whether several screens should share state.</p>
+<p>The source templates repeatedly use async pipes against the same observables. The async pipe manages each subscription, but a single view-model observable/selector can make coherent rendering and data ownership easier to reason about. Keep recommendation calculations pure and cheap; repeated template method evaluation is unsuitable for expensive or side-effectful operations. Signals or store selectors are possible derived-state tools, not mandatory rewrites.</p></div>
+<div class="lesson-explanation prose"><h3 id="corrections-and-observed-limitations">Corrections and observed limitations<a class="anchor" href="#corrections-and-observed-limitations" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> app.config.ts mixes provideStore() with imported StoreModule.forRoot for the same root setup. Prefer one coherent root registration, such as provideStore with the two reducer mappings, and register each feature once. Do not claim this sample demonstrates isolated lazy feature-state registration.</li><li><strong>Correction:</strong> Home's directive scope needs RouterLink as described above. Several navbar targets, including about-us and plans-and-price, are absent from the route table; there is no wildcard route in the current source.</li><li><strong>Correction:</strong> The navbar repeats requestsDropdown IDs for distinct menus and uses Bootstrap data attributes. Their interactive behavior requires matching locally bundled behavior/CSS or an Angular implementation; classes and attributes alone do not install Bootstrap JavaScript.</li><li><strong>Correction:</strong> Root imports include LoginDemoComponent and QuestionnaireComponent even though the root template only renders the navbar and outlet. Importing a component is not rendering it or activating its route.</li><li><strong>Correction:</strong> The generated creation-only specs do not establish route/store integration. Questionnaire tests need Store provisioning/mocks, navigation tests need router context, and the job-screener spec is empty. This hub build does not run or fix the Angular application.</li></ul>
+<div class="table-wrap"><table><thead><tr><th>Concern</th><th>Keep local when</th><th>Use shared state when</th></tr></thead><tbody><tr><td>Screen cursor</td><td>Reset on each visit is intended</td><td>Resume across navigation is required</td></tr><tr><td>User answers</td><td>One short isolated form owns them</td><td>Multiple screens derive from the same draft</td></tr><tr><td>Recommendation</td><td>Cheap pure derivation</td><td>A reusable selector/view model serves several consumers</td></tr><tr><td>Route availability</td><td>Public demo navigation</td><td>Guards and backend authorization implement real access rules</td></tr></tbody></table></div>
+<p>For an interview walkthrough, start at the root template, follow provider registration and one route, then trace a button through action, reducer, selector, and UI. Distinguish working structure, intentional debugging faults, and proposed improvements. Do not present the mock dataset or placeholder login fields as production integration.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Two different cursor lifetimes</h3><p class="viz-sub">Returning to a route can preserve answers while resetting a local component field.</p><div class="table-wrap"><table><thead><tr><th>Feature</th><th>Answers</th><th>Current question</th></tr></thead><tbody><tr><td>Banking questionnaire</td><td class="hl">NgRx selector</td><td>Local currentQuestionIndex</td></tr><tr><td>Job screener</td><td class="hl">NgRx selector</td><td class="hl-g">NgRx selector</td></tr></tbody></table></div><p class="viz-cap">Choose reset/resume behavior explicitly and validate answer membership, not just object-key count.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">How do you decide between component-local state and NgRx state?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Choose based on ownership, sharing, and lifetime. Local state fits a cursor that should reset on each screen visit. Shared store state fits drafts or navigation progress that must survive component recreation and drive multiple consumers. Keep derivations pure and define an explicit reset/resume policy.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Lifetime → owner → derived state → reset.</em> "The questionnaire's local cursor and shared answers have different lifetimes. I decide whether that mismatch is intended before moving fields into the store." Compare with the job screener.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does three keys prove completion?</strong> No; validate every expected answer and allowed option.</li><li><strong>Should recommendations perform side effects in templates?</strong> No.</li><li><strong>Does async pipe own subscriptions?</strong> Yes, for its subscriptions; separately launched timers still need lifecycle handling.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">Why does the debug exception escape the existing catchError?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The error handler belongs to the getUsers observable pipeline. The later setTimeout callback executes outside that upstream error channel, so an indexing exception there is not handled by that catchError. The method also conflates first-active with first-name-starting-A and then accesses an unsafe index. Use a clear pure helper and owned asynchronous processing.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Execution boundary → exception location → safer contract.</em> "The HTTP/mock stream can succeed and the later callback can still throw. I remove the arbitrary index and make delayed work part of a lifecycle-managed flow." Explain how you would verify empty, short, and no-match inputs.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does the empty-list check protect index ten?</strong> No.</li><li><strong>Does the creation-only test prove the full flow?</strong> No.</li><li><strong>Did the hub authoring modify the app?</strong> No; the original code is preserved and improvements are documented separately.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/ng-movie-app.html"><small>← Previous</small><span>Movie Search &amp; Services</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/lambda-sold-inventory.html"><small>Next →</small><span>AWS Lambda: Sold Inventory Processor</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

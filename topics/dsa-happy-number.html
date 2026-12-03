@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Happy Number · Knowledge Hub</title>
+<meta name="description" content="Determine whether repeatedly summing squared digits eventually reaches one.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-happy-number">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Math &amp; Geometry</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty easy">Easy</span><span class="muted">Math &amp; Geometry</span></div><h1>Happy Number</h1><p class="lesson-intro">Determine whether repeatedly summing squared digits eventually reaches one.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-happy-number"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-2">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Determine whether repeatedly summing squared digits eventually reaches one. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/happy-number/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [19]
+Expected: true</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Without a visited set or cycle detection, unhappy inputs never terminate.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Start19</h3><div class="dsa-state"><div class="dsa-cell">1²+9²=82</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Transform82 then68</h3><div class="dsa-state"><div class="dsa-cell">68 then100</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Transform100</h3><div class="dsa-state"><div class="dsa-cell">1 → happy</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>The transformation is deterministic; repetition before one implies a permanent cycle.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Fast And Slow Pointers - I. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Hash Set</a><small class="dsa-role">Baseline</small></td><td><code>O(log n)</code></td><td><code>O(log n)</code></td></tr><tr><td><a href="#approach-2">2. Fast And Slow Pointers - I</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(log n)</code></td><td><code>O(1)</code></td></tr><tr><td><a href="#approach-3">3. Fast And Slow Pointers - II</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(log n)</code></td><td><code>O(1)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Hash Set</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>A number is called <strong>happy</strong> if repeatedly replacing it with the <strong>sum of the squares of its digits</strong> eventually leads to <code>1</code>.</p>
+<p>While doing this process, only two things can happen:</p>
+<ul><li>we eventually reach <code>1</code> → the number is happy</li><li>we fall into a <strong>cycle</strong> and repeat numbers forever → the number is not happy</li></ul>
+<p>So the key problem is <strong>cycle detection</strong>.</p>
+<p>A simple and beginner-friendly way to detect a cycle is to:</p>
+<ul><li>keep a <strong>set</strong> of numbers we have already seen</li><li>if a number repeats, we are stuck in a loop and will never reach <code>1</code></li></ul>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize an empty set <code>visit</code> to store numbers we have already seen.</li><li>While <code>n</code> is not in <code>visit</code>:
+<ul><li>add <code>n</code> to <code>visit</code></li><li>replace <code>n</code> with the sum of the squares of its digits</li><li>if <code>n</code> becomes <code>1</code>, return <code>true</code></li></ul></li><li>If we exit the loop, it means <code>n</code> repeated:
+<ul><li>a cycle is detected</li><li>return <code>false</code></li></ul></li></ol>
+<p><strong>Helper Function (Sum of Squares)</strong></p>
+<p>To compute the next number:</p>
+<ol><li>Initialize <code>output = 0</code></li><li>While <code>n &gt; 0</code>:
+<ul><li>extract the last digit using <code>n % 10</code></li><li>square it and add to <code>output</code></li><li>remove the digit using <code>n //= 10</code></li></ul></li><li>Return <code>output</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/happy-number/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Hash Set · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean isHappy(int n) {
+        Set&lt;Integer&gt; visit = new HashSet&lt;&gt;();
+
+        while (!visit.contains(n)) {
+            visit.add(n);
+            n = sumOfSquares(n);
+            if (n == 1) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int sumOfSquares(int n) {
+        int output = 0;
+
+        while (n &gt; 0) {
+            int digit = n % 10;
+            digit = digit * digit;
+            output += digit;
+            n /= 10;
+        }
+        return output;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/happy-number/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Hash Set · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool IsHappy(int n) {
+        HashSet&lt;int&gt; visit = new HashSet&lt;int&gt;();
+
+        while (!visit.Contains(n)) {
+            visit.Add(n);
+            n = SumOfSquares(n);
+            if (n == 1) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int SumOfSquares(int n) {
+        int output = 0;
+
+        while (n &gt; 0) {
+            int digit = n % 10;
+            digit = digit * digit;
+            output += digit;
+            n /= 10;
+        }
+        return output;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(log n)</code></li><li>Space complexity: <code>O(log n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution" open><summary><span class="qa-num">2</span><span>Fast And Slow Pointers - I · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>A number is <strong>happy</strong> if repeatedly replacing it with the <strong>sum of the squares of its digits</strong> eventually reaches <code>1</code>.</p>
+<p>Just like the hash set approach, the process can:</p>
+<ul><li>reach <code>1</code> → happy number</li><li>fall into a <strong>cycle</strong> → not a happy number</li></ul>
+<p>Instead of storing all visited numbers, we can detect a cycle using the <strong>fast and slow pointers technique</strong> (also known as Floyd's cycle detection).</p>
+<p>The idea:</p>
+<ul><li>treat the transformation <code>n → sumOfSquares(n)</code> like moving through a linked list</li><li>use two pointers:
+<ul><li><code>slow</code> moves <strong>one step at a time</strong></li><li><code>fast</code> moves <strong>two steps at a time</strong></li></ul></li><li>if there is a cycle, <code>slow</code> and <code>fast</code> will eventually meet</li><li>if the cycle includes <code>1</code>, then the number is happy</li></ul>
+<p>This avoids extra memory and still reliably detects cycles.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize:
+<ul><li><code>slow = n</code></li><li><code>fast = sumOfSquares(n)</code></li></ul></li><li>While <code>slow != fast</code>:
+<ul><li>move <code>slow</code> one step:
+<ul><li><code>slow = sumOfSquares(slow)</code></li></ul></li><li>move <code>fast</code> two steps:
+<ul><li><code>fast = sumOfSquares(sumOfSquares(fast))</code></li></ul></li></ul></li><li>When the loop ends, a cycle is detected.</li><li>If <code>fast == 1</code>:
+<ul><li>the cycle ends at <code>1</code></li><li>return <code>true</code></li></ul></li><li>Otherwise:
+<ul><li>the cycle does not include <code>1</code></li><li>return <code>false</code></li></ul></li></ol>
+<hr>
+<p><strong>Helper Function (Sum of Squares)</strong></p>
+<p>To compute the next number:</p>
+<ol><li>Initialize <code>output = 0</code></li><li>While <code>n &gt; 0</code>:
+<ul><li>extract the last digit using <code>n % 10</code></li><li>square it and add to <code>output</code></li><li>remove the digit using <code>n //= 10</code></li></ul></li><li>Return <code>output</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/happy-number/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Fast And Slow Pointers - I · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean isHappy(int n) {
+        int slow = n, fast = sumOfSquares(n);
+
+        while (slow != fast) {
+            fast = sumOfSquares(fast);
+            fast = sumOfSquares(fast);
+            slow = sumOfSquares(slow);
+        }
+
+        return fast == 1;
+    }
+
+    private int sumOfSquares(int n) {
+        int output = 0;
+        while (n != 0) {
+            output += (n % 10) * (n % 10);
+            n /= 10;
+        }
+        return output;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/happy-number/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Fast And Slow Pointers - I · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool IsHappy(int n) {
+        int slow = n, fast = sumOfSquares(n);
+
+        while (slow != fast) {
+            fast = sumOfSquares(fast);
+            fast = sumOfSquares(fast);
+            slow = sumOfSquares(slow);
+        }
+
+        return fast == 1;
+    }
+
+    private int sumOfSquares(int n) {
+        int output = 0;
+        while (n != 0) {
+            output += (n % 10) * (n % 10);
+            n /= 10;
+        }
+        return output;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(log n)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Fast And Slow Pointers - II</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>A number is <strong>happy</strong> if repeatedly replacing it with the <strong>sum of the squares of its digits</strong> eventually reaches <code>1</code>.</p>
+<p>Just like before, this process either:</p>
+<ul><li>reaches <code>1</code> → happy number</li><li>falls into a <strong>cycle</strong> → not a happy number</li></ul>
+<p>This solution uses a different cycle detection method called <strong>Brent's Algorithm</strong>, which is another form of fast–slow pointer technique.</p>
+<p>Key idea:</p>
+<ul><li>We still move through the sequence <code>n → sumOfSquares(n)</code></li><li>But instead of moving one pointer twice as fast every step, we:
+<ul><li>increase the distance between comparisons in <strong>powers of two</strong></li></ul></li><li>This reduces the number of comparisons and still guarantees cycle detection</li></ul>
+<p>We keep track of:</p>
+<ul><li><code>slow</code> → a checkpoint value</li><li><code>fast</code> → the moving value</li><li><code>power</code> → how far we go before resetting <code>slow</code></li><li><code>lam</code> → current distance since last reset</li></ul>
+<p>If <code>fast</code> ever equals <code>slow</code>, a cycle is detected.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize:
+<ul><li><code>slow = n</code></li><li><code>fast = sumOfSquares(n)</code></li><li><code>power = 1</code> (current block size)</li><li><code>lam = 1</code> (steps taken in current block)</li></ul></li><li>While <code>slow != fast</code>:</li><li>If <code>power == lam</code>:
+<ul><li>move the checkpoint:
+<ul><li><code>slow = fast</code></li></ul></li><li>double the block size:
+<ul><li><code>power *= 2</code></li></ul></li><li>reset step counter:
+<ul><li><code>lam = 0</code></li></ul></li></ul></li><li>Move <code>fast</code> one step forward:
+<ul><li><code>fast = sumOfSquares(fast)</code></li></ul></li><li>Increment <code>lam</code> by <code>1</code>.</li><li>When the loop ends, a cycle is detected.</li><li>If <code>fast == 1</code>:
+<ul><li>the cycle ends at <code>1</code></li><li>return <code>true</code></li></ul></li><li>Otherwise:
+<ul><li>return <code>false</code></li></ul></li></ol>
+<hr>
+<p><strong>Helper Function (Sum of Squares)</strong></p>
+<p>To compute the next number:</p>
+<ol><li>Initialize <code>output = 0</code></li><li>While <code>n &gt; 0</code>:
+<ul><li>extract the last digit using <code>n % 10</code></li><li>square it and add to <code>output</code></li><li>remove the digit using <code>n //= 10</code></li></ul></li><li>Return <code>output</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/happy-number/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Fast And Slow Pointers - II · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean isHappy(int n) {
+        int slow = n, fast = sumOfSquares(n);
+        int power = 1, lam = 1;
+        while (slow != fast) {
+            if (power == lam) {
+                slow = fast;
+                power *= 2;
+                lam = 0;
+            }
+            lam++;
+            fast = sumOfSquares(fast);
+        }
+
+        return fast == 1;
+    }
+
+    private int sumOfSquares(int n) {
+        int output = 0;
+        while (n != 0) {
+            output += (n % 10) * (n % 10);
+            n /= 10;
+        }
+        return output;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/happy-number/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Fast And Slow Pointers - II · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool IsHappy(int n) {
+        int slow = n, fast = sumOfSquares(n);
+        int power = 1, lam = 1;
+
+        while (slow != fast) {
+            if (power == lam) {
+                slow = fast;
+                power *= 2;
+                lam = 0;
+            }
+            lam++;
+            fast = sumOfSquares(fast);
+        }
+
+        return fast == 1;
+    }
+
+    private int sumOfSquares(int n) {
+        int output = 0;
+        while (n != 0) {
+            output += (n % 10) * (n % 10);
+            n /= 10;
+        }
+        return output;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(log n)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>The transformation is deterministic; repetition before one implies a permanent cycle.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Without a visited set or cycle detection, unhappy inputs never terminate.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Fast And Slow Pointers - I. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/non-cyclical-number.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-set-matrix-zeroes.html"><small>← Previous</small><span>Set Matrix Zeroes</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-plus-one.html"><small>Next →</small><span>Plus One</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

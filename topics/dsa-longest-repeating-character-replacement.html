@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Longest Repeating Character Replacement · Knowledge Hub</title>
+<meta name="description" content="Find the longest uniform substring obtainable with at most k replacements.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-longest-repeating-character-replacement">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Sliding Window</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Sliding Window</span></div><h1>Longest Repeating Character Replacement</h1><p class="lesson-intro">Find the longest uniform substring obtainable with at most k replacements.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-longest-repeating-character-replacement"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-3">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Find the longest uniform substring obtainable with at most k replacements. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/longest-repeating-character-replacement/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [&quot;ABBA&quot;, 1]
+Expected: 3</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>A stale maximum-frequency optimization needs its own proof; it does not describe the exact current window counts.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Window ABB, k=1</h3><div class="dsa-state"><div class="dsa-cell">length 3</div><div class="dsa-cell">max frequency 2</div><div class="dsa-cell">replacements 1</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Extend to ABBA</h3><div class="dsa-state"><div class="dsa-cell">length 4</div><div class="dsa-cell">max frequency 2</div><div class="dsa-cell">replacements 2</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Shrink one end</h3><div class="dsa-state"><div class="dsa-cell">valid length 3</div><div class="dsa-cell">answer 3</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Window length minus its highest character frequency is the number of edits needed for that window.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Sliding Window (Optimal). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O(n ^ 2)</code></td><td><code>O(m)</code></td></tr><tr><td><a href="#approach-2">2. Sliding Window</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(m * n)</code></td><td><code>O(m)</code></td></tr><tr><td><a href="#approach-3">3. Sliding Window (Optimal)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n)</code></td><td><code>O(m)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>The brute-force idea is to try every possible substring starting at every index.
+For each start point, we expand the substring and keep track of how many times each character appears.
+A substring is valid if we can make all its characters the same by replacing at most <code>k</code> of them.
+To check this, we track the <strong>most frequent character</strong> inside the substring — everything else would need to be replaced.
+If the number of replacements needed is within <code>k</code>, we update the answer.
+This works but is slow because it checks many overlapping substrings.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize <code>res = 0</code> to store the longest valid window.</li><li>For each starting index <code>i</code>:
+<ul><li>Create an empty frequency map and set <code>maxf = 0</code>.</li><li>Extend the substring by increasing <code>j</code> from <code>i</code> to the end:
+<ul><li>Update the frequency of <code>s[j]</code>.</li><li>Update <code>maxf</code> (most frequent character in the current window).</li><li>If the window size minus <code>maxf</code> is <code>&lt;= k</code>, it is valid.
+<ul><li>Update <code>res</code> with the window size.</li></ul></li></ul></li></ul></li><li>Return <code>res</code> after testing all starting positions.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/longest-repeating-character-replacement/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int characterReplacement(String s, int k) {
+        int res = 0;
+        for (int i = 0; i &lt; s.length(); i++) {
+            HashMap&lt;Character, Integer&gt; count = new HashMap&lt;&gt;();
+            int maxf = 0;
+            for (int j = i; j &lt; s.length(); j++) {
+                count.put(s.charAt(j), count.getOrDefault(s.charAt(j), 0) + 1);
+                maxf = Math.max(maxf, count.get(s.charAt(j)));
+                if ((j - i + 1) - maxf &lt;= k) {
+                    res = Math.max(res, j - i + 1);
+                }
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/longest-repeating-character-replacement/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int CharacterReplacement(string s, int k) {
+        int res = 0;
+        for (int i = 0; i &lt; s.Length; i++) {
+            Dictionary&lt;char, int&gt; count = new Dictionary&lt;char, int&gt;();
+            int maxf = 0;
+            for (int j = i; j &lt; s.Length; j++) {
+                if (count.ContainsKey(s[j])) {
+                    count[s[j]]++;
+                } else {
+                    count[s[j]] = 1;
+                }
+                maxf = Math.Max(maxf, count[s[j]]);
+                if ((j - i + 1) - maxf &lt;= k) {
+                    res = Math.Max(res, j - i + 1);
+                }
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2)</code></li><li>Space complexity: <code>O(m)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the length of the string and <code>m</code> is the total number of unique characters in the string.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Sliding Window</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>We try to make a valid window where <strong>all characters become the same</strong>, but instead of checking every substring, we fix a target character <code>c</code> and ask:</p>
+<p>"How long can the window be if we want the entire window to become <code>c</code> using at most <code>k</code> replacements?"</p>
+<p>We slide a window across the string and count how many characters inside it already match <code>c</code>.
+If the number of characters that <strong>don't</strong> match <code>c</code> is more than <code>k</code>, the window is invalid, so we shrink it from the left.
+By doing this for every possible character, we find the longest valid window.</p>
+<p>This idea is simple and beginner-friendly because we only track:</p>
+<ul><li>how many characters match <code>c</code></li><li>how many replacements are needed</li></ul>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Put all unique characters of the string into a set <code>charSet</code>.</li><li>For each character <code>c</code> in <code>charSet</code>:
+<ul><li>Set <code>l = 0</code> and <code>count = 0</code> (count of <code>c</code> inside the window).</li><li>Slide the right pointer <code>r</code> across the string:
+<ul><li>Increase <code>count</code> when <code>s[r] == c</code>.</li><li>If the window needs more than <code>k</code> replacements, move <code>l</code> forward and adjust <code>count</code>.</li><li>Update <code>res</code> with the current valid window size.</li></ul></li></ul></li><li>Return the maximum window size found.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/longest-repeating-character-replacement/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Sliding Window · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int characterReplacement(String s, int k) {
+        int res = 0;
+        HashSet&lt;Character&gt; charSet = new HashSet&lt;&gt;();
+        for (char c : s.toCharArray()) {
+            charSet.add(c);
+        }
+
+        for (char c : charSet) {
+            int count = 0, l = 0;
+            for (int r = 0; r &lt; s.length(); r++) {
+                if (s.charAt(r) == c) {
+                    count++;
+                }
+
+                while ((r - l + 1) - count &gt; k) {
+                    if (s.charAt(l) == c) {
+                        count--;
+                    }
+                    l++;
+                }
+
+                res = Math.max(res, r - l + 1);
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/longest-repeating-character-replacement/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Sliding Window · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int CharacterReplacement(string s, int k) {
+        int res = 0;
+        HashSet&lt;char&gt; charSet = new HashSet&lt;char&gt;(s);
+
+        foreach (char c in charSet) {
+            int count = 0, l = 0;
+            for (int r = 0; r &lt; s.Length; r++) {
+                if (s[r] == c) {
+                    count++;
+                }
+
+                while ((r - l + 1) - count &gt; k) {
+                    if (s[l] == c) {
+                        count--;
+                    }
+                    l++;
+                }
+
+                res = Math.Max(res, r - l + 1);
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(m)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the length of the string and <code>m</code> is the total number of unique characters in the string.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution" open><summary><span class="qa-num">3</span><span>Sliding Window (Optimal) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We want the longest window where we can make all characters the same using at most <code>k</code> replacements.
+Using the true current maximum frequency, the window is valid as long as:</p>
+<p><strong>window size – count of the most frequent character ≤ k</strong></p>
+<p>Why?
+Because the characters that <em>aren't</em> the most frequent are the ones we would need to replace.</p>
+<p>So while expanding the window, we track:</p>
+<ul><li>the frequency of each character,</li><li>the highest frequency we have seen in the window as it grows (<code>maxf</code>).</li></ul>
+<p>After we shrink from the left, <code>maxf</code> may be stale because we do not decrease it.
+That can temporarily make the current window look valid even when its true current maximum frequency is smaller.
+This is still correct because such a stale value never increases the answer beyond a window length that was already achievable when <code>maxf</code> was accurate.</p>
+<p>If the window is too large under this tracked <code>maxf</code>, we shrink it from the left.
+This gives us one clean sliding window pass.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create a frequency map <code>count</code> and initialize <code>l = 0</code>, <code>maxf = 0</code>, and <code>res = 0</code>.</li><li>Move the right pointer <code>r</code> across the string:
+<ul><li>Update the frequency of <code>s[r]</code>.</li><li>Update <code>maxf</code> with the highest frequency seen so far.</li></ul></li><li>If the tracked condition is violated (<code>window size - maxf &gt; k</code>):
+<ul><li>Shrink the window from the left and adjust counts.</li></ul></li><li>Update the result with the current window size.</li><li>Return <code>res</code> at the end.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/longest-repeating-character-replacement/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Sliding Window (Optimal) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int characterReplacement(String s, int k) {
+        HashMap&lt;Character, Integer&gt; count = new HashMap&lt;&gt;();
+        int res = 0;
+
+        int l = 0, maxf = 0;
+        for (int r = 0; r &lt; s.length(); r++) {
+            count.put(s.charAt(r), count.getOrDefault(s.charAt(r), 0) + 1);
+            maxf = Math.max(maxf, count.get(s.charAt(r)));
+
+            while ((r - l + 1) - maxf &gt; k) {
+                count.put(s.charAt(l), count.get(s.charAt(l)) - 1);
+                l++;
+            }
+            res = Math.max(res, r - l + 1);
+        }
+
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/longest-repeating-character-replacement/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Sliding Window (Optimal) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int CharacterReplacement(string s, int k) {
+        Dictionary&lt;char, int&gt; count = new Dictionary&lt;char, int&gt;();
+        int res = 0;
+
+        int l = 0, maxf = 0;
+        for (int r = 0; r &lt; s.Length; r++) {
+            if (count.ContainsKey(s[r])) {
+                count[s[r]]++;
+            } else {
+                count[s[r]] = 1;
+            }
+            maxf = Math.Max(maxf, count[s[r]]);
+
+            while ((r - l + 1) - maxf &gt; k) {
+                count[s[l]]--;
+                l++;
+            }
+            res = Math.Max(res, r - l + 1);
+        }
+
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(m)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the length of the string and <code>m</code> is the total number of unique characters in the string.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Window length minus its highest character frequency is the number of edits needed for that window.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>A stale maximum-frequency optimization needs its own proof; it does not describe the exact current window counts.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Sliding Window (Optimal). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/longest-repeating-substring-with-replacement.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-longest-substring-without-repeating-characters.html"><small>← Previous</small><span>Longest Substring Without Repeating Characters</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-permutation-in-string.html"><small>Next →</small><span>Permutation In String</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor Class · Knowledge Hub</title>
+<meta name="description" content="`lock` **is** `Monitor`: `Enter(obj, ref lockTaken)` + `try/finally { Exit }`. Monitor adds `TryEnter` (timeouts) and `Wait`/`Pulse` (condition signalling) — usable *inside* a `lock` block. `Wait` releases the lock and parks the thread; `Pulse` only **moves** a waiter to the ready queue — it runs af">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="monitor-class">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧵 Multithreading</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧵 Multithreading</span></div><h1>Monitor Class</h1><div class="tags"><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=threads">#threads</a><a class="tag" href="../index.html?tag=locking">#locking</a><a class="tag" href="../index.html?tag=concurrency">#concurrency</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Multithreading/monitor-class.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Mutual exclusion and compiler expansion</a><a href="#lesson-2">Wait, Pulse and condition loops</a><a href="#lesson-3">Timed acquisition and a useful fallback</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li><code>lock</code> <strong>is</strong> <code>Monitor</code>: <code>Enter(obj, ref lockTaken)</code> + <code>try/finally { Exit }</code>. Monitor adds <code>TryEnter</code> (timeouts) and <code>Wait</code>/<code>Pulse</code> (condition signalling) — usable <em>inside</em> a <code>lock</code> block.</li><li><code>Wait</code> releases the lock and parks the thread; <code>Pulse</code> only <strong>moves</strong> a waiter to the ready queue — it runs after the pulser exits. Always <code>Wait</code> inside a <code>while (!condition)</code> loop.</li><li>Re-entrant, thread-affine, in-process only. On .NET 9+ prefer <code>private readonly Lock _gate = new();</code> for plain mutual exclusion.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Mutual exclusion and compiler expansion</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Understand lock acquisition and guaranteed release before using Monitor directly. Compare the generated forms and connect the choice to thread ownership and runtime version.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-every-object-can-be-a-tiny-room-with-one-key-and-two-queues">The mental model: every object can be a tiny "room" with one key and two queues<a class="anchor" href="#the-mental-model-every-object-can-be-a-tiny-room-with-one-key-and-two-queues" aria-label="Link">#</a></h3>
+<p>Any reference-type object can serve as a monitor. When you first lock it, the CLR attaches a <strong>sync block</strong> that tracks:</p>
+<ul><li>the <strong>owner</strong> thread and a <strong>recursion count</strong> (Monitor is re-entrant — the same thread can <code>Enter</code> again and must <code>Exit</code> the same number of times);</li><li>a <strong>ready queue</strong> — threads blocked in <code>Enter</code>, waiting for the key;</li><li>a <strong>waiting queue</strong> — threads that called <code>Wait</code>, gave the key back, and are waiting for a signal.</li></ul>
+<p><code>Enter</code> = take the key or join the ready queue. <code>Exit</code> = hand the key to someone in the ready queue. <code>Wait</code> = give the key back <em>completely</em> and move to the waiting queue. <code>Pulse</code> = move <strong>one</strong> thread from the waiting queue to the ready queue (it still has to win the key). <code>PulseAll</code> = move <strong>all</strong> of them. Nothing in the waiting queue can run until it's been pulsed <em>and</em> the current owner exits.</p>
+<p>This is a textbook <strong>condition variable</strong> bundled with a <strong>mutex</strong>: <code>lock</code> is the mutex half, <code>Wait</code>/<code>Pulse</code> the condition half. They're not alternatives — you use <code>Wait</code>/<code>Pulse</code> <em>inside</em> <code>lock</code>.</p></div>
+<div class="lesson-note note-body" data-source="Multithreading/monitor-class.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="c-monitor-class--lock---complete-interview-guide">C# Monitor Class &amp; <code>lock</code> - Complete Interview Guide<a class="anchor" href="#c-monitor-class--lock---complete-interview-guide" aria-label="Link">#</a></h3>
+<hr></details><h3 id="topic-overview">📌 Topic Overview</h3><p>The <strong><code>System.Threading.Monitor</code></strong> class provides a mechanism to synchronize access to a critical section of code by acquiring and releasing an exclusive lock on an object.</p>
+<p>In C#, the <strong><code>lock</code> statement is syntactic sugar</strong> for a <code>Monitor.Enter</code> call inside a <code>try...finally</code> block.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// 1. Syntactic Sugar (Developer writes this):
+lock (lockObj)
+{
+    // Critical Section
+}
+
+// 2. What Compiler generates under the hood:
+bool lockTaken = false;
+try
+{
+    Monitor.Enter(lockObj, ref lockTaken);
+    // Critical Section
+}
+finally
+{
+    if (lockTaken)
+    {
+        Monitor.Exit(lockObj);
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/monitor-class.md"><h3 id="lock-vs-monitor-comparison">⚖️ <code>lock</code> vs. <code>Monitor</code> Comparison</h3><div class="table-wrap"><table><thead><tr><th>Feature</th><th><code>lock</code> Keyword</th><th><code>Monitor</code> Class</th></tr></thead><tbody><tr><td><strong>Syntax</strong></td><td>Concise &amp; clean.</td><td>Verbose (<code>try...finally</code>).</td></tr><tr><td><strong>Timeout Support</strong></td><td>❌ No (Waits indefinitely).</td><td>✅ Yes (<code>Monitor.TryEnter(timeout)</code>).</td></tr><tr><td><strong>Signaling (Wait/Pulse)</strong></td><td>❌ No.</td><td>✅ Yes (<code>Monitor.Wait</code>, <code>Monitor.Pulse</code>).</td></tr><tr><td><strong>Inspection</strong></td><td>❌ Cannot check if locked.</td><td>✅ Yes (<code>Monitor.IsEntered(obj)</code>).</td></tr><tr><td><strong>Scope</strong></td><td>In-Process Threads only.</td><td>In-Process Threads only.</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/monitor-class.md"><h3 id="code-example-1-basic-thread-synchronization">💻 Code Example 1: Basic Thread Synchronization</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Threading;
+
+public class MonitorBasicDemo
+{
+    private static readonly object _lockObj = new object();
+
+    public static void Main()
+    {
+        for (int i = 1; i &lt;= 3; i++)
+        {
+            Thread t = new Thread(PrintNumbers) { Name = $&quot;Worker {i}&quot; };
+            t.Start();
+        }
+    }
+
+    private static void PrintNumbers()
+    {
+        bool lockTaken = false;
+        try
+        {
+            Monitor.Enter(_lockObj, ref lockTaken);
+            Console.WriteLine($&quot;{Thread.CurrentThread.Name} entered critical section.&quot;);
+
+            for (int i = 1; i &lt;= 3; i++)
+            {
+                Console.Write($&quot;{i} &quot;);
+                Thread.Sleep(50);
+            }
+            Console.WriteLine();
+        }
+        finally
+        {
+            if (lockTaken)
+            {
+                Monitor.Exit(_lockObj);
+                Console.WriteLine($&quot;{Thread.CurrentThread.Name} exited critical section.&quot;);
+            }
+        }
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-3--migrating-to-net-9s-systemthreadinglock">Real-world example 3 — migrating to .NET 9's <code>System.Threading.Lock</code><a class="anchor" href="#real-world-example-3--migrating-to-net-9s-systemthreadinglock" aria-label="Link">#</a></h3>
+<p>For plain mutual exclusion (no <code>Wait</code>/<code>Pulse</code>), .NET 9 / C# 13 adds a dedicated lock type. The <code>lock</code> statement recognises it and emits <code>using (_gate.EnterScope()) { ... }</code> — no sync-block lookup, slightly faster, and clearer intent:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">private readonly Lock _gate = new();          // was: private readonly object _gate = new();
+
+public void Add(Order o)
+{
+    lock (_gate) { _orders.Add(o); }          // compiles to _gate.EnterScope() + Dispose
+}
+// Also available: _gate.TryEnter(timeout), _gate.IsHeldByCurrentThread</code></pre></div>
+<blockquote class="note-quote callout-gotcha"><p><strong>Always <code>Wait</code> in a <code>while</code> loop, never an <code>if</code>.</strong> By the time a pulsed thread re-acquires the lock, another thread may have consumed the item or changed the state (especially with <code>PulseAll</code> or several consumers). The loop re-checks the condition. It also handles the <strong>lost-pulse</strong> problem: <code>Pulse</code> is not remembered — if it fires before anyone is waiting, it's simply gone, so the shared flag/state (not the pulse) is the real signal.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong><code>Wait</code>/<code>Pulse</code>/<code>PulseAll</code>/<code>Exit</code> require ownership.</strong> Calling them without holding the lock throws <code>SynchronizationLockException</code>. And <code>Wait</code> releases the lock <em>fully</em>, even if you entered it recursively three times — invariants an outer frame relied on may be broken by the time <code>Wait</code> returns.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong>Don't let a <code>Lock</code> be treated as an <code>object</code>.</strong> If a <code>System.Threading.Lock</code> is upcast (<code>object o = _gate; lock (o)</code>), the compiler falls back to <code>Monitor</code> on that object (warning CS9216) — a <em>different</em> lock from <code>EnterScope()</code>, so two code paths silently stop excluding each other. Keep the field typed as <code>Lock</code>.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>What the compiler generates for <code>lock</code></h3>
+  <p class="viz-sub">Same source, two expansions depending on the type of the lock field.</p>
+  <div class="cmp">
+    <div class="bad"><h4>📝 You write</h4><pre>private readonly object _gate = new();
+
+lock (_gate)
+{
+    _orders.Add(order);
+}</pre></div>
+    <div class="good"><h4>⚙️ Compiler emits (object target, C# 4+)</h4><pre>object __obj = _gate;            // evaluated once
+bool __lockTaken = false;
+try
+{
+    Monitor.Enter(__obj, ref __lockTaken);
+    _orders.Add(order);
+}
+finally
+{
+    if (__lockTaken) Monitor.Exit(__obj);
+}</pre></div>
+  </div>
+  <div class="cmp" style="margin-top:12px">
+    <div class="bad"><h4>📝 .NET 9 / C# 13 you write</h4><pre>private readonly Lock _gate = new();
+
+lock (_gate)
+{
+    _orders.Add(order);
+}</pre></div>
+    <div class="good"><h4>⚙️ Compiler emits (Lock target)</h4><pre>using (_gate.EnterScope())       // ref struct Scope
+{
+    _orders.Add(order);
+}                                // Scope.Dispose() → Exit
+// no sync block, no Monitor at all</pre></div>
+  </div>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">What does the <code>lock</code> statement compile to, and why does <code>Monitor.Enter</code> take a <code>ref bool lockTaken</code>?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>For a reference-type target, <code>lock (x) { body }</code> compiles to: evaluate <code>x</code> once into a temp, <code>bool lockTaken = false; try { Monitor.Enter(temp, ref lockTaken); body } finally { if (lockTaken) Monitor.Exit(temp); }</code>. The <code>lockTaken</code> overload (C# 4+) exists because older compilers called <code>Enter</code> <em>before</em> the <code>try</code>; an asynchronous exception between the two would leak the lock forever, while moving <code>Enter</code> inside the <code>try</code> without the flag could <code>Exit</code> a lock never acquired. The flag is set atomically with acquisition, so <code>finally</code> releases exactly when it should. On .NET 9 with a <code>System.Threading.Lock</code> target, the compiler emits <code>using (x.EnterScope()) { body }</code> instead.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Write the expansion on the whiteboard, then explain the flag as solving the "exception between acquire and try" window. Mentioning the .NET 9 <code>Lock</code> expansion shows you're current.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why is the target copied into a temp?</strong> So reassigning the field inside the block can't make <code>Exit</code> target a different object.</li><li><strong>What if the body throws?</strong> <code>finally</code> still releases the lock — but shared state may be half-updated; the lock doesn't roll anything back.</li><li><strong>Is <code>lock</code> re-entrant?</strong> Yes — Monitor tracks owner + recursion count.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">Compare <code>Monitor</code>/<code>lock</code>, <code>System.Threading.Lock</code>, <code>Mutex</code> and <code>SemaphoreSlim</code>.</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><strong><code>Monitor</code>/<code>lock</code></strong>: in-process, exclusive, re-entrant, thread-affine, user-mode fast path; adds <code>TryEnter</code> and <code>Wait</code>/<code>Pulse</code>. <strong><code>Lock</code> (.NET 9)</strong>: same semantics for mutual exclusion via <code>EnterScope()</code>, a bit faster and type-safe, but no <code>Wait</code>/<code>Pulse</code>. <strong><code>Mutex</code></strong>: OS kernel object, can be <strong>named</strong> for cross-process exclusion (single-instance apps), thread-affine, much slower (syscall), reports <code>AbandonedMutexException</code> if the owner dies. <strong><code>SemaphoreSlim</code></strong>: in-process, counts N permits, <strong>not</strong> thread-affine and <strong>not</strong> re-entrant, supports <code>WaitAsync</code> — the tool for critical sections containing <code>await</code> or for throttling.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Compare along four axes — <em>scope (process/machine), ownership (affine?), re-entrancy, async support</em> — and give one canonical use case each.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Which one for a single-instance desktop app?</strong> Named <code>Mutex</code> (<code>Global\</code> prefix for cross-session).</li><li><strong>Which one around <code>await httpClient...</code>?</strong> <code>SemaphoreSlim(1,1)</code> with <code>WaitAsync</code>.</li><li><strong>Can I <code>Wait</code>/<code>Pulse</code> on a <code>Lock</code>?</strong> No — use <code>object</code> + Monitor, or a higher-level primitive.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Wait, Pulse and condition loops</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">The condition is the durable fact; the pulse only changes which waiter can try again. Trace both queues and the bounded producer-consumer example before choosing Pulse or PulseAll.</p>
+<div class="lesson-note note-body" data-source="Multithreading/monitor-class.md"><h3 id="key-methods-of-the-monitor-class">🛠️ Key Methods of the <code>Monitor</code> Class</h3><ol><li><strong><code>Monitor.Enter(obj, ref lockTaken)</code></strong>: Acquires an exclusive lock on the specified object. Atomically sets <code>lockTaken</code> to <code>true</code>.</li><li><strong><code>Monitor.Exit(obj)</code></strong>: Releases the exclusive lock on the specified object.</li><li><strong><code>Monitor.TryEnter(obj, timeout, ref lockTaken)</code></strong>: Attempts to acquire the lock within the specified timeout. Prevents thread deadlock by failing gracefully if the lock cannot be acquired in time.</li><li><strong><code>Monitor.Wait(obj)</code></strong>: Releases the lock on the object and suspends the current thread until it receives a signal (<code>Pulse</code>) from another thread.</li><li><strong><code>Monitor.Pulse(obj)</code></strong>: Notifies the next thread in the waiting queue that the state of the locked object has changed.</li><li><strong><code>Monitor.PulseAll(obj)</code></strong>: Notifies <strong>all</strong> threads in the waiting queue that the state of the locked object has changed.</li><li><strong><code>Monitor.IsEntered(obj)</code></strong>: Returns a boolean indicating whether the current thread holds the lock on the object.</li></ol>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/monitor-class.md"><h3 id="code-example-2-producer-consumer-signaling-wait-and-pulse">💻 Code Example 2: Producer-Consumer Signaling (<code>Wait</code> and <code>Pulse</code>)</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Threading;
+
+public class ProducerConsumerDemo
+{
+    private static readonly object _lockObj = new object();
+    private static bool _dataReady = false;
+
+    public static void Main()
+    {
+        Thread consumer = new Thread(ConsumeData);
+        Thread producer = new Thread(ProduceData);
+
+        consumer.Start();
+        producer.Start();
+
+        consumer.Join();
+        producer.Join();
+    }
+
+    private static void ProduceData()
+    {
+        lock (_lockObj)
+        {
+            Console.WriteLine(&quot;[Producer] Preparing data...&quot;);
+            Thread.Sleep(1500); // Simulate data generation
+
+            _dataReady = true;
+            Console.WriteLine(&quot;[Producer] Data ready! Pulsing consumer thread...&quot;);
+            
+            // Signal waiting consumer thread
+            Monitor.Pulse(_lockObj); 
+        }
+    }
+
+    private static void ConsumeData()
+    {
+        lock (_lockObj)
+        {
+            while (!_dataReady)
+            {
+                Console.WriteLine(&quot;[Consumer] Waiting for data...&quot;);
+                // Releases lock and waits for Pulse signal
+                Monitor.Wait(_lockObj); 
+            }
+
+            Console.WriteLine(&quot;[Consumer] Consuming data now!&quot;);
+        }
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2--a-bounded-blocking-queue-with-waitpulseall">Real-world example 2 — a bounded blocking queue with <code>Wait</code>/<code>PulseAll</code><a class="anchor" href="#real-world-example-2--a-bounded-blocking-queue-with-waitpulseall" aria-label="Link">#</a></h3>
+<p>The canonical use of Monitor signalling: producers block when the buffer is full, consumers block when it's empty. Both sides wait on the <strong>same</strong> monitor for <strong>different</strong> conditions, so <code>PulseAll</code> is required:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public sealed class BoundedQueue&lt;T&gt;(int capacity)
+{
+    private readonly Queue&lt;T&gt; _items = new();
+    private readonly object _gate = new();
+
+    public void Enqueue(T item)
+    {
+        lock (_gate)
+        {
+            while (_items.Count &gt;= capacity)       // re-check after every wake-up
+                Monitor.Wait(_gate);               // releases _gate, sleeps, re-acquires before returning
+            _items.Enqueue(item);
+            Monitor.PulseAll(_gate);               // wake consumers (and producers — they&#x27;ll re-check)
+        }
+    }
+
+    public T Dequeue()
+    {
+        lock (_gate)
+        {
+            while (_items.Count == 0)
+                Monitor.Wait(_gate);
+            T item = _items.Dequeue();
+            Monitor.PulseAll(_gate);               // a slot freed up → wake waiting producers
+            return item;
+        }
+    }
+}</code></pre></div>
+<p>In production code you'd use <code>BlockingCollection&lt;T&gt;</code> (sync) or a bounded <code>Channel&lt;T&gt;</code> (async, <code>await writer.WriteAsync</code>) — but interviewers love asking you to write this, and it shows you understand the mechanics.</p></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Inside a monitor: owner, ready queue, waiting queue</h3>
+  <p class="viz-sub">Wait sends the owner to the waiting queue; Pulse moves a waiter to the ready queue; only Exit lets the next ready thread in.</p>
+  <svg viewBox="0 0 860 380" role="img" aria-label="Monitor diagram: ready queue threads acquire the lock to become owner; owner calling Wait moves to the waiting queue and releases the lock; Pulse moves one waiting thread to the ready queue; PulseAll moves all">
+    <defs>
+      <marker id="monitor-class-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-a"/></marker>
+      <marker id="monitor-class-arr-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-p"/></marker>
+      <marker id="monitor-class-arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-g"/></marker>
+    </defs>
+    <rect x="20" y="40" width="250" height="150" rx="12" class="s-box-a"/>
+    <text x="145" y="64" text-anchor="middle" class="s-tb">Ready queue</text>
+    <text x="145" y="82" text-anchor="middle" class="s-tm">blocked in Enter / re-acquiring after Wait</text>
+    <rect x="40"  y="100" width="60" height="34" rx="6" class="s-box"/><text x="70"  y="122" text-anchor="middle" class="s-mono">T3</text>
+    <rect x="115" y="100" width="60" height="34" rx="6" class="s-box"/><text x="145" y="122" text-anchor="middle" class="s-mono">T4</text>
+    <rect x="190" y="100" width="60" height="34" rx="6" class="s-box-p"/><text x="220" y="122" text-anchor="middle" class="s-mono">T2</text>
+    <text x="220" y="156" text-anchor="middle" class="s-tp">pulsed waiter</text>
+    <text x="145" y="178" text-anchor="middle" class="s-tm">must still win the lock</text>
+
+    <rect x="330" y="40" width="200" height="150" rx="12" class="s-box-g"/>
+    <text x="430" y="66" text-anchor="middle" class="s-tb">🔒 Owner</text>
+    <rect x="400" y="84" width="60" height="34" rx="6" class="s-box"/><text x="430" y="106" text-anchor="middle" class="s-mono">T1</text>
+    <text x="430" y="142" text-anchor="middle" class="s-tm">recursion count = 1</text>
+    <text x="430" y="162" text-anchor="middle" class="s-tm">only it may Wait / Pulse / Exit</text>
+
+    <rect x="590" y="40" width="250" height="150" rx="12" class="s-box-p"/>
+    <text x="715" y="64" text-anchor="middle" class="s-tb">Waiting queue</text>
+    <text x="715" y="82" text-anchor="middle" class="s-tm">called Wait, lock released</text>
+    <rect x="640" y="100" width="60" height="34" rx="6" class="s-box"/><text x="670" y="122" text-anchor="middle" class="s-mono">T5</text>
+    <rect x="730" y="100" width="60" height="34" rx="6" class="s-box"/><text x="760" y="122" text-anchor="middle" class="s-mono">T6</text>
+    <text x="715" y="164" text-anchor="middle" class="s-tm">sleep until Pulse / timeout</text>
+
+    <line x1="274" y1="100" x2="326" y2="100" class="s-line-a" marker-end="url(#monitor-class-arr)"/>
+    <text x="300" y="92" text-anchor="middle" class="s-ta">Exit</text>
+    <text x="300" y="214" text-anchor="middle" class="s-ta">Exit by owner → head of ready queue acquires</text>
+
+    <path d="M 530 70 C 560 30, 570 30, 588 60" class="s-line-p" marker-end="url(#monitor-class-arr-p)"/>
+    <text x="560" y="26" text-anchor="middle" class="s-tp">Wait()</text>
+
+    <path d="M 640 196 C 560 300, 300 300, 230 194" class="s-line-g" marker-end="url(#monitor-class-arr-g)"/>
+    <text x="440" y="262" text-anchor="middle" class="s-tg">Pulse(): move ONE waiter → ready queue</text>
+    <text x="440" y="282" text-anchor="middle" class="s-tg">PulseAll(): move ALL waiters → ready queue</text>
+
+    <rect x="120" y="312" width="620" height="54" rx="10" class="s-box-y"/>
+    <text x="430" y="334" text-anchor="middle" class="s-t">Pulse with an empty waiting queue does nothing and is NOT remembered.</text>
+    <text x="430" y="354" text-anchor="middle" class="s-t">The shared state (e.g. _dataReady) is the real signal — always re-check it in a while loop.</text>
+  </svg>
+</div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>The notes' producer–consumer, step by step</h3>
+  <p class="viz-sub">Consumer starts first and waits; producer pulses; consumer only runs after the producer leaves the lock.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Step</th><th>Consumer</th><th>Producer</th><th>Lock owner</th><th>_dataReady</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class="hl-g">lock(_lockObj) ✅</td><td>—</td><td>Consumer</td><td>false</td></tr>
+      <tr><td>2</td><td><code>while(!_dataReady)</code> → <b>Wait()</b> — releases lock</td><td>—</td><td>none</td><td>false</td></tr>
+      <tr><td>3</td><td class="hl">in waiting queue</td><td class="hl-g">lock(_lockObj) ✅, Sleep(1500)</td><td>Producer</td><td>false</td></tr>
+      <tr><td>4</td><td class="hl">in waiting queue</td><td><code>_dataReady = true</code></td><td>Producer</td><td class="hl-g">true</td></tr>
+      <tr><td>5</td><td class="hl">moved to ready queue (still blocked)</td><td><b>Pulse()</b></td><td>Producer</td><td>true</td></tr>
+      <tr><td>6</td><td class="hl">blocked re-acquiring</td><td>exits lock block</td><td>none → Consumer</td><td>true</td></tr>
+      <tr><td>7</td><td class="hl-g">Wait returns, re-checks while → false → consumes</td><td>done</td><td>Consumer</td><td>true</td></tr>
+    </tbody>
+  </table></div>
+  <p class="viz-cap">If the producer had run first, its Pulse would hit an empty waiting queue and be lost — but the consumer would see <code>_dataReady == true</code> and never call Wait. That's why the flag + while loop matters.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">Explain <code>Monitor.Wait</code> and <code>Monitor.Pulse</code>. Why must <code>Wait</code> be called in a loop?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Inside a lock, <code>Wait(obj)</code> atomically <strong>releases</strong> the lock and puts the thread in the monitor's waiting queue; when it's pulsed (or times out) it moves to the ready queue and <code>Wait</code> returns only after it <strong>re-acquires</strong> the lock. <code>Pulse(obj)</code> moves one waiting thread to the ready queue; <code>PulseAll</code> moves all. Both require the caller to own the lock. Wait must be in <code>while (!condition)</code> because by the time a woken thread re-acquires the lock the condition may be false again (another consumer got there first, or <code>PulseAll</code> woke threads waiting for a different condition), and because pulses aren't remembered — the shared state, not the pulse, is the source of truth.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Use the two-queue picture: <em>owner → Wait → waiting queue → Pulse → ready queue → re-acquire.</em> Then state the while-loop rule and the two reasons (stolen wake-ups, lost pulses).</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>What if you Pulse without holding the lock?</strong> <code>SynchronizationLockException</code>.</li><li><strong>Does <code>Wait</code> release a recursively-held lock?</strong> Yes, fully, and restores the recursion count on return.</li><li><strong><code>Thread.Sleep</code> vs <code>Monitor.Wait</code> inside a lock?</strong> Sleep keeps the lock (everyone else stalls); Wait releases it.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">When must you use <code>PulseAll</code> instead of <code>Pulse</code>?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Use <code>PulseAll</code> when threads waiting on the same monitor may be waiting for <strong>different conditions</strong> — e.g., a bounded queue where producers wait for "not full" and consumers wait for "not empty". A single <code>Pulse</code> might wake a thread of the wrong kind, which re-checks, goes back to <code>Wait</code>, and the right thread is never woken → a hang. <code>Pulse</code> is safe only when all waiters wait for the same condition and any one of them can make progress (e.g., identical workers taking one item each). <code>PulseAll</code> costs extra wake-ups (thundering herd) but is the correct default.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Give the bounded-buffer scenario and walk through the wrong-thread wake-up. Close with "correctness first: PulseAll; optimize to Pulse only when the waiters are homogeneous."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>How do you avoid the thundering herd?</strong> Use separate condition objects (two monitors, or <code>SemaphoreSlim</code>s for slots/items) or just a <code>Channel&lt;T&gt;</code>.</li><li><strong>Is Pulse order FIFO?</strong> It wakes the next thread in the waiting queue, but don't build correctness on ordering.</li><li><strong>Can a pulse be lost?</strong> Yes, if nobody is waiting — hence the state flag.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Timed acquisition and a useful fallback</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">A failed acquisition needs a policy: skip, retry within a budget or return a meaningful failure. Work through TryEnter without confusing timeout handling with deadlock prevention.</p>
+<div class="lesson-visual"><div class="viz"><h3>TryEnter has two outcomes</h3><div class="grid-3"><div class="mini-card a"><b>Attempt</b><small>TryEnter within a wait budget</small></div><div class="mini-card p"><b>If acquired</b><small>Run work and release in finally</small></div><div class="mini-card g"><b>If busy</b><small>Skip or retry later within a deadline</small></div></div><p class="viz-cap">Release only after a successful acquisition. A busy result must have an explicit application policy.</p></div></div>
+<div class="lesson-note note-body" data-source="Multithreading/monitor-class.md"><h3 id="limitations-of-monitor--lock">⚠️ Limitations of <code>Monitor</code> &amp; <code>lock</code></h3><ol><li><strong>In-Process Scope Only</strong>: <code>Monitor</code> and <code>lock</code> only synchronize threads belonging to the <strong>same application process</strong>. They cannot synchronize external threads from distinct OS processes (use <strong><code>Mutex</code></strong> for cross-process synchronization).</li><li><strong>Locking on Value Types or <code>this</code></strong>:
+<ul><li>❌ Never lock on value types (<code>int</code>, <code>struct</code>) — causes boxing, resulting in locking on completely different heap references!</li><li>❌ Never lock on <code>this</code>, <code>typeof(MyClass)</code>, or string literals — external code can lock on the same reference, causing unexpected deadlocks.</li></ul></li></ol>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/monitor-class.md"><h3 id="interview-questions--answers">🎯 Interview Questions &amp; Answers</h3><h5 id="q1-why-does-monitorenter-use-ref-bool-locktaken-in-modern-net">Q1: Why does <code>Monitor.Enter</code> use <code>ref bool lockTaken</code> in modern .NET?<a class="anchor" href="#q1-why-does-monitorenter-use-ref-bool-locktaken-in-modern-net" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer</strong>: In older .NET versions, an exception (like <code>ThreadAbortException</code>) could occur between calling <code>Monitor.Enter(obj)</code> and entering the <code>try</code> block, leaving the lock acquired indefinitely. <code>ref bool lockTaken</code> guarantees atomic state tracking, ensuring <code>Monitor.Exit(obj)</code> is called ONLY if the lock was actually taken.</li></ul>
+<h5 id="q2-what-is-the-difference-between-monitorpulse-and-monitorpulseall">Q2: What is the difference between <code>Monitor.Pulse()</code> and <code>Monitor.PulseAll()</code>?<a class="anchor" href="#q2-what-is-the-difference-between-monitorpulse-and-monitorpulseall" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer</strong>:
+<ul><li><code>Pulse(obj)</code> signals only the <strong>first thread</strong> waiting in the queue.</li><li><code>PulseAll(obj)</code> signals <strong>all threads</strong> waiting in the queue. All awakened threads then contend for the lock sequentially.</li></ul></li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/monitor-class.md"><h3 id="notes--best-practices-summary">📝 Notes &amp; Best Practices Summary</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">===================================================================================
+                       MONITOR CLASS CHEAT SHEET
+===================================================================================
+
+• lock (obj)             ➜ Syntactic sugar for Monitor.Enter + try/finally + Monitor.Exit.
+• Monitor.TryEnter()     ➜ Acquires lock with timeout. Prevents infinite deadlock waiting.
+• Monitor.Wait()         ➜ Releases lock &amp; waits for Pulse signal.
+• Monitor.Pulse()        ➜ Signals waiting thread that lock state changed.
+• Always use Private Lock➜ Always lock on &#x27;private readonly object _lock = new object();&#x27;.
+===================================================================================</code></pre></div></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1--skip-if-already-running-with-tryenter">Real-world example 1 — "skip if already running" with <code>TryEnter</code><a class="anchor" href="#real-world-example-1--skip-if-already-running-with-tryenter" aria-label="Link">#</a></h3>
+<p>A timer fires every 30 s to sync product prices. If the previous run is still going, the next tick should <strong>skip</strong>, not pile up behind the lock:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">private readonly object _syncGate = new();
+
+private void OnTimerTick(object? state)
+{
+    bool taken = false;
+    try
+    {
+        Monitor.TryEnter(_syncGate, TimeSpan.Zero, ref taken);   // don&#x27;t wait at all
+        if (!taken)
+        {
+            _log.LogInformation(&quot;Price sync still running — skipping this tick&quot;);
+            return;
+        }
+        SyncPrices();
+    }
+    finally
+    {
+        if (taken) Monitor.Exit(_syncGate);
+    }
+}</code></pre></div>
+<p>A bounded timeout (<code>TimeSpan.FromSeconds(2)</code>) is the other common form: try for a while, then fail fast with a clear error instead of hanging — but note that this <em>reports</em> contention, it doesn't remove a deadlock's root cause (see the Deadlock page).</p></div>
+<div class="lesson-explanation prose"><h3 id="corrections--nuances-to-the-notes">Corrections &amp; nuances to the notes<a class="anchor" href="#corrections--nuances-to-the-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction (comparison table):</strong> "<code>lock</code> — Signaling ❌ / Inspection ❌" is misleading. <code>lock</code> <em>is</em> <code>Monitor</code>, so you call <code>Monitor.Wait</code>/<code>Pulse</code>/<code>IsEntered</code> <strong>inside</strong> a <code>lock</code> block — the notes' own producer-consumer example does exactly that. The real difference is only that <code>lock</code> can't express <code>TryEnter</code> with a timeout.</li><li><strong>Correction (TryEnter):</strong> <code>TryEnter</code> does not <em>prevent</em> deadlock; it turns an infinite wait into a <code>false</code> result. You must handle <code>false</code> (log, retry with backoff, fail the request) — and a naive retry loop can become a livelock.</li><li><strong>Correction (Pulse):</strong> <code>Pulse</code> doesn't hand over the lock or run the waiter. It moves one waiter to the <strong>ready queue</strong>; that thread continues only after the pulsing thread <strong>exits</strong> the lock and it wins the re-acquisition. And a <code>Pulse</code> with no waiters is lost — unlike <code>AutoResetEvent</code>, which stays signalled.</li><li><strong>Correction (value types):</strong> <code>lock (someInt)</code> does <strong>not compile</strong> (CS0185). Only <code>Monitor.Enter(someInt)</code> compiles — it boxes into a new object on every call, so there's no exclusion, and the matching <code>Monitor.Exit</code> throws <code>SynchronizationLockException</code> because it's handed yet another box.</li><li><strong>Nuance (Q1 <code>lockTaken</code>):</strong> the C# 3 compiler emitted <code>Monitor.Enter(obj)</code> <em>before</em> the <code>try</code>; an asynchronous exception (e.g., <code>ThreadAbortException</code>) landing between them leaked the lock. Since C# 4 the <code>Enter(obj, ref lockTaken)</code> overload is called <em>inside</em> the <code>try</code>, and <code>lockTaken</code> tells the <code>finally</code> whether to <code>Exit</code>. On .NET 9+, a <code>Lock</code> target uses <code>EnterScope()</code> instead.</li><li><strong>Nuance (Example 1):</strong> writing "exited critical section" <em>after</em> <code>Monitor.Exit</code> means that line can interleave with the next thread's output — log before releasing if the order matters.</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="when-to-use-which">When to use which<a class="anchor" href="#when-to-use-which" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Use</th></tr></thead><tbody><tr><td>Simple mutual exclusion, sync code</td><td><code>lock</code> — on .NET 9+ with a <code>Lock</code> field</td></tr><tr><td>Give up / skip if busy</td><td><code>Monitor.TryEnter</code> (or <code>Lock.TryEnter</code>) with timeout</td></tr><tr><td>"Wait until condition X", sync code</td><td><code>lock</code> + <code>Monitor.Wait</code>/<code>PulseAll</code> in a <code>while</code> loop</td></tr><tr><td>Same, but async</td><td><code>SemaphoreSlim</code>, <code>Channel&lt;T&gt;</code>, <code>TaskCompletionSource</code></td></tr><tr><td>Producer/consumer queue</td><td><code>BlockingCollection&lt;T&gt;</code> or bounded <code>Channel&lt;T&gt;</code> (don't hand-roll)</td></tr><tr><td>Cross-process exclusion</td><td>Named <code>Mutex</code> (Monitor is in-process only)</td></tr></tbody></table></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">How would you use <code>Monitor.TryEnter</code>, and what should happen when it returns <code>false</code>?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><code>Monitor.TryEnter(obj, timeout, ref taken)</code> tries to acquire for at most <code>timeout</code> (<code>TimeSpan.Zero</code> = don't wait) and sets <code>taken</code>; you <code>Exit</code> in <code>finally</code> only if <code>taken</code> is true. Typical uses: <em>skip-if-busy</em> jobs (a timer tick that shouldn't pile up), <em>fail-fast</em> request paths that return 503/409 instead of hanging, and diagnostic timeouts that log contention with context. On <code>false</code>, do something explicit — skip, retry with jittered backoff and a limit, or surface an error — and never touch the protected state.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Show the try/finally pattern with the <code>taken</code> flag, then give two production scenarios. Emphasise it's a <em>policy</em> decision, not a deadlock cure.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does TryEnter fix deadlocks?</strong> It converts a hang into a failure; the fix is still consistent lock ordering (see the Deadlock page).</li><li><strong>Retry in a tight loop?</strong> Risks livelock and CPU burn — back off with jitter.</li><li><strong>Async equivalent?</strong> <code>await semaphore.WaitAsync(timeout, ct)</code> returns <code>bool</code>.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/thread-synchronization.html"><small>← Previous</small><span>Thread Synchronization</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/mutex-class.html"><small>Next →</small><span>Mutex Class</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

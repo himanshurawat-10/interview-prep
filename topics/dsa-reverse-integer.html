@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reverse Integer · Knowledge Hub</title>
+<meta name="description" content="Reverse a signed decimal integer, returning zero on 32-bit overflow.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-reverse-integer">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Bit Manipulation</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Bit Manipulation</span></div><h1>Reverse Integer</h1><p class="lesson-intro">Reverse a signed decimal integer, returning zero on 32-bit overflow.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-reverse-integer"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-3">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Reverse a signed decimal integer, returning zero on 32-bit overflow. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/reverse-integer/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [-120]
+Expected: -21</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Do not negate the minimum integer blindly; an overflowing reversed result must return zero.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Input -120</h3><div class="dsa-state"><div class="dsa-cell">extract0 then2 then-1 using signed remainder</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Build reversed value</h3><div class="dsa-state"><div class="dsa-cell">0 → -2 → -21</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>No digits remain</h3><div class="dsa-state"><div class="dsa-cell">return -21</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Before appending a digit, verify that multiplication by ten and addition stay within signed bounds.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Iteration. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O(1)</code></td><td><code>O(1)</code></td></tr><tr><td><a href="#approach-2">2. Recursion</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(1)</code></td><td><code>O(1)</code></td></tr><tr><td><a href="#approach-3">3. Iteration</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(1)</code></td><td><code>O(1)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>We want to reverse the digits of an integer <code>x</code> (for example, <code>123 -&gt; 321</code>, <code>-120 -&gt; -21</code>).</p>
+<p>A very simple way to do this is:</p>
+<ul><li>ignore the sign for a moment and work with the absolute value</li><li>convert the number to a string so digits become easy to manipulate</li><li>reverse the string and convert it back to an integer</li><li>restore the original sign if <code>x</code> was negative</li></ul>
+<p>Finally, the problem usually requires that the answer must fit in a <strong>32-bit signed integer</strong> range:</p>
+<ul><li>from <code>-2^31</code> to <code>2^31 - 1</code>
+If the reversed number goes outside this range, we return <code>0</code>.</li></ul>
+<p>This approach is beginner-friendly because it uses direct operations on strings instead of manual digit math.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Save the original value of <code>x</code> in <code>org</code> so we remember its sign.</li><li>Convert <code>x</code> to its absolute value.</li><li>Convert the number to a string.</li><li>Reverse the string.</li><li>Convert the reversed string back to an integer <code>res</code> (this automatically removes leading zeros).</li><li>If the original number was negative, make <code>res</code> negative.</li><li>Check if <code>res</code> fits in the 32-bit signed integer range:
+<ul><li>If it does not, return <code>0</code>.</li></ul></li><li>Otherwise, return the reversed number.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/reverse-integer/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int reverse(int x) {
+        if (x == Integer.MIN_VALUE) {
+            return 0;
+        }
+        int org = x;
+        x = Math.abs(x);
+        long res = Long.parseLong(new StringBuilder(
+                   String.valueOf(x)).reverse().toString()
+                );
+        if (org &lt; 0) {
+            res *= -1;
+        }
+        if (res &lt; -(1 &lt;&lt; 31) || res &gt; (1 &lt;&lt; 31) - 1) {
+            return 0;
+        }
+        return (int)res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/reverse-integer/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int Reverse(int x) {
+        if (x == int.MinValue) {
+            return 0;
+        }
+        int org = x;
+        x = Math.Abs(x);
+        char[] arr = x.ToString().ToCharArray();
+        Array.Reverse(arr);
+
+        long res = long.Parse(new string(arr));
+        if (org &lt; 0) {
+            res *= -1;
+        }
+
+        if (res &lt; int.MinValue || res &gt; int.MaxValue) {
+            return 0;
+        }
+        return (int)res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(1)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Recursion</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>We want to reverse the digits of an integer while <strong>preserving its sign</strong> and ensuring the result fits within the <strong>32-bit signed integer range</strong>.</p>
+<p>Instead of reversing digits using strings, this approach uses <strong>pure arithmetic</strong> and <strong>recursion</strong>.
+The idea is simple:</p>
+<ul><li>Take the last digit of the number</li><li>Append it to a running reversed value</li><li>Remove the last digit from the number</li><li>Repeat until the number becomes <code>0</code></li></ul>
+<p>Recursion naturally fits this process because each step reduces the problem size by one digit.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Determine the sign of the number (<code>+</code> or <code>-</code>) and work with its absolute value.</li><li>Define a recursive function <code>rec</code> that takes:
+<ul><li>the remaining number <code>n</code></li><li>the reversed number built so far <code>rev</code></li></ul></li><li>Base case:
+<ul><li>If <code>n</code> is <code>0</code>, return <code>rev</code>.</li></ul></li><li>Recursive step:
+<ul><li>Extract the last digit using modulo (<code>n % 10</code>)</li><li>Append it to <code>rev</code> (<code>rev * 10 + digit</code>)</li><li>Recurse on the remaining number (<code>n // 10</code>)</li></ul></li><li>After recursion finishes:
+<ul><li>Restore the original sign.</li></ul></li><li>Check for 32-bit signed integer overflow:
+<ul><li>If overflow occurs, return <code>0</code>.</li></ul></li><li>Otherwise, return the reversed number.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/reverse-integer/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Recursion · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int reverse(int x) {
+        long res = rec(Math.abs(x), 0) * (x &lt; 0 ? -1 : 1);
+        if (res &lt; Integer.MIN_VALUE || res &gt; Integer.MAX_VALUE) {
+            return 0;
+        }
+        return (int) res;
+    }
+
+    private long rec(int n, long rev) {
+        if (n == 0) {
+            return rev;
+        }
+        rev = rev * 10 + n % 10;
+        return rec(n / 10, rev);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/reverse-integer/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Recursion · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int Reverse(int x) {
+        if (x == int.MinValue) {
+            return 0;
+        }
+        long res = Rec(Math.Abs(x), 0) * (x &lt; 0 ? -1 : 1);
+        if (res &lt; int.MinValue || res &gt; int.MaxValue) {
+            return 0;
+        }
+        return (int)res;
+    }
+
+    private long Rec(int n, long rev) {
+        if (n == 0) {
+            return rev;
+        }
+        rev = rev * 10 + n % 10;
+        return Rec(n / 10, rev);
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(1)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution" open><summary><span class="qa-num">3</span><span>Iteration · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We want to reverse the digits of an integer <strong>without using strings</strong>, while also ensuring the result fits within the <strong>32-bit signed integer range</strong>.</p>
+<p>The key idea is to build the reversed number <strong>digit by digit</strong>:</p>
+<ul><li>Repeatedly take the <strong>last digit</strong> of the number</li><li>Append it to the end of a running <code>res</code></li><li>Remove the last digit from the original number</li></ul>
+<p>However, before appending a new digit, we must <strong>check for overflow</strong>.
+If multiplying <code>res</code> by <code>10</code> (and adding the new digit) would exceed the 32-bit signed integer limits, we immediately return <code>0</code>.</p>
+<p>This approach closely matches how integer reversal works at a low level and is both <strong>efficient and safe</strong>.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Define constants:
+<ul><li><code>MIN = -2^31</code></li><li><code>MAX = 2^31 - 1</code></li></ul></li><li>Initialize <code>res = 0</code> to store the reversed number.</li><li>While <code>x</code> is not <code>0</code>:
+<ul><li>Extract the last digit <code>digit</code> of <code>x</code>.</li><li>Remove the last digit from <code>x</code>.</li><li>Before updating <code>res</code>, check:
+<ul><li>If <code>res * 10 + digit</code> would overflow the 32-bit signed integer range:
+<ul><li>Return <code>0</code>.</li></ul></li></ul></li><li>Update <code>res = res * 10 + digit</code>.</li></ul></li><li>After the loop finishes, return <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/reverse-integer/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Iteration · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int reverse(int x) {
+        final int MIN = -2147483648; // -2^31
+        final int MAX = 2147483647;  // 2^31 - 1
+
+        int res = 0;
+        while (x != 0) {
+            int digit = x % 10;
+            x /= 10;
+
+            if (res &gt; MAX / 10 || (res == MAX / 10 &amp;&amp; digit &gt; MAX % 10))
+                return 0;
+            if (res &lt; MIN / 10 || (res == MIN / 10 &amp;&amp; digit &lt; MIN % 10))
+                return 0;
+            res = (res * 10) + digit;
+        }
+
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/reverse-integer/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Iteration · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int Reverse(int x) {
+        const int MIN = -2147483648; // -2^31
+        const int MAX = 2147483647;  // 2^31 - 1
+
+        int res = 0;
+        while (x != 0) {
+            int digit = x % 10;
+            x /= 10;
+
+            if (res &gt; MAX / 10 || (res == MAX / 10 &amp;&amp; digit &gt; MAX % 10))
+                return 0;
+            if (res &lt; MIN / 10 || (res == MIN / 10 &amp;&amp; digit &lt; MIN % 10))
+                return 0;
+            res = (res * 10) + digit;
+        }
+
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(1)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Before appending a digit, verify that multiplication by ten and addition stay within signed bounds.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Do not negate the minimum integer blindly; an overflowing reversed result must return zero.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Iteration. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/reverse-integer.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-sum-of-two-integers.html"><small>← Previous</small><span>Sum of Two Integers</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><span></span></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

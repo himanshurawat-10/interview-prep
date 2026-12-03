@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collections Overview · Knowledge Hub</title>
+<meta name="description" content="Default to `System.Collections.Generic` (`List&lt;T&gt;`, `Dictionary&lt;K,V&gt;`, `HashSet&lt;T&gt;`, `Queue&lt;T&gt;`, `Stack&lt;T&gt;`); non-generic `System.Collections` types are legacy: boxing, casts, no type safety. Pick a collection by **how you find items**: index → `List&lt;T&gt;`, key → `Dictionary`, membership → `HashSet`, ">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="collections-overview">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>📚 Collections</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">📚 Collections</span></div><h1>Collections Overview</h1><div class="tags"><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=collections">#collections</a><a class="tag" href="../index.html?tag=data-structures">#data-structures</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=performance">#performance</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Collections/collections.md</code>, <code>Collections/collections-summary.md</code>, <code>Collections/stack.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Collection choice and lookup costs</a><a href="#lesson-2">Ordered work: stack, queue and priority queue</a><a href="#lesson-3">Public contracts, concurrency and memory</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Default to <code>System.Collections.Generic</code> (<code>List&lt;T&gt;</code>, <code>Dictionary&lt;K,V&gt;</code>, <code>HashSet&lt;T&gt;</code>, <code>Queue&lt;T&gt;</code>, <code>Stack&lt;T&gt;</code>); non-generic <code>System.Collections</code> types are legacy: boxing, casts, no type safety.</li><li>Pick a collection by <strong>how you find items</strong>: index → <code>List&lt;T&gt;</code>, key → <code>Dictionary</code>, membership → <code>HashSet</code>, arrival order → <code>Queue</code>/<code>Stack</code>, priority → <code>PriorityQueue</code>.</li><li>Shared + mutated across threads → <code>Concurrent*</code>, <code>Channel&lt;T&gt;</code> or immutable snapshots. <code>Dictionary</code> enumeration order is <strong>never</strong> guaranteed.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Collection choice and lookup costs</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Begin with how the data is accessed, then choose the storage shape. The reconciliation example shows why a lookup structure can change the algorithm rather than just its syntax.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-choose-by-access-pattern-not-by-name">The mental model: choose by access pattern, not by name<a class="anchor" href="#the-mental-model-choose-by-access-pattern-not-by-name" aria-label="Link">#</a></h3>
+<p>Every collection is an answer to three questions. Ask them in this order and the choice is usually obvious:</p>
+<ol><li><strong>How will I find an item?</strong> By position (index), by key, "is it in there?", by arrival order (first-in or last-in), or by priority.</li><li><strong>Who touches it?</strong> One thread, many readers, or many writers.</li><li><strong>Who may change it?</strong> Only the owning class, any caller, or nobody (a snapshot).</li></ol>
+<p>The namespaces map onto the history of .NET. <code>System.Collections</code> (C# 1.0) stores everything as <code>object</code>, so value types are <strong>boxed</strong> and every read needs a cast. <code>System.Collections.Generic</code> (C# 2.0) fixed that with type parameters. <code>System.Collections.Concurrent</code> (.NET 4) added thread-safe types. <code>System.Collections.Immutable</code> and <code>System.Threading.Channels</code> added snapshot sharing and async producer/consumer pipelines. In new code you should almost never type <code>ArrayList</code>, <code>Hashtable</code> or the non-generic <code>Stack</code>/<code>Queue</code>. They survive only in old APIs.</p>
+<div class="table-wrap"><table><thead><tr><th>Old (non-generic)</th><th>Modern replacement</th><th>Why</th></tr></thead><tbody><tr><td><code>ArrayList</code></td><td><code>List&lt;T&gt;</code></td><td>No boxing, compile-time type checks</td></tr><tr><td><code>Hashtable</code></td><td><code>Dictionary&lt;TKey,TValue&gt;</code></td><td>Generic, faster, <code>TryGetValue</code></td></tr><tr><td><code>Stack</code> / <code>Queue</code></td><td><code>Stack&lt;T&gt;</code> / <code>Queue&lt;T&gt;</code></td><td>Same LIFO/FIFO, typed</td></tr><tr><td><code>SortedList</code></td><td><code>SortedList&lt;K,V&gt;</code> / <code>SortedDictionary&lt;K,V&gt;</code></td><td>Typed; pick by insert pattern</td></tr><tr><td><code>HybridDictionary</code>, <code>StringCollection</code></td><td><code>Dictionary&lt;K,V&gt;</code>, <code>List&lt;string&gt;</code></td><td>Specialised types are rarely worth it today</td></tr></tbody></table></div></div>
+<div class="lesson-note note-body" data-source="Collections/collections.md"><h3 id="collections">Collections :</h3><ul><li>The Collections in C# are a set of predefined classes that are present in the System.Collections namespace that provides greater capabilities and functionalities than the traditional arrays. </li><li>The collections in C# are reusable, more powerful, and more efficient and most importantly they have been designed and tested to ensure quality and performance.</li><li>Classified into 4 categories :</li><li>Indexed Based : </li><li>Array and List </li><li>Key-Value Pair : </li><li>Hashtable, dictionary, SortedList </li><li>Prioritized Collections:</li><li>Stack and Queue</li><li>Specialized Collections:</li><li>The Specialized Collections are specifically designed for a specific purpose. For example, a Hybrid Dictionary starts as a list and then becomes a hashtable and string collections</li></ul></div>
+<div class="lesson-note note-body" data-source="Collections/collections.md"><h3 id="types-of-collections-in-c">Types of Collections in C# :</h3><ul><li>There are 3 ways to work with collections. The three namespaces are given below:</li><li>System.Collections classes</li><li>System.Collections.Generic classes</li><li>System.Collections.Concurrent classes</li></ul></div>
+<div class="lesson-note note-body" data-source="Collections/collections.md"><h3 id="systemcollections-classes">System.Collections classes :</h3><ul><li>Non-Generic Collections Classes in C#:</li><li>The Non-Generic Collection Classes come with C# 1.0 and are defined under the System.Collections namespace. </li><li>The Non-Generic collection classes in C# operate on objects, and hence can handle any type of data, but not in a safe-type manner. The System.Collections namespace contains the following classes:</li><li>ArrayList: It Implements the System.Collections.IList interface using an array whose size is dynamically increased as required.</li><li>Stack: It represents a simple last-in-first-out (LIFO) non-generic collection of objects.</li><li>Queue: It represents a first-in, first-out collection of objects.</li><li>Hashtable: It represents a collection of key/value pairs that are organized based on the hash code of the key.</li><li>SortedList:  It represents a collection of key/value pairs that are sorted by the keys and are accessible by key and by index.</li></ul></div>
+<div class="lesson-note note-body" data-source="Collections/collections.md"><h3 id="systemcollectionsgeneric-classes">System.Collections.Generic classes :</h3><ul><li>Generic Collections Classes in C#:</li><li>The Generic Collection Classes come with C# 2.0 and are defined under the System.Collection.Generic namespace. It provides a generic implementation of standard data structures like linked lists, stacks, queues, and dictionaries. </li><li>These collection classes are type-safe because they are generic means only those items that are type-compatible with the type of the collection can be stored in a generic collection, it eliminates accidental type mismatches. The System.Collections.Generic namespace has the following classes:</li><li>List&lt;T&gt;: It represents a strongly typed list of objects that can be accessed by index. Provides methods to search, sort, and manipulate lists.</li><li>Stack&lt;T&gt;: It represents a variable size last-in-first-out (LIFO) collection of instances of the same specified type.</li><li>Queue&lt;T&gt;: It represents a first-in, first-out collection of objects.</li><li>HashSet&lt;T&gt;: It represents a set of values. It removes duplicate elements from the collection.</li><li>Dictionary&lt;TKey, TValue&gt;: It represents a collection of keys and values.</li><li>SortedList&lt;TKey, TValue&gt;: It represents a collection of key/value pairs that are sorted by key based on the associated System.Collections.Generic.IComparer implementation.</li><li>SortedSet&lt;T&gt;: It represents a collection of objects that are maintained in sorted order.</li><li>SortedDictionary&lt;TKey, TValue&gt;: It represents a collection of key/value pairs that are sorted on the key.</li><li>LinkedList&lt;T&gt;: It represents a doubly linked list.</li></ul></div>
+<div class="lesson-note note-body" data-source="Collections/collections-summary.md"><h3 id="1-array-vs-list-vs-linkedlist">1. Array vs List&lt;T&gt; vs LinkedList&lt;T&gt;</h3><h5 id="overview">Overview<a class="anchor" href="#overview" aria-label="Link">#</a></h5>
+<p>📌 All three are sequential collections. The right choice depends on whether you know size upfront, need random access, or need frequent middle insertions.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  Array:        [0][1][2][3][4]   fixed size, contiguous memory
+  List&lt;T&gt;:      [0][1][2][3][4][_][_]  dynamic array, doubles capacity
+  LinkedList&lt;T&gt;: (A)↔(B)↔(C)↔(D)  nodes on heap, no contiguous memory</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Array — fixed size, fastest random access
+int[] arr = new int[5];          // all zeros
+int[] arr2 = { 1, 2, 3, 4, 5 };
+int[] arr3 = new int[] { 1, 2, 3 };
+Array.Sort(arr2);
+Array.Reverse(arr2);
+int idx = Array.BinarySearch(arr2, 3);  // O(log n) on sorted array
+
+// 2D and jagged
+int[,] matrix = new int[3, 4];           // rectangular
+int[][] jagged = new int[3][];           // jagged (each row different length)
+jagged[0] = new int[] { 1, 2 };
+
+// List&lt;T&gt; — dynamic array
+var list = new List&lt;int&gt; { 1, 2, 3 };
+list.Add(4);              // O(1) amortised
+list.Insert(0, 0);        // O(n) — shifts elements right
+list.Remove(2);           // O(n) — find + shift
+list.RemoveAt(0);         // O(n) — shift
+list.Contains(3);         // O(n)
+list.Sort();              // O(n log n) — in-place
+list.BinarySearch(3);     // O(log n) — requires sorted
+
+// Pre-size to avoid resizing
+var sized = new List&lt;int&gt;(capacity: 10_000);
+
+// LinkedList&lt;T&gt; — doubly linked
+var ll = new LinkedList&lt;string&gt;();
+LinkedListNode&lt;string&gt; node = ll.AddLast(&quot;b&quot;);
+ll.AddFirst(&quot;a&quot;);
+ll.AddBefore(node, &quot;a.5&quot;);
+ll.AddAfter(node, &quot;c&quot;);
+ll.Remove(node);          // O(1) given the node reference
+ll.RemoveFirst();         // O(1)
+ll.RemoveLast();          // O(1)
+// No index access — must traverse: O(n)</code></pre></div>
+<h5 id="comparison-matrix">Comparison Matrix<a class="anchor" href="#comparison-matrix" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Operation</th><th>Array</th><th>List&lt;T&gt;</th><th>LinkedList&lt;T&gt;</th></tr></thead><tbody><tr><td>Access by index</td><td>O(1)</td><td>O(1)</td><td>O(n)</td></tr><tr><td>Add to end</td><td>N/A (fixed)</td><td>O(1)*</td><td>O(1)</td></tr><tr><td>Add to front</td><td>N/A</td><td>O(n)</td><td>O(1)</td></tr><tr><td>Insert middle</td><td>N/A</td><td>O(n)</td><td>O(1)**</td></tr><tr><td>Remove by index</td><td>N/A</td><td>O(n)</td><td>O(n)**</td></tr><tr><td>Search</td><td>O(n)</td><td>O(n)</td><td>O(n)</td></tr><tr><td>Memory</td><td>Best (contiguous)</td><td>Good (+ capacity slack)</td><td>Poor (node overhead)</td></tr></tbody></table></div>
+<p>* amortised — doubles backing array on overflow
+** given node reference; finding the node is O(n)</p>
+<h5 id="interview-qa">Interview Q&amp;A<a class="anchor" href="#interview-qa" aria-label="Link">#</a></h5>
+<p><strong>Q: When would you choose <code>LinkedList&lt;T&gt;</code> over <code>List&lt;T&gt;</code>?</strong>
+A: When you have many O(1) insertions/deletions at known positions (e.g., implementing an LRU cache where you hold node references). In practice, <code>List&lt;T&gt;</code> wins for most workloads due to cache-friendly contiguous memory.</p>
+<p><strong>Q: What is the default capacity of <code>List&lt;T&gt;</code> and how does it grow?</strong>
+A: Initial capacity is 4. On overflow it doubles (4 → 8 → 16 → …). Pre-set capacity with <code>new List&lt;T&gt;(n)</code> when you know approximate size.</p>
+<p>⚠️ <strong>Pitfall:</strong> Modifying a <code>List&lt;T&gt;</code> while iterating with <code>foreach</code> throws <code>InvalidOperationException</code>. Iterate a copy or use index-based loop with care.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Collections/collections-summary.md"><h3 id="2-dictionary-vs-concurrentdictionary-vs-hashtable">2. Dictionary&lt;TKey,TValue&gt; vs ConcurrentDictionary vs Hashtable</h3><h5 id="overview-2">Overview<a class="anchor" href="#overview-2" aria-label="Link">#</a></h5>
+<p>📌 All are hash-table-based key-value stores. <code>Dictionary&lt;K,V&gt;</code> is the standard choice; <code>ConcurrentDictionary</code> adds thread safety; <code>Hashtable</code> is legacy non-generic.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  Hash Table internals:
+  Key → GetHashCode() → bucket index → linked chain (collision)
+
+  Dictionary&lt;K,V&gt;:
+  ┌───┬───┬───┬───┬───┐
+  │ 0 │ 1 │ 2 │ 3 │ 4 │  ← buckets array
+  └─┬─┴─┬─┴───┴───┴───┘
+    │   └─ [key2, val2] → [key7, val7]
+    └───── [key0, val0]</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Dictionary&lt;K,V&gt;
+var dict = new Dictionary&lt;string, int&gt;(capacity: 100, StringComparer.OrdinalIgnoreCase);
+dict[&quot;foo&quot;] = 1;
+dict.Add(&quot;bar&quot;, 2);                    // throws if key exists
+dict.TryAdd(&quot;bar&quot;, 99);               // safe — returns false if exists
+dict.TryGetValue(&quot;foo&quot;, out int val);  // safe get
+dict.GetValueOrDefault(&quot;missing&quot;, -1); // .NET 5+
+dict.ContainsKey(&quot;foo&quot;);              // O(1)
+dict.Remove(&quot;foo&quot;);                   // O(1)
+
+// Iteration order: insertion order preserved since .NET 6+
+foreach (var (key, value) in dict) { }
+
+// ── ConcurrentDictionary&lt;K,V&gt; ─────────────────────────────────
+var cd = new ConcurrentDictionary&lt;string, int&gt;(StringComparer.Ordinal);
+cd.TryAdd(&quot;key&quot;, 1);
+cd.TryUpdate(&quot;key&quot;, 2, 1);            // atomic compare-and-swap
+cd.AddOrUpdate(&quot;key&quot;, 1, (k, old) =&gt; old + 1);  // atomic
+cd.GetOrAdd(&quot;key&quot;, k =&gt; ExpensiveCreate(k));     // atomic (factory may run multiple times)
+
+// Thread-safe counter
+cd.AddOrUpdate(&quot;hits&quot;, 1, (_, old) =&gt; old + 1);
+
+// ── Hashtable (legacy — avoid in new code) ────────────────────
+var ht = new Hashtable();  // non-generic, object keys/values, 1.0 era
+ht[&quot;key&quot;] = 42;
+// Boxing, no type safety — replace with Dictionary&lt;K,V&gt;</code></pre></div>
+<h5 id="comparison-matrix-2">Comparison Matrix<a class="anchor" href="#comparison-matrix-2" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Feature</th><th><code>Dictionary&lt;K,V&gt;</code></th><th><code>ConcurrentDictionary</code></th><th><code>Hashtable</code></th></tr></thead><tbody><tr><td>Thread safe</td><td>❌</td><td>✅ (fine-grained locks)</td><td>Partially (read only)</td></tr><tr><td>Generic</td><td>✅</td><td>✅</td><td>❌</td></tr><tr><td>Null key</td><td>❌</td><td>❌</td><td>✅</td></tr><tr><td>Performance</td><td>Fastest single-threaded</td><td>~10-30% overhead</td><td>Slowest (boxing)</td></tr><tr><td>Ordering</td><td>Insertion (since .NET 6)</td><td>None guaranteed</td><td>None</td></tr></tbody></table></div>
+<h5 id="interview-qa-2">Interview Q&amp;A<a class="anchor" href="#interview-qa-2" aria-label="Link">#</a></h5>
+<p><strong>Q: Is <code>ConcurrentDictionary.GetOrAdd</code> truly atomic?</strong>
+A: The key insertion is atomic, but the factory delegate may be called multiple times by competing threads — only one result is stored. Never use the factory for side effects with exactly-once semantics; use <code>Lazy&lt;T&gt;</code> inside.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Safe pattern: Lazy&lt;T&gt; ensures factory runs once
+var cache = new ConcurrentDictionary&lt;string, Lazy&lt;ExpensiveObject&gt;&gt;();
+var result = cache.GetOrAdd(key, k =&gt; new Lazy&lt;ExpensiveObject&gt;(() =&gt; Create(k))).Value;</code></pre></div>
+<p><strong>Q: When does <code>Dictionary&lt;K,V&gt;</code> throw on concurrent reads?</strong>
+A: On concurrent reads alone it's safe. Concurrent read+write or write+write corrupts internal state (resize can scramble buckets). Always lock or use <code>ConcurrentDictionary</code>.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Collections/collections-summary.md"><h3 id="3-hashset-vs-sortedset">3. HashSet&lt;T&gt; vs SortedSet&lt;T&gt;</h3><h5 id="overview-3">Overview<a class="anchor" href="#overview-3" aria-label="Link">#</a></h5>
+<p>📌 <code>HashSet&lt;T&gt;</code> gives O(1) membership tests; <code>SortedSet&lt;T&gt;</code> gives O(log n) but maintains sorted order using a red-black tree.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  HashSet&lt;T&gt;:    buckets (hash table) — unordered, O(1) ops
+  SortedSet&lt;T&gt;:  red-black BST — sorted, O(log n) ops</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// HashSet&lt;T&gt;
+var hs = new HashSet&lt;int&gt; { 1, 2, 3 };
+hs.Add(4);           // O(1), returns false if duplicate
+hs.Contains(3);      // O(1)
+hs.Remove(2);        // O(1)
+
+// Set operations
+var a = new HashSet&lt;int&gt; { 1, 2, 3, 4 };
+var b = new HashSet&lt;int&gt; { 3, 4, 5, 6 };
+a.IntersectWith(b);  // a = {3,4}       — modifies in place
+a.UnionWith(b);      // a = {1,2,3,4,5,6}
+a.ExceptWith(b);     // a = {1,2}       — A minus B
+a.IsSubsetOf(b);     // bool
+a.SetEquals(b);      // bool — same elements
+
+// Deduplication pattern
+var unique = new HashSet&lt;string&gt;(rawList, StringComparer.OrdinalIgnoreCase);
+
+// SortedSet&lt;T&gt;
+var ss = new SortedSet&lt;int&gt; { 5, 1, 3, 2, 4 };
+// Iterates in order: 1, 2, 3, 4, 5
+Console.WriteLine(ss.Min);   // 1
+Console.WriteLine(ss.Max);   // 5
+var range = ss.GetViewBetween(2, 4);  // {2, 3, 4} — O(log n)</code></pre></div>
+<h5 id="comparison-matrix-3">Comparison Matrix<a class="anchor" href="#comparison-matrix-3" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Operation</th><th><code>HashSet&lt;T&gt;</code></th><th><code>SortedSet&lt;T&gt;</code></th></tr></thead><tbody><tr><td>Add</td><td>O(1)*</td><td>O(log n)</td></tr><tr><td>Contains</td><td>O(1)*</td><td>O(log n)</td></tr><tr><td>Remove</td><td>O(1)*</td><td>O(log n)</td></tr><tr><td>Iteration</td><td>Unordered</td><td>Sorted</td></tr><tr><td>Min/Max</td><td>O(n)</td><td>O(log n)</td></tr><tr><td>Range query</td><td>❌</td><td>✅ <code>GetViewBetween</code></td></tr><tr><td>Memory</td><td>Less (array)</td><td>More (tree nodes)</td></tr></tbody></table></div>
+<p>* amortised; worst case O(n) on hash collision</p>
+<h5 id="interview-qa-3">Interview Q&amp;A<a class="anchor" href="#interview-qa-3" aria-label="Link">#</a></h5>
+<p><strong>Q: How do you make <code>HashSet&lt;T&gt;</code> work with a custom type?</strong>
+A: Override <code>GetHashCode()</code> and <code>Equals()</code> on the type, or pass an <code>IEqualityComparer&lt;T&gt;</code> to the constructor. <code>GetHashCode</code> must return the same value for equal objects.</p>
+<p><strong>Q: What structure does <code>SortedSet&lt;T&gt;</code> use internally?</strong>
+A: A red-black balanced binary search tree, giving guaranteed O(log n) for add/remove/contains and O(k + log n) for range queries.</p>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1-turn-an-onm-reconciliation-into-on--m">Real-world example 1: turn an O(n·m) reconciliation into O(n + m)<a class="anchor" href="#real-world-example-1-turn-an-onm-reconciliation-into-on--m" aria-label="Link">#</a></h3>
+<p>The most common collection bug in business code is not a crash. It is a hidden <strong>linear search inside a loop</strong>. Matching 50,000 payments against 50,000 orders with <code>FirstOrDefault</code> is 2.5 billion comparisons. If you build a dictionary once, it is about 100,000 operations.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ O(n·m): every payment scans the whole order list
+foreach (var payment in payments)
+{
+    var order = orders.FirstOrDefault(o =&gt; o.Id == payment.OrderId);
+    order?.MarkPaid(payment.Amount);
+}
+
+// ✅ O(n + m): index once, then O(1) lookups
+var ordersById = orders.ToDictionary(o =&gt; o.Id);          // throws on duplicate ids: a useful data check
+var unmatched  = new List&lt;Payment&gt;();
+
+foreach (var payment in payments)
+{
+    if (ordersById.TryGetValue(payment.OrderId, out var order))
+        order.MarkPaid(payment.Amount);
+    else
+        unmatched.Add(payment);                             // report for manual review
+}
+
+// De-duplicate incoming e-mails case-insensitively, O(1) per check
+var seen = new HashSet&lt;string&gt;(StringComparer.OrdinalIgnoreCase);
+var newSubscribers = incoming.Where(s =&gt; seen.Add(s.Email)).ToList(); // Add returns false for duplicates</code></pre></div></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>Which collection should I use?</h3>
+  <p class="viz-sub">Answer "who mutates it?" first, then "how do I find items?". The green box is the default; the grey box is the variant.</p>
+  <svg viewBox="0 0 860 450" role="img" aria-label="Decision flow: if shared across threads use concurrent collections; otherwise choose by access pattern: index to List, key to Dictionary, membership to HashSet, arrival order to Queue or Stack, priority to PriorityQueue">
+    <defs>
+      <marker id="collections-overview-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head"/></marker>
+      <marker id="collections-overview-arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-a"/></marker>
+    </defs>
+    <!-- Q1 -->
+    <rect x="270" y="14" width="320" height="46" rx="23" class="s-box-y"/>
+    <text x="430" y="42" text-anchor="middle" class="s-tb">Mutated by several threads at once?</text>
+    <line x1="590" y1="37" x2="660" y2="37" class="s-line" marker-end="url(#collections-overview-arr)"/>
+    <text x="625" y="30" text-anchor="middle" class="s-tg">yes</text>
+    <rect x="664" y="8" width="186" height="60" rx="10" class="s-box-p"/>
+    <text x="757" y="32" text-anchor="middle" class="s-mono">Concurrent* · Channel&lt;T&gt;</text>
+    <text x="757" y="52" text-anchor="middle" class="s-tm">or Immutable* snapshots</text>
+    <line x1="430" y1="60" x2="430" y2="96" class="s-line" marker-end="url(#collections-overview-arr)"/>
+    <text x="442" y="83" class="s-tr">no</text>
+    <!-- Q2 -->
+    <rect x="300" y="100" width="260" height="42" rx="21" class="s-box-y"/>
+    <text x="430" y="126" text-anchor="middle" class="s-tb">How will you find items?</text>
+    <!-- fan out -->
+    <line x1="430" y1="142" x2="90" y2="184" class="s-line-a" marker-end="url(#collections-overview-arr-a)"/>
+    <line x1="430" y1="142" x2="260" y2="184" class="s-line-a" marker-end="url(#collections-overview-arr-a)"/>
+    <line x1="430" y1="142" x2="430" y2="184" class="s-line-a" marker-end="url(#collections-overview-arr-a)"/>
+    <line x1="430" y1="142" x2="600" y2="184" class="s-line-a" marker-end="url(#collections-overview-arr-a)"/>
+    <line x1="430" y1="142" x2="770" y2="184" class="s-line-a" marker-end="url(#collections-overview-arr-a)"/>
+    <!-- branch labels -->
+    <rect x="10" y="188" width="160" height="32" rx="8" class="s-box-a"/><text x="90" y="209" text-anchor="middle" class="s-ta">by index / position</text>
+    <rect x="180" y="188" width="160" height="32" rx="8" class="s-box-a"/><text x="260" y="209" text-anchor="middle" class="s-ta">by key</text>
+    <rect x="350" y="188" width="160" height="32" rx="8" class="s-box-a"/><text x="430" y="209" text-anchor="middle" class="s-ta">"is it in there?"</text>
+    <rect x="520" y="188" width="160" height="32" rx="8" class="s-box-a"/><text x="600" y="209" text-anchor="middle" class="s-ta">by arrival order</text>
+    <rect x="690" y="188" width="160" height="32" rx="8" class="s-box-a"/><text x="770" y="209" text-anchor="middle" class="s-ta">by priority</text>
+    <line x1="90" y1="220" x2="90" y2="244" class="s-line" marker-end="url(#collections-overview-arr)"/>
+    <line x1="260" y1="220" x2="260" y2="244" class="s-line" marker-end="url(#collections-overview-arr)"/>
+    <line x1="430" y1="220" x2="430" y2="244" class="s-line" marker-end="url(#collections-overview-arr)"/>
+    <line x1="600" y1="220" x2="600" y2="244" class="s-line" marker-end="url(#collections-overview-arr)"/>
+    <line x1="770" y1="220" x2="770" y2="244" class="s-line" marker-end="url(#collections-overview-arr)"/>
+    <!-- defaults -->
+    <rect x="10" y="248" width="160" height="54" rx="10" class="s-box-g"/>
+    <text x="90" y="271" text-anchor="middle" class="s-mono">List&lt;T&gt;</text>
+    <text x="90" y="290" text-anchor="middle" class="s-tm">O(1) index · O(1)* Add</text>
+    <rect x="180" y="248" width="160" height="54" rx="10" class="s-box-g"/>
+    <text x="260" y="271" text-anchor="middle" class="s-mono">Dictionary&lt;K,V&gt;</text>
+    <text x="260" y="290" text-anchor="middle" class="s-tm">O(1) avg lookup</text>
+    <rect x="350" y="248" width="160" height="54" rx="10" class="s-box-g"/>
+    <text x="430" y="271" text-anchor="middle" class="s-mono">HashSet&lt;T&gt;</text>
+    <text x="430" y="290" text-anchor="middle" class="s-tm">O(1) Add / Contains</text>
+    <rect x="520" y="248" width="160" height="54" rx="10" class="s-box-g"/>
+    <text x="600" y="271" text-anchor="middle" class="s-mono">Queue&lt;T&gt;</text>
+    <text x="600" y="290" text-anchor="middle" class="s-tm">FIFO · O(1) both ends</text>
+    <rect x="690" y="248" width="160" height="54" rx="10" class="s-box-g"/>
+    <text x="770" y="271" text-anchor="middle" class="s-mono">PriorityQueue&lt;T,P&gt;</text>
+    <text x="770" y="290" text-anchor="middle" class="s-tm">min-heap · O(log n)</text>
+    <!-- variants -->
+    <line x1="90" y1="302" x2="90" y2="326" class="s-line s-dash" marker-end="url(#collections-overview-arr)"/>
+    <line x1="260" y1="302" x2="260" y2="326" class="s-line s-dash" marker-end="url(#collections-overview-arr)"/>
+    <line x1="430" y1="302" x2="430" y2="326" class="s-line s-dash" marker-end="url(#collections-overview-arr)"/>
+    <line x1="600" y1="302" x2="600" y2="326" class="s-line s-dash" marker-end="url(#collections-overview-arr)"/>
+    <line x1="770" y1="302" x2="770" y2="326" class="s-line s-dash" marker-end="url(#collections-overview-arr)"/>
+    <rect x="10" y="330" width="160" height="54" rx="10" class="s-box"/>
+    <text x="90" y="352" text-anchor="middle" class="s-tm">size never changes?</text>
+    <text x="90" y="372" text-anchor="middle" class="s-mono">T[] / Span&lt;T&gt;</text>
+    <rect x="180" y="330" width="160" height="54" rx="10" class="s-box"/>
+    <text x="260" y="352" text-anchor="middle" class="s-tm">keys must stay sorted?</text>
+    <text x="260" y="372" text-anchor="middle" class="s-mono">SortedDictionary</text>
+    <rect x="350" y="330" width="160" height="54" rx="10" class="s-box"/>
+    <text x="430" y="352" text-anchor="middle" class="s-tm">sorted / range queries?</text>
+    <text x="430" y="372" text-anchor="middle" class="s-mono">SortedSet&lt;T&gt;</text>
+    <rect x="520" y="330" width="160" height="54" rx="10" class="s-box"/>
+    <text x="600" y="352" text-anchor="middle" class="s-tm">last-in, first-out?</text>
+    <text x="600" y="372" text-anchor="middle" class="s-mono">Stack&lt;T&gt;</text>
+    <rect x="690" y="330" width="160" height="54" rx="10" class="s-box"/>
+    <text x="770" y="352" text-anchor="middle" class="s-tm">largest first?</text>
+    <text x="770" y="372" text-anchor="middle" class="s-mono">custom IComparer&lt;P&gt;</text>
+    <!-- legacy footer -->
+    <rect x="10" y="404" width="840" height="34" rx="8" class="s-box-r"/>
+    <text x="430" y="426" text-anchor="middle" class="s-t">Legacy → modern:  ArrayList → List&lt;T&gt;  ·  Hashtable → Dictionary&lt;K,V&gt;  ·  Stack / Queue → Stack&lt;T&gt; / Queue&lt;T&gt;</text>
+  </svg>
+  <p class="viz-cap">* amortised. LinkedList&lt;T&gt; wins only when you already hold node references and splice in the middle (for example an LRU cache). Otherwise List&lt;T&gt;'s contiguous memory is faster.</p>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">What is the difference between generic and non-generic collections, and why should new code use generics?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Non-generic collections (<code>ArrayList</code>, <code>Hashtable</code>, <code>Stack</code>, <code>Queue</code> in <code>System.Collections</code>) store everything as <code>object</code>. Value types get <strong>boxed</strong> on insert and <strong>unboxed</strong> with a cast on read, and type errors only appear at runtime as <code>InvalidCastException</code>. Generic collections (<code>List&lt;T&gt;</code>, <code>Dictionary&lt;K,V&gt;</code> …) are compiled per type argument: <code>List&lt;int&gt;</code> stores raw <code>int</code>s in an <code>int[]</code>. That gives compile-time type safety, no boxing allocations, better cache locality and cleaner code. The only reason to touch the old types is interop with legacy APIs.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Define both → the two costs (type safety + boxing) → concrete number → where legacy still appears.</em> "Non-generic collections are <code>object</code> bags from C# 1.0. Every <code>int</code> you add becomes a separate heap object, and every read is an unchecked cast. Generics move the type check to compile time and store values inline. For a million ints that's ~4 MB in one array versus ~32 MB of 24-byte boxes plus 8-byte references, and much less GC work."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is <code>List&lt;object&gt;</code> any better than <code>ArrayList</code>?</strong> Not for boxing. It still boxes value types; the benefit of generics comes from using a specific <code>T</code>.</li><li><strong>Do generics cause code bloat?</strong> The JIT shares one compiled body for all reference-type arguments; only value-type instantiations get specialised code.</li><li><strong>Where do you still meet <code>ArrayList</code>/<code>Hashtable</code>?</strong> Old WinForms/ASP.NET APIs, <code>IDictionary</code> in <code>Exception.Data</code>, legacy configuration code.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">How does <code>List&lt;T&gt;</code> grow, and why is <code>Add</code> "amortised O(1)"?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><code>List&lt;T&gt;</code> wraps an array. <code>Count</code> is how many slots are used and <code>Capacity</code> is the array length. When <code>Add</code> finds the array full, it allocates a new array of <strong>double</strong> the size (0 → 4 → 8 → 16 …), copies the old elements across (O(n)), and then adds. Doubling means a full copy happens only after n cheap adds, so the total cost of n adds is O(n). The average per add is O(1). If you know the size, use <code>new List&lt;T&gt;(capacity)</code> or <code>EnsureCapacity</code> to skip the copies, and call <code>TrimExcess()</code> to release slack.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Draw the array filling and doubling, then do the amortised arithmetic: <em>1 + 2 + 4 + … + n &lt; 2n copies in total</em>. Close with the practical rule: "pre-size when you know the count, especially for big lists, because every resize leaves the old array as garbage. Once an array crosses 85,000 bytes it lands on the Large Object Heap."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why double instead of growing by a fixed amount?</strong> Fixed growth (+10) makes total cost O(n²). Geometric growth keeps it O(n).</li><li><strong>Does <code>Clear()</code> free memory?</strong> No. <code>Count</code> becomes 0 but <code>Capacity</code> stays; use <code>TrimExcess()</code> or drop the list.</li><li><strong>Is <code>Insert(0, x)</code> O(1)?</strong> No, it shifts every element. Use <code>Queue&lt;T&gt;</code>, <code>LinkedList&lt;T&gt;</code> or a different design.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Ordered work: stack, queue and priority queue</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Work order is part of the contract. Trace removal order in the visual and connect it to undo history, FIFO processing and priority scheduling in the examples.</p>
+<div class="lesson-note note-body" data-source="Collections/collections-summary.md"><h3 id="4-queue-vs-stack-vs-priorityqueue">4. Queue&lt;T&gt; vs Stack&lt;T&gt; vs PriorityQueue&lt;T, TPriority&gt;</h3><h5 id="overview-4">Overview<a class="anchor" href="#overview-4" aria-label="Link">#</a></h5>
+<p>📌 Queue = FIFO, Stack = LIFO, PriorityQueue = smallest-priority-first min-heap (added in .NET 6).</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  Queue&lt;T&gt;:          Enqueue →  [A][B][C][D] → Dequeue
+  Stack&lt;T&gt;:   Push → [D][C][B][A]  ← Pop (top = right)
+  PriorityQueue:     Dequeue extracts min-priority item</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Queue&lt;T&gt; — FIFO
+var q = new Queue&lt;int&gt;();
+q.Enqueue(1); q.Enqueue(2); q.Enqueue(3);
+int next = q.Dequeue();   // 1 — removes
+int peek = q.Peek();      // 2 — does not remove
+q.TryDequeue(out int val); // safe dequeue
+q.Count;
+
+// Stack&lt;T&gt; — LIFO
+var s = new Stack&lt;int&gt;();
+s.Push(1); s.Push(2); s.Push(3);
+int top  = s.Pop();   // 3 — removes
+int look = s.Peek();  // 2 — does not remove
+s.TryPop(out int v);
+
+// PriorityQueue&lt;TElement, TPriority&gt; — min-heap (.NET 6+)
+var pq = new PriorityQueue&lt;string, int&gt;();
+pq.Enqueue(&quot;low&quot;,    10);
+pq.Enqueue(&quot;medium&quot;,  5);
+pq.Enqueue(&quot;high&quot;,    1);
+string next2 = pq.Dequeue();   // &quot;high&quot; (priority 1 — smallest)
+pq.EnqueueDequeue(&quot;item&quot;, 3);  // atomic enqueue + dequeue of min
+
+// Max-heap: negate priority
+pq.Enqueue(&quot;item&quot;, -priority);
+
+// Dijkstra pattern
+var dist = new Dictionary&lt;string, int&gt;();
+var pq2  = new PriorityQueue&lt;string, int&gt;();
+pq2.Enqueue(&quot;start&quot;, 0);
+while (pq2.TryDequeue(out string? node, out int d))
+{
+    foreach (var (neighbor, weight) in GetNeighbors(node))
+    {
+        int newDist = d + weight;
+        if (newDist &lt; dist.GetValueOrDefault(neighbor, int.MaxValue))
+        {
+            dist[neighbor] = newDist;
+            pq2.Enqueue(neighbor, newDist);
+        }
+    }
+}</code></pre></div>
+<h5 id="interview-qa-4">Interview Q&amp;A<a class="anchor" href="#interview-qa-4" aria-label="Link">#</a></h5>
+<p><strong>Q: Why is <code>Queue&lt;T&gt;</code> backed by a circular array?</strong>
+A: It avoids the O(n) shifts that a naive array-backed queue would need. Head and tail indices advance; when tail wraps past end, it circles back to index 0.</p>
+<p><strong>Q: What happens if you call <code>Dequeue</code> on an empty queue?</strong>
+A: <code>InvalidOperationException</code>. Use <code>TryDequeue</code> for safe access, especially in multithreaded or uncertain scenarios.</p>
+<p><strong>Q: Is <code>PriorityQueue&lt;T,P&gt;</code> a min-heap or max-heap?</strong>
+A: Min-heap — smallest priority value dequeues first. Negate priorities for max-heap behavior.</p>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2-stack-queue-and-priorityqueue-doing-real-work">Real-world example 2: Stack, Queue and PriorityQueue doing real work<a class="anchor" href="#real-world-example-2-stack-queue-and-priorityqueue-doing-real-work" aria-label="Link">#</a></h3>
+<p><code>Stack&lt;T&gt;</code> handles anything that "undoes" or nests (undo history, bracket or expression parsing, depth-first traversal). <code>Queue&lt;T&gt;</code> handles fair, in-order processing such as breadth-first search or a work backlog. <code>PriorityQueue&lt;TElement,TPriority&gt;</code> (.NET 6+) handles "most urgent first", for example a retry scheduler:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Validate nested brackets in a template / JSON-ish payload: classic Stack use
+static bool IsBalanced(ReadOnlySpan&lt;char&gt; text)
+{
+    var open = new Stack&lt;char&gt;();
+    foreach (char c in text)
+    {
+        switch (c)
+        {
+            case &#x27;(&#x27; or &#x27;[&#x27; or &#x27;{&#x27;: open.Push(c); break;
+            case &#x27;)&#x27;: if (!open.TryPop(out var o1) || o1 != &#x27;(&#x27;) return false; break;
+            case &#x27;]&#x27;: if (!open.TryPop(out var o2) || o2 != &#x27;[&#x27;) return false; break;
+            case &#x27;}&#x27;: if (!open.TryPop(out var o3) || o3 != &#x27;{&#x27;) return false; break;
+        }
+    }
+    return open.Count == 0;
+}
+
+// Retry scheduler: always process the job whose retry time is earliest
+var retries = new PriorityQueue&lt;OutboxMessage, DateTimeOffset&gt;();
+retries.Enqueue(msg, DateTimeOffset.UtcNow.AddSeconds(30));
+
+while (retries.TryPeek(out var next, out var dueAt) &amp;&amp; dueAt &lt;= DateTimeOffset.UtcNow)
+{
+    retries.Dequeue();
+    await _bus.PublishAsync(next, ct);
+}</code></pre></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Stack (LIFO) vs Queue (FIFO): what happens inside</h3>
+  <p class="viz-sub"><code>Stack&lt;T&gt;</code> is an array where the top is the last used slot. <code>Queue&lt;T&gt;</code> is a <b>circular</b> array with head and tail indexes, so <code>Dequeue</code> never shifts elements.</p>
+  <svg viewBox="0 0 860 330" role="img" aria-label="Left: a stack with A at the bottom and D on top; Push adds on top and Pop removes D. Right: a circular queue array of 8 slots, head at index 5 holding A, items wrapping to index 1, tail at index 2">
+    <defs>
+      <marker id="collections-overview-arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-g"/></marker>
+      <marker id="collections-overview-arr-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-r"/></marker>
+      <marker id="collections-overview-arr-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-p"/></marker>
+    </defs>
+    <!-- STACK -->
+    <text x="170" y="22" text-anchor="middle" class="s-tb">Stack&lt;T&gt; · LIFO</text>
+    <line x1="130" y1="36" x2="130" y2="84" class="s-line-g" marker-end="url(#collections-overview-arr-g)"/>
+    <text x="122" y="56" text-anchor="end" class="s-tg">Push(D)</text>
+    <line x1="210" y1="84" x2="210" y2="36" class="s-line-r" marker-end="url(#collections-overview-arr-r)"/>
+    <text x="218" y="56" class="s-tr">Pop() → D</text>
+    <path d="M90,70 L90,262 L250,262 L250,70" class="s-line"/>
+    <rect x="100" y="88" width="140" height="38" rx="6" class="s-box-a"/><text x="170" y="112" text-anchor="middle" class="s-tb">D  ← top</text>
+    <rect x="100" y="130" width="140" height="38" rx="6" class="s-box"/><text x="170" y="154" text-anchor="middle" class="s-t">C</text>
+    <rect x="100" y="172" width="140" height="38" rx="6" class="s-box"/><text x="170" y="196" text-anchor="middle" class="s-t">B</text>
+    <rect x="100" y="214" width="140" height="38" rx="6" class="s-box"/><text x="170" y="238" text-anchor="middle" class="s-t">A  (first pushed)</text>
+    <text x="170" y="290" text-anchor="middle" class="s-tm">Push / Pop / Peek are O(1): they only move _size</text>
+    <text x="170" y="310" text-anchor="middle" class="s-tm">Uses: undo, brackets, DFS, call stacks</text>
+    <!-- divider -->
+    <line x1="330" y1="10" x2="330" y2="320" class="s-line s-dash"/>
+    <!-- QUEUE -->
+    <text x="616" y="22" text-anchor="middle" class="s-tb">Queue&lt;T&gt; · FIFO · circular buffer</text>
+    <text x="697" y="56" text-anchor="middle" class="s-tr">head → Dequeue() = A</text>
+    <line x1="697" y1="62" x2="697" y2="96" class="s-line-r" marker-end="url(#collections-overview-arr-r)"/>
+    <text x="535" y="56" text-anchor="middle" class="s-tg">tail → next Enqueue</text>
+    <line x1="535" y1="62" x2="535" y2="96" class="s-line-g" marker-end="url(#collections-overview-arr-g)"/>
+    <g>
+      <text x="427" y="112" text-anchor="middle" class="s-tm">[0]</text>
+      <text x="481" y="112" text-anchor="middle" class="s-tm">[1]</text>
+      <text x="535" y="112" text-anchor="middle" class="s-tm">[2]</text>
+      <text x="589" y="112" text-anchor="middle" class="s-tm">[3]</text>
+      <text x="643" y="112" text-anchor="middle" class="s-tm">[4]</text>
+      <text x="697" y="112" text-anchor="middle" class="s-tm">[5]</text>
+      <text x="751" y="112" text-anchor="middle" class="s-tm">[6]</text>
+      <text x="805" y="112" text-anchor="middle" class="s-tm">[7]</text>
+    </g>
+    <rect x="400" y="120" width="54" height="50" class="s-box-a"/><text x="427" y="150" text-anchor="middle" class="s-tb">D</text>
+    <rect x="454" y="120" width="54" height="50" class="s-box-a"/><text x="481" y="150" text-anchor="middle" class="s-tb">E</text>
+    <rect x="508" y="120" width="54" height="50" class="s-box"/><text x="535" y="150" text-anchor="middle" class="s-tm">·</text>
+    <rect x="562" y="120" width="54" height="50" class="s-box"/><text x="589" y="150" text-anchor="middle" class="s-tm">·</text>
+    <rect x="616" y="120" width="54" height="50" class="s-box"/><text x="643" y="150" text-anchor="middle" class="s-tm">·</text>
+    <rect x="670" y="120" width="54" height="50" class="s-box-g"/><text x="697" y="150" text-anchor="middle" class="s-tb">A</text>
+    <rect x="724" y="120" width="54" height="50" class="s-box-a"/><text x="751" y="150" text-anchor="middle" class="s-tb">B</text>
+    <rect x="778" y="120" width="54" height="50" class="s-box-a"/><text x="805" y="150" text-anchor="middle" class="s-tb">C</text>
+    <path d="M805,172 C805,236 427,236 427,174" class="s-line-p s-dash" marker-end="url(#collections-overview-arr-p)"/>
+    <text x="616" y="214" text-anchor="middle" class="s-tp">tail wraps from [7] back to [0]</text>
+    <text x="616" y="268" text-anchor="middle" class="s-tm">Enqueue writes at tail, Dequeue reads at head: both O(1), nothing shifts.</text>
+    <text x="616" y="288" text-anchor="middle" class="s-tm">Full (count == length)? Copy into a 2× array, unwrapping the order: amortised O(1).</text>
+    <text x="616" y="310" text-anchor="middle" class="s-tm">Uses: work backlogs, BFS, rate-limit windows, message buffers</text>
+  </svg>
+  <p class="viz-cap">Compare: using <code>List&lt;T&gt;.RemoveAt(0)</code> as a "queue" shifts every remaining element, which makes each dequeue O(n).</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">When would you use <code>Stack&lt;T&gt;</code>, <code>Queue&lt;T&gt;</code> and <code>PriorityQueue&lt;TElement,TPriority&gt;</code>, and how are they implemented?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><code>Stack&lt;T&gt;</code> (LIFO) suits undo/redo, bracket matching, expression evaluation and iterative depth-first search. It is an array where <code>Push</code>/<code>Pop</code> move a <code>_size</code> index, so both are O(1). <code>Queue&lt;T&gt;</code> (FIFO) suits work backlogs, breadth-first search and buffering. It is a <strong>circular array</strong> with head and tail indexes that wrap around, so <code>Enqueue</code>/<code>Dequeue</code> are O(1) with no shifting. <code>PriorityQueue&lt;TElement,TPriority&gt;</code> (.NET 6+) always dequeues the <strong>smallest</strong> priority first. It is an array-based 4-ary min-heap, so <code>Enqueue</code>/<code>Dequeue</code> are O(log n) and <code>Peek</code> is O(1). All three grow by reallocating, and <code>Pop</code>/<code>Dequeue</code> on an empty instance throw <code>InvalidOperationException</code>. Use <code>TryPop</code>/<code>TryDequeue</code>.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Give <em>use case → internal structure → complexity</em> for each, in one breath each. Then add a nuance: "<code>PriorityQueue</code> is not stable: equal priorities come out in no defined order. It also has no update-priority operation, so for Dijkstra you enqueue duplicates and skip stale entries."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>How do you make <code>PriorityQueue</code> a max-heap?</strong> Pass <code>Comparer&lt;int&gt;.Create((a, b) =&gt; b.CompareTo(a))</code> or negate numeric priorities.</li><li><strong>Are they thread-safe?</strong> No. Use <code>ConcurrentStack&lt;T&gt;</code>/<code>ConcurrentQueue&lt;T&gt;</code>, or a <code>Channel&lt;T&gt;</code> for async consumers.</li><li><strong>Why not implement a queue with <code>List&lt;T&gt;.RemoveAt(0)</code>?</strong> Each dequeue shifts all elements, which is O(n) and O(n²) to drain.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Public contracts, concurrency and memory</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">A collection interface describes operations, not deep immutability or thread safety. Connect API return types, snapshot choices and memory views to the ownership of the underlying data.</p>
+<div class="lesson-note note-body" data-source="Collections/collections.md"><h3 id="systemcollectionsconcurrent-classes">System.Collections.Concurrent classes :</h3><ul><li>It provides various threads-safe collection classes that are used in place of the corresponding types in the System.Collections and System.</li><li>Collections.Generic namespaces, when multiple threads are accessing the collection simultaneously. The System.Collections.Concurrent namespace provides classes for thread-safe operations. </li><li>Now multiple threads will not create problems for accessing the collection items. The System.Collections.Concurrent namespace has the following classes:</li><li>BlockingCollection&lt;T&gt;: It provides blocking and bounding capabilities for thread-safe collections that implement System.Collections.Concurrent.IProducerConsumerCollection.</li><li>ConcurrentBag&lt;T&gt;: It represents a thread-safe, unordered collection of objects.</li><li>ConcurrentStack&lt;T&gt;: It represents a thread-safe last-in-first-out (LIFO) collection.</li><li>ConcurrentQueue&lt;T&gt;: It represents a thread-safe first-in-first-out (FIFO) collection.</li><li>ConcurrentDictionary&lt;TKey, TValue&gt;: It represents a thread-safe collection of key/value pairs that can be accessed by multiple threads concurrently.</li></ul></div>
+<div class="lesson-note note-body" data-source="Collections/collections-summary.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="c-collections--master-summary">C# Collections — Master Summary<a class="anchor" href="#c-collections--master-summary" aria-label="Link">#</a></h3>
+<blockquote class="note-quote"><p>Comprehensive reference covering every collection type, Big-O complexity, thread safety, and production guidance.</p></blockquote>
+<hr></details><h3 id="2-minute-revision-sheet">2-Minute Revision Sheet</h3><div class="table-wrap"><table><thead><tr><th>Need</th><th>Use</th></tr></thead><tbody><tr><td>Ordered, index access</td><td><code>List&lt;T&gt;</code></td></tr><tr><td>Fast lookup by key</td><td><code>Dictionary&lt;TKey,TValue&gt;</code></td></tr><tr><td>Unique elements</td><td><code>HashSet&lt;T&gt;</code></td></tr><tr><td>Sorted unique</td><td><code>SortedSet&lt;T&gt;</code></td></tr><tr><td>FIFO</td><td><code>Queue&lt;T&gt;</code></td></tr><tr><td>LIFO</td><td><code>Stack&lt;T&gt;</code></td></tr><tr><td>Priority ordering</td><td><code>PriorityQueue&lt;T,TPriority&gt;</code></td></tr><tr><td>Thread-safe add/remove</td><td><code>ConcurrentQueue/Stack/Bag</code></td></tr><tr><td>Producer-consumer</td><td><code>BlockingCollection&lt;T&gt;</code> / <code>Channel&lt;T&gt;</code></td></tr><tr><td>Immutable sharing</td><td><code>ImmutableList/Dictionary</code></td></tr><tr><td>Zero-alloc slicing</td><td><code>Span&lt;T&gt;</code> / <code>Memory&lt;T&gt;</code></td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Collections/collections-summary.md"><h3 id="5-ienumerable-vs-icollection-vs-ilist-vs-ireadonlycollection">5. IEnumerable vs ICollection vs IList vs IReadOnlyCollection</h3><h5 id="overview-5">Overview<a class="anchor" href="#overview-5" aria-label="Link">#</a></h5>
+<p>📌 These interfaces form a hierarchy. Program to the narrowest interface your consumer actually needs.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  IEnumerable&lt;T&gt;
+      └── ICollection&lt;T&gt;
+              ├── IList&lt;T&gt;
+              └── ISet&lt;T&gt;
+
+  IReadOnlyCollection&lt;T&gt;
+      └── IReadOnlyList&lt;T&gt;
+              └── IReadOnlyDictionary&lt;K,V&gt;</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// IEnumerable&lt;T&gt; — only: iterate (GetEnumerator)
+IEnumerable&lt;int&gt; seq = GetNumbers();   // lazy, deferred
+foreach (var n in seq) { }            // pulls one at a time
+// Count() = O(n) — iterates everything
+// No Add/Remove
+
+// ICollection&lt;T&gt; — adds: Count, Add, Remove, Contains, Clear
+ICollection&lt;int&gt; col = new List&lt;int&gt;();
+col.Add(1);
+int count = col.Count;   // O(1) for most implementations
+
+// IList&lt;T&gt; — adds: indexer, IndexOf, Insert, RemoveAt
+IList&lt;int&gt; lst = new List&lt;int&gt; { 1, 2, 3 };
+int val = lst[1];        // O(1)
+lst.Insert(0, 0);        // O(n)
+int idx = lst.IndexOf(2);
+
+// IReadOnlyCollection&lt;T&gt; — Count + enumerate, no mutation
+IReadOnlyCollection&lt;int&gt; roc = list.AsReadOnly();
+
+// IReadOnlyList&lt;T&gt; — adds read-only indexer
+IReadOnlyList&lt;int&gt; rol = list.AsReadOnly();
+int v = rol[0];
+
+// Return types guidance:
+// Public API returning data   → IReadOnlyList&lt;T&gt; or IEnumerable&lt;T&gt;
+// Accepting collection input  → IEnumerable&lt;T&gt; (most flexible)
+// Needing add/remove          → ICollection&lt;T&gt;
+// Needing index access        → IList&lt;T&gt;</code></pre></div>
+<h5 id="hierarchy-diagram">Hierarchy Diagram<a class="anchor" href="#hierarchy-diagram" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  IEnumerable&lt;T&gt;          foreach only
+  │  Count() — O(n)
+  │
+  └─ ICollection&lt;T&gt;       + Count (O(1)), Add, Remove, Contains
+      │
+      ├─ IList&lt;T&gt;          + this[index], Insert, RemoveAt, IndexOf
+      │
+      └─ ISet&lt;T&gt;           + set operations
+
+  IReadOnlyCollection&lt;T&gt;  + Count (O(1)), no mutation
+  └─ IReadOnlyList&lt;T&gt;     + this[index] readonly</code></pre></div>
+<h5 id="interview-qa-5">Interview Q&amp;A<a class="anchor" href="#interview-qa-5" aria-label="Link">#</a></h5>
+<p><strong>Q: What's the difference between returning <code>IEnumerable&lt;T&gt;</code> vs <code>IReadOnlyList&lt;T&gt;</code> from a public API?</strong>
+A: <code>IEnumerable&lt;T&gt;</code> is lazy — consumers can't index or get count cheaply, but the API can return deferred LINQ queries without materializing. <code>IReadOnlyList&lt;T&gt;</code> guarantees materialized, indexed, count-in-O(1) access but prevents caller mutation.</p>
+<p><strong>Q: Why should you avoid <code>IList&lt;T&gt;</code> as a return type from public APIs?</strong>
+A: It exposes <code>Add</code>/<code>Remove</code>/<code>Insert</code> — callers can mutate your collection. Prefer <code>IReadOnlyList&lt;T&gt;</code> to communicate intent and encapsulate implementation.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Collections/collections-summary.md"><h3 id="6-concurrent-collections">6. Concurrent Collections</h3><h5 id="overview-6">Overview<a class="anchor" href="#overview-6" aria-label="Link">#</a></h5>
+<p>📌 <code>System.Collections.Concurrent</code> provides lock-free or fine-grained-lock collections safe for multi-threaded use without external synchronization.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  ConcurrentQueue&lt;T&gt;   — FIFO, lock-free (linked segments)
+  ConcurrentStack&lt;T&gt;   — LIFO, lock-free (linked nodes)
+  ConcurrentBag&lt;T&gt;     — unordered, thread-local storage
+  BlockingCollection&lt;T&gt;— bounded/unbounded producer-consumer wrapper
+  ConcurrentDictionary — striped locks per bucket</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ConcurrentQueue&lt;T&gt; — producer-consumer pipeline
+var cq = new ConcurrentQueue&lt;WorkItem&gt;();
+
+// Producer thread
+cq.Enqueue(new WorkItem(id: 1));
+
+// Consumer thread
+if (cq.TryDequeue(out WorkItem? item))
+    Process(item);
+
+// ConcurrentStack&lt;T&gt;
+var cs = new ConcurrentStack&lt;int&gt;();
+cs.Push(1); cs.Push(2);
+cs.TryPop(out int top);
+cs.TryPopRange(buffer, 0, 5);   // batch pop — efficient
+
+// ConcurrentBag&lt;T&gt; — unordered, optimised for same-thread add/take
+var bag = new ConcurrentBag&lt;Result&gt;();
+Parallel.ForEach(items, item =&gt; bag.Add(Process(item)));  // all threads add
+bag.TryTake(out Result? r);
+
+// BlockingCollection&lt;T&gt; — bounded producer-consumer with backpressure
+var bc = new BlockingCollection&lt;WorkItem&gt;(boundedCapacity: 100);
+
+// Producer
+Task.Run(() =&gt; {
+    foreach (var item in source)
+    {
+        bc.Add(item);      // blocks if full (backpressure!)
+    }
+    bc.CompleteAdding();
+});
+
+// Consumer
+foreach (var item in bc.GetConsumingEnumerable())  // blocks if empty, exits when complete
+{
+    Process(item);
+}
+
+// Multiple consumers with cancellation
+using var cts = new CancellationTokenSource();
+foreach (var item in bc.GetConsumingEnumerable(cts.Token))
+{
+    Process(item);
+}</code></pre></div>
+<h5 id="interview-qa-6">Interview Q&amp;A<a class="anchor" href="#interview-qa-6" aria-label="Link">#</a></h5>
+<p><strong>Q: Why is <code>ConcurrentBag&lt;T&gt;</code> optimised for scenarios where the same thread adds and removes?</strong>
+A: It uses thread-local storage — each thread has its own bag and steals from others only when its own is empty (work-stealing pattern). Adding and taking on the same thread is nearly lock-free.</p>
+<p><strong>Q: What's the difference between <code>ConcurrentQueue</code> and <code>BlockingCollection</code>?</strong>
+A: <code>ConcurrentQueue</code> never blocks — <code>TryDequeue</code> returns false on empty. <code>BlockingCollection</code> wraps any concurrent collection and adds blocking semantics (wait for items, bounded backpressure, completion signaling). Use <code>BlockingCollection</code> for classic producer-consumer pipelines; prefer <code>System.Threading.Channels</code> in modern .NET for async-friendly pipelines.</p>
+<p><strong>Q: When should you use <code>System.Threading.Channels</code> over <code>BlockingCollection</code>?</strong>
+A: Channels are <code>async</code>/<code>await</code> native — no thread blocking. <code>BlockingCollection</code> blocks a real thread while waiting, wasting thread-pool resources. For ASP.NET Core or high-throughput async code, use Channels.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">var channel = Channel.CreateBounded&lt;WorkItem&gt;(100);
+// Writer
+await channel.Writer.WriteAsync(item);
+channel.Writer.Complete();
+// Reader
+await foreach (var item in channel.Reader.ReadAllAsync())
+    await ProcessAsync(item);</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Collections/collections-summary.md"><h3 id="7-immutable-collections">7. Immutable Collections</h3><h5 id="overview-7">Overview<a class="anchor" href="#overview-7" aria-label="Link">#</a></h5>
+<p>📌 <code>System.Collections.Immutable</code> (NuGet: <code>System.Collections.Immutable</code>) provides collections that return a new instance on every mutation — safe for sharing across threads without locks, ideal for functional patterns.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  var list = ImmutableList&lt;int&gt;.Empty;
+  var list2 = list.Add(1);   // list unchanged; list2 is new
+  var list3 = list2.Add(2);  // list2 unchanged; list3 is new
+
+  Internally uses persistent balanced BST — O(log n) mutations
+  with structural sharing (nodes shared between versions)</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System.Collections.Immutable;
+
+// ImmutableList&lt;T&gt;
+ImmutableList&lt;int&gt; il = ImmutableList&lt;int&gt;.Empty;
+il = il.Add(1).Add(2).Add(3);   // chaining (each returns new)
+il = il.Remove(2);
+il = il.SetItem(0, 99);
+int val = il[0];
+
+// Builder pattern for bulk construction (avoids n intermediate copies)
+var builder = ImmutableList.CreateBuilder&lt;int&gt;();
+builder.AddRange(Enumerable.Range(1, 1000));
+ImmutableList&lt;int&gt; efficient = builder.ToImmutable();
+
+// ImmutableDictionary&lt;K,V&gt;
+var id = ImmutableDictionary&lt;string, int&gt;.Empty
+    .Add(&quot;a&quot;, 1)
+    .Add(&quot;b&quot;, 2)
+    .SetItem(&quot;a&quot;, 99);   // update existing
+
+// ImmutableHashSet&lt;T&gt;
+var ihs = ImmutableHashSet.Create(1, 2, 3);
+ihs = ihs.Add(4).Remove(1);
+
+// ImmutableArray&lt;T&gt; — value-type wrapper, zero-overhead reads
+ImmutableArray&lt;int&gt; ia = ImmutableArray.Create(1, 2, 3);
+// Backed by plain array — O(1) index, no allocation on read
+// ⚠️ Default(ImmutableArray&lt;T&gt;) is a dangerous null-like state — check IsDefault
+if (!ia.IsDefault) { int x = ia[0]; }
+
+// Thread-safe snapshot pattern
+private volatile ImmutableList&lt;Subscriber&gt; _subscribers = ImmutableList&lt;Subscriber&gt;.Empty;
+public void Subscribe(Subscriber s) =&gt; ImmutableInterlocked.Update(ref _subscribers, list =&gt; list.Add(s));
+public ImmutableList&lt;Subscriber&gt; Snapshot =&gt; _subscribers;</code></pre></div>
+<h5 id="comparison-matrix-4">Comparison Matrix<a class="anchor" href="#comparison-matrix-4" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th></th><th><code>ImmutableList&lt;T&gt;</code></th><th><code>ImmutableArray&lt;T&gt;</code></th><th><code>List&lt;T&gt;</code></th></tr></thead><tbody><tr><td>Read by index</td><td>O(log n)</td><td>O(1)</td><td>O(1)</td></tr><tr><td>Add</td><td>O(log n)</td><td>O(n) new copy</td><td>O(1)*</td></tr><tr><td>Thread safe</td><td>✅</td><td>✅</td><td>❌</td></tr><tr><td>Memory (structural sharing)</td><td>✅ (tree)</td><td>❌ (full copy)</td><td>N/A</td></tr><tr><td>Interop (Span&lt;T&gt;)</td><td>❌</td><td>✅</td><td>✅</td></tr></tbody></table></div>
+<h5 id="interview-qa-7">Interview Q&amp;A<a class="anchor" href="#interview-qa-7" aria-label="Link">#</a></h5>
+<p><strong>Q: Why use immutable collections instead of <code>List&lt;T&gt;</code> with a lock?</strong>
+A: Immutable collections allow lock-free reads — readers never block writers. Great for high-read, low-write scenarios (subscriber lists, config snapshots, routing tables).</p>
+<p><strong>Q: What is <code>ImmutableInterlocked</code> used for?</strong>
+A: It provides atomic compare-and-swap update of <code>volatile</code> immutable collection references, enabling lock-free updates in multithreaded code.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Collections/collections-summary.md"><h3 id="8-memory-vs-span">8. Memory&lt;T&gt; vs Span&lt;T&gt;</h3><h5 id="overview-8">Overview<a class="anchor" href="#overview-8" aria-label="Link">#</a></h5>
+<p>📌 <code>Span&lt;T&gt;</code> and <code>Memory&lt;T&gt;</code> enable zero-copy slicing of arrays, strings, and unmanaged memory. They eliminate intermediate allocations in parsing and processing pipelines.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  Traditional:                   Span&lt;T&gt;:
+  byte[] chunk = new byte[100];  Span&lt;byte&gt; slice = buffer.AsSpan(10, 100);
+  Array.Copy(src, 10, chunk,     // No allocation — just a pointer+length
+             0, 100);            // struct on stack — cannot escape
+
+  Span&lt;T&gt;  — ref struct, stack only, cannot be stored in class fields
+  Memory&lt;T&gt;— can be stored in class fields, async-compatible</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Span&lt;T&gt; — zero-copy array slicing
+byte[] buffer = new byte[1024];
+Span&lt;byte&gt; span = buffer.AsSpan();
+Span&lt;byte&gt; slice = span.Slice(10, 100);   // no allocation
+
+// stackalloc with Span
+Span&lt;byte&gt; stackBuf = stackalloc byte[256];  // on stack, no GC
+
+// String → ReadOnlySpan&lt;char&gt; (no string copy)
+string s = &quot;Hello, World!&quot;;
+ReadOnlySpan&lt;char&gt; hello = s.AsSpan(0, 5);
+bool starts = s.AsSpan().StartsWith(&quot;Hello&quot;.AsSpan());
+
+// Parse without allocation
+ReadOnlySpan&lt;char&gt; numStr = &quot;12345&quot;.AsSpan();
+int n = int.Parse(numStr);   // no string allocation in Parse(ROS&lt;char&gt;)
+
+// Split without allocation (.NET 8 — Span.Split)
+foreach (var range in &quot;a,b,c&quot;.AsSpan().Split(&#x27;,&#x27;))
+{
+    ReadOnlySpan&lt;char&gt; token = &quot;a,b,c&quot;.AsSpan()[range];
+}
+
+// Memory&lt;T&gt; — heap-compatible, async-safe
+Memory&lt;byte&gt; mem = new byte[1024];
+Memory&lt;byte&gt; slice2 = mem.Slice(0, 512);
+
+async Task ProcessAsync(Memory&lt;byte&gt; memory)
+{
+    await SomeAsyncOp();            // ✅ Memory&lt;T&gt; can cross await
+    var span = memory.Span;         // access as Span within sync context
+    // ... process span
+}
+
+// Span&lt;T&gt; cannot cross await:
+async Task Bad(Span&lt;byte&gt; span)   // ❌ COMPILE ERROR — ref struct in async
+{ await Task.Delay(1); }
+
+// ArraySegment&lt;T&gt; — older pre-Span zero-copy (legacy interop)
+var seg = new ArraySegment&lt;byte&gt;(buffer, 10, 100);</code></pre></div>
+<h5 id="comparison-matrix-5">Comparison Matrix<a class="anchor" href="#comparison-matrix-5" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th></th><th><code>Span&lt;T&gt;</code></th><th><code>Memory&lt;T&gt;</code></th><th><code>ArraySegment&lt;T&gt;</code></th></tr></thead><tbody><tr><td>Allocation</td><td>None</td><td>None</td><td>None</td></tr><tr><td>Stack only</td><td>✅ (ref struct)</td><td>❌ (class field ok)</td><td>❌</td></tr><tr><td>Async</td><td>❌</td><td>✅</td><td>✅</td></tr><tr><td>Unmanaged memory</td><td>✅</td><td>✅</td><td>❌</td></tr><tr><td>String slicing</td><td>✅ (<code>ReadOnlySpan&lt;char&gt;</code>)</td><td>✅</td><td>❌</td></tr></tbody></table></div>
+<h5 id="interview-qa-8">Interview Q&amp;A<a class="anchor" href="#interview-qa-8" aria-label="Link">#</a></h5>
+<p><strong>Q: Why can't <code>Span&lt;T&gt;</code> be used across <code>await</code> boundaries?</strong>
+A: <code>Span&lt;T&gt;</code> is a <code>ref struct</code> — it lives on the stack. Async state machines are heap-allocated classes that capture local variables. The compiler prevents <code>ref struct</code> capture into async state machines.</p>
+<p><strong>Q: What's the difference between <code>ArrayPool&lt;byte&gt;</code> and <code>MemoryPool&lt;byte&gt;</code>?</strong>
+A: <code>ArrayPool&lt;byte&gt;</code> returns a raw <code>byte[]</code> (you manage length). <code>MemoryPool&lt;byte&gt;</code> returns an <code>IMemoryOwner&lt;byte&gt;</code> wrapping a <code>Memory&lt;byte&gt;</code> with proper disposal semantics — integrates with the pipelines API.</p>
+<p>✅ <strong>Good practice:</strong> In tight parsing loops, replace <code>substring</code> with <code>AsSpan()</code> slices — eliminates string allocations entirely, reducing GC pressure.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Collections/collections-summary.md"><h3 id="9-big-o-complexity-table">9. Big-O Complexity Table</h3><h5 id="all-collections-at-a-glance">All Collections at a Glance<a class="anchor" href="#all-collections-at-a-glance" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Collection</th><th>Access</th><th>Search</th><th>Insert Front</th><th>Insert End</th><th>Insert Mid</th><th>Delete</th></tr></thead><tbody><tr><td><code>Array</code></td><td>O(1)</td><td>O(n)</td><td>O(n)</td><td>N/A</td><td>N/A</td><td>N/A</td></tr><tr><td><code>List&lt;T&gt;</code></td><td>O(1)</td><td>O(n)</td><td>O(n)</td><td>O(1)*</td><td>O(n)</td><td>O(n)</td></tr><tr><td><code>LinkedList&lt;T&gt;</code></td><td>O(n)</td><td>O(n)</td><td>O(1)</td><td>O(1)</td><td>O(1)**</td><td>O(1)**</td></tr><tr><td><code>Dictionary&lt;K,V&gt;</code></td><td>O(1)</td><td>O(1)</td><td>—</td><td>O(1)</td><td>—</td><td>O(1)</td></tr><tr><td><code>SortedDictionary&lt;K,V&gt;</code></td><td>O(log n)</td><td>O(log n)</td><td>—</td><td>O(log n)</td><td>—</td><td>O(log n)</td></tr><tr><td><code>HashSet&lt;T&gt;</code></td><td>—</td><td>O(1)</td><td>—</td><td>O(1)</td><td>—</td><td>O(1)</td></tr><tr><td><code>SortedSet&lt;T&gt;</code></td><td>—</td><td>O(log n)</td><td>—</td><td>O(log n)</td><td>—</td><td>O(log n)</td></tr><tr><td><code>Queue&lt;T&gt;</code></td><td>—</td><td>O(n)</td><td>—</td><td>O(1)*</td><td>—</td><td>O(1) front</td></tr><tr><td><code>Stack&lt;T&gt;</code></td><td>—</td><td>O(n)</td><td>O(1)*</td><td>—</td><td>—</td><td>O(1) top</td></tr><tr><td><code>PriorityQueue&lt;T,P&gt;</code></td><td>—</td><td>O(n)</td><td>—</td><td>O(log n)</td><td>—</td><td>O(log n) min</td></tr><tr><td><code>ImmutableList&lt;T&gt;</code></td><td>O(log n)</td><td>O(n)</td><td>O(log n)</td><td>O(log n)</td><td>O(log n)</td><td>O(log n)</td></tr><tr><td><code>ImmutableArray&lt;T&gt;</code></td><td>O(1)</td><td>O(n)</td><td>O(n)</td><td>O(n)</td><td>O(n)</td><td>O(n)</td></tr></tbody></table></div>
+<p>* amortised
+** given node reference</p>
+<h5 id="space-complexity">Space Complexity<a class="anchor" href="#space-complexity" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Collection</th><th>Space</th></tr></thead><tbody><tr><td><code>Array</code> / <code>List&lt;T&gt;</code></td><td>O(n)</td></tr><tr><td><code>Dictionary&lt;K,V&gt;</code></td><td>O(n) + load factor slack</td></tr><tr><td><code>LinkedList&lt;T&gt;</code></td><td>O(n) + 2 pointers per node</td></tr><tr><td><code>HashSet&lt;T&gt;</code></td><td>O(n)</td></tr><tr><td><code>SortedSet&lt;T&gt;</code></td><td>O(n) tree nodes</td></tr><tr><td><code>ImmutableList&lt;T&gt;</code></td><td>O(n) shared tree nodes</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Collections/collections-summary.md"><h3 id="full-interview-qa-rapid-fire">Full Interview Q&amp;A Rapid-Fire</h3><ol><li><strong>Q: What is the load factor of <code>Dictionary&lt;K,V&gt;</code> and why does it matter?</strong>
+A: Default load factor is ~0.72. When (count/capacity) exceeds it, the dictionary rehashes — O(n) operation. Pre-size large dictionaries with <code>new Dictionary&lt;K,V&gt;(expectedCount)</code> to avoid rehashing.</li><li><strong>Q: Explain structural sharing in immutable collections.</strong>
+A: When you add to an <code>ImmutableList&lt;T&gt;</code>, only the nodes on the path from root to the changed position are copied — all other nodes are shared with the original. This gives O(log n) time and space per mutation.</li><li><strong>Q: What is the difference between <code>IEnumerable&lt;T&gt;</code> and <code>IQueryable&lt;T&gt;</code>?</strong>
+A: <code>IEnumerable&lt;T&gt;</code> executes in-process (LINQ to Objects). <code>IQueryable&lt;T&gt;</code> builds an expression tree executed by an external provider (EF Core translates to SQL). Always filter with <code>IQueryable</code> before calling <code>.ToList()</code> to avoid loading the whole table.</li><li><strong>Q: How does <code>foreach</code> work — what interface is required?</strong>
+A: The compiler looks for a <code>GetEnumerator()</code> method returning something with <code>MoveNext()</code> and <code>Current</code>. It doesn't strictly require <code>IEnumerable&lt;T&gt;</code> — <code>foreach</code> works on any duck-typed type, enabling zero-allocation enumerators (e.g., <code>List&lt;T&gt;.Enumerator</code> is a value type).</li><li><strong>Q: When does <code>List&lt;T&gt;.Sort()</code> use a stable sort?</strong>
+A: It uses introsort (unstable) for general use. For stable sort, use <code>list.OrderBy(x =&gt; x.Key).ToList()</code> (LINQ stable sort) or <code>.NET 7+</code> <code>list.Order()</code>.</li><li><strong>Q: What's the difference between <code>ConcurrentBag</code> and <code>ConcurrentQueue</code> for parallel result collection?</strong>
+A: Both work, but <code>ConcurrentBag</code> is faster when threads add and take their own items (work-stealing). For a strict producer-consumer pipeline (different threads produce vs consume), <code>ConcurrentQueue</code> gives FIFO ordering; <code>ConcurrentBag</code> gives no ordering guarantees.</li><li><strong>Q: Why might <code>Dictionary.ContainsKey</code> return true but <code>TryGetValue</code> return false (or throw) shortly after?</strong>
+A: It can't in a single-threaded context. In multithreaded code without proper synchronization, another thread may remove the key between the two calls — classic TOCTOU race. Use <code>ConcurrentDictionary.TryGetValue</code> for atomicity.</li></ol></div>
+<div class="lesson-note note-body" data-source="Collections/stack.md"><h3 id="stack">stack</h3><h4 id="non-generic-stack">Non-Generic Stack :<a class="anchor" href="#non-generic-stack" aria-label="Link">#</a></h4>
+<ul><li>LIFO : last in first out </li><li>Push : to add</li><li>Pop : to remove </li></ul></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-3-expose-read-only-views-from-your-domain-model">Real-world example 3: expose read-only views from your domain model<a class="anchor" href="#real-world-example-3-expose-read-only-views-from-your-domain-model" aria-label="Link">#</a></h3>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public sealed class Order
+{
+    private readonly List&lt;OrderLine&gt; _lines = new();
+    public IReadOnlyList&lt;OrderLine&gt; Lines =&gt; _lines.AsReadOnly();   // callers can read and index, not Add
+
+    public void AddLine(Product p, int qty)
+    {
+        if (qty &lt;= 0) throw new ArgumentOutOfRangeException(nameof(qty));
+        _lines.Add(new OrderLine(p.Id, p.Price, qty));                // invariants enforced in one place
+    }
+}</code></pre></div>
+<p>Accept the <strong>widest</strong> type (<code>IEnumerable&lt;T&gt;</code>) and return the <strong>narrowest promise</strong> you can keep (<code>IReadOnlyList&lt;T&gt;</code>/<code>IReadOnlyCollection&lt;T&gt;</code>).</p>
+<blockquote class="note-quote callout-gotcha"><p><strong>Modifying a collection inside <code>foreach</code></strong> throws <code>InvalidOperationException: Collection was modified</code>. Use <code>list.RemoveAll(predicate)</code> (single O(n) pass), loop backwards with an index, or iterate over a <code>.ToList()</code> copy. <code>Dictionary</code> has a special case: since .NET Core 3.0, <code>Remove</code> during enumeration is allowed, but <code>Add</code> still throws.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong>Mutating a key after insertion.</strong> If a <code>Dictionary</code>/<code>HashSet</code> key's <code>GetHashCode()</code> depends on mutable fields and you change them, the entry sits in the "wrong" bucket. <code>Contains</code> then returns <code>false</code> and you cannot remove the item. Use immutable keys (<code>record</code>, <code>string</code>, <code>Guid</code>, ids).</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong><code>Dictionary&lt;K,V&gt;</code> is not thread-safe for writes.</strong> Concurrent <code>Add</code>s can corrupt its internal arrays. On .NET Framework that famously caused a <strong>100% CPU infinite loop</strong> in <code>FindEntry</code>. Concurrent <em>reads only</em> are safe. Use <code>ConcurrentDictionary</code>, a lock, or an immutable snapshot.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="corrections-to-the-notes">Corrections to the notes<a class="anchor" href="#corrections-to-the-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> "Dictionary iteration order: insertion order preserved since .NET 6" is wrong. Order is <strong>not guaranteed in any version</strong>. It only looks like insertion order until you <code>Remove</code>, because freed slots are reused and later adds appear in the gap. If order matters, use <code>SortedDictionary</code>, keep a <code>List&lt;TKey&gt;</code> alongside, or use <code>OrderedDictionary&lt;TKey,TValue&gt;</code> (.NET 9+).</li><li><strong>Correction:</strong> The comparison matrix marks <code>Hashtable</code> as allowing a <strong>null key</strong>. It does not: <code>Hashtable.Add(null, x)</code> throws <code>ArgumentNullException</code> (null <em>values</em> are fine). None of <code>Hashtable</code>, <code>Dictionary</code> or <code>ConcurrentDictionary</code> accept null keys.</li><li><strong>Correction:</strong> "Default load factor of <code>Dictionary&lt;K,V&gt;</code> is ~0.72" describes <strong><code>Hashtable</code></strong>. <code>Dictionary</code> resizes when its entries array is full (count == capacity) to the next prime ≥ 2× the size. The advice to pre-size with <code>new Dictionary&lt;K,V&gt;(expected)</code> still stands.</li><li><strong>Correction:</strong> <code>new List&lt;T&gt;()</code> starts with <strong>capacity 0</strong> (a shared empty array). The first <code>Add</code> allocates 4, then it doubles (4 → 8 → 16 …).</li><li><strong>Correction:</strong> The "Prioritized collections: Stack and Queue" category is really <strong>arrival-order</strong> collections (LIFO/FIFO). The actual priority collection is <code>PriorityQueue&lt;TElement,TPriority&gt;</code> (a min-heap, .NET 6+). Also, <code>System.Collections.Immutable</code> ships in the .NET (Core) shared framework. You need the NuGet package only on .NET Framework/netstandard.</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="when-to-use-what">When to use what<a class="anchor" href="#when-to-use-what" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Use</th><th>Avoid</th></tr></thead><tbody><tr><td>Ordered list, index access, mostly appends</td><td><code>List&lt;T&gt;</code> (pre-size if known)</td><td><code>ArrayList</code>, <code>LinkedList&lt;T&gt;</code></td></tr><tr><td>Size fixed and known, hot path</td><td><code>T[]</code> / <code>Span&lt;T&gt;</code></td><td><code>List&lt;T&gt;</code> resizing</td></tr><tr><td>Lookup by id/key</td><td><code>Dictionary&lt;K,V&gt;</code> with the right comparer</td><td><code>List.Find</code> in a loop</td></tr><tr><td>Uniqueness / "seen before?"</td><td><code>HashSet&lt;T&gt;</code></td><td><code>List.Contains</code> (O(n))</td></tr><tr><td>Sorted keys + range queries</td><td><code>SortedDictionary</code> / <code>SortedSet</code></td><td>Re-sorting a list each time</td></tr><tr><td>Work backlog / BFS / undo</td><td><code>Queue&lt;T&gt;</code> / <code>Stack&lt;T&gt;</code></td><td><code>List.RemoveAt(0)</code> (O(n) shift)</td></tr><tr><td>Most-urgent-first</td><td><code>PriorityQueue&lt;T,P&gt;</code></td><td>Sorting the whole list on each insert</td></tr><tr><td>Many threads writing</td><td><code>ConcurrentDictionary</code>, <code>ConcurrentQueue</code>, <code>Channel&lt;T&gt;</code></td><td><code>Dictionary</code> + hope</td></tr><tr><td>Read-mostly config/routing shared across threads</td><td><code>ImmutableDictionary</code> / <code>FrozenDictionary</code> (.NET 8)</td><td>Locking every read</td></tr></tbody></table></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Big-O &amp; thread-safety cheat sheet</h3>
+  <p class="viz-sub">Green = O(1), blue = O(log n), red = O(n). Typical (average) cases; hash structures degrade to O(n) only with pathological hash codes.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Collection</th><th>Lookup</th><th>Add</th><th>Insert / remove middle</th><th>Ordered?</th><th>Backed by</th></tr></thead>
+    <tbody>
+      <tr><td><code>T[]</code></td><td class="hl-g">O(1) index</td><td class="hl-r">n/a (fixed)</td><td class="hl-r">n/a</td><td>by index</td><td>contiguous block</td></tr>
+      <tr><td><code>List&lt;T&gt;</code></td><td class="hl-g">O(1) index</td><td class="hl-g">O(1)*</td><td class="hl-r">O(n) shift</td><td>by index</td><td>array, ×2 growth</td></tr>
+      <tr><td><code>LinkedList&lt;T&gt;</code></td><td class="hl-r">O(n)</td><td class="hl-g">O(1)</td><td class="hl-g">O(1) with node</td><td>by links</td><td>doubly linked nodes</td></tr>
+      <tr><td><code>Dictionary&lt;K,V&gt;</code></td><td class="hl-g">O(1) key</td><td class="hl-g">O(1)*</td><td class="hl-g">O(1) remove</td><td><span class="pill r">not guaranteed</span></td><td>buckets + entries arrays</td></tr>
+      <tr><td><code>SortedDictionary&lt;K,V&gt;</code></td><td class="hl">O(log n)</td><td class="hl">O(log n)</td><td class="hl">O(log n)</td><td>by key</td><td>red-black tree</td></tr>
+      <tr><td><code>SortedList&lt;K,V&gt;</code></td><td class="hl">O(log n)</td><td class="hl-r">O(n)</td><td class="hl-r">O(n)</td><td>by key + index</td><td>two sorted arrays</td></tr>
+      <tr><td><code>HashSet&lt;T&gt;</code></td><td class="hl-g">O(1) Contains</td><td class="hl-g">O(1)*</td><td class="hl-g">O(1) remove</td><td><span class="pill r">no</span></td><td>hash table</td></tr>
+      <tr><td><code>SortedSet&lt;T&gt;</code></td><td class="hl">O(log n)</td><td class="hl">O(log n)</td><td class="hl">O(log n)</td><td>sorted</td><td>red-black tree</td></tr>
+      <tr><td><code>Queue&lt;T&gt;</code> / <code>Stack&lt;T&gt;</code></td><td class="hl-g">O(1) Peek</td><td class="hl-g">O(1)*</td><td class="hl-r">not supported</td><td>FIFO / LIFO</td><td>(circular) array</td></tr>
+      <tr><td><code>PriorityQueue&lt;T,P&gt;</code></td><td class="hl-g">O(1) Peek</td><td class="hl">O(log n)</td><td class="hl">O(log n) Dequeue</td><td>by priority</td><td>4-ary min-heap</td></tr>
+      <tr><td><code>ConcurrentDictionary</code></td><td class="hl-g">O(1), lock-free reads</td><td class="hl-g">O(1)</td><td class="hl-g">O(1)</td><td><span class="pill r">no</span></td><td>striped locks</td></tr>
+      <tr><td><code>ImmutableList&lt;T&gt;</code></td><td class="hl">O(log n)</td><td class="hl">O(log n)</td><td class="hl">O(log n)</td><td>by index</td><td>AVL tree, shared nodes</td></tr>
+    </tbody>
+  </table></div>
+  <div class="legend"><span style="--c:var(--green)">O(1)</span><span style="--c:var(--accent)">O(log n)</span><span style="--c:var(--red)">O(n)</span><span style="--c:var(--muted)">* amortised: an occasional resize costs O(n)</span></div>
+  <div class="layers" style="margin-top:14px">
+    <div class="layer r"><b>System.Collections</b><span class="chip">C# 1.0</span><span class="chip">object + boxing</span><span class="chip">ArrayList · Hashtable · Stack · Queue · SortedList</span></div>
+    <div class="layer g"><b>…Collections.Generic</b><span class="chip">C# 2.0</span><span class="chip">type-safe, no boxing</span><span class="chip">List · Dictionary · HashSet · Queue · Stack · PriorityQueue</span></div>
+    <div class="layer p"><b>…Collections.Concurrent</b><span class="chip">.NET 4</span><span class="chip">thread-safe</span><span class="chip">ConcurrentDictionary · ConcurrentQueue · BlockingCollection</span></div>
+    <div class="layer a"><b>Immutable / Frozen / Channels</b><span class="chip">modern</span><span class="chip">snapshots &amp; async pipelines</span><span class="chip">ImmutableList · FrozenDictionary · Channel&lt;T&gt;</span></div>
+  </div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">When would you return <code>IEnumerable&lt;T&gt;</code>, <code>IReadOnlyList&lt;T&gt;</code>, <code>ICollection&lt;T&gt;</code> or <code>List&lt;T&gt;</code> from a public API?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Return the narrowest contract that lets callers do what they need. Return <code>IEnumerable&lt;T&gt;</code> for streaming or lazy results. Callers can only iterate, and they might accidentally enumerate twice (re-running a query). Return <code>IReadOnlyList&lt;T&gt;</code>/<code>IReadOnlyCollection&lt;T&gt;</code> for materialized results: it promises a cheap <code>Count</code> and indexing without allowing mutation. Return <code>ICollection&lt;T&gt;</code>/<code>IList&lt;T&gt;</code> only when callers are <em>supposed</em> to add or remove. Returning a concrete <code>List&lt;T&gt;</code> couples callers to your implementation and lets them mutate your internal state. For parameters, accept the widest type you can (<code>IEnumerable&lt;T&gt;</code>).</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Frame it as <em>encapsulation + honesty about cost</em>. "I accept <code>IEnumerable&lt;T&gt;</code> and return <code>IReadOnlyList&lt;T&gt;</code> by default. That tells the caller the data is already materialized, the count is O(1), and they can't modify my aggregate's internal list." Mention the multiple-enumeration trap of returning lazy LINQ.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can a caller cast <code>IReadOnlyList&lt;T&gt;</code> back to <code>List&lt;T&gt;</code>?</strong> Yes, if you returned the list itself. Return <code>list.AsReadOnly()</code> (a <code>ReadOnlyCollection&lt;T&gt;</code> wrapper) to prevent that.</li><li><strong>Is <code>ReadOnlyCollection&lt;T&gt;</code> immutable?</strong> No, it is a live read-only <em>view</em>: changes to the underlying list show through. For true immutability use <code>ImmutableArray&lt;T&gt;</code>/<code>ImmutableList&lt;T&gt;</code>.</li><li><strong>What about EF Core queries?</strong> Return <code>IQueryable&lt;T&gt;</code> only inside the data layer. Exposing it leaks query composition to callers.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">Several threads need to share a lookup table. What are your options and how do you choose?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>It depends on the write pattern. <strong>Many concurrent writers</strong>: <code>ConcurrentDictionary&lt;K,V&gt;</code>. It has lock-free reads, striped locks for writes, and atomic <code>GetOrAdd</code>/<code>AddOrUpdate</code>/<code>TryUpdate</code>. <strong>Read-mostly, rarely updated</strong> (config, routing, feature flags): build an <code>ImmutableDictionary</code> or <code>FrozenDictionary</code> (.NET 8, fastest reads) and swap the reference atomically. Readers never lock. <strong>Complex multi-step invariants</strong> (update two structures together): a plain <code>Dictionary</code> behind a <code>lock</code>, kept short. <strong>Producer/consumer</strong> rather than lookup: <code>Channel&lt;T&gt;</code> or <code>ConcurrentQueue&lt;T&gt;</code>. Never share a plain <code>Dictionary</code> with concurrent writes.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Start with the access-pattern question (<em>read/write ratio, need for multi-key atomicity</em>), then give one tool per pattern. Mention one sharp edge to prove experience: "<code>GetOrAdd</code>'s value factory can run more than once under contention, so for expensive or side-effecting creation I store <code>Lazy&lt;T&gt;</code> values."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is <code>ConcurrentDictionary.Count</code> cheap?</strong> No. It takes all the stripe locks, so avoid it in hot paths.</li><li><strong>Is enumerating a <code>ConcurrentDictionary</code> safe while others write?</strong> Yes, it doesn't throw, but it is not a point-in-time snapshot (use <code>ToArray()</code> for that).</li><li><strong>Why not <code>Hashtable.Synchronized</code>?</strong> It is legacy, coarse-locked, non-generic and boxing, and its <code>IsSynchronized</code> doesn't make compound operations atomic.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/middleware.html"><small>← Previous</small><span>Middleware</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/arraylist.html"><small>Next →</small><span>ArrayList</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

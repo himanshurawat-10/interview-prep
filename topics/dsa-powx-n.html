@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pow(x, n) · Knowledge Hub</title>
+<meta name="description" content="Compute x raised to an integer exponent efficiently.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-powx-n">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Math &amp; Geometry</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Math &amp; Geometry</span></div><h1>Pow(x, n)</h1><p class="lesson-intro">Compute x raised to an integer exponent efficiently.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-powx-n"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-3">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Compute x raised to an integer exponent efficiently. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/powx-n/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [2.0, -3]
+Expected: 0.125</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Negating the minimum signed integer requires widening first; clarify zero with negative exponents.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>x=2, n=-3</h3><div class="dsa-state"><div class="dsa-cell">invert base to0.5</div><div class="dsa-cell">exponent3</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Use low bit</h3><div class="dsa-state"><div class="dsa-cell">result0.5</div><div class="dsa-cell">square base0.25</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Use next bit</h3><div class="dsa-state"><div class="dsa-cell">result0.125 → 2^-3</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Binary exponentiation preserves result × base^remaining = the original power.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Binary Exponentiation (Iterative). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O(n)</code></td><td><code>O(1)</code></td></tr><tr><td><a href="#approach-2">2. Binary Exponentiation (Recursive)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(log n)</code></td><td><code>O(log n)</code> for recursion stack.</td></tr><tr><td><a href="#approach-3">3. Binary Exponentiation (Iterative)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(log n)</code></td><td><code>O(1)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>We are asked to compute <code>x^n</code>, where:</p>
+<ul><li><code>x</code> is a floating-point number</li><li><code>n</code> can be <strong>positive, zero, or negative</strong></li></ul>
+<p>The most straightforward way to think about exponentiation is:</p>
+<ul><li>multiplying <code>x</code> by itself <code>n</code> times</li></ul>
+<p>This brute force approach directly follows the mathematical definition of power:</p>
+<ul><li>if <code>n</code> is positive → multiply <code>x</code> repeatedly</li><li>if <code>n</code> is zero → the result is always <code>1</code></li><li>if <code>n</code> is negative → compute <code>x^(|n|)</code> and take its reciprocal</li></ul>
+<p>Although this method is not efficient for large <code>n</code>, it is very easy to understand and is a good starting point.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Handle edge cases:
+<ul><li>If <code>x == 0</code>, return <code>0</code></li><li>If <code>n == 0</code>, return <code>1</code></li></ul></li><li>Initialize <code>res = 1</code> to store the result.</li><li>Repeat <code>abs(n)</code> times:
+<ul><li>multiply <code>res</code> by <code>x</code></li></ul></li><li>If <code>n</code> is positive:
+<ul><li>return <code>res</code></li></ul></li><li>If <code>n</code> is negative:
+<ul><li>return <code>1 / res</code></li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/powx-n/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public double myPow(double x, int n) {
+        if (x == 0) {
+            return 0;
+        }
+        if (n == 0) {
+            return 1;
+        }
+
+        double res = 1;
+        for (int i = 0; i &lt; Math.abs(n); i++) {
+            res *= x;
+        }
+        return n &gt;= 0 ? res : 1 / res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/powx-n/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public double MyPow(double x, int n) {
+        if (x == 0) {
+            return 0;
+        }
+        if (n == 0) {
+            return 1;
+        }
+
+        double res = 1;
+        for (int i = 0; i &lt; Math.Abs(n); i++) {
+            res *= x;
+        }
+        return n &gt;= 0 ? res : 1 / res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Binary Exponentiation (Recursive)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>Computing <code>x^n</code> by multiplying <code>x</code> repeatedly works, but it becomes very slow when <code>n</code> is large.</p>
+<p>A much better idea is to use <strong>binary exponentiation</strong>, which is based on these observations:</p>
+<ul><li>If <code>n</code> is even:
+<ul><li><code>x^n = (x^2)^(n/2)</code></li></ul></li><li>If <code>n</code> is odd:
+<ul><li><code>x^n = x  ×  (x^2)^((n-1)/2)</code></li></ul></li></ul>
+<p>This means we can:</p>
+<ul><li><strong>halve the exponent</strong> at each step</li><li><strong>square the base</strong> accordingly</li></ul>
+<p>By doing this recursively, the number of multiplications reduces from <code>O(n)</code> to <code>O(log n)</code>.</p>
+<p>We also handle negative powers by:</p>
+<ul><li>computing <code>x^(|n|)</code></li><li>taking the reciprocal if <code>n</code> is negative</li></ul>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Define a recursive helper function <code>helper(x, n)</code>:
+<ul><li>If <code>x == 0</code>, return <code>0</code></li><li>If <code>n == 0</code>, return <code>1</code></li></ul></li><li>Recursively compute:
+<ul><li><code>res = helper(x * x, n // 2)</code></li></ul></li><li>If <code>n</code> is odd:
+<ul><li>return <code>x * res</code></li></ul></li><li>If <code>n</code> is even:
+<ul><li>return <code>res</code></li></ul></li><li>Call <code>helper(x, abs(n))</code> to compute the magnitude.</li><li>If <code>n</code> is negative:
+<ul><li>return <code>1 / result</code></li></ul></li><li>Otherwise:
+<ul><li>return <code>result</code></li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/powx-n/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Binary Exponentiation (Recursive) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public double myPow(double x, int n) {
+        if (x == 0) {
+            return 0;
+        }
+        if (n == 0) {
+            return 1;
+        }
+
+        double res = helper(x, Math.abs((long) n));
+        return (n &gt;= 0) ? res : 1 / res;
+    }
+
+    private double helper(double x, long n) {
+        if (n == 0) {
+            return 1;
+        }
+        double half = helper(x, n / 2);
+        return (n % 2 == 0) ? half * half : x * half * half;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/powx-n/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Binary Exponentiation (Recursive) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public double MyPow(double x, int n) {
+        if (x == 0) {
+            return 0;
+        }
+        if (n == 0) {
+            return 1;
+        }
+
+        double res = Helper(x, Math.Abs((long) n));
+        return (n &gt;= 0) ? res : 1 / res;
+    }
+
+    private double Helper(double x, long n) {
+        if (n == 0) {
+            return 1;
+        }
+        double half = Helper(x, n / 2);
+        return (n % 2 == 0) ? half * half : x * half * half;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(log n)</code></li><li>Space complexity: <code>O(log n)</code> for recursion stack.</li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution" open><summary><span class="qa-num">3</span><span>Binary Exponentiation (Iterative) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We want to compute <code>x^n</code> efficiently, even when <code>n</code> is very large (positive or negative).</p>
+<p>The brute force approach multiplies <code>x</code> repeatedly and takes <strong>O(n)</strong> time, which is too slow.
+Instead, we use <strong>binary exponentiation</strong>, which reduces the time complexity to <strong>O(log n)</strong>.</p>
+<p>The key ideas are:</p>
+<ul><li>Any number <code>n</code> can be written in binary</li><li>If the current <code>power</code> is <strong>odd</strong>, we must include one extra <code>x</code> in the result</li><li>We repeatedly:
+<ul><li>square the base (<code>x = x * x</code>)</li><li>halve the exponent (<code>power = power // 2</code>)</li></ul></li></ul>
+<p>For negative powers:</p>
+<ul><li><code>x^n = (1)/(x^(|n|))</code></li><li>so we compute using <code>abs(n)</code> and take the reciprocal at the end if needed</li></ul>
+<p>This iterative version avoids recursion and works efficiently with constant extra space.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Handle edge cases:
+<ul><li>If <code>x == 0</code>, return <code>0</code></li><li>If <code>n == 0</code>, return <code>1</code></li></ul></li><li>Initialize:
+<ul><li><code>res = 1</code> (stores the final answer)</li><li><code>power = abs(n)</code> (work with positive exponent)</li></ul></li><li>While <code>power &gt; 0</code>:
+<ul><li>If <code>power</code> is odd:
+<ul><li>multiply <code>res</code> by <code>x</code></li></ul></li><li>Square the base:
+<ul><li><code>x = x * x</code></li></ul></li><li>Divide the exponent by 2:
+<ul><li><code>power = power &gt;&gt; 1</code></li></ul></li></ul></li><li>If <code>n</code> is negative:
+<ul><li>return <code>1 / res</code></li></ul></li><li>Otherwise:
+<ul><li>return <code>res</code></li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/powx-n/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Binary Exponentiation (Iterative) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public double myPow(double x, int n) {
+        if (x == 0) return 0;
+        if (n == 0) return 1;
+
+        double res = 1;
+        long power = Math.abs((long)n);
+
+        while (power &gt; 0) {
+            if ((power &amp; 1) == 1) {
+                res *= x;
+            }
+            x *= x;
+            power &gt;&gt;= 1;
+        }
+
+        return n &gt;= 0 ? res : 1 / res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/powx-n/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Binary Exponentiation (Iterative) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public double MyPow(double x, int n) {
+        if (x == 0) return 0;
+        if (n == 0) return 1;
+
+        double res = 1;
+        long power = Math.Abs((long)n);
+
+        while (power &gt; 0) {
+            if ((power &amp; 1) == 1) {
+                res *= x;
+            }
+            x *= x;
+            power &gt;&gt;= 1;
+        }
+
+        return n &gt;= 0 ? res : 1 / res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(log n)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Binary exponentiation preserves result × base^remaining = the original power.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Negating the minimum signed integer requires widening first; clarify zero with negative exponents.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Binary Exponentiation (Iterative). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/pow-x-n.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-plus-one.html"><small>← Previous</small><span>Plus One</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-multiply-strings.html"><small>Next →</small><span>Multiply Strings</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

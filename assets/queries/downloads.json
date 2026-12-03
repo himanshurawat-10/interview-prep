@@ -1,0 +1,282 @@
+{
+  "query-filter-project": {
+    "sql": "assets/queries/code/query-filter-project/solution.sql",
+    "linq": "assets/queries/code/query-filter-project/Program.cs"
+  },
+  "query-sort-offset-page": {
+    "sql": "assets/queries/code/query-sort-offset-page/solution.sql",
+    "linq": "assets/queries/code/query-sort-offset-page/Program.cs"
+  },
+  "query-distinct-cities": {
+    "sql": "assets/queries/code/query-distinct-cities/solution.sql",
+    "linq": "assets/queries/code/query-distinct-cities/Program.cs"
+  },
+  "query-missing-department": {
+    "sql": "assets/queries/code/query-missing-department/solution.sql",
+    "linq": "assets/queries/code/query-missing-department/Program.cs"
+  },
+  "query-date-range": {
+    "sql": "assets/queries/code/query-date-range/solution.sql",
+    "linq": "assets/queries/code/query-date-range/Program.cs"
+  },
+  "query-case-buckets": {
+    "sql": "assets/queries/code/query-case-buckets/solution.sql",
+    "linq": "assets/queries/code/query-case-buckets/Program.cs"
+  },
+  "query-exists-paid": {
+    "sql": "assets/queries/code/query-exists-paid/solution.sql",
+    "linq": "assets/queries/code/query-exists-paid/Program.cs"
+  },
+  "query-set-difference": {
+    "sql": "assets/queries/code/query-set-difference/solution.sql",
+    "linq": "assets/queries/code/query-set-difference/Program.cs"
+  },
+  "query-inner-join": {
+    "sql": "assets/queries/code/query-inner-join/solution.sql",
+    "linq": "assets/queries/code/query-inner-join/Program.cs"
+  },
+  "query-left-join-count": {
+    "sql": "assets/queries/code/query-left-join-count/solution.sql",
+    "linq": "assets/queries/code/query-left-join-count/Program.cs"
+  },
+  "query-anti-join": {
+    "sql": "assets/queries/code/query-anti-join/solution.sql",
+    "linq": "assets/queries/code/query-anti-join/Program.cs"
+  },
+  "query-self-join-manager": {
+    "sql": "assets/queries/code/query-self-join-manager/solution.sql",
+    "linq": "assets/queries/code/query-self-join-manager/Program.cs"
+  },
+  "query-outer-join-filter": {
+    "sql": "assets/queries/code/query-outer-join-filter/solution.sql",
+    "linq": "assets/queries/code/query-outer-join-filter/Program.cs"
+  },
+  "query-join-fanout": {
+    "sql": "assets/queries/code/query-join-fanout/solution.sql",
+    "linq": "assets/queries/code/query-join-fanout/Program.cs"
+  },
+  "query-relational-division": {
+    "sql": "assets/queries/code/query-relational-division/solution.sql",
+    "linq": "assets/queries/code/query-relational-division/Program.cs"
+  },
+  "query-full-outer-join": {
+    "sql": "assets/queries/code/query-full-outer-join/solution.sql",
+    "linq": "assets/queries/code/query-full-outer-join/Program.cs"
+  },
+  "query-group-aggregates": {
+    "sql": "assets/queries/code/query-group-aggregates/solution.sql",
+    "linq": "assets/queries/code/query-group-aggregates/Program.cs"
+  },
+  "query-having-total": {
+    "sql": "assets/queries/code/query-having-total/solution.sql",
+    "linq": "assets/queries/code/query-having-total/Program.cs"
+  },
+  "query-count-distinct-products": {
+    "sql": "assets/queries/code/query-count-distinct-products/solution.sql",
+    "linq": "assets/queries/code/query-count-distinct-products/Program.cs"
+  },
+  "query-conditional-counts": {
+    "sql": "assets/queries/code/query-conditional-counts/solution.sql",
+    "linq": "assets/queries/code/query-conditional-counts/Program.cs"
+  },
+  "query-duplicate-emails": {
+    "sql": "assets/queries/code/query-duplicate-emails/solution.sql",
+    "linq": "assets/queries/code/query-duplicate-emails/Program.cs"
+  },
+  "query-above-group-average": {
+    "sql": "assets/queries/code/query-above-group-average/solution.sql",
+    "linq": "assets/queries/code/query-above-group-average/Program.cs"
+  },
+  "query-pivot-revenue": {
+    "sql": "assets/queries/code/query-pivot-revenue/solution.sql",
+    "linq": "assets/queries/code/query-pivot-revenue/Program.cs"
+  },
+  "query-null-aggregates": {
+    "sql": "assets/queries/code/query-null-aggregates/solution.sql",
+    "linq": "assets/queries/code/query-null-aggregates/Program.cs"
+  },
+  "query-revenue-share": {
+    "sql": "assets/queries/code/query-revenue-share/solution.sql",
+    "linq": "assets/queries/code/query-revenue-share/Program.cs"
+  },
+  "query-second-distinct-salary": {
+    "sql": "assets/queries/code/query-second-distinct-salary/solution.sql",
+    "linq": "assets/queries/code/query-second-distinct-salary/Program.cs"
+  },
+  "query-top-n-exact": {
+    "sql": "assets/queries/code/query-top-n-exact/solution.sql",
+    "linq": "assets/queries/code/query-top-n-exact/Program.cs"
+  },
+  "query-top-n-with-ties": {
+    "sql": "assets/queries/code/query-top-n-with-ties/solution.sql",
+    "linq": "assets/queries/code/query-top-n-with-ties/Program.cs"
+  },
+  "query-latest-row": {
+    "sql": "assets/queries/code/query-latest-row/solution.sql",
+    "linq": "assets/queries/code/query-latest-row/Program.cs"
+  },
+  "query-running-total": {
+    "sql": "assets/queries/code/query-running-total/solution.sql",
+    "linq": "assets/queries/code/query-running-total/Program.cs"
+  },
+  "query-lag-change": {
+    "sql": "assets/queries/code/query-lag-change/solution.sql",
+    "linq": "assets/queries/code/query-lag-change/Program.cs"
+  },
+  "query-lead-next": {
+    "sql": "assets/queries/code/query-lead-next/solution.sql",
+    "linq": "assets/queries/code/query-lead-next/Program.cs"
+  },
+  "query-moving-average": {
+    "sql": "assets/queries/code/query-moving-average/solution.sql",
+    "linq": "assets/queries/code/query-moving-average/Program.cs"
+  },
+  "query-first-last-frame": {
+    "sql": "assets/queries/code/query-first-last-frame/solution.sql",
+    "linq": "assets/queries/code/query-first-last-frame/Program.cs"
+  },
+  "query-median-salary": {
+    "sql": "assets/queries/code/query-median-salary/solution.sql",
+    "linq": "assets/queries/code/query-median-salary/Program.cs"
+  },
+  "query-monthly-revenue": {
+    "sql": "assets/queries/code/query-monthly-revenue/solution.sql",
+    "linq": "assets/queries/code/query-monthly-revenue/Program.cs"
+  },
+  "query-calendar-zero-fill": {
+    "sql": "assets/queries/code/query-calendar-zero-fill/solution.sql",
+    "linq": "assets/queries/code/query-calendar-zero-fill/Program.cs"
+  },
+  "query-login-streaks": {
+    "sql": "assets/queries/code/query-login-streaks/solution.sql",
+    "linq": "assets/queries/code/query-login-streaks/Program.cs"
+  },
+  "query-sessionize-days": {
+    "sql": "assets/queries/code/query-sessionize-days/solution.sql",
+    "linq": "assets/queries/code/query-sessionize-days/Program.cs"
+  },
+  "query-day-one-retention": {
+    "sql": "assets/queries/code/query-day-one-retention/solution.sql",
+    "linq": "assets/queries/code/query-day-one-retention/Program.cs"
+  },
+  "query-month-over-month": {
+    "sql": "assets/queries/code/query-month-over-month/solution.sql",
+    "linq": "assets/queries/code/query-month-over-month/Program.cs"
+  },
+  "query-interval-overlap": {
+    "sql": "assets/queries/code/query-interval-overlap/solution.sql",
+    "linq": "assets/queries/code/query-interval-overlap/Program.cs"
+  },
+  "query-missing-dates": {
+    "sql": "assets/queries/code/query-missing-dates/solution.sql",
+    "linq": "assets/queries/code/query-missing-dates/Program.cs"
+  },
+  "query-recursive-hierarchy": {
+    "sql": "assets/queries/code/query-recursive-hierarchy/solution.sql",
+    "linq": "assets/queries/code/query-recursive-hierarchy/Program.cs"
+  },
+  "query-deduplicate-latest": {
+    "sql": "assets/queries/code/query-deduplicate-latest/solution.sql",
+    "linq": "assets/queries/code/query-deduplicate-latest/Program.cs"
+  },
+  "query-first-threshold": {
+    "sql": "assets/queries/code/query-first-threshold/solution.sql",
+    "linq": "assets/queries/code/query-first-threshold/Program.cs"
+  },
+  "query-keyset-pagination": {
+    "sql": "assets/queries/code/query-keyset-pagination/solution.sql",
+    "linq": "assets/queries/code/query-keyset-pagination/Program.cs"
+  },
+  "query-json-array": {
+    "sql": "assets/queries/code/query-json-array/solution.sql",
+    "linq": "assets/queries/code/query-json-array/Program.cs"
+  },
+  "query-json-filter": {
+    "sql": "assets/queries/code/query-json-filter/solution.sql",
+    "linq": "assets/queries/code/query-json-filter/Program.cs"
+  },
+  "query-optional-filters": {
+    "sql": "assets/queries/code/query-optional-filters/solution.sql",
+    "linq": "assets/queries/code/query-optional-filters/Program.cs"
+  },
+  "query-union-bag": {
+    "sql": "assets/queries/code/query-union-bag/solution.sql",
+    "linq": "assets/queries/code/query-union-bag/Program.cs"
+  },
+  "query-intersect": {
+    "sql": "assets/queries/code/query-intersect/solution.sql",
+    "linq": "assets/queries/code/query-intersect/Program.cs"
+  },
+  "query-nullable-composite-join": {
+    "sql": "assets/queries/code/query-nullable-composite-join/solution.sql",
+    "linq": "assets/queries/code/query-nullable-composite-join/Program.cs"
+  },
+  "query-flatten-left-join": {
+    "sql": "assets/queries/code/query-flatten-left-join/solution.sql",
+    "linq": "assets/queries/code/query-flatten-left-join/Program.cs"
+  },
+  "query-case-insensitive-search": {
+    "sql": "assets/queries/code/query-case-insensitive-search/solution.sql",
+    "linq": "assets/queries/code/query-case-insensitive-search/Program.cs"
+  },
+  "query-escape-like": {
+    "sql": "assets/queries/code/query-escape-like/solution.sql",
+    "linq": "assets/queries/code/query-escape-like/Program.cs"
+  },
+  "query-grouping-sets": {
+    "sql": "assets/queries/code/query-grouping-sets/solution.sql",
+    "linq": "assets/queries/code/query-grouping-sets/Program.cs"
+  },
+  "query-rollup": {
+    "sql": "assets/queries/code/query-rollup/solution.sql",
+    "linq": "assets/queries/code/query-rollup/Program.cs"
+  },
+  "query-three-ranks": {
+    "sql": "assets/queries/code/query-three-ranks/solution.sql",
+    "linq": "assets/queries/code/query-three-ranks/Program.cs"
+  },
+  "query-recursive-cycle": {
+    "sql": "assets/queries/code/query-recursive-cycle/solution.sql",
+    "linq": "assets/queries/code/query-recursive-cycle/Program.cs"
+  },
+  "query-timezone-boundary": {
+    "sql": "assets/queries/code/query-timezone-boundary/solution.sql",
+    "linq": "assets/queries/code/query-timezone-boundary/Program.cs"
+  },
+  "query-empty-null-aggregate": {
+    "sql": "assets/queries/code/query-empty-null-aggregate/solution.sql",
+    "linq": "assets/queries/code/query-empty-null-aggregate/Program.cs"
+  },
+  "query-not-in-null": {
+    "sql": "assets/queries/code/query-not-in-null/solution.sql",
+    "linq": "assets/queries/code/query-not-in-null/Program.cs"
+  },
+  "query-correlated-average": {
+    "sql": "assets/queries/code/query-correlated-average/solution.sql",
+    "linq": "assets/queries/code/query-correlated-average/Program.cs"
+  },
+  "query-cross-join": {
+    "sql": "assets/queries/code/query-cross-join/solution.sql",
+    "linq": "assets/queries/code/query-cross-join/Program.cs"
+  },
+  "query-distinct-by-order": {
+    "sql": "assets/queries/code/query-distinct-by-order/solution.sql",
+    "linq": "assets/queries/code/query-distinct-by-order/Program.cs"
+  },
+  "query-all-empty-group": {
+    "sql": "assets/queries/code/query-all-empty-group/solution.sql",
+    "linq": "assets/queries/code/query-all-empty-group/Program.cs"
+  },
+  "query-lateral-top-two": {
+    "sql": "assets/queries/code/query-lateral-top-two/solution.sql",
+    "linq": "assets/queries/code/query-lateral-top-two/Program.cs"
+  },
+  "query-decimal-division": {
+    "sql": "assets/queries/code/query-decimal-division/solution.sql",
+    "linq": "assets/queries/code/query-decimal-division/Program.cs"
+  },
+  "query-blank-null-text": {
+    "sql": "assets/queries/code/query-blank-null-text/solution.sql",
+    "linq": "assets/queries/code/query-blank-null-text/Program.cs"
+  }
+}

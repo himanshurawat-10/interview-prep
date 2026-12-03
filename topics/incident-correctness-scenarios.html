@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Production Privacy, Fencing &amp; Fairness · Knowledge Hub</title>
+<meta name="description" content="Production Privacy, Fencing &amp; Fairness through real-project constraints, exact code and checked expected outcomes. Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="incident-correctness-scenarios">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧪 Interview Lab: Interview Scenarios</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧪 Interview Lab: Interview Scenarios</span></div><h1>Production Privacy, Fencing &amp; Fairness</h1><div class="tags"><a class="tag" href="../index.html?tag=incidents">#incidents</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=scenario">#scenario</a><a class="tag" href="../index.html?tag=verified">#verified</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Debug logging exposes tokens and customer data</a><a href="#lesson-2">An expired lock holder writes after its replacement</a><a href="#lesson-3">One tenant consumes everyone’s capacity</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Production Privacy, Fencing &amp; Fairness through real-project constraints, exact code and checked expected outcomes.</li><li>Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Debug logging exposes tokens and customer data</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Scenario scenario-safe-logs · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="debug-logging-exposes-tokens-and-customer-data">Debug logging exposes tokens and customer data<a class="anchor" href="#debug-logging-exposes-tokens-and-customer-data" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> During an incident someone enables full request logging. The incoming request contains credentials, an email and a password. What can you log safely?</p>
+<p><strong>Interview answer.</strong> Prefer an explicit allowlist of structured operational fields, route templates and correlation IDs. Never treat a blacklist of a few known secrets as a complete privacy boundary.</p>
+<p><strong>Why this works.</strong> The fixture projects only request ID, method, route template, status and elapsed time. Incoming sensitive fields are omitted; the route is /orders/{id}, not a concrete personal identifier. Production also needs field-specific classification, bounded sizes, control-character handling, retention/access rules and restricted error traces. Do not log raw bearer tokens, connection strings or arbitrary exception/request objects. Redaction is defense in depth and should be tested with new fields.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/CoreCases.cs">dotnet/CoreCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">    static Task&lt;object&gt; LogsCase() {
+        var incoming=new Dictionary&lt;string,string&gt;{{&quot;Authorization&quot;,&quot;Bearer FAKE_SECRET&quot;},{&quot;password&quot;,&quot;FAKE_PASSWORD&quot;},{&quot;email&quot;,&quot;private@example.invalid&quot;}};
+        var safe=new { request_id=&quot;r-1&quot;,method=&quot;POST&quot;,route=&quot;/orders/{id}&quot;,status=409,elapsed_ms=25 };
+        string json=System.Text.Json.JsonSerializer.Serialize(safe);
+        return Task.FromResult&lt;object&gt;(new { fields=5,no_secret=incoming.Values.All(v=&gt;!json.Contains(v,StringComparison.Ordinal)),has_route_template=json.Contains(&quot;/orders/{id}&quot;,StringComparison.Ordinal) });
+    }</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;fields&quot;: 5,
+  &quot;no_secret&quot;: true,
+  &quot;has_route_template&quot;: true
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Executed allowlist fixture using synthetic sensitive values; no real customer data. <a href="../coverage-audit.html#incidents">See the six-track audit and evidence</a>.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz" data-case="scenario-safe-logs"><h3>Debug logging exposes tokens and customer data</h3><div class="grid-3"><div class="mini-card a"><h4>1. Input</h4><p>authorization / password / email<br>do not serialize request wholesale</p></div><div class="mini-card p"><h4>2. Allowlist</h4><p>5 operational fields<br>route template + correlation</p></div><div class="mini-card g"><h4>3. Output</h4><p>no fixture secret<br>bounded structured event</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">During an incident someone enables full request logging. The incoming request contains credentials, an email and a password. What can you log safely?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Prefer an explicit allowlist of structured operational fields, route templates and correlation IDs. Never treat a blacklist of a few known secrets as a complete privacy boundary.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>The fixture projects only request ID, method, route template, status and elapsed time. Incoming sensitive fields are omitted; the route is /orders/{id}, not a concrete personal identifier. Production also needs field-specific classification, bounded sizes, control-character handling, retention/access rules and restricted error traces. Do not log raw bearer tokens, connection strings or arbitrary exception/request objects. Redaction is defense in depth and should be tested with new fields.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>Can URLs or query strings contain secrets? How do logs and metrics differ in cardinality? What if the exception message contains a payload?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. An expired lock holder writes after its replacement</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Scenario scenario-fencing · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="an-expired-lock-holder-writes-after-its-replacement">An expired lock holder writes after its replacement<a class="anchor" href="#an-expired-lock-holder-writes-after-its-replacement" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> Worker A pauses until its lease expires. Worker B gets a newer lease and writes. A resumes and overwrites B. Why did mutual exclusion fail?</p>
+<p><strong>Interview answer.</strong> A lease timeout cannot stop paused work. Attach a monotonically increasing fencing token and make the protected sink atomically reject stale tokens. Deduplicate business operation IDs separately.</p>
+<p><strong>Why this works.</strong> Token 42 writes new state; stale token 41 is rejected and a repeated operation under 42 is rejected. The final state stays new with one effect. The sink must enforce the fence in the same atomic durable operation as the update; comparing tokens only inside the worker does not help. Token allocation needs a trustworthy ordering mechanism. A lock service and an external payment provider cannot magically share a transaction.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/CoreCases.cs">dotnet/CoreCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">    static Task&lt;object&gt; FenceCase() {
+        var sink=new FencedSink();bool fresh=sink.Write(42,&quot;op-B&quot;,&quot;new&quot;);bool stale=sink.Write(41,&quot;op-A&quot;,&quot;old&quot;);bool duplicate=sink.Write(42,&quot;op-B&quot;,&quot;new&quot;);
+        return Task.FromResult&lt;object&gt;(new { fresh,stale,duplicate,value=sink.Value,fence=sink.Fence,effects=sink.Effects });
+    }
+
+public sealed class FencedSink {
+    public long Fence;public int Effects;public string Value=&quot;&quot;;readonly HashSet&lt;string&gt; operations=[];
+    public bool Write(long token,string operation,string value){if(token&lt;Fence||!operations.Add(operation))return false;Fence=token;Value=value;Effects++;return true;}
+}</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;fresh&quot;: true,
+  &quot;stale&quot;: false,
+  &quot;duplicate&quot;: false,
+  &quot;value&quot;: &quot;new&quot;,
+  &quot;fence&quot;: 42,
+  &quot;effects&quot;: 1
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Single-process sink model; production requires atomic persistent fencing and deduplication. <a href="../coverage-audit.html#incidents">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="scenario-fencing"><h3>An expired lock holder writes after its replacement</h3><div class="grid-3"><div class="mini-card a"><h4>1. Old owner</h4><p>token 41 pauses<br>lease expires</p></div><div class="mini-card p"><h4>2. New owner</h4><p>token 42 writes new<br>sink records fence 42</p></div><div class="mini-card g"><h4>3. Old owner resumes</h4><p>41 &lt; 42 rejected<br>duplicate operation rejected</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">Worker A pauses until its lease expires. Worker B gets a newer lease and writes. A resumes and overwrites B. Why did mutual exclusion fail?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A lease timeout cannot stop paused work. Attach a monotonically increasing fencing token and make the protected sink atomically reject stale tokens. Deduplicate business operation IDs separately.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Token 42 writes new state; stale token 41 is rejected and a repeated operation under 42 is rejected. The final state stays new with one effect. The sink must enforce the fence in the same atomic durable operation as the update; comparing tokens only inside the worker does not help. Token allocation needs a trustworthy ordering mechanism. A lock service and an external payment provider cannot magically share a transaction.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>Where is the comparison persisted? Can a lease token be a random GUID instead of an ordered value? What if the external sink offers no fence or idempotency key?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. One tenant consumes everyone’s capacity</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Scenario scenario-quotas · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="one-tenant-consumes-everyones-capacity">One tenant consumes everyone’s capacity<a class="anchor" href="#one-tenant-consumes-everyones-capacity" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> A noisy tenant saturates your API. How can you limit that tenant without blocking an unrelated customer?</p>
+<p><strong>Interview answer.</strong> Partition a limiter by a trusted tenant or subscription identity and choose an explicit queue/rejection policy. Bound global concurrency as well; tenant limits and backend capacity protect different constraints.</p>
+<p><strong>Why this works.</strong> A real PartitionedRateLimiter gives tenant A two permits then denies the third, while tenant B still receives a permit. Queue length zero makes overload explicit rather than building an invisible queue. The fixed window does not replenish during this deterministic fixture. In production, return appropriate 429/retry information and define unauthenticated limits, tenant key bounds and burst fairness. A per-process limiter multiplies allowance across replicas; a global quota requires a shared protocol or coordinated allocation.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/CoreCases.cs">dotnet/CoreCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">    static Task&lt;object&gt; QuotaCase() {
+        using var limiter=PartitionedRateLimiter.Create&lt;string,string&gt;(tenant=&gt;RateLimitPartition.GetFixedWindowLimiter(tenant,_=&gt;new FixedWindowRateLimiterOptions{PermitLimit=2,Window=TimeSpan.FromMinutes(1),QueueLimit=0,AutoReplenishment=false}));
+        using var a1=limiter.AttemptAcquire(&quot;tenant-A&quot;);using var a2=limiter.AttemptAcquire(&quot;tenant-A&quot;);using var a3=limiter.AttemptAcquire(&quot;tenant-A&quot;);using var b1=limiter.AttemptAcquire(&quot;tenant-B&quot;);
+        return Task.FromResult&lt;object&gt;(new { first=a1.IsAcquired,second=a2.IsAcquired,third=a3.IsAcquired,other_tenant=b1.IsAcquired });
+    }</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;first&quot;: true,
+  &quot;second&quot;: true,
+  &quot;third&quot;: false,
+  &quot;other_tenant&quot;: true
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Executed .NET partitioned limiter; not a distributed global quota service. <a href="../coverage-audit.html#incidents">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="scenario-quotas"><h3>One tenant consumes everyone’s capacity</h3><div class="grid-3"><div class="mini-card a"><h4>1. Tenant A</h4><p>permit 1; permit 2<br>third denied</p></div><div class="mini-card p"><h4>2. Tenant B</h4><p>separate partition<br>first allowed</p></div><div class="mini-card g"><h4>3. Backend</h4><p>also bound concurrency<br>local quota ≠ global quota</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">A noisy tenant saturates your API. How can you limit that tenant without blocking an unrelated customer?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Partition a limiter by a trusted tenant or subscription identity and choose an explicit queue/rejection policy. Bound global concurrency as well; tenant limits and backend capacity protect different constraints.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>A real PartitionedRateLimiter gives tenant A two permits then denies the third, while tenant B still receives a permit. Queue length zero makes overload explicit rather than building an invisible queue. The fixed window does not replenish during this deterministic fixture. In production, return appropriate 429/retry information and define unauthenticated limits, tenant key bounds and burst fairness. A per-process limiter multiplies allowance across replicas; a global quota requires a shared protocol or coordinated allocation.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>What if a user forges the tenant header? How do replicas affect the quota? Why might a sliding window or token bucket fit better?</p></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://learn.microsoft.com/en-us/aspnet/core/performance/rate-limit?view=aspnetcore-10.0" target="_blank" rel="noopener noreferrer">ASP.NET Core rate limiting</a></li><li><a href="https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.cryptographicoperations.fixedtimeequals" target="_blank" rel="noopener noreferrer">CryptographicOperations.FixedTimeEquals</a></li><li><a href="https://aws.amazon.com/builders-library/" target="_blank" rel="noopener noreferrer">AWS Builders Library</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/design-capacity-recovery.html"><small>← Previous</small><span>Capacity, Consistency &amp; Verified Recovery</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/incident-integration-scenarios.html"><small>Next →</small><span>Webhooks, Reconnects &amp; Network Incidents</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

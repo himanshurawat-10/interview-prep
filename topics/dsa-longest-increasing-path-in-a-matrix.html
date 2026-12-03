@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Longest Increasing Path In a Matrix · Knowledge Hub</title>
+<meta name="description" content="Find the longest strictly increasing path through adjacent matrix cells.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-longest-increasing-path-in-a-matrix">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>2-D Dynamic Programming</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty hard">Hard</span><span class="muted">2-D Dynamic Programming</span></div><h1>Longest Increasing Path In a Matrix</h1><p class="lesson-intro">Find the longest strictly increasing path through adjacent matrix cells.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-longest-increasing-path-in-a-matrix"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-2">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Find the longest strictly increasing path through adjacent matrix cells. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/longest-increasing-path-in-a-matrix/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[[1, 2], [4, 3]]]
+Expected: 4</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Count cells rather than edges; equal-valued neighbors are not increasing steps.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Matrix [[1,2],[4,3]]</h3><div class="dsa-state"><div class="dsa-cell">start at1</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Path 1→2→3</h3><div class="dsa-state"><div class="dsa-cell">three increasing cells</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Continue 3→4</h3><div class="dsa-state"><div class="dsa-cell">length4</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Strict increases form an acyclic dependency graph, so a cell&#x27;s best suffix can be memoized.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Dynamic Programming (Top-Down). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Recursion</a><small class="dsa-role">Baseline</small></td><td><code>O(m * n * 4 ^ (m * n))</code></td><td><code>O(m * n)</code></td></tr><tr><td><a href="#approach-2">2. Dynamic Programming (Top-Down)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(m * n)</code></td><td><code>O(m * n)</code></td></tr><tr><td><a href="#approach-3">3. Topological Sort (Kahn&#x27;s Algorithm)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(m * n)</code></td><td><code>O(m * n)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Recursion</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>We need the length of the longest path in the matrix where values strictly increase at every step. From any cell, we can move up, down, left, or right.</p>
+<p>A natural way to solve this is to try starting from every cell and explore all increasing paths using DFS.
+For a given cell, we keep walking to neighboring cells only if the next value is greater than the current one.</p>
+<p>The recursive function represents:
+<strong>"What is the longest increasing path starting from cell <code>(r, c)</code>, given that the previous value was <code>prevVal</code>?"</strong></p>
+<p>If the move goes out of bounds or the next value is not strictly larger than <code>prevVal</code>, that path ends.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Store the 4 possible movement directions (up, down, left, right).</li><li>Define a recursive function <code>dfs(r, c, prevVal)</code>:
+<ul><li>If <code>(r, c)</code> is outside the grid, or <code>matrix[r][c] &lt;= prevVal</code>, return <code>0</code></li><li>Otherwise, start with <code>res = 1</code> (the current cell counts as length 1)</li><li>Try all 4 directions and take the maximum:
+<ul><li><code>1 + dfs(next_r, next_c, matrix[r][c])</code></li></ul></li></ul></li><li>For every cell in the matrix:
+<ul><li>Call <code>dfs(r, c, -infinity)</code> so the first cell is always allowed</li><li>Track the maximum result over all starting cells</li></ul></li><li>Return that maximum length</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/longest-increasing-path-in-a-matrix/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Recursion · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    int[][] directions = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+
+    private int dfs(int[][] matrix, int r, int c, int prevVal) {
+        int ROWS = matrix.length, COLS = matrix[0].length;
+        if (r &lt; 0 || r &gt;= ROWS || c &lt; 0 ||
+            c &gt;= COLS || matrix[r][c] &lt;= prevVal) {
+            return 0;
+        }
+
+        int res = 1;
+        for (int[] d : directions) {
+            res = Math.max(res, 1 + dfs(matrix, r + d[0],
+                                    c + d[1], matrix[r][c]));
+        }
+        return res;
+    }
+
+    public int longestIncreasingPath(int[][] matrix) {
+        int ROWS = matrix.length, COLS = matrix[0].length;
+        int LIP = 0;
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                LIP = Math.max(LIP, dfs(matrix, r, c, Integer.MIN_VALUE));
+            }
+        }
+        return LIP;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/longest-increasing-path-in-a-matrix/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Recursion · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private static int[][] directions = new int[][] {
+        new int[] {-1, 0}, new int[] {1, 0},
+        new int[] {0, -1}, new int[] {0, 1}
+    };
+
+    private int Dfs(int[][] matrix, int r, int c, int prevVal) {
+        int ROWS = matrix.Length, COLS = matrix[0].Length;
+        if (r &lt; 0 || r &gt;= ROWS || c &lt; 0 ||
+            c &gt;= COLS || matrix[r][c] &lt;= prevVal) {
+            return 0;
+        }
+
+        int res = 1;
+        foreach (var dir in directions) {
+            res = Math.Max(res, 1 + Dfs(matrix, r + dir[0],
+                                    c + dir[1], matrix[r][c]));
+        }
+        return res;
+    }
+
+    public int LongestIncreasingPath(int[][] matrix) {
+        int ROWS = matrix.Length, COLS = matrix[0].Length;
+        int LIP = 0;
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                LIP = Math.Max(LIP, Dfs(matrix, r, c, int.MinValue));
+            }
+        }
+        return LIP;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n * 4 ^ (m * n))</code></li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows and <code>n</code> is the number of columns in the given <code>matrix</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution" open><summary><span class="qa-num">2</span><span>Dynamic Programming (Top-Down) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>We want the length of the longest path in a grid where every move goes to a <strong>strictly larger</strong> value, and we can move in 4 directions (up, down, left, right).</p>
+<p>A plain <code>dfs</code> tries many paths repeatedly. The key improvement is to notice this:</p>
+<p><strong>If we start from the same cell <code>(r, c)</code>, the best (longest) increasing path from that cell is always the same.</strong></p>
+<p>So instead of recomputing it again and again, we store it in a cache (<code>dp</code>).</p>
+<p>The recursive function is still <code>dfs</code>, but now it represents:
+<strong>"What is the longest increasing path starting from cell <code>(r, c)</code>?"</strong></p>
+<p>We only move to neighbors that have a larger value than the current cell, and we memoize the result for each cell.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create a map <code>dp</code> to cache results:
+<ul><li><code>dp[(r, c)]</code> = length of the longest increasing path starting from <code>(r, c)</code></li></ul></li><li>Define a DFS function <code>dfs(r, c, prevVal)</code>:
+<ul><li>If <code>(r, c)</code> is out of bounds, or <code>matrix[r][c] &lt;= prevVal</code>, return <code>0</code></li><li>If <code>(r, c)</code> is already in <code>dp</code>, return <code>dp[(r, c)]</code> (reuse the cached answer)</li></ul></li><li>Otherwise, compute the answer for <code>(r, c)</code>:
+<ul><li>Start with <code>res = 1</code> (path length including the current cell)</li><li>Try moving in all 4 directions and take the best valid extension:
+<ul><li><code>res = max(res, 1 + dfs(nr, nc, matrix[r][c]))</code></li></ul></li></ul></li><li>Store the computed value in <code>dp[(r, c)]</code> and return it</li><li>Call <code>dfs</code> from every cell to ensure all <code>dp</code> values are filled</li><li>The final answer is the maximum value stored in <code>dp</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/longest-increasing-path-in-a-matrix/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Top-Down) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    int[][] directions = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+    int[][] dp;
+
+    private int dfs(int[][] matrix, int r, int c, int prevVal) {
+        int ROWS = matrix.length, COLS = matrix[0].length;
+        if (r &lt; 0 || r &gt;= ROWS || c &lt; 0 ||
+            c &gt;= COLS || matrix[r][c] &lt;= prevVal) {
+            return 0;
+        }
+        if (dp[r][c] != -1) return dp[r][c];
+
+        int res = 1;
+        for (int[] d : directions) {
+            res = Math.max(res, 1 + dfs(matrix, r + d[0],
+                                    c + d[1], matrix[r][c]));
+        }
+        return dp[r][c] = res;
+    }
+
+    public int longestIncreasingPath(int[][] matrix) {
+        int ROWS = matrix.length, COLS = matrix[0].length;
+        int LIP = 0;
+        dp = new int[ROWS][COLS];
+        for (int i = 0; i &lt; ROWS; i++) {
+            for (int j = 0; j &lt; COLS; j++) {
+                dp[i][j] = -1;
+            }
+        }
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                LIP = Math.max(LIP, dfs(matrix, r, c, Integer.MIN_VALUE));
+            }
+        }
+        return LIP;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/longest-increasing-path-in-a-matrix/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Top-Down) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    int[][] directions = new int[][] {
+        new int[] {-1, 0}, new int[] {1, 0},
+        new int[] {0, -1}, new int[] {0, 1}
+    };
+    int[,] dp;
+
+    private int Dfs(int[][] matrix, int r, int c, int prevVal) {
+        int ROWS = matrix.Length, COLS = matrix[0].Length;
+        if (r &lt; 0 || r &gt;= ROWS || c &lt; 0 ||
+            c &gt;= COLS || matrix[r][c] &lt;= prevVal) {
+            return 0;
+        }
+        if (dp[r, c] != -1) return dp[r, c];
+
+        int res = 1;
+        foreach (int[] d in directions) {
+            res = Math.Max(res, 1 + Dfs(matrix, r + d[0],
+                                    c + d[1], matrix[r][c]));
+        }
+
+        dp[r, c] = res;
+        return res;
+    }
+
+    public int LongestIncreasingPath(int[][] matrix) {
+        int ROWS = matrix.Length, COLS = matrix[0].Length;
+        dp = new int[ROWS, COLS];
+
+        for (int i = 0; i &lt; ROWS; i++) {
+            for (int j = 0; j &lt; COLS; j++) {
+                dp[i, j] = -1;
+            }
+        }
+
+        int LIP = 0;
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                LIP = Math.Max(LIP, Dfs(matrix, r, c, int.MinValue));
+            }
+        }
+        return LIP;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows and <code>n</code> is the number of columns in the given <code>matrix</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Topological Sort (Kahn&#x27;s Algorithm)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We can think of the matrix as a directed graph:</p>
+<ul><li>each cell is a node</li><li>we draw a directed edge from a smaller value to a larger value (only for 4-direction neighbors)</li></ul>
+<p>Because edges always go from smaller to larger, the graph has <strong>no cycles</strong> (values must strictly increase), so it is a <strong>DAG</strong>.</p>
+<p>In a DAG, the longest path length can be found using <strong>topological order</strong>.
+Kahn’s algorithm (BFS with indegrees) processes nodes level by level:</p>
+<ul><li>nodes with indegree <code>0</code> are the “smallest” starting points (no smaller neighbor points into them)</li><li>removing one layer may unlock the next larger layer</li></ul>
+<p>Each BFS layer corresponds to taking <strong>one step forward</strong> in an increasing path.
+So, the number of layers processed is exactly the length of the longest increasing path.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Treat each cell <code>(r, c)</code> as a node.</li><li>Compute <code>indegree[r][c]</code>:
+<ul><li><code>indegree[r][c]</code> = number of neighboring cells with a smaller value (neighbors that point into <code>(r, c)</code>)</li><li>For each cell, look at its 4 neighbors:
+<ul><li>if a neighbor value is smaller, increase the cell's indegree</li></ul></li></ul></li><li>Initialize a queue with all cells that have indegree <code>0</code>:
+<ul><li>these are local minima and can start an increasing path</li></ul></li><li>Perform BFS in layers:
+<ul><li>for each layer:
+<ul><li>pop all current nodes in the queue</li><li>for each popped cell, check its 4 neighbors</li><li>if a neighbor has a larger value, it is reachable from the current cell:
+<ul><li>decrement that neighbor's <code>indegree</code></li><li>if the neighbor's <code>indegree</code> becomes <code>0</code>, push it into the queue</li></ul></li></ul></li><li>after finishing the layer, increment the answer (<code>LIS += 1</code>)</li></ul></li><li>When the queue becomes empty, all nodes have been processed.</li><li>Return the number of layers processed (<code>LIS</code>), which equals the longest increasing path length.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/longest-increasing-path-in-a-matrix/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Topological Sort (Kahn&#x27;s Algorithm) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int longestIncreasingPath(int[][] matrix) {
+        int ROWS = matrix.length, COLS = matrix[0].length;
+        int[][] indegree = new int[ROWS][COLS];
+        int[][] directions = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+
+        for (int r = 0; r &lt; ROWS; ++r) {
+            for (int c = 0; c &lt; COLS; ++c) {
+                for (int[] d : directions) {
+                    int nr = r + d[0], nc = c + d[1];
+                    if (nr &gt;= 0 &amp;&amp; nr &lt; ROWS &amp;&amp; nc &gt;= 0 &amp;&amp;
+                        nc &lt; COLS &amp;&amp; matrix[nr][nc] &lt; matrix[r][c]) {
+                        indegree[r][c]++;
+                    }
+                }
+            }
+        }
+
+        Queue&lt;int[]&gt; q = new LinkedList&lt;&gt;();
+        for (int r = 0; r &lt; ROWS; ++r) {
+            for (int c = 0; c &lt; COLS; ++c) {
+                if (indegree[r][c] == 0) {
+                    q.offer(new int[]{r, c});
+                }
+            }
+        }
+
+        int LIS = 0;
+        while (!q.isEmpty()) {
+            int size = q.size();
+            for (int i = 0; i &lt; size; ++i) {
+                int[] node = q.poll();
+                int r = node[0], c = node[1];
+                for (int[] d : directions) {
+                    int nr = r + d[0], nc = c + d[1];
+                    if (nr &gt;= 0 &amp;&amp; nr &lt; ROWS &amp;&amp; nc &gt;= 0 &amp;&amp;
+                        nc &lt; COLS &amp;&amp; matrix[nr][nc] &gt; matrix[r][c]) {
+                        if (--indegree[nr][nc] == 0) {
+                            q.offer(new int[]{nr, nc});
+                        }
+                    }
+                }
+            }
+            LIS++;
+        }
+        return LIS;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/longest-increasing-path-in-a-matrix/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Topological Sort (Kahn&#x27;s Algorithm) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int LongestIncreasingPath(int[][] matrix) {
+        int ROWS = matrix.Length, COLS = matrix[0].Length;
+        int[][] indegree = new int[ROWS][];
+        for (int i = 0; i &lt; ROWS; i++) {
+            indegree[i] = new int[COLS];
+        }
+        int[][] directions = new int[][] {
+            new int[] { -1, 0 }, new int[] { 1, 0 },
+            new int[] { 0, -1 }, new int[] { 0, 1 }
+        };
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                foreach (var d in directions) {
+                    int nr = r + d[0], nc = c + d[1];
+                    if (nr &gt;= 0 &amp;&amp; nr &lt; ROWS &amp;&amp; nc &gt;= 0 &amp;&amp;
+                        nc &lt; COLS &amp;&amp; matrix[nr][nc] &lt; matrix[r][c]) {
+                        indegree[r][c]++;
+                    }
+                }
+            }
+        }
+
+        Queue&lt;int[]&gt; q = new Queue&lt;int[]&gt;();
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (indegree[r][c] == 0) {
+                    q.Enqueue(new int[] { r, c });
+                }
+            }
+        }
+
+        int LIS = 0;
+        while (q.Count &gt; 0) {
+            int size = q.Count;
+            for (int i = 0; i &lt; size; i++) {
+                int[] node = q.Dequeue();
+                int r = node[0], c = node[1];
+                foreach (var d in directions) {
+                    int nr = r + d[0], nc = c + d[1];
+                    if (nr &gt;= 0 &amp;&amp; nr &lt; ROWS &amp;&amp; nc &gt;= 0 &amp;&amp;
+                        nc &lt; COLS &amp;&amp; matrix[nr][nc] &gt; matrix[r][c]) {
+                        if (--indegree[nr][nc] == 0) {
+                            q.Enqueue(new int[] { nr, nc });
+                        }
+                    }
+                }
+            }
+            LIS++;
+        }
+        return LIS;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows and <code>n</code> is the number of columns in the given <code>matrix</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Strict increases form an acyclic dependency graph, so a cell&#x27;s best suffix can be memoized.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Count cells rather than edges; equal-valued neighbors are not increasing steps.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Dynamic Programming (Top-Down). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/longest-increasing-path-in-matrix.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-interleaving-string.html"><small>← Previous</small><span>Interleaving String</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-distinct-subsequences.html"><small>Next →</small><span>Distinct Subsequences</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

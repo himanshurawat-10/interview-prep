@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partition Equal Subset Sum · Knowledge Hub</title>
+<meta name="description" content="Decide whether all values can be partitioned into two subsets with equal sum.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-partition-equal-subset-sum">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>1-D Dynamic Programming</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">1-D Dynamic Programming</span></div><h1>Partition Equal Subset Sum</h1><p class="lesson-intro">Decide whether all values can be partitioned into two subsets with equal sum.</p><p class="muted">7 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-partition-equal-subset-sum"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-4">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Decide whether all values can be partitioned into two subsets with equal sum. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/partition-equal-subset-sum/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[1, 2, 3]]
+Expected: true</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Iterate one-dimensional DP sums downward so one input value is not reused in the same iteration.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Array [1,2,3]</h3><div class="dsa-state"><div class="dsa-cell">total6</div><div class="dsa-cell">target3</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Reachable after1 then2</h3><div class="dsa-state"><div class="dsa-cell">{0,1,2,3}</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Target3 found</h3><div class="dsa-state"><div class="dsa-cell">subset[1,2]</div><div class="dsa-cell">remainder[3]</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Only sums achievable with processed positions are reachable.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Descending one-dimensional DP exposes the no-reuse rule. Bitsets can improve word-level throughput, but their bounds depend on the integer/bitset representation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Recursion</a><small class="dsa-role">Baseline</small></td><td><code>O(2 ^ n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-2">2. Dynamic Programming (Top-Down)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n * target)</code></td><td><code>O(n * target)</code></td></tr><tr><td><a href="#approach-3">3. Dynamic Programming (Bottom-Up)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n * target)</code></td><td><code>O(n * target)</code></td></tr><tr><td><a href="#approach-4">4. Dynamic Programming (Space Optimized)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n * target)</code></td><td><code>O(target)</code></td></tr><tr><td><a href="#approach-5">5. Dynamic Programming (Hash Set)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n * target)</code></td><td><code>O(target)</code></td></tr><tr><td><a href="#approach-6">6. Dynamic Programming (Optimal)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n * target)</code></td><td><code>O(target)</code></td></tr><tr><td><a href="#approach-7">7. Dynamic Programming (Bitset)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n * target)</code></td><td><code>O(target)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Recursion</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>The problem asks whether we can split the array into <strong>two subsets with equal sum</strong>.</p>
+<p>Key observation:</p>
+<ul><li>If the total sum is <strong>odd</strong>, it’s impossible → return <code>False</code>.</li><li>Otherwise, the problem becomes:
+<blockquote class="note-quote"><p>Can we pick a subset whose sum is <code>totalSum / 2</code>?</p></blockquote></li></ul>
+<p>This is a classic <strong>subset sum</strong> decision problem.</p>
+<p>Using recursion:</p>
+<ul><li>At each index, we have <strong>two choices</strong>:
+<ol><li>Take the current number into the subset</li><li>Skip the current number</li></ol></li><li>We keep reducing the target (<code>sum/2</code>) until:
+<ul><li>Target becomes <code>0</code> → success</li><li>We run out of numbers or target becomes negative → failure</li></ul></li></ul>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Compute <code>totalSum = sum(nums)</code></li><li>If <code>totalSum</code> is odd, return <code>false</code></li><li>Set <code>target = totalSum // 2</code></li><li>Define <code>dfs(i, target)</code>:
+<ul><li>If <code>target == 0</code>, return <code>true</code></li><li>If <code>i == len(nums)</code> or <code>target &lt; 0</code>, return <code>false</code></li><li>Try both choices:
+<ul><li>Skip <code>nums[i]</code></li><li>Take <code>nums[i]</code> (reduce target)</li></ul></li></ul></li><li>Return <code>dfs(0, target)</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/partition-equal-subset-sum/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Recursion · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean canPartition(int[] nums) {
+        int n = nums.length;
+        int sum = 0;
+        for (int i = 0; i &lt; n; i++) {
+            sum += nums[i];
+        }
+        if (sum % 2 != 0) {
+            return false;
+        }
+
+        return dfs(nums, 0, sum / 2);
+    }
+
+    public boolean dfs(int[] nums, int i, int target) {
+        if (i == nums.length) {
+            return target == 0;
+        }
+        if (target &lt; 0) {
+            return false;
+        }
+
+        return dfs(nums, i + 1, target) ||
+               dfs(nums, i + 1, target - nums[i]);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/partition-equal-subset-sum/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Recursion · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool CanPartition(int[] nums) {
+        int sum = 0;
+        for (int i = 0; i &lt; nums.Length; i++) {
+            sum += nums[i];
+        }
+        if (sum % 2 != 0) {
+            return false;
+        }
+
+        return Dfs(nums, 0, sum / 2);
+    }
+
+    public bool Dfs(int[] nums, int i, int target) {
+        if (i == nums.Length) {
+            return target == 0;
+        }
+        if (target &lt; 0) {
+            return false;
+        }
+
+        return Dfs(nums, i + 1, target) ||
+               Dfs(nums, i + 1, target - nums[i]);
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(2 ^ n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Dynamic Programming (Top-Down)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>This is the same <strong>subset sum</strong> idea as the recursive approach, but optimized using <strong>memoization</strong>.</p>
+<p>Key observations:</p>
+<ul><li>If the total sum is <strong>odd</strong>, we can’t split it into two equal subsets.</li><li>Otherwise, we only need to check if <strong>some subset sums to <code>totalSum / 2</code></strong>.</li></ul>
+<p>In plain recursion, many subproblems repeat:</p>
+<ul><li>Same index <code>i</code></li><li>Same remaining <code>target</code></li></ul>
+<p>To avoid recomputing them, we store results in a <strong>DP table</strong>:</p>
+<ul><li><code>memo[i][t]</code> = whether it’s possible to form sum <code>t</code> using elements from index <code>i</code> onward.</li></ul>
+<p>This turns the exponential recursion into a <strong>polynomial-time solution</strong>.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Compute <code>total = sum(nums)</code></li><li>If <code>total</code> is odd, return <code>false</code></li><li>Set <code>target = total // 2</code></li><li>Create a memo table <code>memo[n][target + 1]</code> initialized to <code>-1</code></li><li>Define <code>dfs(i, target)</code>:
+<ul><li>If <code>target == 0</code>, return <code>true</code></li><li>If <code>i == n</code> or <code>target &lt; 0</code>, return <code>false</code></li><li>If result already exists in <code>memo</code>, return it</li><li>Otherwise:
+<ul><li>Option 1: skip current element → <code>dfs(i + 1, target)</code></li><li>Option 2: take current element → <code>dfs(i + 1, target - nums[i])</code></li><li>Store and return the OR of both choices</li></ul></li></ul></li><li>Return <code>dfs(0, target)</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/partition-equal-subset-sum/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Top-Down) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    Boolean[][] memo;
+    public boolean canPartition(int[] nums) {
+        int n = nums.length;
+        int sum = 0;
+        for (int i = 0; i &lt; n; i++) {
+            sum += nums[i];
+        }
+        if (sum % 2 != 0) {
+            return false;
+        }
+        memo = new Boolean[n][sum / 2 + 1];
+
+        return dfs(nums, 0, sum / 2);
+    }
+
+    public boolean dfs(int[] nums, int i, int target) {
+        if (i == nums.length) {
+            return target == 0;
+        }
+        if (target &lt; 0) {
+            return false;
+        }
+        if (memo[i][target] != null) {
+            return memo[i][target];
+        }
+
+        memo[i][target] = dfs(nums, i + 1, target) ||
+                          dfs(nums, i + 1, target - nums[i]);
+        return memo[i][target];
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/partition-equal-subset-sum/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Top-Down) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private bool?[,] memo;
+
+    public bool CanPartition(int[] nums) {
+        int sum = 0;
+        for (int i = 0; i &lt; nums.Length; i++) {
+            sum += nums[i];
+        }
+        if (sum % 2 != 0) {
+            return false;
+        }
+
+        memo = new bool?[nums.Length + 1, sum / 2 + 1];
+        return Dfs(nums, 0, sum / 2);
+    }
+
+    public bool Dfs(int[] nums, int i, int target) {
+        if (target == 0) {
+            return true;
+        }
+        if (i == nums.Length || target &lt; 0) {
+            return false;
+        }
+        if (memo[i, target] != null) {
+            return memo[i, target] == true;
+        }
+
+        bool result = Dfs(nums, i + 1, target) ||
+                      Dfs(nums, i + 1, target - nums[i]);
+
+        memo[i, target] = result;
+        return result;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n * target)</code></li><li>Space complexity: <code>O(n * target)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the length of the array <code>nums</code> and <code>target</code> is the sum of array elements divided by 2.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Dynamic Programming (Bottom-Up)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>This is a classic <strong>0/1 subset sum</strong> DP.</p>
+<p>We want to split <code>nums</code> into two subsets with equal sum. That’s only possible if:</p>
+<ul><li><code>total = sum(nums)</code> is <strong>even</strong></li><li>there exists a subset that sums to <code>target = total / 2</code></li></ul>
+<p>Instead of trying all subsets (exponential), we build the answer gradually:</p>
+<ul><li>Let <code>dp[i][j]</code> mean: using the <strong>first <code>i</code> numbers</strong>, can we form sum <code>j</code>?</li></ul>
+<p>For each number, we have two choices:</p>
+<ul><li><strong>Skip it</strong> → the possibility stays <code>dp[i-1][j]</code></li><li><strong>Take it</strong> (only if <code>nums[i-1] &lt;= j</code>) → check <code>dp[i-1][j - nums[i-1]]</code></li></ul>
+<p>If either is true, then <code>dp[i][j]</code> is true.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Compute <code>total = sum(nums)</code>. If <code>total</code> is odd, return <code>false</code>.</li><li>Set <code>target = total // 2</code>, <code>n = len(nums)</code>.</li><li>Create a DP table <code>dp</code> of size <code>(n+1) x (target+1)</code> filled with <code>false</code>.</li><li>Base case: <code>dp[i][0] = true</code> for all <code>i</code> (sum <code>0</code> is always achievable by taking nothing).</li><li>Fill DP:
+<ul><li>For <code>i</code> from <code>1..n</code>:
+<ul><li>For <code>j</code> from <code>1..target</code>:
+<ul><li>If <code>nums[i-1] &lt;= j</code>:
+<ul><li><code>dp[i][j] = dp[i-1][j] OR dp[i-1][j - nums[i-1]]</code></li></ul></li><li>Else:
+<ul><li><code>dp[i][j] = dp[i-1][j]</code></li></ul></li></ul></li></ul></li></ul></li><li>Return <code>dp[n][target]</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/partition-equal-subset-sum/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Bottom-Up) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean canPartition(int[] nums) {
+        int n = nums.length;
+        int sum = 0;
+        for (int num : nums) {
+            sum += num;
+        }
+        if (sum % 2 != 0) {
+            return false;
+        }
+
+        int target = sum / 2;
+        boolean[][] dp = new boolean[n + 1][target + 1];
+
+        for (int i = 0; i &lt;= n; i++) {
+            dp[i][0] = true;
+        }
+
+        for (int i = 1; i &lt;= n; i++) {
+            for (int j = 1; j &lt;= target; j++) {
+                if (nums[i - 1] &lt;= j) {
+                    dp[i][j] = dp[i - 1][j] ||
+                               dp[i - 1][j - nums[i - 1]];
+                } else {
+                    dp[i][j] = dp[i - 1][j];
+                }
+            }
+        }
+
+        return dp[n][target];
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/partition-equal-subset-sum/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Bottom-Up) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool CanPartition(int[] nums) {
+        int sum = 0;
+        foreach (var num in nums) {
+            sum += num;
+        }
+        if (sum % 2 != 0) {
+            return false;
+        }
+
+        int target = sum / 2;
+        int n = nums.Length;
+
+        bool[,] dp = new bool[n + 1, target + 1];
+
+        for (int i = 0; i &lt;= n; i++) {
+            dp[i, 0] = true;
+        }
+
+        for (int i = 1; i &lt;= n; i++) {
+            for (int j = 1; j &lt;= target; j++) {
+                if (nums[i - 1] &lt;= j) {
+                    dp[i, j] = dp[i - 1, j] ||
+                               dp[i - 1, j - nums[i - 1]];
+                } else {
+                    dp[i, j] = dp[i - 1, j];
+                }
+            }
+        }
+
+        return dp[n, target];
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n * target)</code></li><li>Space complexity: <code>O(n * target)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the length of the array <code>nums</code> and <code>target</code> is the sum of array elements divided by 2.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution" open><summary><span class="qa-num">4</span><span>Dynamic Programming (Space Optimized) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>This is the same <strong>subset sum</strong> idea as before, but optimized to use <strong>1D DP</strong>.</p>
+<p>Instead of keeping a full 2D table (<code>dp[i][j]</code>), we only track:</p>
+<ul><li><code>dp[j]</code> → whether sum <code>j</code> is achievable using numbers processed so far</li></ul>
+<p>At each number, we build a new state (<code>nextDp</code>) from the previous one:</p>
+<ul><li>Either we <strong>don’t take</strong> the current number → <code>dp[j]</code></li><li>Or we <strong>take</strong> it (if possible) → <code>dp[j - nums[i]]</code></li></ul>
+<p>This works because each state only depends on the previous row.</p>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Compute <code>total = sum(nums)</code>. If <code>total</code> is odd, return <code>false</code>.</li><li>Set <code>target = total // 2</code>.</li><li>Initialize a boolean array <code>dp</code> of size <code>target + 1</code>.
+<ul><li><code>dp[0] = true</code> (sum <code>0</code> is always possible).</li></ul></li><li>For each number <code>num</code> in <code>nums</code>:
+<ul><li>Create a new array <code>nextDp</code>.</li><li>For each sum <code>j</code> from <code>1</code> to <code>target</code>:
+<ul><li>If <code>j &gt;= num</code>:
+<ul><li><code>nextDp[j] = dp[j] OR dp[j - num]</code></li></ul></li><li>Else:
+<ul><li><code>nextDp[j] = dp[j]</code></li></ul></li></ul></li><li>Replace <code>dp</code> with <code>nextDp</code>.</li></ul></li><li>Return <code>dp[target]</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/partition-equal-subset-sum/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Space Optimized) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean canPartition(int[] nums) {
+        if (sum(nums) % 2 != 0) {
+            return false;
+        }
+
+        int target = sum(nums) / 2;
+        boolean[] dp = new boolean[target + 1];
+        boolean[] nextDp = new boolean[target + 1];
+
+        dp[0] = true;
+        for (int i = 0; i &lt; nums.length; i++) {
+            for (int j = 1; j &lt;= target; j++) {
+                if (j &gt;= nums[i]) {
+                    nextDp[j] = dp[j] || dp[j - nums[i]];
+                } else {
+                    nextDp[j] = dp[j];
+                }
+            }
+            boolean[] temp = dp;
+            dp = nextDp;
+            nextDp = temp;
+        }
+
+        return dp[target];
+    }
+
+    private int sum(int[] nums) {
+        int total = 0;
+        for (int num : nums) {
+            total += num;
+        }
+        return total;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/partition-equal-subset-sum/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Space Optimized) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool CanPartition(int[] nums) {
+        if (Sum(nums) % 2 != 0) {
+            return false;
+        }
+
+        int target = Sum(nums) / 2;
+        bool[] dp = new bool[target + 1];
+        bool[] nextDp = new bool[target + 1];
+
+        dp[0] = true;
+        for (int i = 0; i &lt; nums.Length; i++) {
+            for (int j = 1; j &lt;= target; j++) {
+                if (j &gt;= nums[i]) {
+                    nextDp[j] = dp[j] || dp[j - nums[i]];
+                } else {
+                    nextDp[j] = dp[j];
+                }
+            }
+            bool[] temp = dp;
+            dp = nextDp;
+            nextDp = temp;
+        }
+
+        return dp[target];
+    }
+
+    private int Sum(int[] nums) {
+        int total = 0;
+        foreach (var num in nums) {
+            total += num;
+        }
+        return total;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n * target)</code></li><li>Space complexity: <code>O(target)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the length of the array <code>nums</code> and <code>target</code> is the sum of array elements divided by 2.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-5"><details class="dsa-solution"><summary><span class="qa-num">5</span><span>Dynamic Programming (Hash Set)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a4-intuition">Intuition<a class="anchor" href="#a4-intuition" aria-label="Link">#</a></h3>
+<p>This approach also solves <strong>Partition Equal Subset Sum</strong>, but instead of arrays, it uses a <strong>Hash Set</strong> to track all achievable sums.</p>
+<p>At any point:</p>
+<ul><li><code>dp</code> contains <strong>all subset sums</strong> that can be formed using the processed numbers.</li></ul>
+<p>For each new number:</p>
+<ul><li>Every existing sum <code>t</code> can either:
+<ul><li>Stay the same (don’t pick the number)</li><li>Become <code>t + num</code> (pick the number)</li></ul></li></ul>
+<p>If at any time we form <code>target</code>, we can stop early and return <code>True</code>.</p>
+<h3 id="a4-algorithm">Algorithm<a class="anchor" href="#a4-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Compute <code>total = sum(nums)</code>. If <code>total</code> is odd, return <code>false</code>.</li><li>Set <code>target = total // 2</code>.</li><li>Initialize a set <code>dp = {0}</code> (sum <code>0</code> is always possible).</li><li>Traverse numbers (order doesn't matter):
+<ul><li>Create an empty set <code>nextDP</code>.</li><li>For each sum <code>t</code> in <code>dp</code>:
+<ul><li>If <code>t + num == target</code>, return <code>true</code>.</li><li>Add <code>t</code> to <code>nextDP</code> (skip current number).</li><li>Add <code>t + num</code> to <code>nextDP</code> (take current number).</li></ul></li><li>Replace <code>dp</code> with <code>nextDP</code>.</li></ul></li><li>If loop finishes without finding <code>target</code>, return <code>false</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/partition-equal-subset-sum/4/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Hash Set) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean canPartition(int[] nums) {
+        if (Arrays.stream(nums).sum() % 2 != 0) {
+            return false;
+        }
+
+        Set&lt;Integer&gt; dp = new HashSet&lt;&gt;();
+        dp.add(0);
+        int target = Arrays.stream(nums).sum() / 2;
+
+        for (int i = nums.length - 1; i &gt;= 0; i--) {
+            Set&lt;Integer&gt; nextDP = new HashSet&lt;&gt;();
+            for (int t : dp) {
+                if (t + nums[i] == target) {
+                    return true;
+                }
+                nextDP.add(t + nums[i]);
+                nextDP.add(t);
+            }
+            dp = nextDP;
+        }
+        return false;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/partition-equal-subset-sum/4/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Hash Set) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool CanPartition(int[] nums) {
+        if (nums.Sum() % 2 != 0) {
+            return false;
+        }
+
+        HashSet&lt;int&gt; dp = new HashSet&lt;int&gt;();
+        dp.Add(0);
+        int target = nums.Sum() / 2;
+
+        for (int i = nums.Length - 1; i &gt;= 0; i--) {
+            HashSet&lt;int&gt; nextDP = new HashSet&lt;int&gt;();
+            foreach (int t in dp) {
+                if (t + nums[i] == target) {
+                    return true;
+                }
+                nextDP.Add(t + nums[i]);
+                nextDP.Add(t);
+            }
+            dp = nextDP;
+        }
+        return false;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n * target)</code></li><li>Space complexity: <code>O(target)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the length of the array <code>nums</code> and <code>target</code> is the sum of array elements divided by 2.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-6"><details class="dsa-solution"><summary><span class="qa-num">6</span><span>Dynamic Programming (Optimal)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a5-intuition">Intuition<a class="anchor" href="#a5-intuition" aria-label="Link">#</a></h3>
+<p>This is the <strong>most optimal DP solution</strong> for <em>Partition Equal Subset Sum</em>.</p>
+<p>We reduce the problem to:</p>
+<blockquote class="note-quote"><p>Can we pick some numbers whose sum equals <code>target = total_sum / 2</code>?</p></blockquote>
+<p>We use a <strong>1D DP array</strong> where:</p>
+<ul><li><code>dp[j] = True</code> means we can form sum <code>j</code> using some of the numbers so far.</li></ul>
+<p>Key idea:</p>
+<ul><li>For each number, update the DP <strong>from right to left</strong> so that each number is used <strong>only once</strong>.</li><li>This avoids overwriting results from the same iteration.</li></ul>
+<h3 id="a5-algorithm">Algorithm<a class="anchor" href="#a5-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Compute <code>total = sum(nums)</code>. If <code>total</code> is odd, return <code>false</code>.</li><li>Set <code>target = total // 2</code>.</li><li>Create a boolean array <code>dp</code> of size <code>target + 1</code>.
+<ul><li>Initialize <code>dp[0] = true</code> (sum <code>0</code> is always achievable).</li></ul></li><li>For each number <code>num</code> in <code>nums</code>:
+<ul><li>Traverse <code>j</code> from <code>target</code> down to <code>num</code>:
+<ul><li>Set <code>dp[j] = dp[j] OR dp[j - num]</code></li></ul></li></ul></li><li>Return <code>dp[target]</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/partition-equal-subset-sum/5/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Optimal) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean canPartition(int[] nums) {
+        if (sum(nums) % 2 != 0) {
+            return false;
+        }
+
+        int target = sum(nums) / 2;
+        boolean[] dp = new boolean[target + 1];
+
+        dp[0] = true;
+        for (int i = 0; i &lt; nums.length; i++) {
+            for (int j = target; j &gt;= nums[i]; j--) {
+                dp[j] = dp[j] || dp[j - nums[i]];
+            }
+        }
+
+        return dp[target];
+    }
+
+    private int sum(int[] nums) {
+        int total = 0;
+        for (int num : nums) {
+            total += num;
+        }
+        return total;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/partition-equal-subset-sum/5/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Optimal) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool CanPartition(int[] nums) {
+        if (Sum(nums) % 2 != 0) {
+            return false;
+        }
+
+        int target = Sum(nums) / 2;
+        bool[] dp = new bool[target + 1];
+
+        dp[0] = true;
+        for (int i = 0; i &lt; nums.Length; i++) {
+            for (int j = target; j &gt;= nums[i]; j--) {
+                dp[j] = dp[j] || dp[j - nums[i]];
+            }
+        }
+
+        return dp[target];
+    }
+
+    private int Sum(int[] nums) {
+        int total = 0;
+        foreach (var num in nums) {
+            total += num;
+        }
+        return total;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n * target)</code></li><li>Space complexity: <code>O(target)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the length of the array <code>nums</code> and <code>target</code> is the sum of array elements divided by 2.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-7"><details class="dsa-solution"><summary><span class="qa-num">7</span><span>Dynamic Programming (Bitset)</span></summary><div class="dsa-solution-body"><div class="prose"></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/partition-equal-subset-sum/6/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Bitset) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean canPartition(int[] nums) {
+        int sum = 0;
+        for (int num : nums) {
+            sum += num;
+        }
+        if (sum % 2 != 0) {
+            return false;
+        }
+
+        int target = sum / 2;
+        java.math.BigInteger dp = java.math.BigInteger.ONE;
+
+        for (int num : nums) {
+            dp = dp.or(dp.shiftLeft(num));
+        }
+
+        return dp.testBit(target);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/partition-equal-subset-sum/6/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Bitset) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool CanPartition(int[] nums) {
+        int sum = nums.Sum();
+        if (sum % 2 != 0) {
+            return false;
+        }
+
+        int target = sum / 2;
+        // dp is a bitset stored in 64-bit words
+        int words = sum / 64 + 1;
+        ulong[] dp = new ulong[words];
+        dp[0] = 1;
+
+        foreach (int num in nums) {
+            int q = num / 64, r = num % 64;
+            // dp |= dp &lt;&lt; num (from high words to low so we read old values)
+            for (int i = words - 1; i &gt;= q; i--) {
+                ulong shifted = dp[i - q] &lt;&lt; r;
+                if (r &gt; 0 &amp;&amp; i - q - 1 &gt;= 0) {
+                    shifted |= dp[i - q - 1] &gt;&gt; (64 - r);
+                }
+                dp[i] |= shifted;
+            }
+        }
+
+        return ((dp[target / 64] &gt;&gt; (target % 64)) &amp; 1UL) == 1UL;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n * target)</code></li><li>Space complexity: <code>O(target)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the length of the array <code>nums</code> and <code>target</code> is the sum of array elements divided by 2.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Only sums achievable with processed positions are reachable.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Iterate one-dimensional DP sums downward so one input value is not reused in the same iteration.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Descending one-dimensional DP exposes the no-reuse rule. Bitsets can improve word-level throughput, but their bounds depend on the integer/bitset representation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/partition-equal-subset-sum.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-longest-increasing-subsequence.html"><small>← Previous</small><span>Longest Increasing Subsequence</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-unique-paths.html"><small>Next →</small><span>Unique Paths</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

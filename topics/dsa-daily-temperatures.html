@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Temperatures · Knowledge Hub</title>
+<meta name="description" content="For each day, count days until a strictly warmer temperature.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-daily-temperatures">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Stack</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Stack</span></div><h1>Daily Temperatures</h1><p class="lesson-intro">For each day, count days until a strictly warmer temperature.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-daily-temperatures"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-2">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>For each day, count days until a strictly warmer temperature. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/daily-temperatures/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[60, 62, 61, 65]]
+Expected: [1, 2, 1, 0]</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Equal temperatures do not resolve a day because the requirement is strictly warmer.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Read 60 then 62</h3><div class="dsa-state"><div class="dsa-cell">62 resolves day0 after 1 day</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Read 61</h3><div class="dsa-state"><div class="dsa-cell">pending days [1:62,2:61]</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Read 65</h3><div class="dsa-state"><div class="dsa-cell">resolve day2 after 1</div><div class="dsa-cell">day1 after 2 → [1,2,1,0]</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Unresolved stack temperatures are nonincreasing; a warmer day resolves them from the top.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Stack. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O(n ^ 2)</code></td><td>- <code>O(1)</code> extra space.</td></tr><tr><td><a href="#approach-2">2. Stack</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-3">3. Dynamic Programming</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td>- <code>O(1)</code> extra space.</td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>For each day, we simply look forward to find the next day with a higher temperature.
+We compare the current day with every future day until we either find a warmer one or reach the end.
+If we find a warmer day, we record how many days it took.
+If not, the answer is <code>0</code>.
+This method is easy to understand but slow because every day may scan many days ahead.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Let <code>res</code> store the number of days until a warmer temperature.</li><li>For each index <code>i</code>:
+<ul><li>Start checking from the next day <code>j = i + 1</code> and count how many steps it takes to find a warmer day.</li><li>If a warmer day is found, store the count.</li><li>Otherwise, store <code>0</code>.</li></ul></li><li>Return the result array.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/daily-temperatures/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int[] dailyTemperatures(int[] temperatures) {
+        int n = temperatures.length;
+        int[] res = new int[n];
+
+        for (int i = 0; i &lt; n; i++) {
+            int count = 1;
+            int j = i + 1;
+            while (j &lt; n) {
+                if (temperatures[j] &gt; temperatures[i]) {
+                    break;
+                }
+                j++;
+                count++;
+            }
+            count = (j == n) ? 0 : count;
+            res[i] = count;
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/daily-temperatures/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int[] DailyTemperatures(int[] temperatures) {
+        int n = temperatures.Length;
+        int[] res = new int[n];
+
+        for (int i = 0; i &lt; n; i++) {
+            int count = 1;
+            int j = i + 1;
+            while (j &lt; n) {
+                if (temperatures[j] &gt; temperatures[i]) {
+                    break;
+                }
+                j++;
+                count++;
+            }
+            count = (j == n) ? 0 : count;
+            res[i] = count;
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2)</code></li><li>Space complexity:
+<ul><li><code>O(1)</code> extra space.</li><li><code>O(n)</code> space for the output array.</li></ul></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution" open><summary><span class="qa-num">2</span><span>Stack · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>We want to know how long it takes until a warmer day for each temperature.
+A <strong>stack</strong> helps because it keeps track of days that are still waiting for a warmer temperature.
+As we scan forward, whenever we find a temperature higher than the one on top of the stack, it means we just discovered the “next warmer day” for that earlier day.
+We pop it, compute the difference in days, and continue.
+This way, each day is pushed and popped at most once, making the process efficient.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create a result list filled with zeros.</li><li>Use a stack to store pairs of (temperature, index) for days that haven't found a warmer day yet.</li><li>Iterate through the temperature list:
+<ul><li>While the stack is not empty <strong>and</strong> the current temperature is warmer than the top of the stack:
+<ul><li>Pop the top element.</li><li>Compute how many days passed and update the result.</li></ul></li><li>Push the current day onto the stack.</li></ul></li><li>Return the filled result list.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/daily-temperatures/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Stack · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int[] dailyTemperatures(int[] temperatures) {
+        int[] res = new int[temperatures.length];
+        Stack&lt;int[]&gt; stack = new Stack&lt;&gt;(); // pair: [temp, index]
+
+        for (int i = 0; i &lt; temperatures.length; i++) {
+            int t = temperatures[i];
+            while (!stack.isEmpty() &amp;&amp; t &gt; stack.peek()[0]) {
+                int[] pair = stack.pop();
+                res[pair[1]] = i - pair[1];
+            }
+            stack.push(new int[]{t, i});
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/daily-temperatures/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Stack · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int[] DailyTemperatures(int[] temperatures) {
+        int[] res = new int[temperatures.Length];
+        Stack&lt;int[]&gt; stack = new Stack&lt;int[]&gt;(); // pair: [temp, index]
+
+        for (int i = 0; i &lt; temperatures.Length; i++) {
+            int t = temperatures[i];
+            while (stack.Count &gt; 0 &amp;&amp; t &gt; stack.Peek()[0]) {
+                int[] pair = stack.Pop();
+                res[pair[1]] = i - pair[1];
+            }
+            stack.Push(new int[] { t, i });
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Dynamic Programming</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>Instead of checking every future day one by one, we can <strong>reuse previously computed answers</strong>.
+If day <code>j</code> is not warmer than day <code>i</code>, we don’t need to move forward step-by-step — we can simply <strong>jump</strong> ahead by using the result already stored for day <code>j</code>.
+This lets us skip many unnecessary comparisons.
+By working backward and using these jumps, we efficiently find the next warmer day for each position.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create a result list filled with zeros.</li><li>Traverse the temperature list from right to left.</li><li>For each day <code>i</code>:
+<ul><li>Start with the next day <code>j = i + 1</code>.</li><li>While <code>j</code> is within bounds and not warmer:
+<ul><li>If <code>res[j]</code> is <code>0</code>, there is no warmer day ahead → stop.</li><li>Otherwise, <strong>jump forward</strong> by <code>res[j]</code> days.</li></ul></li><li>If <code>j</code> is within bounds and warmer, set <code>res[i]</code> to <code>j - i</code>.</li></ul></li><li>Return <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/daily-temperatures/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int[] dailyTemperatures(int[] temperatures) {
+        int n = temperatures.length;
+        int[] res = new int[n];
+
+        for (int i = n - 2; i &gt;= 0; i--) {
+            int j = i + 1;
+            while (j &lt; n &amp;&amp; temperatures[j] &lt;= temperatures[i]) {
+                if (res[j] == 0) {
+                    j = n;
+                    break;
+                }
+                j += res[j];
+            }
+
+            if (j &lt; n) {
+                res[i] = j - i;
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/daily-temperatures/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int[] DailyTemperatures(int[] temperatures) {
+        int n = temperatures.Length;
+        int[] res = new int[n];
+
+        for (int i = n - 2; i &gt;= 0; i--) {
+            int j = i + 1;
+            while (j &lt; n &amp;&amp; temperatures[j] &lt;= temperatures[i]) {
+                if (res[j] == 0) {
+                    j = n;
+                    break;
+                }
+                j += res[j];
+            }
+
+            if (j &lt; n) {
+                res[i] = j - i;
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity:
+<ul><li><code>O(1)</code> extra space.</li><li><code>O(n)</code> space for the output array.</li></ul></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Unresolved stack temperatures are nonincreasing; a warmer day resolves them from the top.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Equal temperatures do not resolve a day because the requirement is strictly warmer.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Stack. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/daily-temperatures.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-generate-parentheses.html"><small>← Previous</small><span>Generate Parentheses</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-car-fleet.html"><small>Next →</small><span>Car Fleet</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

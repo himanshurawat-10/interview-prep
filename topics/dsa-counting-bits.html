@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Counting Bits · Knowledge Hub</title>
+<meta name="description" content="Return the set-bit count for every integer from zero through n.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-counting-bits">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Bit Manipulation</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty easy">Easy</span><span class="muted">Bit Manipulation</span></div><h1>Counting Bits</h1><p class="lesson-intro">Return the set-bit count for every integer from zero through n.</p><p class="muted">5 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-counting-bits"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-5">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Return the set-bit count for every integer from zero through n. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/counting-bits/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [5]
+Expected: [0, 1, 1, 2, 1, 2]</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Include zero in the output; the result length is n+1.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>n=5</h3><div class="dsa-state"><div class="dsa-cell">dp0=0</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Use half relation</h3><div class="dsa-state"><div class="dsa-cell">dp1=1</div><div class="dsa-cell">dp2=dp1+0=1</div><div class="dsa-cell">dp3=dp1+1=2</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Finish4 and5</h3><div class="dsa-state"><div class="dsa-cell">1 and2 → [0,1,1,2,1,2]</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>bits(i)=bits(i shifted right by1)+(i AND1).</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Bit Manipulation (Optimal). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Bit Manipulation - I</a><small class="dsa-role">Baseline</small></td><td><code>O(n log n)</code></td><td>- <code>O(1)</code> extra space.</td></tr><tr><td><a href="#approach-2">2. Bit Manipulation - II</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n log n)</code></td><td>- <code>O(1)</code> extra space.</td></tr><tr><td><a href="#approach-3">3. In-Built Function</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n log n)</code></td><td>- <code>O(1)</code> extra space.</td></tr><tr><td><a href="#approach-4">4. Bit Manipulation (DP)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td>- <code>O(1)</code> extra space.</td></tr><tr><td><a href="#approach-5">5. Bit Manipulation (Optimal)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n)</code></td><td>- <code>O(1)</code> extra space.</td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Bit Manipulation - I</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>For every number from <code>0</code> to <code>n</code>, we want to compute how many <code>1</code> bits appear in its binary representation.</p>
+<p>This <strong>bit manipulation</strong> approach checks each bit position individually:</p>
+<ul><li>Integers are typically represented using <strong>32 bits</strong></li><li>For each number, we test whether the bit at position <code>i</code> is set using a bit mask</li></ul>
+<p>Although this solution is not optimal, it clearly demonstrates how bitwise operations work at a low level.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize an empty list <code>res</code> to store results.</li><li>For every number <code>num</code> from <code>0</code> to <code>n</code>:
+<ul><li>Initialize a counter <code>one = 0</code></li><li>For each bit position <code>i</code> from <code>0</code> to <code>31</code>:
+<ul><li>Check if the <code>i</code>-th bit is set using <code>(1 &lt;&lt; i) &amp; num</code></li><li>If yes, increment <code>one</code></li></ul></li><li>Append <code>one</code> to <code>res</code></li></ul></li><li>Return the list <code>res</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/counting-bits/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Bit Manipulation - I · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int[] countBits(int n) {
+        int[] res = new int[n + 1];
+        for (int num = 1; num &lt;= n; num++) {
+            for (int i = 0; i &lt; 32; i++) {
+                if ((num &amp; (1 &lt;&lt; i)) != 0) {
+                    res[num]++;
+                }
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/counting-bits/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Bit Manipulation - I · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int[] CountBits(int n) {
+        int[] res = new int[n + 1];
+        for (int num = 1; num &lt;= n; num++) {
+            for (int i = 0; i &lt; 32; i++) {
+                if ((num &amp; (1 &lt;&lt; i)) != 0) {
+                    res[num]++;
+                }
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n log n)</code></li><li>Space complexity:
+<ul><li><code>O(1)</code> extra space.</li><li><code>O(n)</code> space for the output array.</li></ul></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Bit Manipulation - II</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>To count the number of <code>1</code> bits efficiently, we can use <strong>Brian Kernighan’s Algorithm</strong>.</p>
+<p>The key observation:</p>
+<ul><li>The operation <code>n &amp; (n - 1)</code> <strong>removes the lowest set bit</strong> from <code>n</code></li><li>Repeating this until <code>n</code> becomes <code>0</code> counts how many <code>1</code> bits are present</li></ul>
+<p>This avoids checking all 32 bits for every number.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create an array <code>res</code> of size <code>n + 1</code> initialized with <code>0</code>.</li><li>For each number <code>i</code> from <code>1</code> to <code>n</code>:
+<ul><li>Set <code>num = i</code></li><li>While <code>num != 0</code>:
+<ul><li>Increment <code>res[i]</code></li><li>Remove the lowest set bit using <code>num &amp;= (num - 1)</code></li></ul></li></ul></li><li>Return <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/counting-bits/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Bit Manipulation - II · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int[] countBits(int n) {
+        int[] res = new int[n + 1];
+        for (int i = 1; i &lt;= n; i++) {
+            int num = i;
+            while (num != 0) {
+                res[i]++;
+                num &amp;= (num - 1);
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/counting-bits/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Bit Manipulation - II · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int[] CountBits(int n) {
+        int[] res = new int[n + 1];
+        for (int i = 1; i &lt;= n; i++) {
+            int num = i;
+            while (num != 0) {
+                res[i]++;
+                num &amp;= (num - 1);
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n log n)</code></li><li>Space complexity:
+<ul><li><code>O(1)</code> extra space.</li><li><code>O(n)</code> space for the output array.</li></ul></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>In-Built Function</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We need to compute the number of set bits (<code>1</code>s) in the binary representation of <strong>every number from <code>0</code> to <code>n</code></strong>.</p>
+<p>Instead of manually counting bits using bit manipulation or dynamic programming, many programming languages provide <strong>built-in ways to convert numbers to binary or directly count set bits</strong>. Using these built-in features allows us to write a very concise and readable solution.</p>
+<p>This approach is especially useful when:</p>
+<ul><li><code>n</code> is small to moderate</li><li>clarity is more important than optimal performance</li><li>we want a quick and reliable implementation</li></ul>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize an empty result list.</li><li>For each number <code>i</code> from <code>0</code> to <code>n</code>:
+<ul><li>Convert <code>i</code> to its binary representation using a built-in utility.</li><li>Count the number of <code>1</code> bits in that representation.</li><li>Append the count to the result list.</li></ul></li><li>Return the result list.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/counting-bits/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">In-Built Function · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int[] countBits(int n) {
+        int[] res = new int[n + 1];
+        for (int i = 0; i &lt;= n; i++) {
+            res[i] = Integer.bitCount(i);
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/counting-bits/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">In-Built Function · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int[] CountBits(int n) {
+        int[] res = new int[n + 1];
+        for (int i = 0; i &lt;= n; i++) {
+            res[i] = Convert.ToString(i, 2).Count(c =&gt; c == &#x27;1&#x27;);
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n log n)</code></li><li>Space complexity:
+<ul><li><code>O(1)</code> extra space.</li><li><code>O(n)</code> space for the output array.</li></ul></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution"><summary><span class="qa-num">4</span><span>Bit Manipulation (DP)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>We want to compute the number of set bits (<code>1</code>s) for <strong>all numbers from <code>0</code> to <code>n</code></strong> efficiently.</p>
+<p>A key observation from binary representation is:</p>
+<ul><li>Numbers repeat their bit patterns every time we reach a <strong>power of two</strong></li><li>When a number is a power of two, it has <strong>exactly one <code>1</code> bit</strong></li><li>Any number <code>i</code> can be written as:
+<strong><code>i = highestPowerOfTwo ≤ i + remainder</code></strong></li></ul>
+<p>So, the number of set bits in <code>i</code> is:</p>
+<blockquote class="note-quote"><p><strong>1 (for the highest power of two) + number of set bits in the remainder</strong></p></blockquote>
+<p>This allows us to build the solution incrementally using <strong>Dynamic Programming</strong>, reusing results we have already computed.</p>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create a DP array <code>dp</code> of size <code>n + 1</code>
+<ul><li><code>dp[i]</code> will store the number of set bits in <code>i</code></li></ul></li><li>Initialize:
+<ul><li><code>dp[0] = 0</code></li><li><code>offset = 1</code> (tracks the most recent power of two)</li></ul></li><li>For each number <code>i</code> from <code>1</code> to <code>n</code>:
+<ul><li>If <code>i</code> reaches the next power of two (<code>i == 2 * offset</code>):
+<ul><li>Update <code>offset = i</code></li></ul></li><li>Compute:
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">dp[i] = 1 + dp[i - offset]</code></pre></div></li></ul></li><li>Return the DP array.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/counting-bits/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Bit Manipulation (DP) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int[] countBits(int n) {
+        int[] dp = new int[n + 1];
+        int offset = 1;
+
+        for (int i = 1; i &lt;= n; i++) {
+            if (offset * 2 == i) {
+                offset = i;
+            }
+            dp[i] = 1 + dp[i - offset];
+        }
+        return dp;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/counting-bits/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Bit Manipulation (DP) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int[] CountBits(int n) {
+        int[] dp = new int[n + 1];
+        int offset = 1;
+
+        for (int i = 1; i &lt;= n; i++) {
+            if (offset * 2 == i) {
+                offset = i;
+            }
+            dp[i] = 1 + dp[i - offset];
+        }
+        return dp;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity:
+<ul><li><code>O(1)</code> extra space.</li><li><code>O(n)</code> space for the output array.</li></ul></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-5"><details class="dsa-solution" open><summary><span class="qa-num">5</span><span>Bit Manipulation (Optimal) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a4-intuition">Intuition<a class="anchor" href="#a4-intuition" aria-label="Link">#</a></h3>
+<p>We want to find the number of set bits (<code>1</code>s) in every number from <code>0</code> to <code>n</code>.</p>
+<p>A very important observation from binary representation is:</p>
+<ul><li>Right-shifting a number by 1 (<code>i &gt;&gt; 1</code>) removes the <strong>least significant bit</strong></li><li><code>(i &amp; 1)</code> tells us whether the last bit of <code>i</code> is <code>1</code> or <code>0</code></li></ul>
+<p>So, the number of set bits in <code>i</code> can be built from a <strong>smaller number</strong>:</p>
+<blockquote class="note-quote"><p><strong>setBits(i) = setBits(i &gt;&gt; 1) + (i &amp; 1)</strong></p></blockquote>
+<p>This means each result depends only on a previously computed value, making it a perfect fit for <strong>Dynamic Programming</strong>.</p>
+<h3 id="a4-algorithm">Algorithm<a class="anchor" href="#a4-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create a DP array <code>dp</code> of size <code>n + 1</code>
+<ul><li><code>dp[i]</code> stores the number of set bits in <code>i</code></li></ul></li><li>Initialize <code>dp[0] = 0</code></li><li>For every number <code>i</code> from <code>1</code> to <code>n</code>:
+<ul><li>Right shift <code>i</code> by 1 to get <code>i &gt;&gt; 1</code></li><li>Check the last bit using <code>(i &amp; 1)</code></li><li>Compute:
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">dp[i] = dp[i &gt;&gt; 1] + (i &amp; 1)</code></pre></div></li></ul></li><li>Return the DP array</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/counting-bits/4/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Bit Manipulation (Optimal) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int[] countBits(int n) {
+        int[] dp = new int[n + 1];
+        for (int i = 1; i &lt;= n; i++) {
+            dp[i] = dp[i &gt;&gt; 1] + (i &amp; 1);
+        }
+        return dp;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/counting-bits/4/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Bit Manipulation (Optimal) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int[] CountBits(int n) {
+        int[] dp = new int[n + 1];
+        for (int i = 1; i &lt;= n; i++) {
+            dp[i] = dp[i &gt;&gt; 1] + (i &amp; 1);
+        }
+        return dp;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity:
+<ul><li><code>O(1)</code> extra space.</li><li><code>O(n)</code> space for the output array.</li></ul></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>bits(i)=bits(i shifted right by1)+(i AND1).</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Include zero in the output; the result length is n+1.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Bit Manipulation (Optimal). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/counting-bits.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-number-of-1-bits.html"><small>← Previous</small><span>Number of 1 Bits</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-reverse-bits.html"><small>Next →</small><span>Reverse Bits</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

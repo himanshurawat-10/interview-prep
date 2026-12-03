@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subsets II · Knowledge Hub</title>
+<meta name="description" content="Enumerate unique subsets when values may repeat.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-subsets-ii">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Backtracking</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Backtracking</span></div><h1>Subsets II</h1><p class="lesson-intro">Enumerate unique subsets when values may repeat.</p><p class="muted">4 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-subsets-ii"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-3">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Enumerate unique subsets when values may repeat. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/subsets-ii/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[1, 2, 2]]
+Expected: [[], [1], [2], [1, 2], [2, 2], [1, 2, 2]]</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>A global ban on repeated values would incorrectly remove subset [2,2].</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Sort [1,2,2]</h3><div class="dsa-state"><div class="dsa-cell">duplicate2 values become adjacent</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>First 2 branch</h3><div class="dsa-state"><div class="dsa-cell">[2] then [2,2]</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Skip duplicate sibling choice</h3><div class="dsa-state"><div class="dsa-cell">unique outputs [],[1],[2],[1,2],[2,2],[1,2,2]</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Skip equal values only at the same decision depth; deeper reuse of a different position remains valid.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Backtracking - II. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O(n * 2 ^n)</code></td><td><code>O(2 ^ n)</code></td></tr><tr><td><a href="#approach-2">2. Backtracking - I</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n * 2 ^ n)</code></td><td>- <code>O(n)</code> extra space.</td></tr><tr><td><a href="#approach-3">3. Backtracking - II</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n * 2 ^ n)</code></td><td>- <code>O(n)</code> extra space.</td></tr><tr><td><a href="#approach-4">4. Iteration</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n * 2 ^ n)</code></td><td>- <code>O(1)</code> extra space.</td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>This brute-force method generates <strong>every possible subset</strong> by making a binary choice at each index:</p>
+<ul><li><strong>Include</strong> the current number, or</li><li><strong>Skip</strong> the current number.</li></ul>
+<p>Since duplicates exist, many generated subsets may look identical.
+To avoid returning duplicates, we:</p>
+<ol><li><strong>Sort the array first</strong>, so duplicates are next to each other.</li><li><strong>Store each subset as a tuple inside a set</strong>, because:
+<ul><li>Sets automatically remove duplicates.</li><li>Tuples are hashable (lists are not).</li></ul></li></ol>
+<p>In the end, we convert the set of tuples back to a list of lists.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Sort the input list.</li><li>Use a recursive function:
+<ul><li>If we processed all numbers → add the subset (as a tuple) to a set.</li><li>Otherwise:
+<ul><li>Include the current number → recurse.</li><li>Exclude the current number → recurse.</li></ul></li></ul></li><li>After exploring all possibilities, convert the set of tuples into lists.</li><li>Return the final list of unique subsets.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/subsets-ii/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    Set&lt;List&lt;Integer&gt;&gt; res = new HashSet&lt;&gt;();
+
+    public List&lt;List&lt;Integer&gt;&gt; subsetsWithDup(int[] nums) {
+        Arrays.sort(nums);
+        backtrack(nums, 0, new ArrayList&lt;&gt;());
+        return new ArrayList&lt;&gt;(res);
+    }
+
+    private void backtrack(int[] nums, int i, List&lt;Integer&gt; subset) {
+        if (i == nums.length) {
+            res.add(new ArrayList&lt;&gt;(subset));
+            return;
+        }
+
+        subset.add(nums[i]);
+        backtrack(nums, i + 1, subset);
+        subset.remove(subset.size() - 1);
+        backtrack(nums, i + 1, subset);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/subsets-ii/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    HashSet&lt;string&gt; res = new HashSet&lt;string&gt;();
+
+    public List&lt;List&lt;int&gt;&gt; SubsetsWithDup(int[] nums) {
+        Array.Sort(nums);
+        Backtrack(nums, 0, new List&lt;int&gt;());
+        List&lt;List&lt;int&gt;&gt; result = new List&lt;List&lt;int&gt;&gt;();
+        result.Add(new List&lt;int&gt;());
+        res.Remove(&quot;&quot;);
+        foreach (string str in res) {
+            List&lt;int&gt; subset = new List&lt;int&gt;();
+            string[] arr = str.Split(&#x27;,&#x27;);
+            foreach (string num in arr) {
+                subset.Add(int.Parse(num));
+            }
+            result.Add(subset);
+        }
+        return result;
+    }
+
+    private void Backtrack(int[] nums, int i, List&lt;int&gt; subset) {
+        if (i == nums.Length) {
+            res.Add(string.Join(&quot;,&quot;, subset));
+            return;
+        }
+
+        subset.Add(nums[i]);
+        Backtrack(nums, i + 1, subset);
+        subset.RemoveAt(subset.Count - 1);
+        Backtrack(nums, i + 1, subset);
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n * 2 ^n)</code></li><li>Space complexity: <code>O(2 ^ n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Backtracking - I</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>We want all subsets, but the array may contain duplicates.
+If we blindly generate all subsets, we will produce repeated ones.
+So we must <strong>avoid picking the same value in the same decision level</strong> more than once.</p>
+<p>Key idea:</p>
+<ul><li>At each index <code>i</code>, we make two choices:
+<ol><li><strong>Include</strong> <code>nums[i]</code></li><li><strong>Exclude</strong> <code>nums[i]</code></li></ol></li></ul>
+<p>But when excluding, if the next number is the same (<code>nums[i] == nums[i+1]</code>), then skipping it now and skipping it later produce the same subset.
+So after exploring the "exclude" branch, we <strong>skip over all duplicate values</strong> to avoid generating duplicate subsets.</p>
+<p>We also <strong>sort the array first</strong>, so duplicates become consecutive and easy to skip.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Sort the input list.</li><li>Use a recursive <code>backtrack(i, subset)</code>:
+<ul><li>If <code>i</code> reaches the end → add a copy of <code>subset</code> to the result.</li><li>Otherwise:
+<ul><li><strong>Include</strong> <code>nums[i]</code> → recurse on <code>i+1</code>.</li><li><strong>Exclude</strong> <code>nums[i]</code>:
+<ul><li>Move <code>i</code> forward while the next value is the same (skip duplicates).</li><li>Recurse on the next unique index.</li></ul></li></ul></li></ul></li><li>Return the result list.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/subsets-ii/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Backtracking - I · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    List&lt;List&lt;Integer&gt;&gt; res = new ArrayList&lt;&gt;();
+
+    public List&lt;List&lt;Integer&gt;&gt; subsetsWithDup(int[] nums) {
+        Arrays.sort(nums);
+        backtrack(0, new ArrayList&lt;&gt;(), nums);
+        return res;
+    }
+
+    private void backtrack(int i, List&lt;Integer&gt; subset, int[] nums) {
+        if (i == nums.length) {
+            res.add(new ArrayList&lt;&gt;(subset));
+            return;
+        }
+
+        subset.add(nums[i]);
+        backtrack(i + 1, subset, nums);
+        subset.remove(subset.size() - 1);
+
+        while (i + 1 &lt; nums.length &amp;&amp; nums[i] == nums[i + 1]) {
+            i++;
+        }
+        backtrack(i + 1, subset, nums);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/subsets-ii/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Backtracking - I · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    List&lt;List&lt;int&gt;&gt; res = new List&lt;List&lt;int&gt;&gt;();
+
+    public List&lt;List&lt;int&gt;&gt; SubsetsWithDup(int[] nums) {
+        Array.Sort(nums);
+        Backtrack(0, new List&lt;int&gt;(), nums);
+        return res;
+    }
+
+    private void Backtrack(int i, List&lt;int&gt; subset, int[] nums) {
+        if (i == nums.Length) {
+            res.Add(new List&lt;int&gt;(subset));
+            return;
+        }
+
+        subset.Add(nums[i]);
+        Backtrack(i + 1, subset, nums);
+        subset.RemoveAt(subset.Count - 1);
+
+        while (i + 1 &lt; nums.Length &amp;&amp; nums[i] == nums[i + 1]) {
+            i++;
+        }
+        Backtrack(i + 1, subset, nums);
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n * 2 ^ n)</code></li><li>Space complexity:
+<ul><li><code>O(n)</code> extra space.</li><li><code>O(2 ^ n)</code> space for the output list.</li></ul></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution" open><summary><span class="qa-num">3</span><span>Backtracking - II · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We want to generate all subsets, but duplicates in the input can create repeated subsets.
+To avoid duplicates cleanly, instead of making "pick / not pick" decisions, this approach builds subsets by <strong>choosing each possible next element</strong>—but <strong>only once per unique value</strong> at each recursion level.</p>
+<p>Key idea:</p>
+<ul><li>Sort the array so identical numbers are next to each other.</li><li>At each recursion level, we loop <code>j</code> from the current index to the end.</li><li>If <code>nums[j]</code> is the same as <code>nums[j-1]</code> and <code>j &gt; i</code>, we skip it.
+This prevents generating the same subset starting with the same prefix.</li><li>Every time we enter <code>backtrack</code>, we push the current subset into <code>res</code>.</li></ul>
+<p>This ensures:</p>
+<ul><li>Each subset is generated exactly once.</li><li>All valid subsets are included.</li><li>No need for sets or extra data structures.</li></ul>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Sort the input list to group duplicates.</li><li>Use a recursive function <code>backtrack(i, subset)</code>:
+<ul><li>Add the current subset to the result.</li><li>For each index <code>j</code> from <code>i</code> to the end:
+<ul><li>If <code>j &gt; i</code> and <code>nums[j] == nums[j-1]</code>: skip duplicate choices.</li><li>Include <code>nums[j]</code> into the subset.</li><li>Recursively call <code>backtrack(j + 1, subset)</code>.</li><li>Remove the element to backtrack.</li></ul></li></ul></li><li>Start with <code>backtrack(0, [])</code>.</li><li>Return the result.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/subsets-ii/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Backtracking - II · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    List&lt;List&lt;Integer&gt;&gt; res = new ArrayList&lt;&gt;();
+
+    public List&lt;List&lt;Integer&gt;&gt; subsetsWithDup(int[] nums) {
+        Arrays.sort(nums);
+        backtrack(0, new ArrayList&lt;&gt;(), nums);
+        return res;
+    }
+
+    private void backtrack(int i, List&lt;Integer&gt; subset, int[] nums) {
+        res.add(new ArrayList&lt;&gt;(subset));
+        for (int j = i; j &lt; nums.length; j++) {
+            if (j &gt; i &amp;&amp; nums[j] == nums[j - 1]) {
+                continue;
+            }
+            subset.add(nums[j]);
+            backtrack(j + 1, subset, nums);
+            subset.remove(subset.size() - 1);
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/subsets-ii/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Backtracking - II · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private List&lt;List&lt;int&gt;&gt; res = new List&lt;List&lt;int&gt;&gt;();
+
+    public List&lt;List&lt;int&gt;&gt; SubsetsWithDup(int[] nums) {
+        Array.Sort(nums);
+        Backtrack(0, new List&lt;int&gt;(), nums);
+        return res;
+    }
+
+    private void Backtrack(int i, List&lt;int&gt; subset, int[] nums) {
+        res.Add(new List&lt;int&gt;(subset));
+        for (int j = i; j &lt; nums.Length; j++) {
+            if (j &gt; i &amp;&amp; nums[j] == nums[j - 1]) {
+                continue;
+            }
+            subset.Add(nums[j]);
+            Backtrack(j + 1, subset, nums);
+            subset.RemoveAt(subset.Count - 1);
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n * 2 ^ n)</code></li><li>Space complexity:
+<ul><li><code>O(n)</code> extra space.</li><li><code>O(2 ^ n)</code> space for the output list.</li></ul></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution"><summary><span class="qa-num">4</span><span>Iteration</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>This iterative method builds subsets step by step.
+Normally, for each new number, we <strong>add it to every existing subset</strong>.
+But duplicates cause repeated subsets — so we must avoid recombining duplicates with all previous subsets.</p>
+<p>Key idea:</p>
+<ul><li>Sort the array so duplicates are next to each other.</li><li>Maintain two indices:
+<ul><li><code>idx</code>: start point for generating new subsets.</li><li><code>prev_idx</code>: end point (previous size of result list before adding this number).</li></ul></li><li>If the current number is <strong>not a duplicate</strong>, we start from the beginning (<code>idx = 0</code>).</li><li>If it <strong>is a duplicate</strong>, we only combine it with subsets created in the <strong>last round</strong>.
+This prevents duplicate subsets from being generated.</li></ul>
+<p>Example:
+For input <code>[1,2,2]</code></p>
+<ul><li>First <code>2</code> extends all subsets.</li><li>Second <code>2</code> extends only the subsets added when first <code>2</code> was processed → no duplicates.</li></ul>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Sort <code>nums</code> so duplicates are adjacent.</li><li>Initialize <code>res = [[]]</code>.</li><li>For each index <code>i</code>:
+<ul><li>If <code>nums[i]</code> is the same as <code>nums[i-1]</code> → set <code>idx</code> to the previous end (<code>prev_idx</code>).</li><li>Otherwise → set <code>idx = 0</code>.</li><li>Set <code>prev_idx = len(res)</code> (the boundary of old subsets).</li><li>For every subset <code>res[j]</code> where <code>j</code> ranges from <code>idx</code> to <code>prev_idx - 1</code>:
+<ul><li>Create a new subset by appending <code>nums[i]</code>.</li><li>Add it to <code>res</code>.</li></ul></li></ul></li><li>Return <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/subsets-ii/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Iteration · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public List&lt;List&lt;Integer&gt;&gt; subsetsWithDup(int[] nums) {
+        Arrays.sort(nums);
+        List&lt;List&lt;Integer&gt;&gt; res = new ArrayList&lt;&gt;();
+        res.add(new ArrayList&lt;&gt;());
+        int prevIdx = 0;
+        int idx = 0;
+
+        for (int i = 0; i &lt; nums.length; i++) {
+            idx = (i &gt;= 1 &amp;&amp; nums[i] == nums[i - 1]) ? prevIdx : 0;
+            prevIdx = res.size();
+            for (int j = idx; j &lt; prevIdx; j++) {
+                List&lt;Integer&gt; tmp = new ArrayList&lt;&gt;(res.get(j));
+                tmp.add(nums[i]);
+                res.add(tmp);
+            }
+        }
+
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/subsets-ii/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Iteration · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public List&lt;List&lt;int&gt;&gt; SubsetsWithDup(int[] nums) {
+        Array.Sort(nums);
+        var res = new List&lt;List&lt;int&gt;&gt; { new List&lt;int&gt;() };
+        int prevIdx = 0;
+        int idx = 0;
+
+        for (int i = 0; i &lt; nums.Length; i++) {
+            idx = (i &gt;= 1 &amp;&amp; nums[i] == nums[i - 1]) ? prevIdx : 0;
+            prevIdx = res.Count;
+            for (int j = idx; j &lt; prevIdx; j++) {
+                var tmp = new List&lt;int&gt;(res[j]);
+                tmp.Add(nums[i]);
+                res.Add(tmp);
+            }
+        }
+
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n * 2 ^ n)</code></li><li>Space complexity:
+<ul><li><code>O(1)</code> extra space.</li><li><code>O(2 ^ n)</code> space for the output list.</li></ul></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Skip equal values only at the same decision depth; deeper reuse of a different position remains valid.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>A global ban on repeated values would incorrectly remove subset [2,2].</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Backtracking - II. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/subsets-ii.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-permutations.html"><small>← Previous</small><span>Permutations</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-combination-sum-ii.html"><small>Next →</small><span>Combination Sum II</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

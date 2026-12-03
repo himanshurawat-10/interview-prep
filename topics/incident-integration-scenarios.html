@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Webhooks, Reconnects &amp; Network Incidents · Knowledge Hub</title>
+<meta name="description" content="Webhooks, Reconnects &amp; Network Incidents through real-project constraints, exact code and checked expected outcomes. Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="incident-integration-scenarios">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧪 Interview Lab: Interview Scenarios</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧪 Interview Lab: Interview Scenarios</span></div><h1>Webhooks, Reconnects &amp; Network Incidents</h1><div class="tags"><a class="tag" href="../index.html?tag=incidents">#incidents</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=scenario">#scenario</a><a class="tag" href="../index.html?tag=verified">#verified</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">A forged or replayed webhook repeats a business effect</a><a href="#lesson-2">A reconnecting client has missed retained events</a><a href="#lesson-3">Every dependency failure is reported as a timeout</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Webhooks, Reconnects &amp; Network Incidents through real-project constraints, exact code and checked expected outcomes.</li><li>Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. A forged or replayed webhook repeats a business effect</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Scenario scenario-webhooks · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="a-forged-or-replayed-webhook-repeats-a-business-effect">A forged or replayed webhook repeats a business effect<a class="anchor" href="#a-forged-or-replayed-webhook-repeats-a-business-effect" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> A public callback endpoint receives signed JSON. How do you verify the sender and reject altered, stale or repeated events?</p>
+<p><strong>Interview answer.</strong> Bound the raw request size, verify the provider’s exact timestamp/signature format against the raw bytes using a secret and constant-time comparison, enforce an allowed timestamp window, then deduplicate the authenticated event ID durably with its effect.</p>
+<p><strong>Why this works.</strong> The fixture accepts one valid HMAC-SHA256 message and rejects replay, changed bytes and expiry. Its event ID is parsed from the signed body after signature validation; an untrusted external replay key must not bypass deduplication. The included verifier/helper and signing fixture use a synthetic key. Production must implement the provider’s actual contract, key rotation, clock policy, strict schema/body limits and transactional inbox handling. The local HashSet is not durable, shared or a complete concurrent webhook service.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/CoreCases.cs">dotnet/CoreCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">    static Task&lt;object&gt; WebhookCase() {
+        byte[] secret=SHA256.HashData(Encoding.UTF8.GetBytes(&quot;LOCAL_TEST_ONLY_KEY&quot;));byte[] body=Encoding.UTF8.GetBytes(&quot;{\&quot;id\&quot;:\&quot;event-1\&quot;,\&quot;amount\&quot;:10}&quot;);
+        var now=DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);var verifier=new WebhookVerifier(secret,now);
+        string Signature(long timestamp,byte[] payload)=&gt;Convert.ToHexString(HMACSHA256.HashData(secret,Encoding.UTF8.GetBytes(timestamp+&quot;.&quot;).Concat(payload).ToArray()));
+        long ts=now.ToUnixTimeSeconds();string signature=Signature(ts,body);
+        bool valid=verifier.Accept(ts,body,signature);bool replay=verifier.Accept(ts,body,signature);
+        bool changed=verifier.Accept(ts,Encoding.UTF8.GetBytes(&quot;tampered&quot;),signature);
+        bool expired=verifier.Accept(ts-600,body,Signature(ts-600,body));
+        return Task.FromResult&lt;object&gt;(new { valid,replay,changed,expired });
+    }
+
+public sealed class WebhookVerifier(byte[] key,DateTimeOffset now) {
+    readonly HashSet&lt;string&gt; seen=[];
+    public bool Accept(long timestamp,byte[] raw,string signature){
+        long current=now.ToUnixTimeSeconds();
+        if(raw.Length&gt;64*1024||signature.Length!=64||timestamp&lt;current-300||timestamp&gt;current+300)return false;
+        byte[] supplied;try{supplied=Convert.FromHexString(signature);}catch(FormatException){return false;}
+        var bytes=Encoding.UTF8.GetBytes(timestamp+&quot;.&quot;).Concat(raw).ToArray();var expected=HMACSHA256.HashData(key,bytes);
+        if(!CryptographicOperations.FixedTimeEquals(expected,supplied))return false;
+        try{using var doc=System.Text.Json.JsonDocument.Parse(raw);
+            if(!doc.RootElement.TryGetProperty(&quot;id&quot;,out var id)||id.ValueKind!=System.Text.Json.JsonValueKind.String)return false;
+            string? eventId=id.GetString();return !string.IsNullOrWhiteSpace(eventId)&amp;&amp;seen.Add(eventId);
+        }catch(System.Text.Json.JsonException){return false;}
+    }
+}</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;valid&quot;: true,
+  &quot;replay&quot;: false,
+  &quot;changed&quot;: false,
+  &quot;expired&quot;: false
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Executed cryptographic/replay fixture; local dedup model only, no provider or public endpoint called. <a href="../coverage-audit.html#incidents">See the six-track audit and evidence</a>.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz" data-case="scenario-webhooks"><h3>A forged or replayed webhook repeats a business effect</h3><div class="grid-3"><div class="mini-card a"><h4>1. Raw bytes</h4><p>timestamp + body signature<br>bounded before parsing</p></div><div class="mini-card p"><h4>2. Authenticate</h4><p>constant-time HMAC match<br>reject change or stale time</p></div><div class="mini-card g"><h4>3. Deduplicate</h4><p>ID from authenticated body<br>valid once; replay false</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">A public callback endpoint receives signed JSON. How do you verify the sender and reject altered, stale or repeated events?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Bound the raw request size, verify the provider’s exact timestamp/signature format against the raw bytes using a secret and constant-time comparison, enforce an allowed timestamp window, then deduplicate the authenticated event ID durably with its effect.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>The fixture accepts one valid HMAC-SHA256 message and rejects replay, changed bytes and expiry. Its event ID is parsed from the signed body after signature validation; an untrusted external replay key must not bypass deduplication. The included verifier/helper and signing fixture use a synthetic key. Production must implement the provider’s actual contract, key rotation, clock policy, strict schema/body limits and transactional inbox handling. The local HashSet is not durable, shared or a complete concurrent webhook service.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>Why verify raw bytes before reserializing JSON? What if two deliveries arrive simultaneously? How do you rotate secrets without losing callbacks?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. A reconnecting client has missed retained events</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Scenario scenario-replay · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="a-reconnecting-client-has-missed-retained-events">A reconnecting client has missed retained events<a class="anchor" href="#a-reconnecting-client-has-missed-retained-events" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> A client last received event 2. Your retained stream contains IDs 3,4,5. Another client last received event 1. Can both simply resume?</p>
+<p><strong>Interview answer.</strong> Define the cursor and retention contract. Replay events strictly after a valid cursor, but require a fresh versioned snapshot when the client has fallen behind the oldest recoverable boundary.</p>
+<p><strong>Why this works.</strong> Cursor 2 can resume with 3,4,5; cursor 1 requires a snapshot. The fixture demonstrates a retention policy, not a live SignalR/SSE server. Real streams need tenant/channel-scoped cursors, durable ordered IDs, authenticated access, reconnection backoff and bounded buffers. Coordinate snapshot version with replay so no update falls between the snapshot and stream attachment. Deduplicate events on reconnect and define behavior for invalid/future cursors and deleted resources.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/CoreCases.cs">dotnet/CoreCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">    static Task&lt;object&gt; ReplayCase() {
+        int[] retained=[3,4,5];
+        (bool snapshot,int[] events) Resume(int last)=&gt;last&lt;retained[0]-1?(true,[]):(false,retained.Where(id=&gt;id&gt;last).ToArray());
+        var recent=Resume(2);var old=Resume(1);
+        return Task.FromResult&lt;object&gt;(new { recent_snapshot=recent.snapshot,recent_events=recent.events,old_requires_snapshot=old.snapshot,old_events=old.events.Length });
+    }</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;recent_snapshot&quot;: false,
+  &quot;recent_events&quot;: [
+    3,
+    4,
+    5
+  ],
+  &quot;old_requires_snapshot&quot;: true,
+  &quot;old_events&quot;: 0
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Executed cursor/retention policy model; no real SSE or SignalR transport. <a href="../coverage-audit.html#incidents">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="scenario-replay"><h3>A reconnecting client has missed retained events</h3><div class="grid-3"><div class="mini-card a"><h4>1. Retained</h4><p>IDs [3,4,5]<br>resume boundary 2</p></div><div class="mini-card p"><h4>2. Recent client</h4><p>last = 2<br>replay 3,4,5</p></div><div class="mini-card g"><h4>3. Stale client</h4><p>last = 1<br>new snapshot required</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">A client last received event 2. Your retained stream contains IDs 3,4,5. Another client last received event 1. Can both simply resume?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Define the cursor and retention contract. Replay events strictly after a valid cursor, but require a fresh versioned snapshot when the client has fallen behind the oldest recoverable boundary.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Cursor 2 can resume with 3,4,5; cursor 1 requires a snapshot. The fixture demonstrates a retention policy, not a live SignalR/SSE server. Real streams need tenant/channel-scoped cursors, durable ordered IDs, authenticated access, reconnection backoff and bounded buffers. Coordinate snapshot version with replay so no update falls between the snapshot and stream attachment. Deduplicate events on reconnect and define behavior for invalid/future cursors and deleted resources.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>How do you avoid a gap during snapshot creation? What if events are per aggregate rather than global? How do you handle a slow connected client?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Every dependency failure is reported as a timeout</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Scenario scenario-network · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="every-dependency-failure-is-reported-as-a-timeout">Every dependency failure is reported as a timeout<a class="anchor" href="#every-dependency-failure-is-reported-as-a-timeout" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> An outbound call fails in production. Some failures are DNS, others TLS, caller cancellation or a dependency 503. What is your investigation path?</p>
+<p><strong>Interview answer.</strong> Classify evidence before retrying. Check exception chains and cancellation ownership, then trace DNS resolution, connection/TLS negotiation and HTTP status separately. Keep request-level and per-attempt deadlines visible.</p>
+<p><strong>Why this works.</strong> Controlled exceptions classify HostNotFound as DNS, authentication failure as TLS, caller cancellation separately, and 503 as a service response. A timeout without caller cancellation remains deadline-or-transport-timeout because that alone cannot locate the network phase. Verify DNS/routes/security groups/NACLs and certificate hostnames/trust/clock using approved environment tools; compare affected hosts and deployment changes. Do not disable certificate validation or blindly retry unsafe writes as a repair.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/CoreCases.cs">dotnet/CoreCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">    static Task&lt;object&gt; NetworkCase() {
+        string Classify(Exception e,bool callerCancelled)=&gt;e switch {
+            OperationCanceledException=&gt;callerCancelled?&quot;caller-cancelled&quot;:&quot;deadline-or-transport-timeout&quot;,
+            HttpRequestException { InnerException:SocketException { SocketErrorCode:SocketError.HostNotFound } }=&gt;&quot;dns&quot;,
+            HttpRequestException { InnerException:AuthenticationException }=&gt;&quot;tls&quot;,
+            HttpRequestException { StatusCode:HttpStatusCode.ServiceUnavailable }=&gt;&quot;dependency-503&quot;,
+            _=&gt;&quot;inspect-trace&quot; };
+        return Task.FromResult&lt;object&gt;(new { dns=Classify(new HttpRequestException(&quot;lookup&quot;,new SocketException((int)SocketError.HostNotFound)),false),tls=Classify(new HttpRequestException(&quot;handshake&quot;,new AuthenticationException()),false),caller=Classify(new OperationCanceledException(),true),timeout=Classify(new OperationCanceledException(),false),service=Classify(new HttpRequestException(&quot;unavailable&quot;,null,HttpStatusCode.ServiceUnavailable),false) });
+    }</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;dns&quot;: &quot;dns&quot;,
+  &quot;tls&quot;: &quot;tls&quot;,
+  &quot;caller&quot;: &quot;caller-cancelled&quot;,
+  &quot;timeout&quot;: &quot;deadline-or-transport-timeout&quot;,
+  &quot;service&quot;: &quot;dependency-503&quot;
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Executed exception-classification fixture, not a real DNS/TLS fault injection or incident diagnosis. <a href="../coverage-audit.html#incidents">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="scenario-network"><h3>Every dependency failure is reported as a timeout</h3><div class="grid-3"><div class="mini-card a"><h4>1. Before HTTP</h4><p>DNS or TLS failure<br>inspect correct layer</p></div><div class="mini-card p"><h4>2. Cancellation</h4><p>caller token versus deadline<br>preserve ownership</p></div><div class="mini-card g"><h4>3. HTTP response</h4><p>503 received<br>dependency policy + safe retry</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">An outbound call fails in production. Some failures are DNS, others TLS, caller cancellation or a dependency 503. What is your investigation path?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Classify evidence before retrying. Check exception chains and cancellation ownership, then trace DNS resolution, connection/TLS negotiation and HTTP status separately. Keep request-level and per-attempt deadlines visible.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Controlled exceptions classify HostNotFound as DNS, authentication failure as TLS, caller cancellation separately, and 503 as a service response. A timeout without caller cancellation remains deadline-or-transport-timeout because that alone cannot locate the network phase. Verify DNS/routes/security groups/NACLs and certificate hostnames/trust/clock using approved environment tools; compare affected hosts and deployment changes. Do not disable certificate validation or blindly retry unsafe writes as a repair.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>How do you identify SNAT/ephemeral-port exhaustion? What if only one availability zone fails? Which diagnostics avoid exposing tokens?</p></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://learn.microsoft.com/en-us/aspnet/core/performance/rate-limit?view=aspnetcore-10.0" target="_blank" rel="noopener noreferrer">ASP.NET Core rate limiting</a></li><li><a href="https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.cryptographicoperations.fixedtimeequals" target="_blank" rel="noopener noreferrer">CryptographicOperations.FixedTimeEquals</a></li><li><a href="https://aws.amazon.com/builders-library/" target="_blank" rel="noopener noreferrer">AWS Builders Library</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/incident-correctness-scenarios.html"><small>← Previous</small><span>Production Privacy, Fencing &amp; Fairness</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/angular-state-scenarios.html"><small>Next →</small><span>Angular Search, State Identity &amp; Forms</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

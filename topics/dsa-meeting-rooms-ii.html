@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meeting Rooms II · Knowledge Hub</title>
+<meta name="description" content="Find the minimum meeting rooms needed for all intervals.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-meeting-rooms-ii">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Intervals</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Intervals</span></div><h1>Meeting Rooms II</h1><p class="lesson-intro">Find the minimum meeting rooms needed for all intervals.</p><p class="muted">4 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-meeting-rooms-ii"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-1">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Find the minimum meeting rooms needed for all intervals. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/meeting-rooms-ii/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[[0, 4], [1, 3], [4, 6]]]
+Expected: 2</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Release meetings ending exactly at the next start before allocating another room.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Meetings [0,4],[1,3],[4,6]</h3><div class="dsa-state"><div class="dsa-cell">room1 holds[0,4]</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Start1 while room1 busy</h3><div class="dsa-state"><div class="dsa-cell">open room2</div><div class="dsa-cell">peak2</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>At4</h3><div class="dsa-state"><div class="dsa-cell">reuse freed room</div><div class="dsa-cell">peak stays2</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>The active-end heap contains meetings still occupying rooms at the next start time.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Min Heap. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Min Heap</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n log n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-2">2. Sweep Line Algorithm</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n log n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-3">3. Two Pointers</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n log n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-4">4. Greedy</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n log n)</code></td><td><code>O(n)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution" open><summary><span class="qa-num">1</span><span>Min Heap · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>We want to find the <strong>minimum number of meeting rooms</strong> required so that no meetings overlap.</p>
+<p>A useful way to think about this is:</p>
+<ul><li>each meeting needs a room from its start time to its end time</li><li>if a meeting starts <strong>after or at the same time</strong> another meeting ends, they can share the <strong>same room</strong></li><li>otherwise, we need a <strong>new room</strong></li></ul>
+<p>To efficiently track room availability, we use a <strong>min heap</strong>:</p>
+<ul><li>the heap stores the <strong>end times</strong> of meetings currently occupying rooms</li><li>the smallest end time is always at the top, representing the room that frees up the earliest</li></ul>
+<p>As we process meetings in order of start time:</p>
+<ul><li>if the earliest-ending meeting finishes before the current one starts, we can reuse that room</li><li>otherwise, we must allocate a new room</li></ul>
+<p>The maximum size the heap reaches is the number of rooms needed.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Sort all meetings by their start time.</li><li>Initialize an empty min heap <code>min_heap</code> to store meeting end times.</li><li>Iterate through each meeting in sorted order:</li><li>If the heap is not empty and the earliest end time (<code>min_heap[0]</code>) is less than or equal to the current meeting’s start:
+<ul><li>pop the top of the heap (reuse that room)</li></ul></li><li>Push the current meeting’s end time into the heap (occupy a room).</li><li>After processing all meetings:
+<ul><li>the size of the heap represents the minimum number of rooms required</li></ul></li><li>Return the size of the heap.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/meeting-rooms-ii/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Min Heap · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/**
+ * Definition of Interval:
+ * public class Interval {
+ *     public int start, end;
+ *     public Interval(int start, int end) {
+ *         this.start = start;
+ *         this.end = end;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public int minMeetingRooms(List&lt;Interval&gt; intervals) {
+        intervals.sort((a, b) -&gt; a.start - b.start);
+        PriorityQueue&lt;Integer&gt; minHeap = new PriorityQueue&lt;&gt;();
+        for (Interval interval : intervals) {
+            if (!minHeap.isEmpty() &amp;&amp; minHeap.peek() &lt;= interval.start) {
+                minHeap.poll();
+            }
+            minHeap.offer(interval.end);
+        }
+        return minHeap.size();
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/meeting-rooms-ii/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Min Heap · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/**
+ * Definition of Interval:
+ * public class Interval {
+ *     public int start, end;
+ *     public Interval(int start, int end) {
+ *         this.start = start;
+ *         this.end = end;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public int MinMeetingRooms(List&lt;Interval&gt; intervals) {
+        intervals.Sort((a, b) =&gt; a.start.CompareTo(b.start));
+        var minHeap = new PriorityQueue&lt;int, int&gt;();
+
+        foreach (var interval in intervals) {
+            if (minHeap.Count &gt; 0 &amp;&amp; minHeap.Peek() &lt;= interval.start) {
+                minHeap.Dequeue();
+            }
+            minHeap.Enqueue(interval.end, interval.end);
+        }
+
+        return minHeap.Count;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n log n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Sweep Line Algorithm</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>We want to find the <strong>minimum number of meeting rooms</strong> needed so that no meetings overlap.</p>
+<p>Instead of assigning rooms directly, we can look at the problem as a <strong>timeline</strong>:</p>
+<ul><li>every meeting <strong>starts</strong> at a certain time</li><li>every meeting <strong>ends</strong> at a certain time</li></ul>
+<p>At any point in time, the number of rooms required is simply:</p>
+<blockquote class="note-quote"><p>the number of meetings happening at that moment</p></blockquote>
+<p>The sweep line technique helps us track how this number changes over time by processing all start and end events in order.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create a map <code>mp</code> to record changes in the number of active meetings:
+<ul><li>for each meeting:
+<ul><li>increment <code>mp[start]</code> (a meeting starts)</li><li>decrement <code>mp[end]</code> (a meeting ends)</li></ul></li></ul></li><li>Initialize:
+<ul><li><code>prev</code> = <code>0</code> to track the number of ongoing meetings</li><li><code>res</code> = <code>0</code> to store the maximum number of simultaneous meetings</li></ul></li><li>Iterate through all time points in <code>mp</code> in <strong>sorted order</strong>:</li><li>At each time <code>i</code>:
+<ul><li>update the current number of meetings:
+<ul><li><code>prev</code> += <code>mp[i]</code></li></ul></li><li>update the answer:
+<ul><li><code>res</code> = <code>max(res, prev)</code></li></ul></li></ul></li><li>After processing all events, return <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/meeting-rooms-ii/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Sweep Line Algorithm · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/**
+ * Definition of Interval:
+ * public class Interval {
+ *     public int start, end;
+ *     public Interval(int start, int end) {
+ *         this.start = start;
+ *         this.end = end;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public int minMeetingRooms(List&lt;Interval&gt; intervals) {
+        TreeMap&lt;Integer, Integer&gt; mp = new TreeMap&lt;&gt;();
+        for (Interval i : intervals) {
+            mp.put(i.start, mp.getOrDefault(i.start, 0) + 1);
+            mp.put(i.end, mp.getOrDefault(i.end, 0) - 1);
+        }
+        int prev = 0;
+        int res = 0;
+        for (int key : mp.keySet()) {
+            prev += mp.get(key);
+            res = Math.max(res, prev);
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/meeting-rooms-ii/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Sweep Line Algorithm · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/**
+ * Definition of Interval:
+ * public class Interval {
+ *     public int start, end;
+ *     public Interval(int start, int end) {
+ *         this.start = start;
+ *         this.end = end;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public int MinMeetingRooms(List&lt;Interval&gt; intervals) {
+        var mp = new SortedDictionary&lt;int, int&gt;();
+        foreach (var i in intervals) {
+            if (!mp.ContainsKey(i.start)) mp[i.start] = 0;
+            if (!mp.ContainsKey(i.end)) mp[i.end] = 0;
+            mp[i.start]++;
+            mp[i.end]--;
+        }
+        int prev = 0, res = 0;
+        foreach (var kvp in mp) {
+            prev += kvp.Value;
+            res = Math.Max(res, prev);
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n log n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Two Pointers</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We want to find the <strong>minimum number of meeting rooms</strong> required so that no meetings overlap.</p>
+<p>Instead of tracking whole intervals, we can separate the problem into two simpler timelines:</p>
+<ul><li>one list of <strong>all start times</strong></li><li>one list of <strong>all end times</strong></li></ul>
+<p>If we process these timelines in order:</p>
+<ul><li>whenever a meeting <strong>starts before another one ends</strong>, we need a <strong>new room</strong></li><li>whenever a meeting <strong>ends before or at the same time another starts</strong>, a room becomes <strong>free</strong></li></ul>
+<p>By moving two pointers over the sorted start and end times, we can track how many meetings are happening at the same time.</p>
+<p>The maximum number of simultaneous meetings at any moment is exactly the number of rooms we need.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create two arrays:
+<ul><li><code>start</code> → all meeting start times, sorted</li><li><code>end</code> → all meeting end times, sorted</li></ul></li><li>Initialize:
+<ul><li><code>s</code> = <code>0</code> → pointer for start times</li><li><code>e</code> = <code>0</code> → pointer for end times</li><li><code>count</code> = <code>0</code> → current number of ongoing meetings</li><li><code>res</code> = <code>0</code> → maximum number of rooms needed</li></ul></li><li>While there are still meetings to process (<code>s</code> &lt; number of meetings):</li><li>If <code>start[s]</code> &lt; <code>end[e]</code>:
+<ul><li>a new meeting starts before the earliest one ends</li><li>increment <code>count</code> (need one more room)</li><li>move <code>s</code> forward</li></ul></li><li>Else:
+<ul><li>a meeting has ended</li><li>decrement <code>count</code> (a room is freed)</li><li>move <code>e</code> forward</li></ul></li><li>Update <code>res</code> = <code>max(res, count)</code> after each step.</li><li>Return <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/meeting-rooms-ii/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Two Pointers · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/**
+ * Definition of Interval:
+ * public class Interval {
+ *     public int start, end;
+ *     public Interval(int start, int end) {
+ *         this.start = start;
+ *         this.end = end;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public int minMeetingRooms(List&lt;Interval&gt; intervals) {
+        int n = intervals.size();
+        int[] start = new int[n];
+        int[] end = new int[n];
+
+        for (int i = 0; i &lt; n; i++) {
+            start[i] = intervals.get(i).start;
+            end[i] = intervals.get(i).end;
+        }
+
+        Arrays.sort(start);
+        Arrays.sort(end);
+
+        int res = 0, count = 0, s = 0, e = 0;
+        while (s &lt; n) {
+            if (start[s] &lt; end[e]) {
+                s++;
+                count++;
+            } else {
+                e++;
+                count--;
+            }
+            res = Math.max(res, count);
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/meeting-rooms-ii/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Two Pointers · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/**
+ * Definition of Interval:
+ * public class Interval {
+ *     public int start, end;
+ *     public Interval(int start, int end) {
+ *         this.start = start;
+ *         this.end = end;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public int MinMeetingRooms(List&lt;Interval&gt; intervals) {
+        int n = intervals.Count;
+        int[] start = new int[n];
+        int[] end = new int[n];
+
+        for (int i = 0; i &lt; n; i++) {
+            start[i] = intervals[i].start;
+            end[i] = intervals[i].end;
+        }
+
+        Array.Sort(start);
+        Array.Sort(end);
+
+        int res = 0, count = 0, s = 0, e = 0;
+        while (s &lt; n) {
+            if (start[s] &lt; end[e]) {
+                s++;
+                count++;
+            } else {
+                e++;
+                count--;
+            }
+            res = Math.Max(res, count);
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n log n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution"><summary><span class="qa-num">4</span><span>Greedy</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>We want to find the <strong>minimum number of meeting rooms</strong> required so that no meetings overlap.</p>
+<p>Instead of thinking in terms of rooms directly, we can think in terms of <strong>events on a timeline</strong>:</p>
+<ul><li>when a meeting <strong>starts</strong>, we need <strong>one more room</strong></li><li>when a meeting <strong>ends</strong>, one room is <strong>freed</strong></li></ul>
+<p>So the problem reduces to:</p>
+<blockquote class="note-quote"><p>What is the <strong>maximum number of meetings happening at the same time</strong>?</p></blockquote>
+<p>If we track how the number of active meetings changes over time, the maximum value we ever reach is exactly the number of rooms we need.</p>
+<p>This greedy approach works by:</p>
+<ul><li>converting each meeting into two events (start and end)</li><li>sorting all events by time</li><li>sweeping from left to right while counting active meetings</li></ul>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create an empty list <code>time</code> to store events.</li><li>For each meeting interval:
+<ul><li>add <code>(start, +1)</code> → meeting starts (need a room)</li><li>add <code>(end, -1)</code> → meeting ends (free a room)</li></ul></li><li>Sort <code>time</code>:
+<ul><li>primarily by time</li><li>secondarily by event type so that <strong>end events (<code>-1</code>) are processed before start events (<code>+1</code>) at the same time</strong></li></ul></li><li>Initialize:
+<ul><li><code>count</code> = <code>0</code> → current number of ongoing meetings</li><li><code>res</code> = <code>0</code> → maximum number of rooms needed</li></ul></li><li>Traverse the sorted <code>time</code> list:
+<ul><li>add the event value (<code>+1</code> or <code>-1</code>) to <code>count</code></li><li>update <code>res</code> = <code>max(res, count)</code></li></ul></li><li>After processing all events, return <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/meeting-rooms-ii/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Greedy · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/**
+ * Definition of Interval:
+ * public class Interval {
+ *     public int start, end;
+ *     public Interval(int start, int end) {
+ *         this.start = start;
+ *         this.end = end;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public int minMeetingRooms(List&lt;Interval&gt; intervals) {
+        List&lt;int[]&gt; time = new ArrayList&lt;&gt;();
+        for (Interval i : intervals) {
+            time.add(new int[] { i.start, 1 });
+            time.add(new int[] { i.end, -1 });
+        }
+
+        time.sort((a, b) -&gt; a[0] == b[0] ? a[1] - b[1] : a[0] - b[0]);
+
+        int res = 0, count = 0;
+        for (int[] t : time) {
+            count += t[1];
+            res = Math.max(res, count);
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/meeting-rooms-ii/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Greedy · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/**
+ * Definition of Interval:
+ * public class Interval {
+ *     public int start, end;
+ *     public Interval(int start, int end) {
+ *         this.start = start;
+ *         this.end = end;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public int MinMeetingRooms(List&lt;Interval&gt; intervals) {
+        List&lt;int[]&gt; time = new List&lt;int[]&gt;();
+        foreach (var i in intervals) {
+            time.Add(new int[] { i.start, 1 });
+            time.Add(new int[] { i.end, -1 });
+        }
+
+        time.Sort((a, b) =&gt; a[0] == b[0] ?
+            a[1].CompareTo(b[1]) : a[0].CompareTo(b[0]
+        ));
+
+        int res = 0, count = 0;
+        foreach (var t in time) {
+            count += t[1];
+            res = Math.Max(res, count);
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n log n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>The active-end heap contains meetings still occupying rooms at the next start time.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Release meetings ending exactly at the next start before allocating another room.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Min Heap. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/meeting-schedule-ii.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-meeting-rooms.html"><small>← Previous</small><span>Meeting Rooms</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-minimum-interval-to-include-each-query.html"><small>Next →</small><span>Minimum Interval to Include Each Query</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

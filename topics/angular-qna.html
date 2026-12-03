@@ -1,0 +1,907 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Angular Interview Q&amp;A · Knowledge Hub</title>
+<meta name="description" content="Zone.js only tells Angular **when** to run change detection; `OnPush` decides **which views** — input reference change, template event, `async` pipe, `markForCheck()` or a read signal changing. Signals = synchronous, glitch-free **state** (`computed`, `linkedSignal`); RxJS = **events over time** (de">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="angular-qna">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🎯 Interview Prep QnA</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🎯 Interview Prep QnA</span></div><h1>Angular Interview Q&amp;A</h1><div class="tags"><a class="tag" href="../index.html?tag=angular">#angular</a><a class="tag" href="../index.html?tag=frontend">#frontend</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=rxjs">#rxjs</a><a class="tag" href="../index.html?tag=signals">#signals</a><a class="tag" href="../index.html?tag=performance">#performance</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Interview Prep QnA/angular.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Component lifecycle, inputs and injection</a><a href="#lesson-2">Rendering, signals and state ownership</a><a href="#lesson-3">RxJS workflows, forms and cancellation</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Zone.js only tells Angular <strong>when</strong> to run change detection; <code>OnPush</code> decides <strong>which views</strong> — input reference change, template event, <code>async</code> pipe, <code>markForCheck()</code> or a read signal changing.</li><li>Signals = synchronous, glitch-free <strong>state</strong> (<code>computed</code>, <code>linkedSignal</code>); RxJS = <strong>events over time</strong> (debounce, cancel, retry). Bridge with <code>toSignal</code> / <code>toObservable</code>.</li><li><code>switchMap</code> cancels (search), <code>concatMap</code> queues (ordered saves), <code>mergeMap</code> runs in parallel (bounded uploads), <code>exhaustMap</code> ignores while busy (submit / login).</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Component lifecycle, inputs and injection</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Trace when a component receives inputs, owns dependencies and releases resources. Use the lifecycle visual to connect framework architecture with the scope of a service instance.</p>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/angular.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="angular-senior-interview-handbook-35-years-experience">🅰️ Angular Senior Interview Handbook (3–5+ Years Experience)<a class="anchor" href="#angular-senior-interview-handbook-35-years-experience" aria-label="Link">#</a></h3>
+<blockquote class="note-quote"><p><strong>Role &amp; Tone:</strong> Senior Full-Stack Architect &amp; Technical Interviewer Perspective.
+<strong>Goal:</strong> Spoken-English interview answers, deep internal workings, enterprise project scenarios, legacy vs. modern Angular 17+ comparison, tricky edge-cases, and 2-minute revision sheets.</p></blockquote>
+<hr></details><h3 id="category-1-core-concepts--framework-architecture">🔹 Category 1: Core Concepts &amp; Framework Architecture</h3><hr>
+<h5 id="1-angular-framework-vs-angularjs-architecture">1. Angular Framework vs. AngularJS Architecture<a class="anchor" href="#1-angular-framework-vs-angularjs-architecture" aria-label="Link">#</a></h5>
+<p><strong>Interview Priority:</strong> ⭐⭐⭐⭐⭐ (Asked in almost every frontend/fullstack interview)</p>
+<h6 id="overview">Overview<a class="anchor" href="#overview" aria-label="Link">#</a></h6>
+<p>When interviewers ask about Angular vs. AngularJS, they want to see if you understand <strong>why</strong> the web development industry shifted from dirty-checking MVC frameworks to component-driven, reactive UI architectures.</p>
+<h6 id="fundamentals">Fundamentals<a class="anchor" href="#fundamentals" aria-label="Link">#</a></h6>
+<ul><li><strong>What:</strong> AngularJS (v1.x) was a JavaScript MVC framework released in 2010. Modern Angular (v2+ up to v17+) is a total TypeScript rewrite built on Component Trees, Unidirectional Data Flow, and fine-grained reactivity.</li><li><strong>Why the Pivot:</strong> AngularJS suffered from exponential performance degradation on large DOM trees due to unrestricted two-way binding and global dirty-checking loops.</li><li><strong>When to Use:</strong> Always use modern Angular (v17+). AngularJS reached official End-of-Life (EOL) in December 2021.</li><li><strong>Advantages of Modern Angular:</strong> Strict TypeScript safety, tree-shakable Standalone architecture, out-of-the-box Server-Side Rendering (SSR), fine-grained Signals reactivity, and native mobile optimization.</li><li><strong>Disadvantages:</strong> Steeper learning curve (TypeScript, RxJS, Dependency Injection) compared to minimalist frameworks like Vue or React.</li></ul>
+<h6 id="legacy-vs-modern-recommended-approach">Legacy vs. Modern Recommended Approach<a class="anchor" href="#legacy-vs-modern-recommended-approach" aria-label="Link">#</a></h6>
+<div class="table-wrap"><table><thead><tr><th>Feature</th><th>Legacy AngularJS (v1.x)</th><th>Modern Angular (v17+)</th><th>Recommended Today &amp; Why</th></tr></thead><tbody><tr><td><strong>Language</strong></td><td>JavaScript (ES5/ES6)</td><td>TypeScript (Strict Mode)</td><td><strong>TypeScript</strong>: Catch errors at compile-time.</td></tr><tr><td><strong>Architecture</strong></td><td>MVC / <code>$scope</code> controllers</td><td>Component-Based (<code>@Component</code>)</td><td><strong>Components</strong>: Encapsulated UI building blocks.</td></tr><tr><td><strong>Data Flow</strong></td><td>Bi-directional <code>$digest</code> loop</td><td>Unidirectional Data Flow</td><td><strong>Unidirectional</strong>: Predictable, debuggable data streams.</td></tr><tr><td><strong>Modules</strong></td><td>Manual script tags / Gulp</td><td>Standalone Components (<code>standalone: true</code>)</td><td><strong>Standalone</strong>: Eliminates <code>NgModule</code> boilerplate &amp; reduces bundle size.</td></tr><tr><td><strong>Reactivity</strong></td><td><code>$watch</code> collections</td><td>Signals (<code>signal()</code>, <code>computed()</code>) &amp; RxJS</td><td><strong>Signals</strong>: Zone-less fine-grained DOM updates.</td></tr></tbody></table></div>
+<h6 id="internal-working--change-detection-architecture">Internal Working &amp; Change Detection Architecture<a class="anchor" href="#internal-working--change-detection-architecture" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  Legacy AngularJS ($digest Loop):
+  Async Event ──&gt; Trigger $scope.$apply() ──&gt; Loop over EVERY $watch in whole app ──&gt; Repaint DOM
+  (O(N) full-app sweep on every keystroke)
+
+  Modern Angular (Zone.js / Signals):
+  Async Event ──&gt; Zone.js Intercepts / Signal Mutated ──&gt; Target Specific Subtree / DOM Node ──&gt; Repaint Node
+  (O(log N) targeted check or fine-grained direct update)</code></pre></div>
+<h6 id="simple-code-examples">Simple Code Examples<a class="anchor" href="#simple-code-examples" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">// Modern Angular 17+ Standalone Component (Recommended)
+import { Component, signal } from &#x27;@angular/core&#x27;;
+
+@Component({
+  selector: &#x27;app-vehicle-status&#x27;,
+  standalone: true,
+  template: `
+    &lt;div class=&quot;status-card&quot;&gt;
+      &lt;h3&gt;Vehicle ID: {{ vehicleId() }}&lt;/h3&gt;
+      &lt;p&gt;Status: &lt;span [class.active]=&quot;isActive()&quot;&gt;{{ status() }}&lt;/span&gt;&lt;/p&gt;
+      &lt;button (click)=&quot;toggleStatus()&quot;&gt;Toggle Status&lt;/button&gt;
+    &lt;/div&gt;
+  `
+})
+export class VehicleStatusComponent {
+  vehicleId = signal&lt;string&gt;(&#x27;TRK-9901&#x27;);
+  status = signal&lt;&#x27;ACTIVE&#x27; | &#x27;IDLE&#x27;&gt;(&#x27;ACTIVE&#x27;);
+  isActive = computed(() =&gt; this.status() === &#x27;ACTIVE&#x27;);
+
+  toggleStatus(): void {
+    this.status.update(prev =&gt; (prev === &#x27;ACTIVE&#x27; ? &#x27;IDLE&#x27; : &#x27;ACTIVE&#x27;));
+  }
+}</code></pre></div>
+<h6 id="real-project-usage">Real Project Usage<a class="anchor" href="#real-project-usage" aria-label="Link">#</a></h6>
+<p><strong>Enterprise Logistics Dashboard Migration:</strong>
+In a real-time telemetry dashboard monitoring 1,000 GPS-tracked trucks, the old AngularJS app called <code>$scope.$apply()</code> on every WebSocket message, executing 10,000+ watcher expressions and causing severe UI freezing. Migrating to Angular Standalone Components with <code>ChangeDetectionStrategy.OnPush</code> and RxJS <code>BehaviorSubject</code> isolated change detection to individual truck card components, maintaining a steady 60 FPS.</p>
+<h6 id="frequently-asked-interview-questions">Frequently Asked Interview Questions<a class="anchor" href="#frequently-asked-interview-questions" aria-label="Link">#</a></h6>
+<ol><li><em>How would you explain the fundamental difference between Angular and AngularJS to a junior developer?</em>
+<ul><li><strong>Spoken Answer:</strong> "AngularJS was a JavaScript MVC framework centered around <code>$scope</code> and dirty-checking via <code>$digest</code> loops. Modern Angular is a complete TypeScript rewrite built around component trees, unidirectional data flow, and reactive state management, making it drastically faster and more scalable."</li></ul></li></ol>
+<h6 id="follow-up-questions-interviewers-commonly-ask">Follow-up Questions Interviewers Commonly Ask<a class="anchor" href="#follow-up-questions-interviewers-commonly-ask" aria-label="Link">#</a></h6>
+<ol><li><em>How did Angular solve the minification bugs that plagued AngularJS Dependency Injection?</em>
+<ul><li><strong>Spoken Answer:</strong> "In AngularJS, DI relied on string parameter names like <code>function($scope, $http)</code>. When minified into <code>function(a, b)</code>, DI broke unless you manually wrote array annotations. Modern Angular uses TypeScript type metadata emitted at compile-time via decorators (<code>constructor(private http: HttpClient)</code>), surviving minification effortlessly."</li></ul></li></ol>
+<h6 id="advanced-concepts">Advanced Concepts<a class="anchor" href="#advanced-concepts" aria-label="Link">#</a></h6>
+<ul><li><strong>Zone-less Angular (Signals):</strong> In Angular 16+, Signals allow Angular to run without Zone.js by notifying the renderer directly when a signal state changes, completely avoiding tree-wide change detection passes.</li></ul>
+<h6 id="tricky--situational-questions">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions" aria-label="Link">#</a></h6>
+<ul><li><strong>Scenario:</strong> You are migrating a 500k-line enterprise AngularJS app to Angular 17. The business refuses to pause feature delivery for a complete rewrite. How do you execute this?</li><li><strong>Answer:</strong> Use <strong><code>@angular/upgrade</code> (ngUpgrade)</strong> to run both frameworks side-by-side in a hybrid app shell. Bootstrap Angular with <code>UpgradeModule</code>, downgrade new Angular components using <code>downgradeComponent()</code> for AngularJS views, and upgrade legacy services using <code>upgradeAdapter</code> until all routes are migrated incrementally.</li></ul>
+<h6 id="best-practices--common-mistakes">Best Practices &amp; Common Mistakes<a class="anchor" href="#best-practices--common-mistakes" aria-label="Link">#</a></h6>
+<ul><li>✅ <strong>Do:</strong> Always adopt Standalone Components (<code>standalone: true</code>) for new Angular 14+ codebases.</li><li>❌ <strong>Don't:</strong> Never attempt a "big bang" rewrite of a large AngularJS app without ngUpgrade.</li></ul>
+<h6 id="production-tips">Production Tips<a class="anchor" href="#production-tips" aria-label="Link">#</a></h6>
+<ul><li>Enable AOT (Ahead-of-Time) compilation and build using the modern Angular CLI <code>esbuild</code> bundler for maximum production build performance.</li></ul>
+<hr>
+<h6 id="2-minute-interview-revision-sheet">⚡ 2-Minute Interview Revision Sheet<a class="anchor" href="#2-minute-interview-revision-sheet" aria-label="Link">#</a></h6>
+<ul><li><strong>Key Takeaway:</strong> AngularJS = JavaScript MVC + <code>$scope</code> dirty checking; Angular = TypeScript + Component Tree + Unidirectional Flow + Signals.</li><li><strong>Why AngularJS Failed at Scale:</strong> <code>$digest</code> loop checked every single watcher across the whole app on every async event ($O(N)$ overhead).</li><li><strong>Minification Solution:</strong> Modern Angular uses TypeScript metadata (<code>@Injectable()</code>, <code>@Component()</code>) instead of parameter string matching.</li><li><strong>Hybrid Migration:</strong> Use <code>@angular/upgrade</code> (ngUpgrade) for incremental side-by-side migration.</li></ul>
+<hr>
+<hr>
+<h5 id="2-component-lifecycle-hooks-mechanics--deep-dive">2. Component Lifecycle Hooks Mechanics &amp; Deep-Dive<a class="anchor" href="#2-component-lifecycle-hooks-mechanics--deep-dive" aria-label="Link">#</a></h5>
+<p><strong>Interview Priority:</strong> ⭐⭐⭐⭐⭐ (Asked in almost every interview)</p>
+<h6 id="overview-2">Overview<a class="anchor" href="#overview-2" aria-label="Link">#</a></h6>
+<p>Lifecycle hooks allow developers to execute custom logic at specific stages of a component's lifecycle—from instantiation and <code>@Input()</code> binding updates to DOM view rendering and destruction.</p>
+<h6 id="fundamentals-2">Fundamentals<a class="anchor" href="#fundamentals-2" aria-label="Link">#</a></h6>
+<ul><li><strong>What:</strong> TypeScript interfaces (<code>OnInit</code>, <code>OnChanges</code>, <code>OnDestroy</code>) implemented by component classes.</li><li><strong>Why:</strong> Provides deterministic hooks for managing state initialization, DOM manipulation, child component queries, and resource cleanup.</li><li><strong>When:</strong> Use <code>ngOnChanges</code> for reactive input tracking, <code>ngOnInit</code> for API initialization, <code>ngAfterViewInit</code> for DOM/canvas manipulation, and <code>ngOnDestroy</code> for memory leak prevention.</li></ul>
+<h6 id="legacy-vs-modern-recommended-approach-2">Legacy vs. Modern Recommended Approach<a class="anchor" href="#legacy-vs-modern-recommended-approach-2" aria-label="Link">#</a></h6>
+<div class="table-wrap"><table><thead><tr><th>Stage</th><th>Legacy Approach (Angular 2-15)</th><th>Modern Recommended (.NET 8 Era / Angular 16-17+)</th></tr></thead><tbody><tr><td><strong>Input Tracking</strong></td><td><code>ngOnChanges(changes: SimpleChanges)</code></td><td><code>input()</code> Signals &amp; <code>computed()</code> / <code>effect()</code></td></tr><tr><td><strong>Cleanup</strong></td><td><code>ngOnDestroy()</code> + manual <code>.unsubscribe()</code></td><td><code>takeUntilDestroyed()</code> / <code>DestroyRef</code></td></tr><tr><td><strong>DOM View Access</strong></td><td><code>@ViewChild()</code> + <code>ngAfterViewInit</code></td><td><code>viewChild()</code> Signals</td></tr></tbody></table></div>
+<h6 id="execution-flow--internal-working">Execution Flow &amp; Internal Working<a class="anchor" href="#execution-flow--internal-working" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  1. Component Constructor (DI Only - NO Inputs/DOM)
+         │
+         ▼
+  2. ngOnChanges()  ───&gt; (Fires when @Input() reference changes)
+         │
+         ▼
+  3. ngOnInit()     ───&gt; (Fires ONCE after inputs set; Ideal for HTTP API calls)
+         │
+         ▼
+  4. ngDoCheck()    ───&gt; (Fires on EVERY change detection pass)
+         │
+    ┌────┴──────────────────────────────┐
+    │ Content Projection                │ View Initialization
+    ▼                                   ▼
+  5. ngAfterContentInit()             7. ngAfterViewInit()   ───&gt; (@ViewChild ready)
+         │                                   │
+         ▼                                   ▼
+  6. ngAfterContentChecked()          8. ngAfterViewChecked()
+                                             │
+                                             ▼
+                                       9. ngOnDestroy()       ───&gt; (Cleanup phase)</code></pre></div>
+<h6 id="simple-code-examples-2">Simple Code Examples<a class="anchor" href="#simple-code-examples-2" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { Component, OnInit, OnDestroy, Input, SimpleChanges, OnChanges, inject, DestroyRef } from &#x27;@angular/core&#x27;;
+import { Subscription, interval } from &#x27;rxjs&#x27;;
+import { takeUntilDestroyed } from &#x27;@angular/core/rxjs-interop&#x27;;
+
+@Component({
+  selector: &#x27;app-analytics-timer&#x27;,
+  standalone: true,
+  template: `&lt;p&gt;Timer Seconds: {{ seconds }}&lt;/p&gt;`
+})
+export class AnalyticsTimerComponent implements OnInit, OnChanges {
+  @Input() categoryId!: number;
+  seconds = 0;
+  private destroyRef = inject(DestroyRef); // Modern Angular 16+ DestroyRef
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes[&#x27;categoryId&#x27;] &amp;&amp; !changes[&#x27;categoryId&#x27;].isFirstChange()) {
+      console.log(`Category changed from ${changes[&#x27;categoryId&#x27;].previousValue} to ${changes[&#x27;categoryId&#x27;].currentValue}`);
+      this.resetTimer();
+    }
+  }
+
+  ngOnInit(): void {
+    // Modern auto-unsubscribing stream bound to component lifecycle
+    interval(1000)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() =&gt; this.seconds++);
+  }
+
+  private resetTimer(): void {
+    this.seconds = 0;
+  }
+}</code></pre></div>
+<h6 id="real-project-scenario">Real Project Scenario<a class="anchor" href="#real-project-scenario" aria-label="Link">#</a></h6>
+<p><strong>Financial Trading Terminal:</strong>
+In a live stock trading widget, <code>ngOnChanges</code> listens to ticker input updates. When a trader switches from <code>AAPL</code> to <code>MSFT</code>, <code>ngOnChanges</code> detects the reference change, unsubscribes from the active WebSocket topic, and resubscribes to the new stock feed before view rendering occurs.</p>
+<h6 id="frequently-asked-interview-questions-2">Frequently Asked Interview Questions<a class="anchor" href="#frequently-asked-interview-questions-2" aria-label="Link">#</a></h6>
+<ol><li><em>Why should you make HTTP API calls in <code>ngOnInit()</code> instead of the class <code>constructor()</code>?</em>
+<ul><li><strong>Spoken Answer:</strong> "The <code>constructor()</code> is a TypeScript class feature intended solely for dependency injection. At constructor time, component <code>@Input()</code> bindings are not yet populated (<code>undefined</code>) and the component is not fully wired into Angular's lifecycle. <code>ngOnInit()</code> executes after Angular has set up all inputs, making it the correct place to trigger API calls."</li></ul></li></ol>
+<h6 id="follow-up-questions-interviewers-commonly-ask-2">Follow-up Questions Interviewers Commonly Ask<a class="anchor" href="#follow-up-questions-interviewers-commonly-ask-2" aria-label="Link">#</a></h6>
+<ol><li><em>Why does accessing a <code>@ViewChild()</code> reference inside <code>ngOnInit()</code> return <code>undefined</code>?</em>
+<ul><li><strong>Spoken Answer:</strong> "Because in <code>ngOnInit()</code>, Angular has only initialized the component class logic and inputs; it has not rendered the component's HTML view or its child DOM nodes yet. <code>@ViewChild</code> queries are only guaranteed to be populated in <code>ngAfterViewInit()</code>."</li></ul></li></ol>
+<h6 id="tricky--situational-questions-2">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-2" aria-label="Link">#</a></h6>
+<ul><li><strong>Scenario:</strong> You implement both <code>ngOnChanges()</code> and <code>ngDoCheck()</code> in the same component. <code>ngDoCheck()</code> mutates an input value. What happens?</li><li><strong>Answer:</strong> You will trigger an infinite Change Detection loop or cause an <code>ExpressionChangedAfterItHasBeenCheckedError</code>. <code>ngDoCheck()</code> runs on every change detection pass across the entire component subtree; performing state mutations inside it is a major performance hazard.</li></ul>
+<hr>
+<h6 id="2-minute-interview-revision-sheet-2">⚡ 2-Minute Interview Revision Sheet<a class="anchor" href="#2-minute-interview-revision-sheet-2" aria-label="Link">#</a></h6>
+<ul><li><strong>Execution Order:</strong> Constructor ➔ <code>ngOnChanges</code> ➔ <code>ngOnInit</code> ➔ <code>ngDoCheck</code> ➔ <code>ngAfterContentInit</code> ➔ <code>ngAfterContentChecked</code> ➔ <code>ngAfterViewInit</code> ➔ <code>ngAfterViewChecked</code> ➔ <code>ngOnDestroy</code>.</li><li><strong>Constructor vs. ngOnInit:</strong> Constructor = Dependency Injection &amp; class instantiation; <code>ngOnInit</code> = <code>@Input()</code> ready &amp; API calls.</li><li><strong>View Queries:</strong> <code>@ViewChild</code> is <code>undefined</code> in <code>ngOnInit</code>; ready in <code>ngAfterViewInit</code>.</li><li><strong>Content Queries:</strong> <code>@ContentChild</code> (projected <code>&lt;ng-content&gt;</code>) ready in <code>ngAfterContentInit</code>.</li><li><strong>Modern Cleanup:</strong> Replace manual <code>ngOnDestroy</code> <code>.unsubscribe()</code> calls with <code>takeUntilDestroyed()</code> using <code>DestroyRef</code>.</li></ul>
+<hr>
+<hr>
+<h5 id="3-data-binding-mechanics--dom-attributes-vs-properties">3. Data Binding Mechanics &amp; DOM Attributes vs. Properties<a class="anchor" href="#3-data-binding-mechanics--dom-attributes-vs-properties" aria-label="Link">#</a></h5>
+<p><strong>Interview Priority:</strong> ⭐⭐⭐⭐⭐ (Asked in almost every interview)</p>
+<h6 id="overview-3">Overview<a class="anchor" href="#overview-3" aria-label="Link">#</a></h6>
+<p>Data binding establishes synchronization between TypeScript component properties (Logic) and template HTML elements (View).</p>
+<h6 id="fundamentals-3">Fundamentals<a class="anchor" href="#fundamentals-3" aria-label="Link">#</a></h6>
+<ul><li><strong>What:</strong> The 4 binding mechanisms:
+<ol><li>Interpolation <code>{{ expr }}</code>: One-way (Component ➔ View Text).</li><li>Property Binding <code>[prop]=&quot;val&quot;</code>: One-way (Component ➔ DOM Property).</li><li>Event Binding <code>(event)=&quot;fn()&quot;</code>: One-way (DOM Event ➔ Component Handler).</li><li>Two-Way Binding <code>[(ngModel)]=&quot;val&quot;</code>: Bi-directional sync.</li></ol></li><li><strong>Why:</strong> Decouples manual DOM manipulation (<code>document.getElementById()</code>, <code>innerHTML</code>) from component state.</li></ul>
+<h6 id="legacy-vs-modern-recommended-approach-3">Legacy vs. Modern Recommended Approach<a class="anchor" href="#legacy-vs-modern-recommended-approach-3" aria-label="Link">#</a></h6>
+<div class="table-wrap"><table><thead><tr><th>Feature</th><th>Legacy Approach</th><th>Modern Recommended (.NET 8 / Angular 17+)</th></tr></thead><tbody><tr><td><strong>Two-Way Binding</strong></td><td><code>[(ngModel)]</code> requiring <code>FormsModule</code></td><td>Signal <code>model()</code> inputs or Reactive Forms</td></tr><tr><td><strong>Control Flow</strong></td><td>Structural directives <code>*ngIf</code>, <code>*ngFor</code></td><td>Built-in control flow <code>@if</code>, <code>@for</code>, <code>@switch</code></td></tr></tbody></table></div>
+<h6 id="de-sugaring-two-way-binding-syntax">De-sugaring Two-Way Binding Syntax<a class="anchor" href="#de-sugaring-two-way-binding-syntax" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-html">HTML</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-html">&lt;!-- Syntactic Sugar --&gt;
+&lt;app-custom-input [(value)]=&quot;userText&quot;&gt;&lt;/app-custom-input&gt;
+
+&lt;!-- Under-the-hood De-sugared Mechanics --&gt;
+&lt;app-custom-input 
+  [value]=&quot;userText&quot; 
+  (valueChange)=&quot;userText = $event&quot;&gt;
+&lt;/app-custom-input&gt;</code></pre></div>
+<h6 id="simple-code-examples-3">Simple Code Examples<a class="anchor" href="#simple-code-examples-3" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { Component } from &#x27;@angular/core&#x27;;
+import { FormsModule } from &#x27;@angular/forms&#x27;;
+
+@Component({
+  selector: &#x27;app-binding-demo&#x27;,
+  standalone: true,
+  imports: [FormsModule],
+  template: `
+    &lt;!-- 1. Interpolation --&gt;
+    &lt;h2&gt;Welcome {{ user.name }}&lt;/h2&gt;
+
+    &lt;!-- 2. Property Binding --&gt;
+    &lt;img [src]=&quot;user.avatarUrl&quot; [alt]=&quot;user.name&quot; /&gt;
+    &lt;button [disabled]=&quot;isProcessing&quot;&gt;Save&lt;/button&gt;
+
+    &lt;!-- 3. Event Binding --&gt;
+    &lt;button (click)=&quot;onSave($event)&quot;&gt;Click Me&lt;/button&gt;
+
+    &lt;!-- 4. Attribute Binding (For HTML attributes without DOM property counterpart) --&gt;
+    &lt;td [attr.colspan]=&quot;columnSpan&quot;&gt;Merged Cell&lt;/td&gt;
+
+    &lt;!-- 5. Two-Way Binding --&gt;
+    &lt;input [(ngModel)]=&quot;user.name&quot; /&gt;
+  `
+})
+export class BindingDemoComponent {
+  user = { name: &#x27;Sarah Connor&#x27;, avatarUrl: &#x27;/assets/sarah.png&#x27; };
+  isProcessing = false;
+  columnSpan = 2;
+
+  onSave(event: MouseEvent): void {
+    console.log(&#x27;Button clicked at coordinates:&#x27;, event.clientX, event.clientY);
+  }
+}</code></pre></div>
+<h6 id="frequently-asked-interview-questions-3">Frequently Asked Interview Questions<a class="anchor" href="#frequently-asked-interview-questions-3" aria-label="Link">#</a></h6>
+<ol><li><em>What is the difference between an HTML Attribute and a DOM Property?</em>
+<ul><li><strong>Spoken Answer:</strong> "HTML Attributes are defined in the HTML markup source code to initialize DOM elements (their values are static strings). DOM Properties are live JavaScript objects inside the browser DOM tree. Property binding <code>[disabled]=&quot;val&quot;</code> targets the JavaScript object property (<code>HTMLButtonElement.disabled</code>), not the HTML string attribute."</li></ul></li></ol>
+<h6 id="follow-up-questions-interviewers-commonly-ask-3">Follow-up Questions Interviewers Commonly Ask<a class="anchor" href="#follow-up-questions-interviewers-commonly-ask-3" aria-label="Link">#</a></h6>
+<ol><li><em>Why does <code>&lt;button [disabled]=&quot;false&quot;&gt;</code> work, but <code>&lt;td [colspan]=&quot;2&quot;&gt;</code> throws an error unless written as <code>[attr.colspan]=&quot;2&quot;</code>?</em>
+<ul><li><strong>Spoken Answer:</strong> "Because <code>disabled</code> exists as a writable property directly on the <code>HTMLButtonElement</code> JavaScript object. However, <code>colspan</code> exists only as an HTML Attribute on table cells, not as a direct writable property on <code>HTMLTableCellElement</code>. Angular requires the <code>attr.</code> prefix (<code>[attr.colspan]</code>) so it invokes <code>setAttribute(&#x27;colspan&#x27;, 2)</code> under the hood."</li></ul></li></ol>
+<h6 id="advanced-concepts-2">Advanced Concepts<a class="anchor" href="#advanced-concepts-2" aria-label="Link">#</a></h6>
+<ul><li><strong>Security &amp; Sanitization:</strong> Angular automatically sanitizes values bound via <code>[innerHTML]</code> to protect against Cross-Site Scripting (XSS). If safe HTML must be injected, use <code>DomSanitizer.bypassSecurityTrustHtml()</code>.</li></ul>
+<hr>
+<h6 id="2-minute-interview-revision-sheet-3">⚡ 2-Minute Interview Revision Sheet<a class="anchor" href="#2-minute-interview-revision-sheet-3" aria-label="Link">#</a></h6>
+<ul><li><strong>4 Binding Types:</strong> Interpolation <code>{{}}</code>, Property <code>[]</code>, Event <code>()</code>, Two-Way <code>[(ngModel)]</code>.</li><li><strong>HTML Attribute vs. DOM Property:</strong> Attributes initialize DOM nodes; DOM Properties are live JS objects.</li><li><strong>Attribute Binding Prefix:</strong> Use <code>[attr.name]</code> when no matching JavaScript property exists on the DOM object (e.g., <code>colspan</code>, <code>aria-label</code>).</li><li><strong>Two-Way De-sugaring:</strong> <code>[(name)]=&quot;val&quot;</code> equals <code>[name]=&quot;val&quot;</code> + <code>(nameChange)=&quot;val = $event&quot;</code>.</li></ul>
+<hr>
+<hr>
+<h5 id="4-angular-change-detection-strategy-default-vs-onpush--zonejs">4. Angular Change Detection Strategy (<code>Default</code> vs. <code>OnPush</code>) &amp; Zone.js<a class="anchor" href="#4-angular-change-detection-strategy-default-vs-onpush--zonejs" aria-label="Link">#</a></h5>
+<p><strong>Interview Priority:</strong> ⭐⭐⭐⭐⭐ (Asked in almost every senior interview)</p>
+<h6 id="overview-4">Overview<a class="anchor" href="#overview-4" aria-label="Link">#</a></h6>
+<p>Change Detection is the process by which Angular synchronizes component state changes with the DOM view.</p>
+<h6 id="fundamentals-4">Fundamentals<a class="anchor" href="#fundamentals-4" aria-label="Link">#</a></h6>
+<ul><li><strong>What:</strong> The algorithm that checks whether component data has changed and updates HTML nodes accordingly.</li><li><strong>Why:</strong> Understanding change detection is critical for diagnosing UI rendering bottlenecks in enterprise applications.</li><li><strong>When:</strong> Use <code>ChangeDetectionStrategy.OnPush</code> for high-frequency data streams, large lists, and performance-critical dashboards.</li></ul>
+<h6 id="legacy-vs-modern-recommended-approach-4">Legacy vs. Modern Recommended Approach<a class="anchor" href="#legacy-vs-modern-recommended-approach-4" aria-label="Link">#</a></h6>
+<div class="table-wrap"><table><thead><tr><th>Feature</th><th>Default Strategy</th><th>OnPush Strategy</th><th>Modern Signals Approach</th></tr></thead><tbody><tr><td><strong>Check Scope</strong></td><td>Entire component tree top-down</td><td>Skips subtrees if inputs haven't changed</td><td>Target specific DOM nodes directly</td></tr><tr><td><strong>Trigger</strong></td><td>Any async event (click, HTTP, <code>setTimeout</code>)</td><td><code>@Input()</code> reference change, local event, <code>async</code> pipe</td><td>Signal mutation (<code>set()</code>, <code>update()</code>)</td></tr><tr><td><strong>Complexity</strong></td><td>$O(N)$ full-tree sweep</td><td>$O(\log N)$ targeted branch sweep</td><td>$O(1)$ direct node update</td></tr></tbody></table></div>
+<h6 id="internal-working--change-detection-flow">Internal Working &amp; Change Detection Flow<a class="anchor" href="#internal-working--change-detection-flow" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  Default Change Detection Strategy:
+  Async Event (Keystroke/HTTP) ──&gt; Zone.js Intercepts ──&gt; Triggers Top-Down Tree Sweep from Root
+  ┌────────────────────────────────────────────────────────┐
+  │ RootComponent ➔ ChildA ➔ GrandChildA ➔ ChildB ➔ ...     │ (Scans EVERY component)
+  └────────────────────────────────────────────────────────┘
+
+  OnPush Strategy:
+  Async Event / Input Updated ──&gt; Check If Input Reference Changed (===)
+  ├── FALSE ──&gt; SKIP entire component subtree rendering!
+  └── TRUE  ──&gt; Render Component &amp; Children</code></pre></div>
+<h6 id="simple-code-examples-4">Simple Code Examples<a class="anchor" href="#simple-code-examples-4" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { Component, ChangeDetectionStrategy, Input, signal } from &#x27;@angular/core&#x27;;
+
+export interface UserProfile {
+  id: number;
+  name: string;
+}
+
+@Component({
+  selector: &#x27;app-user-card&#x27;,
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush, // ⚡ Optimized OnPush Strategy
+  template: `
+    &lt;div class=&quot;user-card&quot;&gt;
+      &lt;h3&gt;{{ user.name }}&lt;/h3&gt;
+      &lt;p&gt;Local Clicks: {{ clickCount() }}&lt;/p&gt;
+      &lt;button (click)=&quot;incrementLocal()&quot;&gt;Click&lt;/button&gt;
+    &lt;/div&gt;
+  `
+})
+export class UserCardComponent {
+  @Input({ required: true }) user!: UserProfile;
+  clickCount = signal(0);
+
+  incrementLocal(): void {
+    // Local DOM events AUTOMATICALLY trigger Change Detection even under OnPush!
+    this.clickCount.update(c =&gt; c + 1);
+  }
+}</code></pre></div>
+<h6 id="real-project-scenario-2">Real Project Scenario<a class="anchor" href="#real-project-scenario-2" aria-label="Link">#</a></h6>
+<p><strong>Stock Trading Order Book:</strong>
+An order book rendering 500 rows updated 20 times per second via WebSockets. Under <code>Default</code> strategy, every incoming WebSocket frame triggered a top-down check of all 500 components, causing 100% CPU usage. Switching components to <code>OnPush</code> and updating array state immutably (<code>this.orders = [...newOrders]</code>) allowed Angular to skip rendering unmodified rows, dropping CPU usage from 100% to 4%.</p>
+<h6 id="frequently-asked-interview-questions-4">Frequently Asked Interview Questions<a class="anchor" href="#frequently-asked-interview-questions-4" aria-label="Link">#</a></h6>
+<ol><li><em>What causes an <code>ExpressionChangedAfterItHasBeenCheckedError</code> and how do you fix it?</em>
+<ul><li><strong>Spoken Answer:</strong> "This error happens in Development Mode when a component property is updated during the same change detection cycle <em>after</em> Angular has already finished checking that view (for example, mutating a parent property inside a child's <code>ngAfterViewInit()</code>). You fix it by refactoring state updates into <code>ngOnInit()</code>, using asynchronous execution (<code>queueMicrotask()</code> or <code>setTimeout()</code>), or switching to <code>OnPush</code> change detection with immutable state."</li></ul></li></ol>
+<h6 id="tricky--situational-questions-3">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-3" aria-label="Link">#</a></h6>
+<ul><li><strong>Scenario:</strong> In an <code>OnPush</code> component, a developer mutates an array in-place: <code>this.items.push(newItem)</code>. The template list (<code>*ngFor</code>) fails to render the new item. Why, and how do you fix it?</li><li><strong>Answer:</strong> <code>OnPush</code> relies on <strong>Shallow Reference Checks</strong> (<code>===</code>). <code>push()</code> mutates the existing array in memory, so the array's reference remains identical. Angular assumes nothing changed and skips re-rendering.
+<ul><li><strong>Fix 1 (Immutable Reference):</strong> <code>this.items = [...this.items, newItem];</code>  </li><li><strong>Fix 2 (Signals):</strong> <code>this.items.update(list =&gt; [...list, newItem]);</code>  </li><li><strong>Fix 3 (Manual Notification):</strong> Inject <code>ChangeDetectorRef</code> and call <code>this.cdr.markForCheck()</code>.</li></ul></li></ul>
+<hr>
+<h6 id="2-minute-interview-revision-sheet-4">⚡ 2-Minute Interview Revision Sheet<a class="anchor" href="#2-minute-interview-revision-sheet-4" aria-label="Link">#</a></h6>
+<ul><li><strong>Default Strategy:</strong> Top-down full-tree check on <em>any</em> async event ($O(N)$).</li><li><strong>OnPush Strategy:</strong> Skips rendering unless <code>@Input()</code> memory reference changes (<code>===</code>), local DOM event fires, or <code>async</code> pipe emits.</li><li><strong>Mutations Trap:</strong> In-place object/array mutations (<code>obj.prop = x</code>, <code>arr.push(y)</code>) DO NOT trigger <code>OnPush</code> re-renders. Always update state immutably.</li><li><strong>ExpressionChanged Error:</strong> Caused by mutating state in lifecycle hooks after view check (<code>ngAfterViewInit</code>).</li></ul>
+<hr>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/angular.md"><h3 id="category-2-components-directives--state-passing">🔹 Category 2: Components, Directives, &amp; State Passing</h3><hr>
+<h5 id="5-parent-child-component-interaction--signal-inputsoutputs">5. Parent-Child Component Interaction &amp; Signal Inputs/Outputs<a class="anchor" href="#5-parent-child-component-interaction--signal-inputsoutputs" aria-label="Link">#</a></h5>
+<p><strong>Interview Priority:</strong> ⭐⭐⭐⭐⭐ (Asked in almost every interview)</p>
+<h6 id="overview-5">Overview<a class="anchor" href="#overview-5" aria-label="Link">#</a></h6>
+<p>Component interaction dictates how data flows down from parent components to child views and how child user actions bubble events up to parent containers.</p>
+<h6 id="fundamentals-5">Fundamentals<a class="anchor" href="#fundamentals-5" aria-label="Link">#</a></h6>
+<ul><li><strong>What:</strong> The 5 core interaction patterns:
+<ol><li>Data Down via <code>@Input()</code> / <code>input()</code> Signal.</li><li>Events Up via <code>@Output()</code> + <code>EventEmitter</code> / <code>output()</code> Signal.</li><li>Direct Parent Inspection via <code>@ViewChild()</code> / <code>viewChild()</code> Signal.</li><li>Template Content Projection via <code>&lt;ng-content&gt;</code>.</li><li>Shared State Service with RxJS / Signals.</li></ol></li><li><strong>Why:</strong> Enforces Unidirectional Data Flow, preventing tight coupling and circular dependencies between components.</li></ul>
+<h6 id="legacy-vs-modern-recommended-approach-5">Legacy vs. Modern Recommended Approach<a class="anchor" href="#legacy-vs-modern-recommended-approach-5" aria-label="Link">#</a></h6>
+<div class="table-wrap"><table><thead><tr><th>Pattern</th><th>Legacy Approach (Angular 2-16)</th><th>Modern Recommended (Angular 17.3+)</th></tr></thead><tbody><tr><td><strong>Input Property</strong></td><td><code>@Input() userId!: number;</code></td><td><code>userId = input.required&lt;number&gt;();</code></td></tr><tr><td><strong>Output Event</strong></td><td><code>@Output() select = new EventEmitter();</code></td><td><code>select = output&lt;number&gt;();</code></td></tr><tr><td><strong>View Query</strong></td><td><code>@ViewChild(ChildComp) child!: ChildComp;</code></td><td><code>child = viewChild&lt;ChildComp&gt;(ChildComp);</code></td></tr></tbody></table></div>
+<h6 id="simple-code-examples-5">Simple Code Examples<a class="anchor" href="#simple-code-examples-5" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">// 1. CHILD COMPONENT (Modern Angular 17.3+ Signals Syntax)
+import { Component, input, output } from &#x27;@angular/core&#x27;;
+
+@Component({
+  selector: &#x27;app-product-card&#x27;,
+  standalone: true,
+  template: `
+    &lt;div class=&quot;card&quot;&gt;
+      &lt;h4&gt;{{ product().name }}&lt;/h4&gt;
+      &lt;p&gt;Price: \${{ product().price }}&lt;/p&gt;
+      &lt;button (click)=&quot;onAddToCart()&quot;&gt;Add to Cart&lt;/button&gt;
+    &lt;/div&gt;
+  `
+})
+export class ProductCardComponent {
+  // Read-only Signal Input with compile-time requirement check
+  product = input.required&lt;{ id: number; name: string; price: number }&gt;();
+  
+  // Signal Output Event Emitter
+  addToCart = output&lt;number&gt;();
+
+  onAddToCart(): void {
+    this.addToCart.emit(this.product().id);
+  }
+
+  // Exposed method for parent ViewChild inspection
+  flashHighlight(): void {
+    console.log(&#x27;Flashing highlight border on child card!&#x27;);
+  }
+}
+
+// 2. PARENT COMPONENT (Smart Container)
+import { Component, ViewChild, AfterViewInit } from &#x27;@angular/core&#x27;;
+
+@Component({
+  selector: &#x27;app-product-catalog&#x27;,
+  standalone: true,
+  imports: [ProductCardComponent],
+  template: `
+    &lt;h2&gt;Catalog&lt;/h2&gt;
+    &lt;app-product-card 
+      #cardRef
+      [product]=&quot;selectedProduct&quot; 
+      (addToCart)=&quot;handleCartAdd($event)&quot;&gt;
+    &lt;/app-product-card&gt;
+    &lt;button (click)=&quot;triggerChildFlash()&quot;&gt;Flash Child&lt;/button&gt;
+  `
+})
+export class ProductCatalogComponent implements AfterViewInit {
+  selectedProduct = { id: 101, name: &#x27;Ergonomic Chair&#x27;, price: 299 };
+
+  @ViewChild(&#x27;cardRef&#x27;) childCard!: ProductCardComponent;
+
+  ngAfterViewInit(): void {
+    // childCard reference is safely populated here
+  }
+
+  handleCartAdd(productId: number): void {
+    console.log(&#x27;Parent received Add To Cart event for Product ID:&#x27;, productId);
+  }
+
+  triggerChildFlash(): void {
+    this.childCard.flashHighlight();
+  }
+}</code></pre></div>
+<h6 id="frequently-asked-interview-questions-5">Frequently Asked Interview Questions<a class="anchor" href="#frequently-asked-interview-questions-5" aria-label="Link">#</a></h6>
+<ol><li><em>When should you use <code>@Output()</code> vs. <code>@ViewChild()</code> for parent-child interaction?</em>
+<ul><li><strong>Spoken Answer:</strong> "Use <code>@Output()</code> when the child initiates an event (like a button click) to notify the parent without being coupled to parent implementation. Use <code>@ViewChild()</code> when the parent needs to directly invoke a method or query state on a child component instance (like calling <code>childModal.open()</code>)."</li></ul></li></ol>
+<h6 id="tricky--situational-questions-4">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-4" aria-label="Link">#</a></h6>
+<ul><li><strong>Scenario:</strong> Component A and Component B are nested 5 levels deep in separate subtrees. Passing data via <code>@Output()</code> up 5 levels and <code>@Input()</code> down 5 levels (Prop Drilling) is unmaintainable. What is the correct pattern?</li><li><strong>Answer:</strong> Use a <strong>Shared State Service</strong> registered in DI (<code>providedIn: &#x27;root&#x27;</code>) backing data streams with an RxJS <code>BehaviorSubject</code> or Angular <code>signal()</code>. Component A calls a service method to push updates, and Component B reactively consumes the state stream anywhere in the app tree.</li></ul>
+<hr>
+<h6 id="2-minute-interview-revision-sheet-5">⚡ 2-Minute Interview Revision Sheet<a class="anchor" href="#2-minute-interview-revision-sheet-5" aria-label="Link">#</a></h6>
+<ul><li><strong>Golden Rule:</strong> "Data Down via Inputs, Events Up via Outputs".</li><li><strong>Signal Inputs (<code>input()</code>):</strong> Read-only, type-safe, compile-time required checks, eliminate <code>ngOnChanges</code>.</li><li><strong>Prop Drilling Anti-Pattern:</strong> Never pass inputs down &gt; 2-3 component levels; use a Shared State Service.</li><li><strong>ViewChild Query Timing:</strong> View queries complete in <code>ngAfterViewInit()</code>.</li></ul>
+<hr>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/angular.md"><h3 id="category-3-services--dependency-injection-architecture">🔹 Category 3: Services &amp; Dependency Injection Architecture</h3><hr>
+<h5 id="6-dependency-injection-engine-injector-hierarchy--service-scoping">6. Dependency Injection Engine, Injector Hierarchy, &amp; Service Scoping<a class="anchor" href="#6-dependency-injection-engine-injector-hierarchy--service-scoping" aria-label="Link">#</a></h5>
+<p><strong>Interview Priority:</strong> ⭐⭐⭐⭐⭐ (Asked in almost every interview)</p>
+<h6 id="overview-6">Overview<a class="anchor" href="#overview-6" aria-label="Link">#</a></h6>
+<p>Dependency Injection (DI) is a core architectural pattern where Angular's DI framework instantiates and delivers dependent objects to components rather than having components construct them using <code>new</code>.</p>
+<h6 id="fundamentals-6">Fundamentals<a class="anchor" href="#fundamentals-6" aria-label="Link">#</a></h6>
+<ul><li><strong>What:</strong> Hierarchical DI system that resolves service dependencies based on token queries up the injector tree.</li><li><strong>Why:</strong> Promotes Loose Coupling, Testability (easy mocking), and Single Responsibility.</li><li><strong>When:</strong> Use Services for API communication, global state, logging, and reusable business logic.</li></ul>
+<h6 id="legacy-vs-modern-recommended-approach-6">Legacy vs. Modern Recommended Approach<a class="anchor" href="#legacy-vs-modern-recommended-approach-6" aria-label="Link">#</a></h6>
+<div class="table-wrap"><table><thead><tr><th>Feature</th><th>Legacy Approach (Angular 2-13)</th><th>Modern Recommended (Angular 14+)</th></tr></thead><tbody><tr><td><strong>Injection Syntax</strong></td><td>Constructor: <code>constructor(private s: Service)</code></td><td>Functional: <code>private s = inject(Service);</code></td></tr><tr><td><strong>Registration</strong></td><td><code>NgModule.providers: [Service]</code></td><td><code>@Injectable({ providedIn: &#x27;root&#x27; })</code></td></tr></tbody></table></div>
+<h6 id="injector-hierarchy-resolution-flow">Injector Hierarchy Resolution Flow<a class="anchor" href="#injector-hierarchy-resolution-flow" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  Component Request: inject(MyService)
+         │
+         ▼
+  1. Element Injector (Is MyService in component&#x27;s providers: []?)
+         ├── YES ──&gt; Return Isolated Component Service Instance
+         └── NO  ──&gt; Search Up Parent Element Tree...
+                 │
+                 ▼
+  2. Environment Injector (Is MyService in Route/Lazy Module providers: []?)
+         ├── YES ──&gt; Return Route-Scoped Service Instance
+         └── NO  ──&gt; Search Up Environment Tree...
+                 │
+                 ▼
+  3. Root Injector (Is MyService registered providedIn: &#x27;root&#x27;?)
+         ├── YES ──&gt; Return Application-Wide Singleton Instance
+         └── NO  ──&gt; NullInjector ──&gt; 💥 Throw NullInjectorError!</code></pre></div>
+<h6 id="simple-code-examples-6">Simple Code Examples<a class="anchor" href="#simple-code-examples-6" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { Injectable, inject } from &#x27;@angular/core&#x27;;
+import { HttpClient } from &#x27;@angular/common/http&#x27;;
+import { Observable } from &#x27;rxjs&#x27;;
+
+export interface User {
+  id: number;
+  name: string;
+}
+
+// 1. Root Singleton Service (Tree-shakeable)
+@Injectable({
+  providedIn: &#x27;root&#x27;
+})
+export class UserService {
+  private http = inject(HttpClient); // Modern functional inject() syntax
+
+  getUsers(): Observable&lt;User[]&gt; {
+    return this.http.get&lt;User[]&gt;(&#x27;/api/users&#x27;);
+  }
+}
+
+// 2. Component using Functional Injection
+@Component({
+  selector: &#x27;app-user-list&#x27;,
+  standalone: true,
+  template: `&lt;ul&gt;@for (user of users(); track user.id) { &lt;li&gt;{{ user.name }}&lt;/li&gt; }&lt;/ul&gt;`
+})
+export class UserListComponent {
+  private userService = inject(UserService);
+  users = signal&lt;User[]&gt;([]);
+
+  constructor() {
+    this.userService.getUsers().subscribe(data =&gt; this.users.set(data));
+  }
+}</code></pre></div>
+<h6 id="frequently-asked-interview-questions-6">Frequently Asked Interview Questions<a class="anchor" href="#frequently-asked-interview-questions-6" aria-label="Link">#</a></h6>
+<ol><li><em>What is the difference between <code>providedIn: &#x27;root&#x27;</code> and registering a service in a Component's <code>providers: []</code> array?</em>
+<ul><li><strong>Spoken Answer:</strong> "<code>providedIn: &#x27;root&#x27;</code> registers the service with the Root Injector, creating a single application-wide <strong>Singleton</strong> instance that is tree-shakeable. Registering a service in a Component's <code>providers: []</code> metadata creates a <strong>new, isolated instance</strong> tied strictly to that component's lifecycle. Every component instance gets its own service copy, destroyed on <code>ngOnDestroy</code>."</li></ul></li></ol>
+<h6 id="tricky--situational-questions-5">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-5" aria-label="Link">#</a></h6>
+<ul><li><strong>Scenario:</strong> If a service is provided inside a lazy-loaded route (<code>providers: [FeatureService]</code>), does an eagerly-loaded component receive the same service instance?</li><li><strong>Answer:</strong> <strong>No!</strong> Lazy-loaded routes create their own <strong>Child Environment Injector</strong>. A service provided in a lazy route creates a separate isolated instance scoped exclusively to that lazy route subtree.</li></ul>
+<hr>
+<h6 id="2-minute-interview-revision-sheet-6">⚡ 2-Minute Interview Revision Sheet<a class="anchor" href="#2-minute-interview-revision-sheet-6" aria-label="Link">#</a></h6>
+<ul><li><strong>DI Hierarchy Order:</strong> Element Injector ➔ Environment Injector ➔ Root Injector ➔ NullInjector.</li><li><strong><code>providedIn: &#x27;root&#x27;</code>:</strong> Application singleton, tree-shakeable (removed from JS bundle if unused).</li><li><strong>Component <code>providers: []</code>:</strong> Isolated instance per component creation (not singleton).</li><li><strong>Modern Injection Syntax:</strong> Use <code>inject(MyService)</code> instead of verbose constructor parameter definitions.</li></ul>
+<hr>
+<hr></div>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-when-vs-what-in-angular-rendering">The mental model: "when" vs "what" in Angular rendering<a class="anchor" href="#the-mental-model-when-vs-what-in-angular-rendering" aria-label="Link">#</a></h3>
+<p><strong>Practical gap drills.</strong> <a href="angular-state-scenarios.html">Angular Search, State Identity &amp; Forms</a>, <a href="angular-security-ssr-scenarios.html">Angular Routing, Sanitization &amp; Hydration</a>. See the <a href="../coverage-audit.html">six-track coverage audit</a> for runnable code, checked outcomes and verification limits.
+Angular keeps the DOM in sync by <strong>re-evaluating template bindings</strong> of component views. Two separate questions decide the cost:</p>
+<ol><li><strong>When does a check run?</strong> Classic apps: Zone.js monkey-patches async APIs (<code>click</code>, <code>setTimeout</code>, XHR, promises) and calls <code>ApplicationRef.tick()</code> after each. Zoneless apps: a tick is <em>scheduled</em> only by real notifications — a signal read by a template changes, <code>markForCheck()</code>, a template event listener, the <code>async</code> pipe, or attaching a view.</li><li><strong>Which views get checked?</strong> <code>tick()</code> walks the view tree top-down. A <strong>Default</strong> component is always checked. An <strong>OnPush</strong> component (and its whole subtree) is skipped unless it is marked dirty. Since v17, a signal change marks only the consuming view for refresh, and its OnPush ancestors are merely <em>traversed</em> — so-called <em>local</em> change detection.</li></ol>
+<p>Signals did <strong>not</strong> make Angular update individual DOM nodes (yet): the unit of work is still the component <strong>view</strong>. What they changed is precision — Angular now knows <em>which</em> view depends on <em>which</em> state, instead of assuming "something async happened, check everything".</p></div>
+<div class="lesson-explanation prose"><h3 id="version-map-you-should-be-able-to-recite-angular-14--21">Version map you should be able to recite (Angular 14 → 21)<a class="anchor" href="#version-map-you-should-be-able-to-recite-angular-14--21" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Version</th><th>What landed</th><th>Interview-relevant consequence</th></tr></thead><tbody><tr><td>14 – 15</td><td>Standalone components (stable in 15), <code>inject()</code>, typed reactive forms</td><td>NgModules optional; functional guards/interceptors</td></tr><tr><td>16</td><td>Signals (preview), <code>DestroyRef</code>, <code>takeUntilDestroyed</code>, required <code>@Input</code></td><td>Clean unsubscription without <code>ngOnDestroy</code></td></tr><tr><td>17</td><td><code>@if</code> / <code>@for</code> / <code>@switch</code> / <code>@defer</code>, esbuild builder, <code>signal</code>/<code>computed</code> stable; 17.1–17.3: <code>input()</code>, <code>model()</code>, <code>viewChild()</code>, <code>output()</code></td><td><code>@for</code> requires <code>track</code>; lazy-load template chunks with <code>@defer</code></td></tr><tr><td>18</td><td>Experimental zoneless (<code>provideExperimentalZonelessChangeDetection</code>), <code>@let</code> (18.1)</td><td>Signals + OnPush are the path to dropping Zone.js</td></tr><tr><td>19</td><td><code>standalone</code> defaults to <code>true</code>; <code>linkedSignal</code>, <code>resource()</code>/<code>rxResource()</code> (experimental); incremental hydration; new <code>effect()</code> timing</td><td>Fewer reasons to write <code>effect()</code> at all</td></tr><tr><td>20 – 21</td><td>Zoneless stable (20.2) and default for new apps (21); <code>afterRender</code> renamed <code>afterEveryRender</code></td><td>New code should not <em>require</em> Zone.js</td></tr></tbody></table></div></div>
+<div class="lesson-explanation prose"><h3 id="corrections-to-the-original-notes">Corrections to the original notes<a class="anchor" href="#corrections-to-the-original-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction (lifecycle diagram):</strong> the content and view hooks are not parallel branches — they run <strong>sequentially</strong>: <code>ngAfterContentInit → ngAfterContentChecked → ngAfterViewInit → ngAfterViewChecked</code>. On every <em>later</em> pass only <code>ngOnChanges</code> (if a bound input changed) → <code>ngDoCheck</code> → <code>ngAfterContentChecked</code> → <code>ngAfterViewChecked</code> run. <code>ngOnChanges</code> never fires for a component with no template-bound inputs. (The revision sheet's linear order is right.)</li><li><strong>Correction (signals granularity):</strong> "Signals target specific DOM nodes directly / O(1)" and "Zone.js gives O(log N) targeted checks" are not accurate. The unit of refresh is the component view; Default components are still checked on every tick; OnPush skips subtrees. Signals + OnPush (v17+) refresh only the views that read the changed signal.</li><li><strong>Correction (zoneless timeline):</strong> signals arrived in v16, but zoneless arrived as <strong>experimental in v18</strong>, developer preview in v20 and <strong>stable in v20.2</strong> (default for new projects in v21) — not "Angular 16+".</li><li><strong>Correction (<code>colspan</code>):</strong> the DOM property exists — it is camel-cased <code>colSpan</code>, so <code>[colSpan]=&quot;2&quot;</code> works. <code>[colspan]</code> fails because property names are case-sensitive. <code>[attr.colspan]</code> is still the idiomatic choice for attributes (and needed for <code>aria-*</code>, <code>data-*</code>, SVG attributes).</li><li><strong>Correction (standalone):</strong> since <strong>Angular 19</strong> components are standalone by default — <code>standalone: true</code> is redundant; legacy NgModule-declared components need <code>standalone: false</code>.</li><li><strong>Correction (DI &amp; minification):</strong> modern Angular doesn't rely on runtime decorator metadata. The Ivy AOT compiler generates a factory (<code>ɵfac</code>) that calls <code>ɵɵdirectiveInject(HttpClient)</code> with the real class token — that's why minification is safe.</li><li><strong>Correction (ngUpgrade):</strong> <code>UpgradeAdapter</code> is deprecated; use <code>UpgradeModule</code> (or <code>downgradeModule</code> for lazy bootstrapping) with <code>downgradeComponent()</code> / <code>downgradeInjectable()</code> and <code>$injector</code>-based providers for upgraded AngularJS services.</li><li><strong>Minor:</strong> switching to <code>OnPush</code> does not fix <code>ExpressionChangedAfterItHasBeenCheckedError</code> — it just hides some cases; fix the data flow (compute in the parent, use <code>computed</code>, or move the write earlier). The first example also uses <code>computed</code> without importing it.</li></ul></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>Lifecycle hook order — first check vs every later check</h3>
+  <p class="viz-sub">Green = runs once, yellow = runs on every change-detection pass of this component. Dashed lines show which hooks repeat.</p>
+  <svg viewBox="0 0 860 560" role="img" aria-label="Lifecycle order: constructor, ngOnChanges, ngOnInit, ngDoCheck, ngAfterContentInit, ngAfterContentChecked, ngAfterViewInit, ngAfterViewChecked, afterNextRender; later passes repeat ngOnChanges, ngDoCheck, ngAfterContentChecked, ngAfterViewChecked and afterEveryRender; ngOnDestroy at teardown">
+    <text x="200" y="36" text-anchor="middle" class="s-tb">First render of the component</text>
+    <text x="640" y="36" text-anchor="middle" class="s-tb">Every later change-detection pass</text>
+    <rect x="20" y="56" width="360" height="38" rx="8" class="s-box"/>
+    <text x="34" y="80" class="s-mono">1 constructor()</text>
+    <text x="366" y="80" text-anchor="end" class="s-tm">DI only — inputs not set</text>
+    <rect x="20" y="104" width="360" height="38" rx="8" class="s-box-y"/>
+    <text x="34" y="128" class="s-mono">2 ngOnChanges()</text>
+    <text x="366" y="128" text-anchor="end" class="s-tm">only if it has bound inputs</text>
+    <rect x="20" y="152" width="360" height="38" rx="8" class="s-box-g"/>
+    <text x="34" y="176" class="s-mono">3 ngOnInit()</text>
+    <text x="366" y="176" text-anchor="end" class="s-tm">inputs ready · load data</text>
+    <rect x="20" y="200" width="360" height="38" rx="8" class="s-box-y"/>
+    <text x="34" y="224" class="s-mono">4 ngDoCheck()</text>
+    <text x="366" y="224" text-anchor="end" class="s-tm">custom dirty-checking</text>
+    <rect x="20" y="248" width="360" height="38" rx="8" class="s-box-g"/>
+    <text x="34" y="272" class="s-mono">5 ngAfterContentInit()</text>
+    <text x="366" y="272" text-anchor="end" class="s-tm">@ContentChild ready</text>
+    <rect x="20" y="296" width="360" height="38" rx="8" class="s-box-y"/>
+    <text x="34" y="320" class="s-mono">6 ngAfterContentChecked()</text>
+    <text x="366" y="320" text-anchor="end" class="s-tm">projected content checked</text>
+    <rect x="20" y="344" width="360" height="38" rx="8" class="s-box-g"/>
+    <text x="34" y="368" class="s-mono">7 ngAfterViewInit()</text>
+    <text x="366" y="368" text-anchor="end" class="s-tm">@ViewChild ready</text>
+    <rect x="20" y="392" width="360" height="38" rx="8" class="s-box-y"/>
+    <text x="34" y="416" class="s-mono">8 ngAfterViewChecked()</text>
+    <text x="366" y="416" text-anchor="end" class="s-tm">own view + children checked</text>
+    <rect x="20" y="440" width="360" height="38" rx="8" class="s-box-g"/>
+    <text x="34" y="464" class="s-mono">9 afterNextRender()</text>
+    <text x="366" y="464" text-anchor="end" class="s-tm">DOM painted · browser only</text>
+    <!-- repeat column -->
+    <rect x="460" y="104" width="380" height="38" rx="8" class="s-box-y"/>
+    <text x="474" y="128" class="s-mono">ngOnChanges()</text>
+    <text x="826" y="128" text-anchor="end" class="s-tm">only when an input reference changed</text>
+    <rect x="460" y="200" width="380" height="38" rx="8" class="s-box-y"/>
+    <text x="474" y="224" class="s-mono">ngDoCheck()</text>
+    <text x="826" y="224" text-anchor="end" class="s-tm">runs even for a clean OnPush child</text>
+    <rect x="460" y="296" width="380" height="38" rx="8" class="s-box-y"/>
+    <text x="474" y="320" class="s-mono">ngAfterContentChecked()</text>
+    <text x="826" y="320" text-anchor="end" class="s-tm">keep it cheap</text>
+    <rect x="460" y="392" width="380" height="38" rx="8" class="s-box-y"/>
+    <text x="474" y="416" class="s-mono">ngAfterViewChecked()</text>
+    <text x="826" y="416" text-anchor="end" class="s-tm">never mutate bound state here</text>
+    <rect x="460" y="440" width="380" height="38" rx="8" class="s-box-y"/>
+    <text x="474" y="464" class="s-mono">afterEveryRender()</text>
+    <text x="826" y="464" text-anchor="end" class="s-tm">v20 name · afterRender in v17–19</text>
+    <line x1="382" y1="123" x2="456" y2="123" class="s-line s-dash"/>
+    <line x1="382" y1="219" x2="456" y2="219" class="s-line s-dash"/>
+    <line x1="382" y1="315" x2="456" y2="315" class="s-line s-dash"/>
+    <line x1="382" y1="411" x2="456" y2="411" class="s-line s-dash"/>
+    <!-- teardown -->
+    <rect x="20" y="500" width="820" height="44" rx="10" class="s-box-r"/>
+    <text x="430" y="520" text-anchor="middle" class="s-tr">Teardown: ngOnDestroy()  ·  DestroyRef.onDestroy(cb)</text>
+    <text x="430" y="536" text-anchor="middle" class="s-tm">takeUntilDestroyed(), toSignal() and effect() all hook into DestroyRef — no manual unsubscribe</text>
+  </svg>
+  <p class="viz-cap">Modern replacements: signal <code>input()</code> + <code>computed()</code> instead of most <code>ngOnChanges</code>; <code>viewChild()</code> instead of waiting for <code>ngAfterViewInit</code>; <code>afterNextRender</code> for DOM measurement / third-party widgets.</p>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">Walk me through the component lifecycle. Why use <code>ngOnInit</code> instead of the constructor, and what are the modern alternatives to the classic hooks?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Order on first render: constructor → <code>ngOnChanges</code> (only with bound inputs) → <code>ngOnInit</code> → <code>ngDoCheck</code> → <code>ngAfterContentInit</code> → <code>ngAfterContentChecked</code> → <code>ngAfterViewInit</code> → <code>ngAfterViewChecked</code>; later passes repeat <code>ngOnChanges</code> (if inputs changed), <code>ngDoCheck</code>, and the two <code>…Checked</code> hooks; <code>ngOnDestroy</code> at teardown. The constructor is for DI only — inputs are not yet set, so data loading that depends on inputs belongs in <code>ngOnInit</code>. Modern equivalents: signal <code>input()</code> + <code>computed()</code> replace most <code>ngOnChanges</code> logic; <code>viewChild()</code>/<code>contentChild()</code> signal queries replace waiting for the after-init hooks; <code>DestroyRef</code> + <code>takeUntilDestroyed()</code> replace manual <code>ngOnDestroy</code> unsubscribes; <code>afterNextRender</code>/<code>afterEveryRender</code> are for DOM measurement and third-party widgets (and are skipped during SSR).</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Recite order → explain the two "ready" milestones (inputs at OnInit, view at AfterViewInit) → modern replacements.</em> Mention one bug you've seen: mutating parent state in <code>ngAfterViewInit</code> → <code>ExpressionChanged…</code> error.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>When is <code>@ViewChild</code> available in <code>ngOnInit</code>?</strong> Only with <code>{ static: true }</code> and when the element is not inside <code>@if</code>/<code>@for</code>.</li><li><strong>Does <code>ngOnChanges</code> fire when you mutate an input object's property?</strong> No — only when the bound reference changes.</li><li><strong>Where do you clean up a <code>setInterval</code>?</strong> <code>inject(DestroyRef).onDestroy(() =&gt; clearInterval(id))</code> or <code>ngOnDestroy</code>.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">How does Angular's hierarchical DI work? What's the difference between <code>providedIn: &#x27;root&#x27;</code>, component <code>providers</code> and route <code>providers</code>?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Resolution walks two trees. First the <strong>element injector</strong> chain (component/directive <code>providers</code> and <code>viewProviders</code>, walking up the DOM-ish component tree), then the <strong>environment injector</strong> chain (route <code>providers</code> → application/root → platform → <code>NullInjector</code>, which throws <code>NullInjectorError</code>). <code>providedIn: &#x27;root&#x27;</code> creates one tree-shakeable singleton for the app. Component <code>providers</code> create a new instance <strong>per component instance</strong>, destroyed with it — good for per-widget state (e.g., a form wizard store). Route <code>providers</code> create a child environment injector, so that lazy route subtree gets its own instance. Resolution modifiers adjust the walk: <code>inject(X, { optional: true, self: true, skipSelf: true, host: true })</code>.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Two trees → order of lookup → three scopes with a use case each → modifiers.</em> A crisp example: "a <code>WizardStore</code> provided on the wizard component gives each open wizard isolated state that dies with it."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Where can <code>inject()</code> be called?</strong> In an injection context: field initializers, constructors, factory functions, or inside <code>runInInjectionContext()</code>.</li><li><strong>How do you provide a non-class dependency?</strong> <code>InjectionToken&lt;T&gt;</code> with <code>useValue</code>/<code>useFactory</code>; <code>multi: true</code> for plugin-style lists (e.g., interceptors).</li><li><strong>Why can't an eagerly loaded component see a service provided in a lazy route?</strong> It resolves through the root environment injector, which is the lazy injector's <em>parent</em>, not child.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Rendering, signals and state ownership</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Separate scheduling a change-detection pass from deciding which view needs refreshing. Connect OnPush and derived signals to the dashboard example and state-lifetime choices.</p>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/angular.md"><h3 id="category-6-performance-optimization-signals--production-engineering">🔹 Category 6: Performance Optimization, Signals, &amp; Production Engineering</h3><hr>
+<h5 id="9-modern-angular-signals-vs-rxjs--production-bundle-optimization">9. Modern Angular Signals vs. RxJS &amp; Production Bundle Optimization<a class="anchor" href="#9-modern-angular-signals-vs-rxjs--production-bundle-optimization" aria-label="Link">#</a></h5>
+<p><strong>Interview Priority:</strong> ⭐⭐⭐⭐⭐ (Top Senior Architect Topic)</p>
+<h6 id="overview-7">Overview<a class="anchor" href="#overview-7" aria-label="Link">#</a></h6>
+<p>Angular Signals (v16+) introduce a fine-grained reactive primitive that tracks state dependencies directly, allowing Angular to update specific DOM nodes without relying on Zone.js dirty-checking sweeps.</p>
+<h6 id="fundamentals-7">Fundamentals<a class="anchor" href="#fundamentals-7" aria-label="Link">#</a></h6>
+<ul><li><strong>Signal Primitives:</strong>
+<ol><li><code>signal(val)</code>: Writable state container.</li><li><code>computed(() =&gt; expr)</code>: Read-only memoized derived state.</li><li><code>effect(() =&gt; fn)</code>: Reactive side-effect executor.</li></ol></li></ul>
+<h6 id="comparison-matrix-signals-vs-rxjs-observables">Comparison Matrix: Signals vs. RxJS Observables<a class="anchor" href="#comparison-matrix-signals-vs-rxjs-observables" aria-label="Link">#</a></h6>
+<div class="table-wrap"><table><thead><tr><th>Feature</th><th>RxJS Observables</th><th>Angular Signals</th></tr></thead><tbody><tr><td><strong>Nature</strong></td><td>Asynchronous Push Streams over time</td><td>Synchronous Fine-Grained State Primitives</td></tr><tr><td><strong>Unwrapping</strong></td><td>Requires <code>.subscribe()</code> or <code>async</code> pipe</td><td>Direct value call: <code>count()</code></td></tr><tr><td><strong>Reactivity</strong></td><td>Triggers Zone.js change detection sweep</td><td>Direct target DOM node repainting</td></tr><tr><td><strong>Operators</strong></td><td>100+ pipeable operators (<code>map</code>, <code>switchMap</code>)</td><td>Derived computation via <code>computed()</code></td></tr></tbody></table></div>
+<h6 id="simple-code-examples-7">Simple Code Examples<a class="anchor" href="#simple-code-examples-7" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { Component, signal, computed, effect } from &#x27;@angular/core&#x27;;
+
+@Component({
+  selector: &#x27;app-cart-summary&#x27;,
+  standalone: true,
+  template: `
+    &lt;div&gt;
+      &lt;h3&gt;Items: {{ count() }}&lt;/h3&gt;
+      &lt;p&gt;Subtotal: \${{ subtotal() }}&lt;/p&gt;
+      &lt;p&gt;Tax (10%): \${{ tax() }}&lt;/p&gt;
+      &lt;button (click)=&quot;addItem()&quot;&gt;Add Item ($20)&lt;/button&gt;
+    &lt;/div&gt;
+  `
+})
+export class CartSummaryComponent {
+  pricePerItem = signal(20);
+  count = signal(1);
+
+  // Memoized Derived State (Re-computes ONLY when pricePerItem or count updates)
+  subtotal = computed(() =&gt; this.pricePerItem() * this.count());
+  tax = computed(() =&gt; this.subtotal() * 0.10);
+
+  constructor() {
+    // Side Effect Logger
+    effect(() =&gt; {
+      console.log(`Cart total updated to: \$${this.subtotal() + this.tax()}`);
+    });
+  }
+
+  addItem(): void {
+    this.count.update(c =&gt; c + 1);
+  }
+}</code></pre></div>
+<h6 id="production-bundle-optimization-checklist">Production Bundle Optimization Checklist<a class="anchor" href="#production-bundle-optimization-checklist" aria-label="Link">#</a></h6>
+<ol><li><strong>Adopt Standalone Components:</strong> Removes heavy <code>NgModule</code> class overhead.</li><li><strong>Use Modern Control Flow (<code>@for</code> with <code>track</code>):</strong>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-html">HTML</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-html">@for (item of items(); track item.id) {
+  &lt;div&gt;{{ item.name }}&lt;/div&gt;
+}</code></pre></div></li><li><strong>Route Lazy Loading:</strong> Split routes via <code>loadComponent: () =&gt; import(...)</code>.</li><li><strong>Image Optimization:</strong> Use <code>NgOptimizedImage</code> (<code>ngSrc</code>) for automatic LCP priority loading and responsive srcsets.</li><li><strong>Esbuild / Vite Bundler:</strong> Use modern Angular CLI <code>esbuild</code> builder for 3x-4x faster production builds.</li></ol>
+<hr>
+<h6 id="2-minute-interview-revision-sheet-7">⚡ 2-Minute Interview Revision Sheet<a class="anchor" href="#2-minute-interview-revision-sheet-7" aria-label="Link">#</a></h6>
+<ul><li><strong>Signals:</strong> Synchronous fine-grained reactivity primitive (<code>signal()</code>, <code>computed()</code>, <code>effect()</code>).</li><li><strong>Why Signals Over Zone.js:</strong> Repaints specific DOM nodes directly without full component tree change detection passes.</li><li><strong>Modern <code>@for</code> Syntax:</strong> Requires <code>track item.id</code> to prevent full DOM list destruction/re-creation.</li><li><strong>Bundle Optimization:</strong> Standalone components + Route Lazy Loading + Esbuild bundler + <code>NgOptimizedImage</code>.</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-3--an-onpush-dashboard-that-actually-updates">Real-world example 3 — an OnPush dashboard that actually updates<a class="anchor" href="#real-world-example-3--an-onpush-dashboard-that-actually-updates" aria-label="Link">#</a></h3>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">@Injectable({ providedIn: &#x27;root&#x27; })
+export class FleetStore {
+  private readonly _trucks = signal&lt;Truck[]&gt;([]);
+  readonly trucks = this._trucks.asReadonly();
+  readonly moving = computed(() =&gt; this._trucks().filter(t =&gt; t.speedKmh &gt; 0).length);
+
+  applyTelemetry(msg: Telemetry) {
+    this._trucks.update(list =&gt;
+      list.map(t =&gt; t.id === msg.truckId ? { ...t, speedKmh: msg.speed, lastSeen: msg.ts } : t)); // new array + new object
+  }
+}</code></pre></div>
+<p>Only rows whose <code>truck</code> object reference changed re-render their bindings; <code>track t.id</code> keeps the other DOM nodes alive.</p>
+<blockquote class="note-quote callout-gotcha"><p><strong>Mutating inside <code>update()</code> is invisible.</strong> <code>this.items.update(l =&gt; { l.push(x); return l; })</code> returns the <em>same</em> reference, and signals compare with <code>Object.is</code> — no notification, no render. Same trap as <code>OnPush</code> + <code>array.push()</code>. Always return a new array/object (or pass a custom <code>equal</code> function deliberately).</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong><code>switchMap</code> on writes.</strong> Cancelling an HTTP <code>POST</code> only aborts the <em>client</em> request — the server may already have committed it. Use <code>switchMap</code> for reads (latest wins), <code>concatMap</code>/<code>exhaustMap</code> for mutations.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong><code>catchError</code> in the wrong place kills the stream.</strong> Put it on the outer pipe and the first failed search <em>completes</em> the <code>valueChanges</code> chain — the box silently stops working. Catch inside the inner observable (as above) so the outer stream survives.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong><code>effect()</code> as a state-sync tool.</strong> Writing signal B inside an effect that reads signal A causes extra cycles and ordering bugs. Derive with <code>computed()</code>; for "derived but user-overridable" state use <code>linkedSignal()</code> (v19). Keep <code>effect()</code> for side effects that leave Angular: logging, <code>localStorage</code>, imperative third-party widgets.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong><code>toSignal()</code> subscribes immediately and needs an injection context.</strong> Calling it in <code>ngOnInit</code> throws (<code>NG0203</code>) unless you pass <code>{ injector }</code>; it subscribes eagerly (unlike the <code>async</code> pipe, which waits for the template) and unsubscribes when the context is destroyed.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="when-to-use-what">When to use what<a class="anchor" href="#when-to-use-what" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Use</th><th>Avoid</th></tr></thead><tbody><tr><td>Local / shared UI state</td><td><code>signal</code>, <code>computed</code>, a store service exposing readonly signals</td><td><code>BehaviorSubject</code> + manual <code>subscribe</code> in every component</td></tr><tr><td>Debounce, cancel, retry, websockets, combine streams over time</td><td>RxJS</td><td>Re-implementing timing with <code>effect</code> + <code>setTimeout</code></td></tr><tr><td>Derived value that the user may override</td><td><code>linkedSignal</code> (v19)</td><td><code>effect</code> that writes another signal</td></tr><tr><td>Async data tied to a signal parameter</td><td><code>resource</code> / <code>rxResource</code> / <code>httpResource</code> (experimental) or <code>toSignal(switchMap)</code></td><td>Subscribing in <code>ngOnChanges</code></td></tr><tr><td>Big lists / dashboards</td><td><code>OnPush</code> + immutable updates + <code>@for … track id</code></td><td><code>track $index</code> on reorderable lists</td></tr><tr><td>Heavy below-the-fold widgets</td><td><code>@defer (on viewport)</code></td><td>Loading every chart library upfront</td></tr><tr><td>Global, audited, complex state</td><td>NgRx (Store or SignalStore)</td><td>NgRx for a three-field form</td></tr></tbody></table></div></div>
+<div class="lesson-explanation prose"><h3 id="rapid-fire-revision">Rapid-fire revision<a class="anchor" href="#rapid-fire-revision" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Topic</th><th>One-liner</th></tr></thead><tbody><tr><td>Constructor vs <code>ngOnInit</code></td><td>Constructor = DI only; inputs are set before <code>ngOnInit</code></td></tr><tr><td><code>@ViewChild</code> / <code>viewChild()</code></td><td>Static queries ready in <code>ngOnInit</code> (<code>{static:true}</code>), dynamic ones in <code>ngAfterViewInit</code>; signal queries just read when needed</td></tr><tr><td><code>markForCheck</code> vs <code>detectChanges</code></td><td>Mark the view + ancestors dirty for the next tick vs check this view synchronously now</td></tr><tr><td><code>async</code> pipe</td><td>Subscribes, marks for check on emit, unsubscribes on destroy</td></tr><tr><td><code>input()</code> vs <code>@Input</code></td><td>Read-only signal, works with <code>computed</code>; <code>input.required&lt;T&gt;()</code>; <code>transform</code> for coercion</td></tr><tr><td><code>model()</code></td><td>Two-way signal binding: <code>[(value)]</code> = <code>[value]</code> + <code>(valueChange)</code></td></tr><tr><td><code>providedIn: &#x27;root&#x27;</code></td><td>Tree-shakeable app singleton; component <code>providers</code> = one instance per component instance</td></tr><tr><td>Route <code>providers</code></td><td>Child environment injector → separate instance for that route subtree</td></tr><tr><td><code>@for</code> <code>track</code></td><td>Mandatory; use a stable id so DOM nodes are reused</td></tr><tr><td><code>@defer</code></td><td>Lazy-loads the block's components/directives; triggers <code>on viewport</code>, <code>on idle</code>, <code>on interaction</code>, <code>when cond</code></td></tr><tr><td>Hot vs cold</td><td>HTTP observables are cold (each subscribe = new request) → <code>shareReplay({bufferSize:1, refCount:true})</code> to share</td></tr><tr><td>Memory leaks</td><td>Long-lived streams (<code>interval</code>, store, router events) need <code>async</code> / <code>takeUntilDestroyed</code> / <code>toSignal</code>; <code>HttpClient</code> completes on its own</td></tr><tr><td>SSR</td><td><code>@angular/ssr</code> + hydration; guard browser-only code with <code>afterNextRender</code> or <code>isPlatformBrowser</code></td></tr></tbody></table></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Which views get checked? Default vs OnPush vs signals</h3>
+  <p class="viz-sub">Same component tree. Something changes in a leaf — how much work does one tick do?</p>
+  <svg viewBox="0 0 880 340" role="img" aria-label="Three component trees: with Default every component is checked; with OnPush only the dirty path is checked; with signals only the component reading the signal is refreshed">
+    <!-- panel 1 -->
+    <text x="145" y="26" text-anchor="middle" class="s-tb">Default + Zone.js</text>
+    <text x="145" y="44" text-anchor="middle" class="s-tm">click anywhere → check everything</text>
+    <line x1="145" y1="94" x2="80" y2="128" class="s-line"/><line x1="145" y1="94" x2="210" y2="128" class="s-line"/>
+    <line x1="80" y1="158" x2="40" y2="198" class="s-line"/><line x1="80" y1="158" x2="110" y2="198" class="s-line"/>
+    <line x1="210" y1="158" x2="180" y2="198" class="s-line"/><line x1="210" y1="158" x2="250" y2="198" class="s-line"/>
+    <rect x="110" y="64" width="70" height="30" rx="7" class="s-box-y"/><text x="145" y="84" text-anchor="middle" class="s-t">App</text>
+    <rect x="45" y="128" width="70" height="30" rx="7" class="s-box-y"/><text x="80" y="148" text-anchor="middle" class="s-t">A</text>
+    <rect x="175" y="128" width="70" height="30" rx="7" class="s-box-y"/><text x="210" y="148" text-anchor="middle" class="s-t">B</text>
+    <rect x="12" y="198" width="56" height="30" rx="7" class="s-box-y"/><text x="40" y="218" text-anchor="middle" class="s-t">A1</text>
+    <rect x="82" y="198" width="56" height="30" rx="7" class="s-box-y"/><text x="110" y="218" text-anchor="middle" class="s-t">A2</text>
+    <rect x="152" y="198" width="56" height="30" rx="7" class="s-box-y"/><text x="180" y="218" text-anchor="middle" class="s-t">B1</text>
+    <rect x="222" y="198" width="56" height="30" rx="7" class="s-box-y"/><text x="250" y="218" text-anchor="middle" class="s-t">B2</text>
+    <text x="250" y="246" text-anchor="middle" class="s-ty">⚡ click</text>
+    <text x="145" y="280" text-anchor="middle" class="s-t">7 / 7 views checked</text>
+    <text x="145" y="300" text-anchor="middle" class="s-tm">every tick, for every async event</text>
+    <!-- panel 2 -->
+    <text x="440" y="26" text-anchor="middle" class="s-tb">OnPush + Zone.js</text>
+    <text x="440" y="44" text-anchor="middle" class="s-tm">event in B2 marks B2 → B → App dirty</text>
+    <line x1="440" y1="94" x2="375" y2="128" class="s-line"/><line x1="440" y1="94" x2="505" y2="128" class="s-line-a"/>
+    <line x1="375" y1="158" x2="335" y2="198" class="s-line"/><line x1="375" y1="158" x2="405" y2="198" class="s-line"/>
+    <line x1="505" y1="158" x2="475" y2="198" class="s-line"/><line x1="505" y1="158" x2="545" y2="198" class="s-line-a"/>
+    <rect x="405" y="64" width="70" height="30" rx="7" class="s-box-y"/><text x="440" y="84" text-anchor="middle" class="s-t">App</text>
+    <rect x="340" y="128" width="70" height="30" rx="7" class="s-box"/><text x="375" y="148" text-anchor="middle" class="s-tm">A skip</text>
+    <rect x="470" y="128" width="70" height="30" rx="7" class="s-box-y"/><text x="505" y="148" text-anchor="middle" class="s-t">B</text>
+    <rect x="307" y="198" width="56" height="30" rx="7" class="s-box"/><text x="335" y="218" text-anchor="middle" class="s-tm">A1</text>
+    <rect x="377" y="198" width="56" height="30" rx="7" class="s-box"/><text x="405" y="218" text-anchor="middle" class="s-tm">A2</text>
+    <rect x="447" y="198" width="56" height="30" rx="7" class="s-box"/><text x="475" y="218" text-anchor="middle" class="s-tm">B1</text>
+    <rect x="517" y="198" width="56" height="30" rx="7" class="s-box-y"/><text x="545" y="218" text-anchor="middle" class="s-t">B2</text>
+    <text x="545" y="246" text-anchor="middle" class="s-ty">⚡ click</text>
+    <text x="440" y="280" text-anchor="middle" class="s-t">3 / 7 views checked</text>
+    <text x="440" y="300" text-anchor="middle" class="s-tm">A's subtree skipped: inputs unchanged (===)</text>
+    <!-- panel 3 -->
+    <text x="735" y="26" text-anchor="middle" class="s-tb">OnPush + signals (v17+ / zoneless)</text>
+    <text x="735" y="44" text-anchor="middle" class="s-tm">signal read only by A2's template changes</text>
+    <line x1="735" y1="94" x2="670" y2="128" class="s-line-g s-dash"/><line x1="735" y1="94" x2="800" y2="128" class="s-line"/>
+    <line x1="670" y1="158" x2="630" y2="198" class="s-line"/><line x1="670" y1="158" x2="700" y2="198" class="s-line-g s-dash"/>
+    <line x1="800" y1="158" x2="770" y2="198" class="s-line"/><line x1="800" y1="158" x2="840" y2="198" class="s-line"/>
+    <rect x="700" y="64" width="70" height="30" rx="7" class="s-box s-dash"/><text x="735" y="84" text-anchor="middle" class="s-tm">App ↓</text>
+    <rect x="635" y="128" width="70" height="30" rx="7" class="s-box s-dash"/><text x="670" y="148" text-anchor="middle" class="s-tm">A ↓</text>
+    <rect x="765" y="128" width="70" height="30" rx="7" class="s-box"/><text x="800" y="148" text-anchor="middle" class="s-tm">B</text>
+    <rect x="602" y="198" width="56" height="30" rx="7" class="s-box"/><text x="630" y="218" text-anchor="middle" class="s-tm">A1</text>
+    <rect x="672" y="198" width="56" height="30" rx="7" class="s-box-g"/><text x="700" y="218" text-anchor="middle" class="s-tb">A2</text>
+    <rect x="742" y="198" width="56" height="30" rx="7" class="s-box"/><text x="770" y="218" text-anchor="middle" class="s-tm">B1</text>
+    <rect x="812" y="198" width="56" height="30" rx="7" class="s-box"/><text x="840" y="218" text-anchor="middle" class="s-tm">B2</text>
+    <text x="700" y="246" text-anchor="middle" class="s-tg">● signal.set()</text>
+    <text x="735" y="280" text-anchor="middle" class="s-t">1 / 7 views refreshed</text>
+    <text x="735" y="300" text-anchor="middle" class="s-tm">ancestors only traversed (dashed), not re-checked</text>
+    <line x1="295" y1="20" x2="295" y2="320" class="s-line s-dash"/>
+    <line x1="590" y1="20" x2="590" y2="320" class="s-line s-dash"/>
+  </svg>
+  <div class="legend"><span style="--c:var(--yellow)">checked this tick</span><span style="--c:var(--green)">refreshed via signal</span><span style="--c:var(--border-strong)">skipped / traversed</span></div>
+  <p class="viz-cap">Zone.js answers <b>when</b> (any async event → tick). OnPush and signals answer <b>what</b>. Zoneless removes the "any async event" trigger, so only real notifications (signals, <code>markForCheck</code>, template events, <code>async</code> pipe) schedule a tick.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">Explain Angular change detection. What exactly triggers a check for an <code>OnPush</code> component, and how do signals and zoneless change the picture?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Change detection re-evaluates template bindings view by view, top-down from the root. With Zone.js, any patched async event (DOM event, timer, XHR, promise) triggers <code>ApplicationRef.tick()</code>. A <strong>Default</strong> component is checked on every tick. An <strong>OnPush</strong> component is checked only when it is marked dirty: a bound <code>@Input</code>/<code>input()</code> receives a <strong>new reference</strong>, an event handler in its template (or a child's) fires, an <code>async</code> pipe in it emits, <code>markForCheck()</code> is called, or — since v17 — a signal its template reads changes. Signals make this precise: only the view that read the signal is refreshed while OnPush ancestors are just traversed. Zoneless (stable in v20.2) removes Zone.js, so ticks are scheduled only by those explicit notifications.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Two questions — when and what.</em> "Zone.js decides <strong>when</strong> a tick happens; the strategy decides <strong>what</strong> gets checked." Then list the OnPush triggers, show the <code>array.push()</code> trap and the immutable fix, and finish with signals/zoneless as the direction of travel.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong><code>markForCheck()</code> vs <code>detectChanges()</code>?</strong> <code>markForCheck</code> marks the view and its ancestors dirty for the next tick; <code>detectChanges</code> checks this view and children synchronously right now.</li><li><strong>Does <code>setTimeout</code> in an OnPush component update the view?</strong> It triggers a tick (with Zone.js) but the OnPush view isn't dirty — nothing renders unless you set a signal or call <code>markForCheck()</code>.</li><li><strong>What is <code>ExpressionChangedAfterItHasBeenCheckedError</code>?</strong> A dev-mode second pass found a binding changed during the check — a one-way data-flow violation; fix the flow, don't hide it with <code>setTimeout</code>.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">Signals vs RxJS — when do you use which, and what are <code>computed</code>, <code>effect</code> and <code>linkedSignal</code> for?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A <strong>signal</strong> is a synchronous value container with automatic dependency tracking: reading it inside a template, <code>computed</code> or <code>effect</code> registers a dependency, and updates are glitch-free (derived values never observe a half-updated state). <strong>RxJS</strong> models <strong>events over time</strong> with operators for timing, cancellation, retry and combination. Rule of thumb: state the template reads → signals; asynchronous workflows (debounce, websockets, polling, cancellation) → RxJS, converted at the edge with <code>toSignal()</code> / <code>toObservable()</code>. <code>computed()</code> derives read-only memoized state; <code>linkedSignal()</code> (v19) derives a <em>writable</em> value that resets when its source changes (e.g., "selected item" reset when the list changes); <code>effect()</code> is for side effects that leave Angular (logging, storage, imperative libraries), not for syncing signals.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">readonly products = input.required&lt;Product[]&gt;();
+readonly selected = linkedSignal(() =&gt; this.products()[0] ?? null); // user can set(), resets when products change
+readonly total = computed(() =&gt; this.products().reduce((s, p) =&gt; s + p.price, 0));</code></pre></div></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Define each → decision rule → bridge → pitfalls.</em> Show you know they're complementary: "I keep RxJS where time matters and expose the result as a signal so templates stay simple and OnPush-friendly."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is <code>computed</code> lazy?</strong> Yes — it recalculates only when read after a dependency changed, and caches otherwise.</li><li><strong>Why not <code>effect</code> to copy A into B?</strong> Extra change-detection cycles and ordering bugs; use <code>computed</code>/<code>linkedSignal</code>.</li><li><strong>Does a signal notify if you mutate an array in place?</strong> No — equality is <code>Object.is</code>; return a new reference.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. RxJS workflows, forms and cancellation</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Choose an operator by what a new event should do to work already in flight. Follow search and submission examples through cancellation, concurrency and error recovery.</p>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/angular.md"><h3 id="category-4-rxjs-observables-operators--async-reactive-patterns">🔹 Category 4: RxJS Observables, Operators, &amp; Async Reactive Patterns</h3><hr>
+<h5 id="7-observables-vs-promises--higher-order-mapping-operators-switchmap-mergemap-concatmap-exhaustmap">7. Observables vs. Promises &amp; Higher-Order Mapping Operators (<code>switchMap</code>, <code>mergeMap</code>, <code>concatMap</code>, <code>exhaustMap</code>)<a class="anchor" href="#7-observables-vs-promises--higher-order-mapping-operators-switchmap-mergemap-concatmap-exhaustmap" aria-label="Link">#</a></h5>
+<p><strong>Interview Priority:</strong> ⭐⭐⭐⭐⭐ (Asked in almost every senior interview)</p>
+<h6 id="overview-8">Overview<a class="anchor" href="#overview-8" aria-label="Link">#</a></h6>
+<p>RxJS is the reactive programming library powering Angular's HTTP client, forms, and router.</p>
+<h6 id="fundamentals-8">Fundamentals<a class="anchor" href="#fundamentals-8" aria-label="Link">#</a></h6>
+<ul><li><strong>Observables vs. Promises:</strong>
+<ul><li><strong>Promise:</strong> Eager, single-value return, non-cancellable.</li><li><strong>Observable:</strong> Lazy (runs on <code>.subscribe()</code>), multiple emissions over time, cancellable (<code>unsubscribe()</code>).</li></ul></li><li><strong>Higher-Order Mapping Operators:</strong> Operators that transform an outer value emission into an inner Observable stream.</li></ul>
+<h6 id="higher-order-mapping-comparison-matrix">Higher-Order Mapping Comparison Matrix<a class="anchor" href="#higher-order-mapping-comparison-matrix" aria-label="Link">#</a></h6>
+<div class="table-wrap"><table><thead><tr><th>Operator</th><th>Behavior on New Outer Emission</th><th>Best Enterprise Use Case</th></tr></thead><tbody><tr><td><strong><code>switchMap</code></strong></td><td><strong>Cancels</strong> previous pending inner observable</td><td>Auto-complete Live Search inputs</td></tr><tr><td><strong><code>mergeMap</code></strong></td><td>Runs inner observables <strong>concurrently</strong> in parallel</td><td>Parallel file uploads / background logging</td></tr><tr><td><strong><code>concatMap</code></strong></td><td><strong>Queues</strong> inner observables, executing sequentially</td><td>Sequential database save requests</td></tr><tr><td><strong><code>exhaustMap</code></strong></td><td><strong>Ignores</strong> new outer emissions until current inner completes</td><td>Payment submit buttons (prevent double submit)</td></tr></tbody></table></div>
+<h6 id="real-project-code-scenario-live-auto-complete-search-box">Real Project Code Scenario: Live Auto-Complete Search Box<a class="anchor" href="#real-project-code-scenario-live-auto-complete-search-box" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { Component, OnInit, inject } from &#x27;@angular/core&#x27;;
+import { FormControl, ReactiveFormsModule } from &#x27;@angular/forms&#x27;;
+import { HttpClient } from &#x27;@angular/common/http&#x27;;
+import { Observable, of } from &#x27;rxjs&#x27;;
+import { debounceTime, distinctUntilChanged, filter, switchMap, catchError } from &#x27;rxjs/operators&#x27;;
+import { AsyncPipe } from &#x27;@angular/common&#x27;;
+
+@Component({
+  selector: &#x27;app-live-search&#x27;,
+  standalone: true,
+  imports: [ReactiveFormsModule, AsyncPipe],
+  template: `
+    &lt;input [formControl]=&quot;searchControl&quot; placeholder=&quot;Search products...&quot; /&gt;
+    &lt;ul&gt;
+      @for (item of results$ | async; track item.id) {
+        &lt;li&gt;{{ item.name }}&lt;/li&gt;
+      }
+    &lt;/ul&gt;
+  `
+})
+export class LiveSearchComponent implements OnInit {
+  private http = inject(HttpClient);
+  searchControl = new FormControl(&#x27;&#x27;);
+  results$!: Observable&lt;any[]&gt;;
+
+  ngOnInit(): void {
+    this.results$ = this.searchControl.valueChanges.pipe(
+      debounceTime(300),                      // 1. Pause 300ms after user stops typing
+      distinctUntilChanged(),                 // 2. Ignore if search query string hasn&#x27;t changed
+      filter(query =&gt; (query ?? &#x27;&#x27;).length &gt;= 3), // 3. Min 3 characters
+      switchMap(query =&gt;                      // 4. Cancel previous pending HTTP request!
+        this.http.get&lt;any[]&gt;(`/api/search?q=${query}`).pipe(
+          catchError(() =&gt; of([]))             // 5. Gracefully catch errors inside inner stream
+        )
+      )
+    );
+  }
+}</code></pre></div>
+<h6 id="frequently-asked-interview-questions-7">Frequently Asked Interview Questions<a class="anchor" href="#frequently-asked-interview-questions-7" aria-label="Link">#</a></h6>
+<ol><li><em>How do memory leaks happen with Observables in Angular and how do you prevent them?</em>
+<ul><li><strong>Spoken Answer:</strong> "Memory leaks occur when a component subscribes to an infinite Observable (like <code>interval()</code>, router events, or a shared Subject) without unsubscribing when the component is destroyed. The retained subscriber closure keeps the component instance alive in RAM. Prevention strategies:
+<ol><li>Use the template <code>async</code> pipe (auto-unsubscribes).  </li><li>Use <code>takeUntilDestroyed(this.destroyRef)</code> (Angular 16+).  </li><li>Use <code>take(1)</code> or <code>first()</code> for single-emission requests."</li></ol></li></ul></li></ol>
+<hr>
+<h6 id="2-minute-interview-revision-sheet-8">⚡ 2-Minute Interview Revision Sheet<a class="anchor" href="#2-minute-interview-revision-sheet-8" aria-label="Link">#</a></h6>
+<ul><li><strong><code>switchMap</code>:</strong> Cancels prior inner requests (Search boxes).</li><li><strong><code>mergeMap</code>:</strong> Parallel execution (Multi-file downloads).</li><li><strong><code>concatMap</code>:</strong> Sequential queueing (Ordered writes).</li><li><strong><code>exhaustMap</code>:</strong> Drops incoming calls while busy (Submit buttons).</li><li><strong>Memory Leak Fix:</strong> Use <code>async</code> pipe or <code>takeUntilDestroyed()</code>.</li></ul>
+<hr>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/angular.md"><h3 id="category-5-reactive-forms-dynamic-controls--validation">🔹 Category 5: Reactive Forms, Dynamic Controls, &amp; Validation</h3><hr>
+<h5 id="8-reactive-forms-architecture-formbuilder--custom-cross-field-validators">8. Reactive Forms Architecture, <code>FormBuilder</code>, &amp; Custom Cross-Field Validators<a class="anchor" href="#8-reactive-forms-architecture-formbuilder--custom-cross-field-validators" aria-label="Link">#</a></h5>
+<p><strong>Interview Priority:</strong> ⭐⭐⭐⭐⭐ (Asked in almost every interview)</p>
+<h6 id="overview-9">Overview<a class="anchor" href="#overview-9" aria-label="Link">#</a></h6>
+<p>Reactive Forms provide a synchronous, immutable, TypeScript-driven model for managing complex enterprise form state and validation.</p>
+<h6 id="legacy-vs-modern-recommended-approach-7">Legacy vs. Modern Recommended Approach<a class="anchor" href="#legacy-vs-modern-recommended-approach-7" aria-label="Link">#</a></h6>
+<div class="table-wrap"><table><thead><tr><th>Feature</th><th>Template-Driven Forms</th><th>Reactive Forms</th><th>Modern Typed Reactive Forms (Angular 14+)</th></tr></thead><tbody><tr><td><strong>Model</strong></td><td>Implicit HTML directives (<code>[(ngModel)]</code>)</td><td>Explicit TS <code>FormGroup</code></td><td>Strictly Typed <code>FormGroup&lt;{ email: FormControl&lt;string&gt; }&gt;</code></td></tr><tr><td><strong>Testing</strong></td><td>Requires DOM rendering</td><td>Pure TS unit testing</td><td>Pure TS unit testing with full type safety</td></tr></tbody></table></div>
+<h6 id="simple-code-examples-typed-form--custom-validator">Simple Code Examples: Typed Form &amp; Custom Validator<a class="anchor" href="#simple-code-examples-typed-form--custom-validator" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { Component, inject } from &#x27;@angular/core&#x27;;
+import { NonNullableFormBuilder, Validators, ReactiveFormsModule, AbstractControl, ValidationErrors, ValidatorFn } from &#x27;@angular/forms&#x27;;
+
+// Custom Cross-Field Password Match Validator
+export const passwordMatchValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null =&gt; {
+  const password = control.get(&#x27;password&#x27;)?.value;
+  const confirmPassword = control.get(&#x27;confirmPassword&#x27;)?.value;
+  return password === confirmPassword ? null : { passwordMismatch: true };
+};
+
+@Component({
+  selector: &#x27;app-register-form&#x27;,
+  standalone: true,
+  imports: [ReactiveFormsModule],
+  template: `
+    &lt;form [formGroup]=&quot;form&quot; (ngSubmit)=&quot;onSubmit()&quot;&gt;
+      &lt;input formControlName=&quot;email&quot; placeholder=&quot;Email&quot; /&gt;
+      &lt;input formControlName=&quot;password&quot; type=&quot;password&quot; placeholder=&quot;Password&quot; /&gt;
+      &lt;input formControlName=&quot;confirmPassword&quot; type=&quot;password&quot; placeholder=&quot;Confirm Password&quot; /&gt;
+      
+      @if (form.errors?.[&#x27;passwordMismatch&#x27;]) {
+        &lt;p class=&quot;error&quot;&gt;Passwords do not match!&lt;/p&gt;
+      }
+      &lt;button type=&quot;submit&quot; [disabled]=&quot;form.invalid&quot;&gt;Register&lt;/button&gt;
+    &lt;/form&gt;
+  `
+})
+export class RegisterFormComponent {
+  private fb = inject(NonNullableFormBuilder); // Modern NonNullableFormBuilder
+
+  form = this.fb.group({
+    email: [&#x27;&#x27;, [Validators.required, Validators.email]],
+    password: [&#x27;&#x27;, [Validators.required, Validators.minLength(8)]],
+    confirmPassword: [&#x27;&#x27;, [Validators.required]]
+  }, { validators: passwordMatchValidator });
+
+  onSubmit(): void {
+    if (this.form.valid) {
+      console.log(&#x27;Submitted Payload:&#x27;, this.form.getRawValue());
+    }
+  }
+}</code></pre></div>
+<h6 id="frequently-asked-interview-questions-8">Frequently Asked Interview Questions<a class="anchor" href="#frequently-asked-interview-questions-8" aria-label="Link">#</a></h6>
+<ol><li><em>What is the difference between <code>setValue()</code> and <code>patchValue()</code> in Reactive Forms?</em>
+<ul><li><strong>Spoken Answer:</strong> "<code>setValue()</code> enforces strict structural matching. You must supply values for <strong>every single control</strong> inside the <code>FormGroup</code>. Missing or extra keys cause Angular to throw a runtime error. <code>patchValue()</code> allows partial updates, modifying only the specified matching control keys while silently ignoring missing or extra properties."</li></ul></li></ol>
+<hr>
+<h6 id="2-minute-interview-revision-sheet-9">⚡ 2-Minute Interview Revision Sheet<a class="anchor" href="#2-minute-interview-revision-sheet-9" aria-label="Link">#</a></h6>
+<ul><li><strong>Reactive Forms:</strong> Synchronous, immutable, TypeScript source of truth.</li><li><strong><code>setValue()</code> vs <code>patchValue()</code>:</strong> <code>setValue()</code> = strict matching (throws error on missing keys); <code>patchValue()</code> = flexible partial updates.</li><li><strong>Strictly Typed Forms (v14+):</strong> Prevents implicit <code>any</code> control values.</li><li><strong>Cross-Field Validation:</strong> Attach custom validator function to the <code>FormGroup</code> level, not individual <code>FormControl</code>s.</li></ul>
+<hr>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1--type-ahead-search-rxjs-for-time-signals-for-state">Real-world example 1 — type-ahead search: RxJS for time, signals for state<a class="anchor" href="#real-world-example-1--type-ahead-search-rxjs-for-time-signals-for-state" aria-label="Link">#</a></h3>
+<p>Debounce, cancellation and error recovery are <em>event</em> problems → RxJS. The result is <em>state</em> the template reads → signal.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">@Component({
+  selector: &#x27;app-customer-search&#x27;,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    &lt;input [value]=&quot;query()&quot; (input)=&quot;query.set($any($event.target).value)&quot; placeholder=&quot;Search customers…&quot; /&gt;
+    @if (results().length === 0 &amp;&amp; query().length &gt;= 3) { &lt;p&gt;No matches&lt;/p&gt; }
+    @for (c of results(); track c.id) { &lt;app-customer-row [customer]=&quot;c&quot; /&gt; }
+  `,
+  imports: [CustomerRowComponent],
+})
+export class CustomerSearchComponent {
+  private readonly api = inject(CustomerApi);
+  readonly query = signal(&#x27;&#x27;);
+
+  readonly results = toSignal(
+    toObservable(this.query).pipe(
+      debounceTime(300),
+      map(q =&gt; q.trim()),
+      distinctUntilChanged(),
+      switchMap(q =&gt; q.length &lt; 3
+        ? of([] as Customer[])
+        : this.api.search(q).pipe(catchError(() =&gt; of([] as Customer[])))),   // catch INSIDE the inner stream
+    ),
+    { initialValue: [] as Customer[] },
+  );
+}</code></pre></div>
+<p>In 19.2+ the same can be expressed with <code>rxResource</code>/<code>httpResource</code>, which also expose <code>isLoading()</code> and <code>error()</code> signals.</p></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2--the-forms-submit-that-must-not-double-charge">Real-world example 2 — the forms submit that must not double-charge<a class="anchor" href="#real-world-example-2--the-forms-submit-that-must-not-double-charge" aria-label="Link">#</a></h3>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">private readonly submit$ = new Subject&lt;CheckoutRequest&gt;();
+
+constructor() {
+  this.submit$.pipe(
+    exhaustMap(req =&gt; this.payments.charge(req).pipe(          // ignore clicks while a charge is in flight
+      tap(res =&gt; this.router.navigate([&#x27;/receipt&#x27;, res.id])),
+      catchError(err =&gt; { this.error.set(toMessage(err)); return EMPTY; }),
+    )),
+    takeUntilDestroyed(),                                     // injection context → no DestroyRef needed
+  ).subscribe();
+}</code></pre></div>
+<p>Pair it with an <strong>idempotency key</strong> on the API — the client operator protects the UI, the key protects the server from retries and double tabs.</p></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Flattening operators as marble diagrams</h3>
+  <p class="viz-sub">Outer clicks <b>a</b>, <b>b</b>, <b>c</b>; each triggers an HTTP call that takes 3 ticks and emits <b>A</b>/<b>B</b>/<b>C</b> when it completes.</p>
+  <svg viewBox="0 36 880 384" role="img" aria-label="Marble diagram comparing switchMap, mergeMap, concatMap and exhaustMap for three outer events a, b and c">
+    <defs>
+      <marker id="angular-qna-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head"/></marker>
+    </defs>
+    <!-- time grid -->
+    <line x1="180" y1="84" x2="180" y2="400" class="s-line s-dash" opacity="0.35"/>
+    <line x1="270" y1="84" x2="270" y2="400" class="s-line s-dash" opacity="0.35"/>
+    <line x1="540" y1="84" x2="540" y2="400" class="s-line s-dash" opacity="0.35"/>
+    <!-- outer -->
+    <text x="20" y="74" class="s-tb">source clicks</text>
+    <line x1="160" y1="70" x2="860" y2="70" class="s-line" marker-end="url(#angular-qna-arr)"/>
+    <circle cx="180" cy="70" r="13" style="fill:var(--panel)"/><circle cx="180" cy="70" r="13" class="s-box-a"/><text x="180" y="75" text-anchor="middle" class="s-tb">a</text>
+    <circle cx="270" cy="70" r="13" style="fill:var(--panel)"/><circle cx="270" cy="70" r="13" class="s-box-p"/><text x="270" y="75" text-anchor="middle" class="s-tb">b</text>
+    <circle cx="540" cy="70" r="13" style="fill:var(--panel)"/><circle cx="540" cy="70" r="13" class="s-box-g"/><text x="540" y="75" text-anchor="middle" class="s-tb">c</text>
+    <!-- switchMap -->
+    <text x="20" y="146" class="s-tb">switchMap</text>
+    <text x="20" y="164" class="s-tm">latest wins · search</text>
+    <rect x="180" y="124" width="90" height="8" rx="4" class="s-box-a"/><text x="280" y="134" class="s-tr">✕ cancelled</text>
+    <rect x="270" y="112" width="180" height="8" rx="4" class="s-box-p"/>
+    <rect x="540" y="124" width="180" height="8" rx="4" class="s-box-g"/>
+    <line x1="160" y1="150" x2="860" y2="150" class="s-line" marker-end="url(#angular-qna-arr)"/>
+    <circle cx="450" cy="150" r="13" style="fill:var(--panel)"/><circle cx="450" cy="150" r="13" class="s-box-p"/><text x="450" y="155" text-anchor="middle" class="s-tb">B</text>
+    <circle cx="720" cy="150" r="13" style="fill:var(--panel)"/><circle cx="720" cy="150" r="13" class="s-box-g"/><text x="720" y="155" text-anchor="middle" class="s-tb">C</text>
+    <!-- mergeMap -->
+    <text x="20" y="226" class="s-tb">mergeMap</text>
+    <text x="20" y="244" class="s-tm">all in parallel · uploads</text>
+    <rect x="180" y="204" width="180" height="8" rx="4" class="s-box-a"/>
+    <rect x="270" y="192" width="180" height="8" rx="4" class="s-box-p"/>
+    <rect x="540" y="204" width="180" height="8" rx="4" class="s-box-g"/>
+    <line x1="160" y1="230" x2="860" y2="230" class="s-line" marker-end="url(#angular-qna-arr)"/>
+    <circle cx="360" cy="230" r="13" style="fill:var(--panel)"/><circle cx="360" cy="230" r="13" class="s-box-a"/><text x="360" y="235" text-anchor="middle" class="s-tb">A</text>
+    <circle cx="450" cy="230" r="13" style="fill:var(--panel)"/><circle cx="450" cy="230" r="13" class="s-box-p"/><text x="450" y="235" text-anchor="middle" class="s-tb">B</text>
+    <circle cx="720" cy="230" r="13" style="fill:var(--panel)"/><circle cx="720" cy="230" r="13" class="s-box-g"/><text x="720" y="235" text-anchor="middle" class="s-tb">C</text>
+    <!-- concatMap -->
+    <text x="20" y="306" class="s-tb">concatMap</text>
+    <text x="20" y="324" class="s-tm">queue in order · saves</text>
+    <rect x="180" y="284" width="180" height="8" rx="4" class="s-box-a"/>
+    <rect x="270" y="272" width="90" height="8" rx="4" class="s-box"/><text x="315" y="268" text-anchor="middle" class="s-tm">b waits</text>
+    <rect x="360" y="272" width="180" height="8" rx="4" class="s-box-p"/>
+    <rect x="540" y="284" width="180" height="8" rx="4" class="s-box-g"/>
+    <line x1="160" y1="310" x2="860" y2="310" class="s-line" marker-end="url(#angular-qna-arr)"/>
+    <circle cx="360" cy="310" r="13" style="fill:var(--panel)"/><circle cx="360" cy="310" r="13" class="s-box-a"/><text x="360" y="315" text-anchor="middle" class="s-tb">A</text>
+    <circle cx="540" cy="310" r="13" style="fill:var(--panel)"/><circle cx="540" cy="310" r="13" class="s-box-p"/><text x="540" y="315" text-anchor="middle" class="s-tb">B</text>
+    <circle cx="720" cy="310" r="13" style="fill:var(--panel)"/><circle cx="720" cy="310" r="13" class="s-box-g"/><text x="720" y="315" text-anchor="middle" class="s-tb">C</text>
+    <!-- exhaustMap -->
+    <text x="20" y="386" class="s-tb">exhaustMap</text>
+    <text x="20" y="404" class="s-tm">ignore while busy · submit</text>
+    <rect x="180" y="364" width="180" height="8" rx="4" class="s-box-a"/>
+    <text x="270" y="356" text-anchor="middle" class="s-tr">b ✕ ignored</text>
+    <rect x="540" y="364" width="180" height="8" rx="4" class="s-box-g"/>
+    <line x1="160" y1="390" x2="860" y2="390" class="s-line" marker-end="url(#angular-qna-arr)"/>
+    <circle cx="360" cy="390" r="13" style="fill:var(--panel)"/><circle cx="360" cy="390" r="13" class="s-box-a"/><text x="360" y="395" text-anchor="middle" class="s-tb">A</text>
+    <circle cx="720" cy="390" r="13" style="fill:var(--panel)"/><circle cx="720" cy="390" r="13" class="s-box-g"/><text x="720" y="395" text-anchor="middle" class="s-tb">C</text>
+  </svg>
+  <div class="grid-2" style="margin-top:10px">
+    <div class="mini-card a"><h4>Order of results</h4><code>mergeMap</code> emits in <b>completion</b> order (a slow A can arrive after B); <code>concatMap</code> preserves <b>source</b> order.</div>
+    <div class="mini-card y"><h4>Bound the parallelism</h4><code>mergeMap(fn, 3)</code> caps concurrent inner subscriptions — use it for bulk uploads instead of firing 200 requests.</div>
+  </div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">Compare <code>switchMap</code>, <code>mergeMap</code>, <code>concatMap</code> and <code>exhaustMap</code> with real use cases.</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>All four map each outer value to an inner observable and flatten the results; they differ in what happens when a new outer value arrives while an inner one is still running. <strong><code>switchMap</code></strong> unsubscribes from the previous inner (cancels the HTTP call) — type-ahead search, route-param driven loading. <strong><code>mergeMap</code></strong> runs inners concurrently, emitting in completion order — parallel uploads, ideally with a concurrency limit <code>mergeMap(fn, 3)</code>. <strong><code>concatMap</code></strong> queues and runs inners one at a time in source order — autosave, ordered writes. <strong><code>exhaustMap</code></strong> ignores new outer values until the current inner completes — submit/login buttons, refresh-token calls.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Lead with the single distinguishing question ("what happens to a new emission while busy? cancel / parallel / queue / ignore"), give one use case each, then add the senior caveats: don't <code>switchMap</code> writes, and put <code>catchError</code> inside the inner pipe.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Risk of <code>concatMap</code> with a slow inner?</strong> Unbounded queue → growing latency and memory; consider <code>exhaustMap</code> or dropping stale requests.</li><li><strong>Is a <code>switchMap</code>-cancelled POST safe?</strong> No — the server may still process it; cancellation is client-side only.</li><li><strong><code>forkJoin</code> vs <code>combineLatest</code>?</strong> <code>forkJoin</code> waits for all to <em>complete</em> and emits once (parallel HTTP); <code>combineLatest</code> emits whenever any source emits after all have emitted once.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/sql-qna.html"><small>← Previous</small><span>SQL Interview Q&amp;A</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/python-for-dotnet-devs.html"><small>Next →</small><span>Python for .NET Developers</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

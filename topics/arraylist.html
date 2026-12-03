@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayList · Knowledge Hub</title>
+<meta name="description" content="`ArrayList` is a growable `object[]` plus a count. Every value type is **boxed** on `Add`, and every read needs a cast that can fail at **runtime** (`InvalidCastException`). Capacity goes 0 → 4 → 8 → 16 (doubling). `Insert`/`Remove` in the middle shift elements (O(n)), and `Clone()` is a **shallow**">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="arraylist">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>📚 Collections</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">📚 Collections</span></div><h1>ArrayList</h1><div class="tags"><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=collections">#collections</a><a class="tag" href="../index.html?tag=data-structures">#data-structures</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=performance">#performance</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Collections/arraylist.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Storage, type safety and boxing</a><a href="#lesson-2">Growth, removal and ordering</a><a href="#lesson-3">Copies, migration and shared access</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li><code>ArrayList</code> is a growable <code>object[]</code> plus a count. Every value type is <strong>boxed</strong> on <code>Add</code>, and every read needs a cast that can fail at <strong>runtime</strong> (<code>InvalidCastException</code>).</li><li>Capacity goes 0 → 4 → 8 → 16 (doubling). <code>Insert</code>/<code>Remove</code> in the middle shift elements (O(n)), and <code>Clone()</code> is a <strong>shallow</strong> copy.</li><li>It is legacy (C# 1.0): use <code>List&lt;T&gt;</code> in all new code. ArrayList is not thread-safe, and <code>ArrayList.Synchronized</code> does not make check-then-act atomic.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Storage, type safety and boxing</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">An ArrayList stores object references. Compare its memory shape with List&lt;int&gt;, then follow the invalid cast and boxing examples to see the consequences for correctness and allocation.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-an-object-with-a-counter">The mental model: an <code>object[]</code> with a counter<a class="anchor" href="#the-mental-model-an-object-with-a-counter" aria-label="Link">#</a></h3>
+<p><code>ArrayList</code> is two fields: an <code>object[] _items</code> and an <code>int _size</code>. Everything else follows from that:</p>
+<ul><li><strong>Any type goes in</strong> because everything is an <code>object</code>. That also means the compiler can't stop you from mixing <code>int</code>, <code>string</code> and <code>null</code> in one list.</li><li><strong>Value types are boxed.</strong> <code>list.Add(101)</code> allocates a new heap object (on 64-bit, about 24 bytes) that wraps the <code>int</code>, and stores a reference to it. Reading it back requires an unboxing cast <code>(int)list[0]</code>, which is checked at runtime.</li><li><strong>It grows by doubling.</strong> When <code>_size == _items.Length</code>, it allocates an array twice as large and copies everything (0 → 4 → 8 → 16 …). <code>Add</code> is therefore <em>amortised</em> O(1).</li><li><strong>Middle operations shift.</strong> <code>Insert(0, x)</code> or <code>RemoveAt(0)</code> moves every later element one slot: O(n).</li></ul>
+<p><code>List&lt;T&gt;</code> has exactly the same algorithm (array + count + doubling). The only difference is that its array is a <code>T[]</code>, so a <code>List&lt;int&gt;</code> stores raw ints inline. Swapping <code>ArrayList</code> for <code>List&lt;T&gt;</code> therefore changes nothing about performance characteristics <em>except</em> removing boxing and runtime casts. That is why it is the safest legacy refactor you can make.</p></div>
+<div class="lesson-note note-body" data-source="Collections/arraylist.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h4 id="arraylist">ArrayList :<a class="anchor" href="#arraylist" aria-label="Link">#</a></h4>
+<ul><li>non-generic</li><li>dynamic</li></ul></details><h3 id="properties-of-arraylist-class-in-c">Properties of ArrayList Class in C#:</h3><ol><li>The Elements can be added and removed from the Array List collection at any point in time.</li><li>The ArrayList is not guaranteed to be sorted.</li><li>The capacity of an ArrayList is the number of elements the ArrayList can hold.</li><li>Elements in this collection can be accessed using an integer index. Indexes in this collection are zero-based.</li><li>It allows duplicate elements.</li></ol>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Collections;
+namespace Csharp8Features
+{
+    public class ArrayListDemo
+    {
+        public static void Main()
+        {
+            //Adding elements to ArrayList using Add() method
+            ArrayList arrayList1 = new ArrayList();
+            arrayList1.Add(101); //Adding Integer Value
+            arrayList1.Add(&quot;James&quot;); //Adding String Value
+            arrayList1.Add(&quot;James&quot;); //Adding Duplicate Value
+            arrayList1.Add(&quot; &quot;); //Adding Empty
+            arrayList1.Add(true); //Adding Boolean
+            arrayList1.Add(4.5); //Adding double
+            arrayList1.Add(null); //Adding null
+
+            foreach (var item in arrayList1)
+            {
+                Console.WriteLine(item);
+            }
+
+            //Adding Elements to ArrayList using object initializer syntax
+            var arrayList2 = new ArrayList()
+            {
+                102, &quot;Smith&quot;, &quot;Smith&quot;, true, 15.6
+            };
+
+            foreach (var item in arrayList2)
+            {
+                Console.WriteLine(item);
+            }
+            Console.ReadKey();
+        }
+    }
+}
+output :
+101
+James
+James
+true
+4.5
+null
+102
+Smith
+Smith
+true
+15.6</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Collections;
+namespace Csharp8Features
+{
+    public class ArrayListDemo
+    {
+        public static void Main()
+        {
+            //Adding elements to ArrayList using Add() method
+            ArrayList arrayList1 = new ArrayList();
+            arrayList1.Add(101); //Adding Integer Value
+            arrayList1.Add(&quot;James&quot;); //Adding String Value
+            arrayList1.Add(true); //Adding Boolean
+            arrayList1.Add(4.5); //Adding double
+
+            //Accessing individual elements from ArrayList using Indexer
+            int firstElement = (int)arrayList1[0]; //returns 101
+            string secondElement = (string)arrayList1[1]; //returns &quot;James&quot;
+            //int secondElement = (int) arrayList1[1]; //Error: cannot cover string to int
+            Console.WriteLine($&quot;First Element: {firstElement}, Second Element: {secondElement}&quot;);
+
+            //Using var keyword without explicit casting
+            var firsItem = arrayList1[0]; //returns 101
+            var secondItem = arrayList1[1]; //returns &quot;James&quot;
+            //var fifthElement = arrayList1[5]; //Error: Index out of range
+            Console.WriteLine($&quot;First Item: {firsItem}, Second Item: {secondItem}&quot;);
+
+            //update elements
+            arrayList1[0] = &quot;Smith&quot;;
+            arrayList1[1] = 1010;
+            //arrayList1[5] = 500; //Error: Index out of range
+
+            foreach (var item in arrayList1)
+            {
+                Console.Write($&quot;{item} &quot;);
+            }
+            Console.ReadKey();
+        }
+    }
+} 
+
+output : 
+First Element: 101, Second Element: James
+First Item: 101, Second Item: James
+Smith 1010 4.5</code></pre></div>
+<ul><li><p>Insert at specified position :</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Collections;
+namespace Csharp8Features
+{
+    public class ArrayListDemo
+    {
+        public static void Main()
+        {
+            ArrayList arrayList = new ArrayList()
+            {
+                    101,
+                    &quot;James&quot;,
+                    true,
+                    10.20
+            };
+
+            //Insert &quot;First Element&quot; at First Position i.e. Index 0
+            arrayList.Insert(0, &quot;First Element&quot;);
+
+            //Insert &quot;Third Element&quot; at Third Position i.e. Index 2
+            arrayList.Insert(2, &quot;Third Element&quot;);
+
+            //Iterating through foreach loop
+            foreach (var item in arrayList)
+            {
+                Console.WriteLine($&quot;{item}&quot;);
+            }
+            Console.ReadKey();
+        }
+    }
+}
+
+output : 
+First Element
+101
+Third Element
+James
+true
+10.2</code></pre></div></li><li><p>void InsertRange(int index, ICollection c) example :</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Collections;
+namespace Csharp8Features
+{
+    public class ArrayListDemo
+    {
+        public static void Main()
+        {
+            ArrayList arrayList1 = new ArrayList()
+            {
+                    &quot;India&quot;,
+                    &quot;USA&quot;,
+                    &quot;UK&quot;,
+                    &quot;Nepal&quot;
+            };
+            Console.WriteLine(&quot;Array List Elements&quot;);
+            foreach (var item in arrayList1)
+            {
+                Console.Write($&quot;{item} &quot;);
+            }
+
+            ArrayList arrayList2 = new ArrayList()
+            {
+                    &quot;Srilanka&quot;,
+                    &quot;Japan&quot;,
+                    &quot;Britem&quot;
+            };
+            arrayList1.InsertRange(2, arrayList2);
+
+            Console.WriteLine(&quot;\n\nArray List Elements After InsertRange&quot;);
+            foreach (var item in arrayList1)
+            {
+                Console.Write($&quot;{item} &quot;);
+            }
+
+            Console.ReadKey();
+        }
+    }
+}
+
+output : 
+Array List Elements
+India USA UK Nepal 
+Array List Elements After InsertRange
+India USA Srilanka Japan Britem UK Nepal </code></pre></div></li></ul></div>
+<div class="lesson-note note-body" data-source="Collections/arraylist.md"><h3 id="array-vs-arraylist">Array vs ArrayList :</h3><ul><li>Array:</li><li>Fixed Length</li><li>Cannot insert it into the middle</li><li>Cannot delete from middle</li><li>It is type-safe, so we can store only similar types of data based on the data type.</li><li>Boxing and Unboxing are not required.</li><li>ArrayList:</li><li>Variable Length</li><li>Can insert an element into the middle of the collection</li><li>Can delete elements from the middle of the collection</li><li>It is not type-safe, so we can store any type of data.</li><li>Boxing and Unboxing are required as it is operated on the object data type.</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1-the-production-invalidcastexception">Real-world example 1: the production <code>InvalidCastException</code><a class="anchor" href="#real-world-example-1-the-production-invalidcastexception" aria-label="Link">#</a></h3>
+<p>Legacy reporting code often builds rows in an <code>ArrayList</code>. One day a value comes back from the database as <code>long</code> (a <code>BIGINT</code> column) instead of <code>int</code>, and a report that worked for years starts crashing:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ Legacy: compiles fine, explodes at runtime
+ArrayList row = new ArrayList();
+row.Add(reader[&quot;OrderId&quot;]);          // boxed long (BIGINT) — was int before the schema change
+row.Add(reader[&quot;CustomerName&quot;]);     // string
+
+int orderId = (int)row[0];           // 💥 InvalidCastException: a boxed long can only be unboxed to long
+string name = (string)row[1];
+
+// ✅ Refactor: a typed record + List&lt;T&gt; — the compiler now checks every access
+public sealed record ReportRow(long OrderId, string CustomerName);
+
+var rows = new List&lt;ReportRow&gt;(capacity: expectedCount);
+rows.Add(new ReportRow(reader.GetInt64(0), reader.GetString(1)));
+long id = rows[0].OrderId;            // no cast, no boxing</code></pre></div>
+<p>The key point: <strong>unboxing must use the exact type that was boxed</strong>. <code>(long)(object)42</code> throws, even though <code>int → long</code> is a safe conversion for unboxed values. To convert, unbox first and then convert: <code>(long)(int)obj</code>, or use <code>Convert.ToInt64(obj)</code>.</p></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2-measuring-the-boxing-tax">Real-world example 2: measuring the boxing tax<a class="anchor" href="#real-world-example-2-measuring-the-boxing-tax" aria-label="Link">#</a></h3>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">static long Measure(Action work)
+{
+    long before = GC.GetAllocatedBytesForCurrentThread();
+    work();
+    return GC.GetAllocatedBytesForCurrentThread() - before;
+}
+
+const int N = 1_000_000;
+long legacy = Measure(() =&gt; { var a = new ArrayList(N);  for (int i = 0; i &lt; N; i++) a.Add(i); });
+long modern = Measure(() =&gt; { var l = new List&lt;int&gt;(N);  for (int i = 0; i &lt; N; i++) l.Add(i); });
+
+Console.WriteLine($&quot;ArrayList: {legacy / 1_048_576} MB, List&lt;int&gt;: {modern / 1_048_576} MB&quot;);
+// Typical 64-bit result → ArrayList: ~30 MB (8 MB object[] + 1M boxes × 24 B)   List&lt;int&gt;: ~4 MB</code></pre></div>
+<p>Every one of those million boxes is a separate object the GC must trace. Reading is slower too, because each access follows a pointer to a different heap location (cache misses) and then does a type check.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>Memory layout: ArrayList of ints vs List&lt;int&gt;</h3>
+  <p class="viz-sub">Same three numbers. ArrayList stores <b>references to boxes</b>; List&lt;int&gt; stores the <b>values inline</b>.</p>
+  <svg viewBox="0 0 860 345" role="img" aria-label="ArrayList holds an object array of references, each pointing to a separate boxed Int32 on the heap; List of int holds an int array with values stored inline">
+    <defs>
+      <marker id="arraylist-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head"/></marker>
+      <marker id="arraylist-arr-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-r"/></marker>
+    </defs>
+    <!-- ArrayList -->
+    <text x="10" y="24" class="s-tr">ArrayList: each int is boxed</text>
+    <rect x="10" y="56" width="110" height="44" rx="8" class="s-box-a"/>
+    <text x="65" y="76" text-anchor="middle" class="s-mono">list</text>
+    <text x="65" y="92" text-anchor="middle" class="s-tm">stack reference</text>
+    <line x1="120" y1="78" x2="156" y2="78" class="s-line" marker-end="url(#arraylist-arr)"/>
+    <rect x="160" y="48" width="150" height="60" rx="8" class="s-box-p"/>
+    <text x="235" y="72" text-anchor="middle" class="s-tb">ArrayList</text>
+    <text x="235" y="92" text-anchor="middle" class="s-tm">_items · _size = 3</text>
+    <line x1="310" y1="78" x2="346" y2="78" class="s-line" marker-end="url(#arraylist-arr)"/>
+    <text x="490" y="44" text-anchor="middle" class="s-tm">object[] _items (Capacity 4)</text>
+    <rect x="350" y="56" width="70" height="44" class="s-box"/><text x="385" y="83" text-anchor="middle" class="s-mono">ref</text>
+    <rect x="420" y="56" width="70" height="44" class="s-box"/><text x="455" y="83" text-anchor="middle" class="s-mono">ref</text>
+    <rect x="490" y="56" width="70" height="44" class="s-box"/><text x="525" y="83" text-anchor="middle" class="s-mono">ref</text>
+    <rect x="560" y="56" width="70" height="44" class="s-box"/><text x="595" y="83" text-anchor="middle" class="s-tm">null</text>
+    <line x1="385" y1="100" x2="362" y2="146" class="s-line-r" marker-end="url(#arraylist-arr-r)"/>
+    <line x1="455" y1="100" x2="500" y2="146" class="s-line-r" marker-end="url(#arraylist-arr-r)"/>
+    <line x1="525" y1="100" x2="636" y2="146" class="s-line-r" marker-end="url(#arraylist-arr-r)"/>
+    <rect x="300" y="150" width="120" height="50" rx="8" class="s-box-r"/>
+    <text x="360" y="171" text-anchor="middle" class="s-tb">box: 101</text>
+    <text x="360" y="189" text-anchor="middle" class="s-tm">header + MT + int</text>
+    <rect x="440" y="150" width="120" height="50" rx="8" class="s-box-r"/>
+    <text x="500" y="171" text-anchor="middle" class="s-tb">box: 102</text>
+    <text x="500" y="189" text-anchor="middle" class="s-tm">~24 B heap object</text>
+    <rect x="580" y="150" width="120" height="50" rx="8" class="s-box-r"/>
+    <text x="640" y="171" text-anchor="middle" class="s-tb">box: 103</text>
+    <text x="640" y="189" text-anchor="middle" class="s-tm">tracked by the GC</text>
+    <rect x="720" y="56" width="130" height="110" rx="8" class="s-box-r"/>
+    <text x="785" y="82" text-anchor="middle" class="s-tm">per element:</text>
+    <text x="785" y="104" text-anchor="middle" class="s-tr">+1 allocation</text>
+    <text x="785" y="124" text-anchor="middle" class="s-tr">+1 pointer hop</text>
+    <text x="785" y="144" text-anchor="middle" class="s-tr">+1 checked cast</text>
+    <line x1="10" y1="222" x2="850" y2="222" class="s-line s-dash"/>
+    <!-- List<int> -->
+    <text x="10" y="250" class="s-tg">List&lt;int&gt;: values stored inline</text>
+    <rect x="10" y="270" width="110" height="44" rx="8" class="s-box-a"/>
+    <text x="65" y="290" text-anchor="middle" class="s-mono">list</text>
+    <text x="65" y="306" text-anchor="middle" class="s-tm">stack reference</text>
+    <line x1="120" y1="292" x2="156" y2="292" class="s-line" marker-end="url(#arraylist-arr)"/>
+    <rect x="160" y="262" width="150" height="60" rx="8" class="s-box-p"/>
+    <text x="235" y="286" text-anchor="middle" class="s-tb">List&lt;int&gt;</text>
+    <text x="235" y="306" text-anchor="middle" class="s-tm">_items · _size = 3</text>
+    <line x1="310" y1="292" x2="346" y2="292" class="s-line" marker-end="url(#arraylist-arr)"/>
+    <text x="490" y="258" text-anchor="middle" class="s-tm">int[] _items (Capacity 4)</text>
+    <rect x="350" y="270" width="70" height="44" class="s-box-g"/><text x="385" y="297" text-anchor="middle" class="s-mono">101</text>
+    <rect x="420" y="270" width="70" height="44" class="s-box-g"/><text x="455" y="297" text-anchor="middle" class="s-mono">102</text>
+    <rect x="490" y="270" width="70" height="44" class="s-box-g"/><text x="525" y="297" text-anchor="middle" class="s-mono">103</text>
+    <rect x="560" y="270" width="70" height="44" class="s-box"/><text x="595" y="297" text-anchor="middle" class="s-tm">0</text>
+    <rect x="720" y="262" width="130" height="60" rx="8" class="s-box-g"/>
+    <text x="785" y="287" text-anchor="middle" class="s-tg">0 extra allocations</text>
+    <text x="785" y="307" text-anchor="middle" class="s-tg">contiguous data</text>
+  </svg>
+  <p class="viz-cap">On 64-bit: about 32 bytes per element in an ArrayList (8-byte slot + 24-byte box) versus 4 bytes in <code>List&lt;int&gt;</code>. Reference types (like strings) aren't boxed, but you still pay a cast on every read.</p>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">What is the difference between <code>ArrayList</code> and <code>List&lt;T&gt;</code>?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Both are resizable arrays with the same growth strategy and the same Big-O. <code>ArrayList</code> (C# 1.0, <code>System.Collections</code>) stores <code>object</code>, so value types are <strong>boxed</strong>, reads need casts, and type errors surface only at runtime as <code>InvalidCastException</code>. <code>List&lt;T&gt;</code> (C# 2.0, <code>System.Collections.Generic</code>) stores a <code>T[]</code>: it is type-checked at compile time, does no boxing, uses less memory and has better cache locality. <code>List&lt;T&gt;</code> also adds generic LINQ-friendly APIs such as <code>Find</code>, <code>RemoveAll</code> and <code>ConvertAll</code>. In modern code <code>ArrayList</code> has no advantage, and Microsoft's guidance is not to use it for new development.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Same structure → one key difference (object vs T) → its three consequences (boxing, casts, runtime errors) → recommendation.</em> "Under the hood they're the same: an array plus a count that doubles when full. The difference is the element type. ArrayList is an <code>object[]</code>, so ints get boxed and every read is a runtime-checked cast. <code>List&lt;int&gt;</code> is an <code>int[]</code>, so the compiler catches type mistakes and there are no extra allocations."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does <code>List&lt;string&gt;</code> gain anything over <code>ArrayList</code> if no value types are involved?</strong> Yes: compile-time safety and no casts. There's no boxing to save, though.</li><li><strong>Can you pass a <code>List&lt;T&gt;</code> to an old API expecting <code>IList</code>?</strong> Yes, <code>List&lt;T&gt;</code> implements the non-generic <code>IList</code> too.</li><li><strong>Is <code>List&lt;object&gt;</code> the same as <code>ArrayList</code>?</strong> Practically yes (boxing included), but at least the intent is explicit and you get the generic APIs.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">What are boxing and unboxing, and why are they a problem with <code>ArrayList</code>?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><strong>Boxing</strong> wraps a value type in a new heap object so it can be treated as <code>object</code>. <strong>Unboxing</strong> extracts the value back with a cast that checks the exact runtime type. In <code>ArrayList</code>, every <code>Add</code> of an <code>int</code>, <code>DateTime</code> or <code>decimal</code> allocates a box, and every read unboxes. That means more allocations, more GC work, pointer-chasing on reads, and casts that can throw. Unboxing must target the <em>exact</em> boxed type: <code>(long)(object)5</code> throws <code>InvalidCastException</code>, because the box holds an <code>int</code>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">object o = 5;            // box (heap allocation)
+int i = (int)o;          // unbox: OK
+long l = (long)o;        // InvalidCastException
+long ok = (long)(int)o;  // unbox, then convert</code></pre></div></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Define both in one sentence each, then give the cost list (allocation, GC, cache misses, runtime casts). Finish with the exact-type trap, which interviewers love. Mention hidden boxing elsewhere too: <code>string.Format</code> with value types (before interpolated string handlers), non-generic interfaces, and <code>Enum.HasFlag</code> on older runtimes.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>How do you spot boxing?</strong> Look for <code>box</code> IL instructions (ILSpy/SharpLab), allocation profilers, or analyzers like the Roslyn heap-allocation analyzer.</li><li><strong>Does calling an interface method on a struct box it?</strong> Yes, when the struct is cast to the interface. Generic constraints (<code>where T : IFoo</code>) avoid it.</li><li><strong>Is a boxed value mutable?</strong> Not through C# (you'd unbox a copy), which is why <code>ArrayList</code> of boxed ints behaves like values.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Growth, removal and ordering</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Count describes used entries; capacity describes available slots. Use the step-by-step removal visual and the complexity question to reason about index shifts and resizing.</p>
+<div class="lesson-note note-body" data-source="Collections/arraylist.md"><h3 id="remove-elements-from-arraylist-in-c">Remove elements from ArrayList in C# :</h3><ol><li>Remove(object? obj): This method is used to remove the first occurrence of a specific object from the System.Collections.ArrayList. The parameter obj specifies the Object to remove from the ArrayList. The value can be null.</li><li>RemoveAt(int index): This method is used to remove the element at the specified index of the ArrayList. The parameter index specifies the index position of the element to remove.</li><li>RemoveRange(int index, int count): This method is used to remove a range of elements from the ArrayList. The parameter index specifies the starting index position of the range of elements to remove and the parameter count specifies the number of elements to remove.</li></ol>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Collections;
+namespace Csharp8Features
+{
+    public class ArrayListDemo
+    {
+        public static void Main()
+        {
+            ArrayList arrayList = new ArrayList()
+            {
+                    &quot;India&quot;,
+                    &quot;USA&quot;,
+                    &quot;UK&quot;,
+                    &quot;Nepal&quot;,
+                    &quot;HongKong&quot;,
+                    &quot;Srilanka&quot;,
+                    &quot;Japan&quot;,
+                    &quot;Britem&quot;,
+                    &quot;HongKong&quot;,
+            };
+
+            Console.WriteLine(&quot;Array List Elements&quot;);
+            foreach (var item in arrayList)
+            {
+                Console.Write($&quot;{item} &quot;);
+            }
+
+            arrayList.Remove(&quot;HongKong&quot;); //Removes first occurance of null
+            Console.WriteLine(&quot;\n\nArray List Elements After Removing First Occurances of HongKong&quot;);
+            foreach (var item in arrayList)
+            {
+                Console.Write($&quot;{item} &quot;);
+            }
+
+            arrayList.RemoveAt(3); //Removes element at index postion 3, it is 0 based index
+            Console.WriteLine(&quot;\n\nArray List1 Elements After Removing Element from Index 3&quot;);
+            foreach (var item in arrayList)
+            {
+                Console.Write($&quot;{item} &quot;);
+            }
+
+            arrayList.RemoveRange(0, 2);//Removes two elements starting from 1st item (0 index)
+            Console.WriteLine(&quot;\n\nArray List Elements After Removing First Two Elements&quot;);
+            foreach (var item in arrayList)
+            {
+                Console.Write($&quot;{item} &quot;);
+            }
+            Console.ReadKey();
+        }
+    }
+}
+output :
+Array List Elements
+India USA UK Nepal HongKong Srilanka Japan Britem HongKong 
+
+Array List Elements After Removing First Occurances of HongKong
+India USA UK Nepal Srilanka Japan Britem 
+
+Array List1 Elements After Removing Element from Index 3
+India USA UK Nepal Srilanka Japan Britem 
+
+Array List Elements After Removing First Two Elements
+Srilanka Japan Britem Hongkong
+
+arraylist.Clear() : // to clear all or remove all
+
+arraylist.Contains(check) // return true or false element present or not
+</code></pre></div>
+<ul><li><p>CLONE  : Clone()</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Collections;
+namespace Csharp8Features
+{
+    public class ArrayListDemo
+    {
+        public static void Main()
+        {
+            ArrayList arrayList = new ArrayList()
+            {
+                    &quot;India&quot;,
+                    &quot;USA&quot;,
+                    &quot;UK&quot;,
+                    &quot;Denmark&quot;,
+                    &quot;HongKong&quot;,
+            };
+
+            Console.WriteLine(&quot;Array List Elements:&quot;);
+            foreach (var item in arrayList)
+            {
+                Console.WriteLine($&quot;{item} &quot;);
+            }
+
+            //Creating a clone of the arrayList using Clone method
+            ArrayList cloneArrayList = (ArrayList)arrayList.Clone();
+            Console.WriteLine(&quot;\nCloned ArrayList Elements:&quot;);
+            foreach (var item in cloneArrayList)
+            {
+                Console.WriteLine($&quot;{item} &quot;);
+            }
+
+            Console.ReadKey();
+        }
+    }
+}
+
+output : 
+Array List Elements:
+India 
+USA 
+UK 
+Denmark 
+HongKong 
+
+Cloned ArrayList Elements:
+India 
+USA 
+UK 
+Denmark 
+HongKong </code></pre></div></li></ul></div>
+<div class="lesson-note note-body" data-source="Collections/arraylist.md"><h3 id="how-to-sort-the-elements-of-an-arraylist-collection-in-c">How to Sort the Elements of an ArrayList Collection in C#?</h3><ol><li>Sort(): This method is used to sort the elements in the entire System.Collections.ArrayList.</li><li>Sort(IComparer? comparer): This method is used to sort the elements in the entire ArrayList using the specified comparer.</li><li>Sort(int index, int count, IComparer? comparer): This method is used to sort the elements in a range of elements in ArrayList using the specified comparer.</li></ol>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Collections;
+namespace Csharp8Features
+{
+    public class ArrayListDemo
+    {
+        public static void Main()
+        {
+            ArrayList arrayList = new ArrayList()
+            {
+                    &quot;India&quot;,
+                    &quot;USA&quot;,
+                    &quot;UK&quot;,
+                    &quot;Denmark&quot;,
+                    &quot;Nepal&quot;,
+                    &quot;HongKong&quot;,
+                    &quot;Austrailla&quot;,
+                    &quot;Srilanka&quot;,
+                    &quot;Japan&quot;,
+                    &quot;Britem&quot;,
+                    &quot;Brazil&quot;,
+            };
+
+            Console.WriteLine(&quot;Array List Elements Before Sorting&quot;);
+            foreach (var item in arrayList)
+            {
+                Console.Write($&quot;{item} &quot;);
+            }
+
+            // Sorting the elements of  ArrayList Using sort() method
+            arrayList.Sort();
+            Console.WriteLine(&quot;\n\nArray List Elements After Sorting&quot;);
+            foreach (var item in arrayList)
+            {
+                Console.Write($&quot;{item} &quot;);
+            }
+            Console.ReadKey();
+        }
+    }
+}
+
+output : 
+Array List Elements Before Sorting
+India USA UK Denmark Nepal HongKong Austrailla Srilanka Japan Britem Brazil
+
+Array List Elements After Sorting
+Austrailla Brazil Britem Denmark HongKong India Japan Nepal Srilanka UK USA</code></pre></div></div>
+<div class="lesson-explanation prose"><h3 id="corrections-to-the-notes">Corrections to the notes<a class="anchor" href="#corrections-to-the-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction (Remove example output):</strong> <code>Remove(&quot;HongKong&quot;)</code> removes only the <strong>first</strong> occurrence, so the second <code>HongKong</code> stays at the end. <code>RemoveAt(3)</code> then removes <strong><code>Nepal</code></strong> (index 3), even though the notes' output shows nothing removed. The correct final result after <code>RemoveRange(0, 2)</code> is <code>UK Srilanka Japan Britem HongKong</code>. The code comment "Removes first occurance of null" should read "of <code>HongKong</code>". See the walkthrough in the Visual Guide.</li><li><strong>Correction:</strong> <code>int secondElement = (int)arrayList1[1];</code> is <strong>not</strong> a compile error. It compiles and throws <code>InvalidCastException</code> at runtime. Likewise <code>arrayList1[5]</code> throws <code>ArgumentOutOfRangeException</code> at runtime. That runtime-only failure is exactly <em>why</em> ArrayList is not type-safe.</li><li><strong>Correction (printed output):</strong> <code>Console.WriteLine(true)</code> prints <code>True</code> (capital T), and <code>Console.WriteLine(null)</code> prints an <strong>empty line</strong>, not <code>null</code>. The <code>&quot; &quot;</code> element also prints a (blank-looking) line that the output omits. After the update example, the list prints <code>Smith 1010 True 4.5</code>; the notes drop <code>True</code>.</li><li><strong>Correction (Array vs ArrayList):</strong> "Arrays don't need boxing" is only true for arrays of value types: an <code>object[]</code> boxes exactly like ArrayList. Arrays are also not perfectly type-safe, because of <strong>array covariance</strong>: <code>object[] arr = new string[2]; arr[0] = 1;</code> compiles and throws <code>ArrayTypeMismatchException</code>. <code>List&lt;T&gt;</code> has no such hole.</li></ul></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Growth: how Capacity doubles</h3>
+  <p class="viz-sub"><code>Count</code> = slots in use, <code>Capacity</code> = array length. A full array triggers allocate 2× → copy → abandon the old array.</p>
+  <svg viewBox="0 0 860 260" role="img" aria-label="Capacity starts at 0, becomes 4 on first add, 8 on the fifth add after copying four elements, and 16 on the ninth add after copying eight elements">
+    <defs>
+      <marker id="arraylist-arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-r"/></marker>
+    </defs>
+    <!-- row 1 -->
+    <text x="10" y="42" class="s-mono">new ArrayList()</text>
+    <rect x="170" y="24" width="36" height="30" rx="4" class="s-box s-dash"/>
+    <text x="220" y="44" class="s-tm">empty shared array: no allocation yet</text>
+    <text x="850" y="44" text-anchor="end" class="s-ta">Cap 0</text>
+    <!-- row 2 -->
+    <text x="10" y="102" class="s-mono">Add #1</text>
+    <rect x="170" y="84" width="36" height="30" class="s-box-g"/>
+    <rect x="206" y="84" width="36" height="30" class="s-box"/>
+    <rect x="242" y="84" width="36" height="30" class="s-box"/>
+    <rect x="278" y="84" width="36" height="30" class="s-box"/>
+    <text x="330" y="104" class="s-tm">allocate 4 slots</text>
+    <text x="850" y="104" text-anchor="end" class="s-ta">Cap 4</text>
+    <!-- row 3 -->
+    <text x="10" y="162" class="s-mono">Add #5 (full)</text>
+    <rect x="170" y="144" width="36" height="30" class="s-box-a"/>
+    <rect x="206" y="144" width="36" height="30" class="s-box-a"/>
+    <rect x="242" y="144" width="36" height="30" class="s-box-a"/>
+    <rect x="278" y="144" width="36" height="30" class="s-box-a"/>
+    <line x1="318" y1="159" x2="356" y2="159" class="s-line-r" marker-end="url(#arraylist-arr-g)"/>
+    <text x="337" y="140" text-anchor="middle" class="s-tr">copy 4</text>
+    <rect x="360" y="144" width="36" height="30" class="s-box-a"/>
+    <rect x="396" y="144" width="36" height="30" class="s-box-a"/>
+    <rect x="432" y="144" width="36" height="30" class="s-box-a"/>
+    <rect x="468" y="144" width="36" height="30" class="s-box-a"/>
+    <rect x="504" y="144" width="36" height="30" class="s-box-g"/>
+    <rect x="540" y="144" width="36" height="30" class="s-box"/>
+    <rect x="576" y="144" width="36" height="30" class="s-box"/>
+    <rect x="612" y="144" width="36" height="30" class="s-box"/>
+    <text x="850" y="164" text-anchor="end" class="s-ta">Cap 8</text>
+    <!-- row 4 -->
+    <text x="10" y="222" class="s-mono">Add #9 (full)</text>
+    <rect x="170" y="204" width="34" height="30" class="s-box-a"/>
+    <rect x="204" y="204" width="34" height="30" class="s-box-a"/>
+    <rect x="238" y="204" width="34" height="30" class="s-box-a"/>
+    <rect x="272" y="204" width="34" height="30" class="s-box-a"/>
+    <rect x="306" y="204" width="34" height="30" class="s-box-a"/>
+    <rect x="340" y="204" width="34" height="30" class="s-box-a"/>
+    <rect x="374" y="204" width="34" height="30" class="s-box-a"/>
+    <rect x="408" y="204" width="34" height="30" class="s-box-a"/>
+    <rect x="442" y="204" width="34" height="30" class="s-box-g"/>
+    <rect x="476" y="204" width="34" height="30" class="s-box"/>
+    <rect x="510" y="204" width="34" height="30" class="s-box"/>
+    <rect x="544" y="204" width="34" height="30" class="s-box"/>
+    <rect x="578" y="204" width="34" height="30" class="s-box"/>
+    <rect x="612" y="204" width="34" height="30" class="s-box"/>
+    <rect x="646" y="204" width="34" height="30" class="s-box"/>
+    <rect x="680" y="204" width="34" height="30" class="s-box"/>
+    <text x="850" y="224" text-anchor="end" class="s-ta">Cap 16</text>
+  </svg>
+  <div class="legend"><span style="--c:var(--accent)">copied element</span><span style="--c:var(--green)">newly added</span><span style="--c:var(--muted)">free slot (Capacity − Count)</span></div>
+  <p class="viz-cap">Total copies for n adds ≤ 1 + 2 + 4 + … &lt; 2n, which is why <code>Add</code> is amortised O(1). If you know the size, <code>new ArrayList(n)</code> / <code>new List&lt;T&gt;(n)</code> skips every copy. <code>TrimToSize()</code> / <code>TrimExcess()</code> gives slack back.</p>
+</div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>The notes' Remove example, step by step (corrected)</h3>
+  <p class="viz-sub">Each removal shifts every later element left by one. <span class="pill r">red</span> = removed element.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Call</th><th>List after the call</th><th>What happened</th><th>Cost</th></tr></thead>
+    <tbody>
+      <tr><td><i>start</i></td><td>India USA UK Nepal <b>HongKong</b> Srilanka Japan Britem <b>HongKong</b></td><td>9 elements, "HongKong" twice</td><td>—</td></tr>
+      <tr><td><code>Remove("HongKong")</code></td><td>India USA UK Nepal Srilanka Japan Britem <b>HongKong</b></td><td><span class="pill r">HongKong</span> at index 4 only. <b>First match</b>; the second stays</td><td class="hl-r">O(n) scan + shift</td></tr>
+      <tr><td><code>RemoveAt(3)</code></td><td>India USA UK Srilanka Japan Britem HongKong</td><td><span class="pill r">Nepal</span> was at index 3</td><td class="hl-r">O(n − 3) shift</td></tr>
+      <tr><td><code>RemoveRange(0, 2)</code></td><td class="hl-g">UK Srilanka Japan Britem HongKong</td><td><span class="pill r">India</span> <span class="pill r">USA</span> removed with one shift</td><td class="hl">O(n), single block move</td></tr>
+    </tbody>
+  </table></div>
+  <div class="cmp" style="margin-top:12px">
+    <div class="bad"><h4>❌ Removing all matches inside foreach</h4><pre>foreach (var item in list)
+    if ((string)item == "HongKong")
+        list.Remove(item); // InvalidOperationException</pre></div>
+    <div class="good"><h4>✅ Backwards index loop (or List&lt;T&gt;.RemoveAll)</h4><pre>for (int i = list.Count - 1; i &gt;= 0; i--)
+    if ("HongKong".Equals(list[i]))
+        list.RemoveAt(i);
+// List&lt;string&gt;: names.RemoveAll(n =&gt; n == "HongKong");</pre></div>
+  </div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">Explain <code>Capacity</code> vs <code>Count</code>, and the time complexity of <code>Add</code>, <code>Insert</code> and <code>Remove</code> on an <code>ArrayList</code>.</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><code>Count</code> is the number of elements stored, and <code>Capacity</code> is the length of the internal array. <code>Add</code> is <strong>amortised O(1)</strong>: usually it writes into a free slot, but when <code>Count == Capacity</code> it allocates double the capacity and copies (O(n)). <code>Insert(i, x)</code> and <code>RemoveAt(i)</code> are <strong>O(n − i)</strong> because elements after <code>i</code> shift. <code>Remove(obj)</code> is O(n): a linear <code>IndexOf</code> using <code>Equals</code>, then a shift. Indexer get/set is O(1). Pre-size with <code>new ArrayList(n)</code> and call <code>TrimToSize()</code> to drop slack.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Draw the array with used vs free slots, show a resize, then walk through the complexities. Connect it to practice: "Removing from the front in a loop is O(n²). If I need that pattern, I use a <code>Queue&lt;T&gt;</code>."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>What's the default capacity?</strong> 0. The first <code>Add</code> allocates 4, then it doubles.</li><li><strong>Does setting <code>Capacity</code> lower than <code>Count</code> work?</strong> No, it throws <code>ArgumentOutOfRangeException</code>.</li><li><strong>Why is <code>RemoveRange(0, k)</code> better than k calls to <code>RemoveAt(0)</code>?</strong> It shifts the tail once (O(n)) instead of k times (O(k·n)).</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Copies, migration and shared access</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Copying the container does not copy every referenced object. Use the clone example before deciding how to replace legacy collections or share them between threads.</p>
+<div class="lesson-visual"><div class="viz"><h3>Clone copies the container, not its objects</h3><div class="flow"><div class="node a"><b>Allocate storage</b><small>A new ArrayList owns its own slots</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Copy references</b><small>Each slot receives the same reference</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Shared objects</b><small>The target objects are not duplicated</small></div></div><p class="viz-cap">Changes to a shared referenced object are visible through both containers; structural changes to one container are separate.</p></div></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-3-clone-is-shallow">Real-world example 3: <code>Clone()</code> is shallow<a class="anchor" href="#real-world-example-3-clone-is-shallow" aria-label="Link">#</a></h3>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">var original = new ArrayList { new Customer { Name = &quot;Asha&quot; }, 42 };
+var copy = (ArrayList)original.Clone();
+
+((Customer)copy[0]).Name = &quot;Ravi&quot;;   // also changes original[0] — same Customer object!
+copy[1] = 99;                        // original[1] is still 42 — the slot was replaced, not mutated</code></pre></div>
+<p><code>Clone()</code> copies the <strong>references</strong> into a new array. Reference-type elements are shared. Boxed value types <em>look</em> independent because boxes are effectively immutable: you replace the slot, you don't edit the box. For a deep copy, clone each element yourself (for example <code>list.Select(c =&gt; c with { })</code> for records).</p>
+<blockquote class="note-quote callout-gotcha"><p><strong><code>Sort()</code> on mixed types throws.</strong> <code>Sort()</code> uses <code>IComparable</code> on the elements, so <code>{ 101, &quot;James&quot;, true }</code> throws <code>InvalidOperationException</code> (inner <code>ArgumentException</code>: <em>Object must be of type Int32</em>). The notes' sort example works only because every element is a <code>string</code>.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong><code>Remove(object)</code> relies on <code>Equals</code>.</strong> <code>list.Remove(101)</code> works for boxed ints because <code>Int32.Equals</code> compares values. For your own classes, unless you override <code>Equals</code>, it compares references, so removing a "new but equal" object silently removes nothing (no exception, returns <code>void</code>).</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong>Modifying during <code>foreach</code></strong> throws <code>InvalidOperationException</code> (the enumerator checks a version counter). Remove items in a backwards <code>for</code> loop, or build a new list.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="when-to-use-what">When to use what<a class="anchor" href="#when-to-use-what" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Use</th><th>Why not ArrayList</th></tr></thead><tbody><tr><td>Growable list of one type</td><td><code>List&lt;T&gt;</code></td><td>Boxing, casts, runtime errors</td></tr><tr><td>Heterogeneous values (rare)</td><td><code>List&lt;object&gt;</code> or a discriminated <code>record</code> hierarchy</td><td>Same boxing; at least intent is explicit</td></tr><tr><td>Fixed-size buffer</td><td><code>T[]</code> / <code>Span&lt;T&gt;</code></td><td>No resizing needed</td></tr><tr><td>Thread-safe appends</td><td><code>ConcurrentQueue&lt;T&gt;</code> / <code>ConcurrentBag&lt;T&gt;</code> / <code>Channel&lt;T&gt;</code></td><td><code>ArrayList.Synchronized</code> locks each call only</td></tr><tr><td>Interop with an old API that demands <code>IList</code></td><td><code>List&lt;T&gt;</code> (it implements non-generic <code>IList</code> too)</td><td>Pass <code>List&lt;T&gt;</code> directly</td></tr></tbody></table></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">Is <code>ArrayList.Clone()</code> a deep or shallow copy? How would you deep-copy?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><strong>Shallow.</strong> <code>Clone()</code> creates a new <code>ArrayList</code> with a new internal array holding the <em>same references</em>. Mutating a reference-type element through the clone (for example <code>((Customer)copy[0]).Name = &quot;x&quot;</code>) is visible in the original. Replacing a slot (<code>copy[0] = other</code>) is not. Boxed value types behave independently because you can only replace them, not mutate them. For a deep copy, map each element to a new instance: a copy constructor, <code>record</code> <code>with { }</code>, or an explicit <code>Clone()</code> per element. Serialization round-trips (<code>System.Text.Json</code>) work but are slow, and <code>BinaryFormatter</code> must not be used (it was removed in .NET 9).</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Answer "shallow" first. Then explain <em>what</em> is copied (the array of references) versus <em>what is shared</em> (the objects). Show the two-line mutation example and give the deep-copy options with their trade-offs.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does <code>new ArrayList(original)</code> differ from <code>Clone()</code>?</strong> No, both are shallow copies.</li><li><strong>Is <code>List&lt;T&gt;</code> copy any deeper?</strong> No. <code>new List&lt;T&gt;(other)</code> and <code>ToList()</code> are shallow too.</li><li><strong>How do immutable types change this?</strong> With immutable elements, shallow copies are safe, which is one reason to prefer records with <code>init</code> properties.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">Is <code>ArrayList</code> thread-safe? What does <code>ArrayList.Synchronized</code> actually give you?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>No. Concurrent writers can corrupt <code>_size</code>/<code>_items</code> or lose items, and enumerating while another thread writes throws. <code>ArrayList.Synchronized(list)</code> returns a wrapper that takes a lock on <code>SyncRoot</code> around <strong>each individual call</strong>. That does not make compound operations atomic: <code>if (!list.Contains(x)) list.Add(x);</code> can still add duplicates, and <code>foreach</code> is still unsafe. For check-then-act you must <code>lock (list.SyncRoot)</code> around the whole sequence. In modern code, use <code>ConcurrentQueue&lt;T&gt;</code>/<code>ConcurrentBag&lt;T&gt;</code>, <code>Channel&lt;T&gt;</code>, or a <code>List&lt;T&gt;</code> guarded by your own private lock object.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Say "no", then explain the subtle part: <em>per-call locking ≠ atomic workflows</em>. Give the <code>Contains</code> + <code>Add</code> race as the example and finish with the modern replacement for the actual use case (producer/consumer → <code>Channel&lt;T&gt;</code>; aggregation → <code>ConcurrentBag&lt;T&gt;</code>).</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why was <code>Synchronized</code> dropped from generic collections?</strong> Per-call locking gave a false sense of safety, so the generic collections leave locking to the caller or to the Concurrent types.</li><li><strong>Can multiple threads read an <code>ArrayList</code> safely?</strong> Yes, if nobody writes concurrently.</li><li><strong>Why not lock on the list itself?</strong> Prefer a private lock object; public objects can be locked by unrelated code.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/collections-overview.html"><small>← Previous</small><span>Collections Overview</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/hashtable.html"><small>Next →</small><span>Hashtable</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

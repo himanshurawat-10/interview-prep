@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Valid Sudoku · Knowledge Hub</title>
+<meta name="description" content="Check filled Sudoku cells for row, column and 3-by-3 box conflicts.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-valid-sudoku">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Arrays &amp; Hashing</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Arrays &amp; Hashing</span></div><h1>Valid Sudoku</h1><p class="lesson-intro">Check filled Sudoku cells for row, column and 3-by-3 box conflicts.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-valid-sudoku"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-2">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Check filled Sudoku cells for row, column and 3-by-3 box conflicts. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/valid-sudoku/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[&quot;1........&quot;, &quot;.2.......&quot;, &quot;..3......&quot;, &quot;...4.....&quot;, &quot;....5....&quot;, &quot;.....6...&quot;, &quot;......7..&quot;, &quot;.......8.&quot;, &quot;........9&quot;]]
+Expected: true</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Dots are empty cells; validity does not prove that the board has a solution.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Place 1 at (0,0)</h3><div class="dsa-state"><div class="dsa-cell">row0={1}</div><div class="dsa-cell">col0={1}</div><div class="dsa-cell">box0={1}</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Place 2 at (1,1)</h3><div class="dsa-state"><div class="dsa-cell">row1={2}</div><div class="dsa-cell">col1={2}</div><div class="dsa-cell">box0={1,2}</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Check diagonal board</h3><div class="dsa-state"><div class="dsa-cell">each filled digit has no repeated row, column or box → true</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Each digit is recorded independently in its row, column and box.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>The one-pass sets make row, column and box constraints explicit; bitmasks offer a compact fixed-domain alternative.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O(n ^ 2)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-2">2. Hash Set (One Pass)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n ^ 2)</code></td><td><code>O(n ^ 2)</code></td></tr><tr><td><a href="#approach-3">3. Bitmask</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n ^ 2)</code></td><td><code>O(n)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>A valid Sudoku board must follow three rules:</p>
+<ol><li>Each <strong>row</strong> can contain digits <code>1–9</code> at most once.</li><li>Each <strong>column</strong> can contain digits <code>1–9</code> at most once.</li><li>Each <strong>3×3 box</strong> can contain digits <code>1–9</code> at most once.</li></ol>
+<p>We can directly check all these conditions one by one.
+For every row, every column, and every 3×3 box, we keep a set of seen digits and make sure no number appears twice.
+If we ever find a duplicate in any of these three checks, the board is invalid.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li><strong>Check all rows</strong>:
+<ul><li>For each row index <code>row</code> from <code>0</code> to <code>8</code>:
+<ul><li>Create an empty set <code>seen</code>.</li><li>For each column index <code>i</code> from <code>0</code> to <code>8</code>:
+<ul><li>Skip if the cell is <code>&quot;.&quot;</code>.</li><li>If the value is already in <code>seen</code>, return <code>false</code>.</li><li>Otherwise, add it to <code>seen</code>.</li></ul></li></ul></li></ul></li><li><strong>Check all columns</strong>:
+<ul><li>For each column index <code>col</code> from <code>0</code> to <code>8</code>:
+<ul><li>Create an empty set <code>seen</code>.</li><li>For each row index <code>i</code> from <code>0</code> to <code>8</code>:
+<ul><li>Skip if the cell is <code>&quot;.&quot;</code>.</li><li>If the value is already in <code>seen</code>, return <code>false</code>.</li><li>Otherwise, add it to <code>seen</code>.</li></ul></li></ul></li></ul></li><li><strong>Check all 3×3 boxes</strong>:
+<ul><li>Number the 3×3 boxes from <code>0</code> to <code>8</code>.</li><li>For each <code>square</code>:
+<ul><li>Create an empty set <code>seen</code>.</li><li>For <code>i</code> in <code>0..2</code> and <code>j</code> in <code>0..2</code>:
+<ul><li>Compute:
+<ul><li><code>row = (square // 3) * 3 + i</code></li><li><code>col = (square % 3) * 3 + j</code></li></ul></li><li>Skip if the cell is <code>&quot;.&quot;</code>.</li><li>If the value is already in <code>seen</code>, return <code>false</code>.</li><li>Otherwise, add it to <code>seen</code>.</li></ul></li></ul></li></ul></li><li>If all rows, columns, and 3×3 boxes pass these checks without duplicates, return <code>true</code>.</li></ol>
+<p><br></p></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/valid-sudoku/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean isValidSudoku(char[][] board) {
+        for (int row = 0; row &lt; 9; row++) {
+            Set&lt;Character&gt; seen = new HashSet&lt;&gt;();
+            for (int i = 0; i &lt; 9; i++) {
+                if (board[row][i] == &#x27;.&#x27;) continue;
+                if (seen.contains(board[row][i])) return false;
+                seen.add(board[row][i]);
+            }
+        }
+
+        for (int col = 0; col &lt; 9; col++) {
+            Set&lt;Character&gt; seen = new HashSet&lt;&gt;();
+            for (int i = 0; i &lt; 9; i++) {
+                if (board[i][col] == &#x27;.&#x27;) continue;
+                if (seen.contains(board[i][col])) return false;
+                seen.add(board[i][col]);
+            }
+        }
+
+        for (int square = 0; square &lt; 9; square++) {
+            Set&lt;Character&gt; seen = new HashSet&lt;&gt;();
+            for (int i = 0; i &lt; 3; i++) {
+                for (int j = 0; j &lt; 3; j++) {
+                    int row = (square / 3) * 3 + i;
+                    int col = (square % 3) * 3 + j;
+                    if (board[row][col] == &#x27;.&#x27;) continue;
+                    if (seen.contains(board[row][col])) return false;
+                    seen.add(board[row][col]);
+                }
+            }
+        }
+
+        return true;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/valid-sudoku/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool IsValidSudoku(char[][] board) {
+        for (int row = 0; row &lt; 9; row++) {
+            HashSet&lt;char&gt; seen = new HashSet&lt;char&gt;();
+            for (int i = 0; i &lt; 9; i++) {
+                if (board[row][i] == &#x27;.&#x27;) continue;
+                if (seen.Contains(board[row][i])) return false;
+                seen.Add(board[row][i]);
+            }
+        }
+
+        for (int col = 0; col &lt; 9; col++) {
+            HashSet&lt;char&gt; seen = new HashSet&lt;char&gt;();
+            for (int i = 0; i &lt; 9; i++) {
+                if (board[i][col] == &#x27;.&#x27;) continue;
+                if (seen.Contains(board[i][col])) return false;
+                seen.Add(board[i][col]);
+            }
+        }
+
+        for (int square = 0; square &lt; 9; square++) {
+            HashSet&lt;char&gt; seen = new HashSet&lt;char&gt;();
+            for (int i = 0; i &lt; 3; i++) {
+                for (int j = 0; j &lt; 3; j++) {
+                    int row = (square / 3) * 3 + i;
+                    int col = (square % 3) * 3 + j;
+                    if (board[row][col] == &#x27;.&#x27;) continue;
+                    if (seen.Contains(board[row][col])) return false;
+                    seen.Add(board[row][col]);
+                }
+            }
+        }
+
+        return true;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution" open><summary><span class="qa-num">2</span><span>Hash Set (One Pass) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>Instead of checking rows, columns, and 3×3 boxes separately, we can validate the entire Sudoku board in <strong>one single pass</strong>.
+For each cell, we check whether the digit has already appeared in:</p>
+<ol><li>the same <strong>row</strong></li><li>the same <strong>column</strong></li><li>the same <strong>3×3 box</strong></li></ol>
+<p>We track these using three hash sets:</p>
+<ul><li><code>rows[r]</code> keeps digits seen in row <code>r</code></li><li><code>cols[c]</code> keeps digits seen in column <code>c</code></li><li><code>squares[(r // 3, c // 3)]</code> keeps digits in the 3×3 box</li></ul>
+<p>If a digit appears again in any of these places, the board is invalid.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create three hash maps of sets:
+<ul><li><code>rows</code> to track digits in each row</li><li><code>cols</code> to track digits in each column</li><li><code>squares</code> to track digits in each 3×3 sub-box, keyed by <code>(r // 3, c // 3)</code></li></ul></li><li>Loop through every cell in the board:
+<ul><li>Skip the cell if it contains <code>&quot;.&quot;</code>.</li><li>Let <code>val</code> be the digit in the cell.</li><li>If <code>val</code> is already in:
+<ul><li><code>rows[r]</code> → duplicate in the row</li><li><code>cols[c]</code> → duplicate in the column</li><li><code>squares[(r // 3, c // 3)]</code> → duplicate in the 3×3 box
+Then return <code>false</code>.</li></ul></li></ul></li><li>Otherwise, add the digit to all three sets:
+<ul><li><code>rows[r]</code></li><li><code>cols[c]</code></li><li><code>squares[(r // 3, c // 3)]</code></li></ul></li><li>If the whole board is scanned without detecting duplicates, return <code>true</code>.</li></ol>
+<p><br></p></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/valid-sudoku/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Hash Set (One Pass) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean isValidSudoku(char[][] board) {
+        Map&lt;Integer, Set&lt;Character&gt;&gt; cols = new HashMap&lt;&gt;();
+        Map&lt;Integer, Set&lt;Character&gt;&gt; rows = new HashMap&lt;&gt;();
+        Map&lt;String, Set&lt;Character&gt;&gt; squares = new HashMap&lt;&gt;();
+
+        for (int r = 0; r &lt; 9; r++) {
+            for (int c = 0; c &lt; 9; c++) {
+                if (board[r][c] == &#x27;.&#x27;) continue;
+
+                String squareKey = (r / 3) + &quot;,&quot; + (c / 3);
+
+                if (rows.computeIfAbsent(r, k -&gt; new HashSet&lt;&gt;()).contains(board[r][c]) ||
+                    cols.computeIfAbsent(c, k -&gt; new HashSet&lt;&gt;()).contains(board[r][c]) ||
+                    squares.computeIfAbsent(squareKey, k -&gt; new HashSet&lt;&gt;()).contains(board[r][c])) {
+                    return false;
+                }
+
+                rows.get(r).add(board[r][c]);
+                cols.get(c).add(board[r][c]);
+                squares.get(squareKey).add(board[r][c]);
+            }
+        }
+        return true;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/valid-sudoku/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Hash Set (One Pass) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool IsValidSudoku(char[][] board) {
+        Dictionary&lt;int, HashSet&lt;char&gt;&gt; cols = new Dictionary&lt;int, HashSet&lt;char&gt;&gt;();
+        Dictionary&lt;int, HashSet&lt;char&gt;&gt; rows = new Dictionary&lt;int, HashSet&lt;char&gt;&gt;();
+        Dictionary&lt;string, HashSet&lt;char&gt;&gt; squares = new Dictionary&lt;string, HashSet&lt;char&gt;&gt;();
+
+        for (int r = 0; r &lt; 9; r++) {
+            for (int c = 0; c &lt; 9; c++) {
+                if (board[r][c] == &#x27;.&#x27;) continue;
+
+                string squareKey = (r / 3) + &quot;,&quot; + (c / 3);
+
+                if ((rows.ContainsKey(r) &amp;&amp; rows[r].Contains(board[r][c])) ||
+                    (cols.ContainsKey(c) &amp;&amp; cols[c].Contains(board[r][c])) ||
+                    (squares.ContainsKey(squareKey) &amp;&amp; squares[squareKey].Contains(board[r][c]))) {
+                    return false;
+                }
+
+                if (!rows.ContainsKey(r)) rows[r] = new HashSet&lt;char&gt;();
+                if (!cols.ContainsKey(c)) cols[c] = new HashSet&lt;char&gt;();
+                if (!squares.ContainsKey(squareKey)) squares[squareKey] = new HashSet&lt;char&gt;();
+
+                rows[r].Add(board[r][c]);
+                cols[c].Add(board[r][c]);
+                squares[squareKey].Add(board[r][c]);
+            }
+        }
+        return true;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2)</code></li><li>Space complexity: <code>O(n ^ 2)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Bitmask</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>Every digit from <code>1</code> to <code>9</code> can be represented using a single bit in an integer.
+For example, digit <code>1</code> uses bit <code>0</code>, digit <code>2</code> uses bit <code>1</code>, …, digit <code>9</code> uses bit <code>8</code>.
+This means we can track which digits have appeared in a row, column, or 3×3 box using just <strong>one integer per row/column/box</strong> instead of a hash set.</p>
+<p>When we encounter a digit, we compute its bit position and check:</p>
+<ul><li>if that bit is already set in the row → duplicate in row</li><li>if that bit is already set in the column → duplicate in column</li><li>if that bit is already set in the box → duplicate in box</li></ul>
+<p>If none of these checks fail, we “turn on” that bit to mark the digit as seen.
+This approach is both memory efficient and fast.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create three arrays of size 9:
+<ul><li><code>rows[i]</code> stores bits for digits seen in row <code>i</code></li><li><code>cols[i]</code> stores bits for digits seen in column <code>i</code></li><li><code>squares[i]</code> stores bits for digits seen in 3×3 box <code>i</code></li></ul></li><li>Loop through each cell <code>(r, c)</code> of the board:
+<ul><li>Skip if the cell contains <code>&quot;.&quot;</code>.</li><li>Convert the digit to a bit index: <code>val = int(board[r][c]) - 1</code>.</li><li>Compute the mask: <code>mask = 1 &lt;&lt; val</code>.</li></ul></li><li>Check for duplicates:
+<ul><li>If <code>mask</code> is already set in <code>rows[r]</code>, return <code>false</code>.</li><li>If <code>mask</code> is already set in <code>cols[c]</code>, return <code>false</code>.</li><li>If <code>mask</code> is already set in <code>squares[(r // 3) * 3 + (c // 3)]</code>, return <code>false</code>.</li></ul></li><li>Mark the digit as seen:
+<ul><li><code>rows[r] |= mask</code></li><li><code>cols[c] |= mask</code></li><li><code>squares[(r // 3) * 3 + (c // 3)] |= mask</code></li></ul></li><li>If all cells are processed without conflicts, return <code>true</code>.</li></ol>
+<p><br></p></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/valid-sudoku/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Bitmask · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean isValidSudoku(char[][] board) {
+        int[] rows = new int[9];
+        int[] cols = new int[9];
+        int[] squares = new int[9];
+
+        for (int r = 0; r &lt; 9; r++) {
+            for (int c = 0; c &lt; 9; c++) {
+                if (board[r][c] == &#x27;.&#x27;) continue;
+
+                int val = board[r][c] - &#x27;1&#x27;;
+
+                if ((rows[r] &amp; (1 &lt;&lt; val)) &gt; 0 || (cols[c] &amp; (1 &lt;&lt; val)) &gt; 0 ||
+                    (squares[(r / 3) * 3 + (c / 3)] &amp; (1 &lt;&lt; val)) &gt; 0) {
+                    return false;
+                }
+
+                rows[r] |= (1 &lt;&lt; val);
+                cols[c] |= (1 &lt;&lt; val);
+                squares[(r / 3) * 3 + (c / 3)] |= (1 &lt;&lt; val);
+            }
+        }
+        return true;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/valid-sudoku/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Bitmask · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool IsValidSudoku(char[][] board) {
+        int[] rows = new int[9];
+        int[] cols = new int[9];
+        int[] squares = new int[9];
+
+        for (int r = 0; r &lt; 9; r++) {
+            for (int c = 0; c &lt; 9; c++) {
+                if (board[r][c] == &#x27;.&#x27;) continue;
+
+                int val = board[r][c] - &#x27;1&#x27;;
+
+                if ((rows[r] &amp; (1 &lt;&lt; val)) &gt; 0 || (cols[c] &amp; (1 &lt;&lt; val)) &gt; 0 ||
+                    (squares[(r / 3) * 3 + (c / 3)] &amp; (1 &lt;&lt; val)) &gt; 0) {
+                    return false;
+                }
+
+                rows[r] |= (1 &lt;&lt; val);
+                cols[c] |= (1 &lt;&lt; val);
+                squares[(r / 3) * 3 + (c / 3)] |= (1 &lt;&lt; val);
+            }
+        }
+        return true;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Each digit is recorded independently in its row, column and box.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Dots are empty cells; validity does not prove that the board has a solution.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>The one-pass sets make row, column and box constraints explicit; bitmasks offer a compact fixed-domain alternative.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/valid-sudoku.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-product-of-array-except-self.html"><small>← Previous</small><span>Product of Array Except Self</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-encode-and-decode-strings.html"><small>Next →</small><span>Encode and Decode Strings</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

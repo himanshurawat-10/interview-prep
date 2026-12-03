@@ -1,0 +1,4 @@
+-- A: BEGIN ISOLATION LEVEL READ COMMITTED; SELECT balance FROM query_lab.accounts WHERE id=1;
+-- B: UPDATE query_lab.accounts SET balance=balance+1 WHERE id=1; -- autocommit
+-- A: SELECT balance FROM query_lab.accounts WHERE id=1; ROLLBACK;
+-- Reset balance100, repeat with A at REPEATABLE READ.

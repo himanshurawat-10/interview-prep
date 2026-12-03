@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reconstruct Itinerary · Knowledge Hub</title>
+<meta name="description" content="Use every airline ticket exactly once to construct the lexicographically smallest itinerary from JFK.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-reconstruct-itinerary">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Advanced Graphs</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty hard">Hard</span><span class="muted">Advanced Graphs</span></div><h1>Reconstruct Itinerary</h1><p class="lesson-intro">Use every airline ticket exactly once to construct the lexicographically smallest itinerary from JFK.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-reconstruct-itinerary"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-3">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Use every airline ticket exactly once to construct the lexicographically smallest itinerary from JFK. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/reconstruct-itinerary/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[[&quot;JFK&quot;, &quot;A&quot;], [&quot;A&quot;, &quot;JFK&quot;], [&quot;JFK&quot;, &quot;B&quot;]]]
+Expected: [&quot;JFK&quot;, &quot;A&quot;, &quot;JFK&quot;, &quot;B&quot;]</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Choosing a locally smallest edge without postorder/backtracking can strand unused tickets.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Tickets JFK→A,A→JFK,JFK→B</h3><div class="dsa-state"><div class="dsa-cell">smallest next destination is A</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Traverse JFK→A→JFK→B</h3><div class="dsa-state"><div class="dsa-cell">consume all3 tickets</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Postorder reversed</h3><div class="dsa-state"><div class="dsa-cell">[JFK,A,JFK,B]</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Hierholzer&#x27;s traversal consumes every edge; lexical edge order selects the smallest valid itinerary.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Hierholzer&#x27;s Algorithm (Iteration). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Depth First Search</a><small class="dsa-role">Baseline</small></td><td><code>O(E * V)</code></td><td><code>O(E * V)</code></td></tr><tr><td><a href="#approach-2">2. Hierholzer&#x27;s Algorithm (Recursion)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(Elog E)</code></td><td><code>O(E)</code></td></tr><tr><td><a href="#approach-3">3. Hierholzer&#x27;s Algorithm (Iteration)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(Elog E)</code></td><td><code>O(E)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Depth First Search</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>We must build an itinerary that:</p>
+<ul><li>starts from <code>&quot;JFK&quot;</code></li><li>uses <strong>every ticket exactly once</strong></li><li>is <strong>lexicographically smallest</strong> among all valid itineraries.</li></ul>
+<p>This DFS solution tries destinations in sorted order.
+At each airport <code>src</code>, we <strong>choose one outgoing ticket</strong>, remove it (so it can't be reused), and continue DFS.
+If we reach a dead end before using all tickets, we <strong>backtrack</strong>: undo the choice and try the next destination.</p>
+<p>Sorting tickets ensures the first complete valid path we find is the smallest lexicographically.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Sort <code>tickets</code> lexicographically.</li><li>Build an adjacency list <code>adj[src] = list of destinations</code> in sorted order.</li><li>Start <code>res = [&quot;JFK&quot;]</code>.</li><li>Run DFS from <code>&quot;JFK&quot;</code>:
+<ul><li>If <code>len(res) == len(tickets) + 1</code>, all tickets are used → return <code>true</code>.</li><li>For each possible destination <code>v</code> from <code>src</code> (in order):
+<ul><li>Remove that edge (<code>src -&gt; v</code>) from <code>adj[src]</code> (use the ticket).</li><li>Append <code>v</code> to <code>res</code>.</li><li>If DFS from <code>v</code> succeeds, return <code>true</code>.</li><li>Otherwise backtrack:
+<ul><li>Remove <code>v</code> from <code>res</code></li><li>Insert the destination back into <code>adj[src]</code> at the same position.</li></ul></li></ul></li></ul></li><li>Return <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/reconstruct-itinerary/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Depth First Search · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public List&lt;String&gt; findItinerary(List&lt;List&lt;String&gt;&gt; tickets) {
+        Map&lt;String, List&lt;String&gt;&gt; adj = new HashMap&lt;&gt;();
+        for (List&lt;String&gt; ticket : tickets) {
+            adj.putIfAbsent(ticket.get(0), new ArrayList&lt;&gt;());
+        }
+
+        tickets.sort((a, b) -&gt; a.get(1).compareTo(b.get(1)));
+        for (List&lt;String&gt; ticket : tickets) {
+            adj.get(ticket.get(0)).add(ticket.get(1));
+        }
+
+        List&lt;String&gt; res = new ArrayList&lt;&gt;();
+        res.add(&quot;JFK&quot;);
+
+        if (dfs(&quot;JFK&quot;, res, adj, tickets.size() + 1)) {
+            return res;
+        }
+        return new ArrayList&lt;&gt;();
+    }
+
+    private boolean dfs(String src, List&lt;String&gt; res,
+                        Map&lt;String, List&lt;String&gt;&gt; adj, int targetLen) {
+        if (res.size() == targetLen) {
+            return true;
+        }
+
+        if (!adj.containsKey(src)) {
+            return false;
+        }
+
+        List&lt;String&gt; temp = new ArrayList&lt;&gt;(adj.get(src));
+        for (int i = 0; i &lt; temp.size(); i++) {
+            String v = temp.get(i);
+            adj.get(src).remove(i);
+            res.add(v);
+            if (dfs(v, res, adj, targetLen)) return true;
+            adj.get(src).add(i, v);
+            res.remove(res.size() - 1);
+        }
+        return false;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/reconstruct-itinerary/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Depth First Search · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public List&lt;string&gt; FindItinerary(List&lt;List&lt;string&gt;&gt; tickets) {
+        var adj = new Dictionary&lt;string, List&lt;string&gt;&gt;();
+        foreach (var ticket in tickets) {
+            if (!adj.ContainsKey(ticket[0])) {
+                adj[ticket[0]] = new List&lt;string&gt;();
+            }
+        }
+
+        tickets.Sort((a, b) =&gt; string.Compare(a[1], b[1]));
+        foreach (var ticket in tickets) {
+            adj[ticket[0]].Add(ticket[1]);
+        }
+
+        var res = new List&lt;string&gt; { &quot;JFK&quot; };
+        Dfs(&quot;JFK&quot;, res, adj, tickets.Count + 1);
+        return res;
+    }
+
+    private bool Dfs(string src, List&lt;string&gt; res,
+                     Dictionary&lt;string, List&lt;string&gt;&gt; adj, int targetLen) {
+        if (res.Count == targetLen) return true;
+        if (!adj.ContainsKey(src)) return false;
+
+        var temp = new List&lt;string&gt;(adj[src]);
+        for (int i = 0; i &lt; temp.Count; i++) {
+            var v = temp[i];
+            adj[src].RemoveAt(i);
+            res.Add(v);
+            if (Dfs(v, res, adj, targetLen)) return true;
+            res.RemoveAt(res.Count - 1);
+            adj[src].Insert(i, v);
+        }
+        return false;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(E * V)</code></li><li>Space complexity: <code>O(E * V)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>E</code> is the number of tickets (edges) and <code>V</code> is the number of airports (vertices).</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Hierholzer&#x27;s Algorithm (Recursion)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>This problem is an <strong>Eulerian Path</strong> problem:
+we must use <strong>every ticket exactly once</strong> and form a valid path starting from <code>&quot;JFK&quot;</code>.</p>
+<p><strong>Hierholzer's Algorithm</strong> builds such a path by:</p>
+<ul><li>always taking an available edge,</li><li>going as deep as possible,</li><li>and adding airports to the answer <strong>only when no outgoing edges remain</strong>.</li></ul>
+<p>To ensure the <strong>lexicographically smallest</strong> itinerary:</p>
+<ul><li>we sort tickets,</li><li>and always pick the smallest destination first.</li></ul>
+<p>The key idea:</p>
+<blockquote class="note-quote"><p><strong>Build the path in reverse while backtracking.</strong></p></blockquote>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Build an adjacency list where each airport maps to its destinations.</li><li>Sort tickets in reverse lexicographical order and push destinations so we can pop the smallest later.</li><li>Start DFS from <code>&quot;JFK&quot;</code>:
+<ul><li>While there are outgoing edges:
+<ul><li>Remove one destination and DFS into it.</li></ul></li><li>When no edges remain, add the current airport to the result.</li></ul></li><li>Reverse the result list to get the correct itinerary.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/reconstruct-itinerary/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Hierholzer&#x27;s Algorithm (Recursion) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public List&lt;String&gt; findItinerary(List&lt;List&lt;String&gt;&gt; tickets) {
+        Map&lt;String, PriorityQueue&lt;String&gt;&gt; adj = new HashMap&lt;&gt;();
+        for (List&lt;String&gt; ticket : tickets) {
+            String src = ticket.get(0);
+            String dst = ticket.get(1);
+            adj.computeIfAbsent(src, k -&gt; new PriorityQueue&lt;&gt;()).offer(dst);
+        }
+
+        List&lt;String&gt; res = new ArrayList&lt;&gt;();
+        dfs(adj, &quot;JFK&quot;, res);
+
+        Collections.reverse(res);
+        return res;
+    }
+
+    private void dfs(Map&lt;String, PriorityQueue&lt;String&gt;&gt; adj,
+                     String src, List&lt;String&gt; res) {
+        PriorityQueue&lt;String&gt; queue = adj.get(src);
+        while (queue != null &amp;&amp; !queue.isEmpty()) {
+            String dst = queue.poll();
+            dfs(adj, dst, res);
+        }
+        res.add(src);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/reconstruct-itinerary/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Hierholzer&#x27;s Algorithm (Recursion) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private Dictionary&lt;string, List&lt;string&gt;&gt; adj;
+    private List&lt;string&gt; res = new List&lt;string&gt;();
+
+    public List&lt;string&gt; FindItinerary(List&lt;List&lt;string&gt;&gt; tickets) {
+        adj = new Dictionary&lt;string, List&lt;string&gt;&gt;();
+        var sortedTickets = tickets.OrderByDescending(t =&gt; t[1]).ToList();
+        foreach (var ticket in sortedTickets) {
+            if (!adj.ContainsKey(ticket[0])) {
+                adj[ticket[0]] = new List&lt;string&gt;();
+            }
+            adj[ticket[0]].Add(ticket[1]);
+        }
+
+        Dfs(&quot;JFK&quot;);
+        res.Reverse();
+        return res;
+    }
+
+    private void Dfs(string src) {
+        while (adj.ContainsKey(src) &amp;&amp; adj[src].Count &gt; 0) {
+            var dst = adj[src][adj[src].Count - 1];
+            adj[src].RemoveAt(adj[src].Count - 1);
+            Dfs(dst);
+        }
+        res.Add(src);
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(Elog E)</code></li><li>Space complexity: <code>O(E)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>E</code> is the number of tickets (edges) and <code>V</code> is the number of airports (vertices).</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution" open><summary><span class="qa-num">3</span><span>Hierholzer&#x27;s Algorithm (Iteration) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>This is the <strong>iterative version of Hierholzer’s Algorithm</strong> for finding an <strong>Eulerian Path</strong>.</p>
+<p>We must:</p>
+<ul><li>use <strong>every ticket exactly once</strong>,</li><li>start from <code>&quot;JFK&quot;</code>,</li><li>and return the <strong>lexicographically smallest</strong> valid itinerary.</li></ul>
+<p>Instead of recursion, we simulate the DFS using a <strong>stack</strong>:</p>
+<ul><li>Keep moving forward while tickets exist.</li><li>When stuck (no outgoing flights), <strong>backtrack</strong> and record the airport.</li></ul>
+<p>Key idea:</p>
+<blockquote class="note-quote"><p><strong>Airports are added to the answer only when they have no remaining outgoing edges.</strong></p></blockquote>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Build an adjacency list from tickets.</li><li>Sort tickets in <strong>reverse lexicographical order</strong> so popping gives the smallest destination.</li><li>Initialize a stack with <code>&quot;JFK&quot;</code>.</li><li>While the stack is not empty:
+<ul><li>Look at the top airport:
+<ul><li>If it has outgoing flights, pop one and push the destination.</li><li>Otherwise, pop the airport and add it to the result.</li></ul></li></ul></li><li>Reverse the result to get the final itinerary.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/reconstruct-itinerary/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Hierholzer&#x27;s Algorithm (Iteration) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public List&lt;String&gt; findItinerary(List&lt;List&lt;String&gt;&gt; tickets) {
+        Map&lt;String, PriorityQueue&lt;String&gt;&gt; adj = new HashMap&lt;&gt;();
+        for (List&lt;String&gt; ticket : tickets) {
+            adj.computeIfAbsent(ticket.get(0),
+            k -&gt; new PriorityQueue&lt;&gt;()).add(ticket.get(1));
+        }
+
+        LinkedList&lt;String&gt; res = new LinkedList&lt;&gt;();
+        Stack&lt;String&gt; stack = new Stack&lt;&gt;();
+        stack.push(&quot;JFK&quot;);
+
+        while (!stack.isEmpty()) {
+            String curr = stack.peek();
+            if (!adj.containsKey(curr) || adj.get(curr).isEmpty()) {
+                res.addFirst(stack.pop());
+            } else {
+                stack.push(adj.get(curr).poll());
+            }
+        }
+
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/reconstruct-itinerary/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Hierholzer&#x27;s Algorithm (Iteration) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public List&lt;string&gt; FindItinerary(List&lt;List&lt;string&gt;&gt; tickets) {
+        var adj = new Dictionary&lt;string, List&lt;string&gt;&gt;();
+        foreach (var ticket in tickets.OrderByDescending(t =&gt; t[1])) {
+            if (!adj.ContainsKey(ticket[0])) {
+                adj[ticket[0]] = new List&lt;string&gt;();
+            }
+            adj[ticket[0]].Add(ticket[1]);
+        }
+
+        var res = new List&lt;string&gt;();
+        var stack = new Stack&lt;string&gt;();
+        stack.Push(&quot;JFK&quot;);
+
+        while (stack.Count &gt; 0) {
+            var curr = stack.Peek();
+            if (!adj.ContainsKey(curr) || adj[curr].Count == 0) {
+                res.Insert(0, stack.Pop());
+            } else {
+                var next = adj[curr][adj[curr].Count - 1];
+                adj[curr].RemoveAt(adj[curr].Count - 1);
+                stack.Push(next);
+            }
+        }
+
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(Elog E)</code></li><li>Space complexity: <code>O(E)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>E</code> is the number of tickets (edges) and <code>V</code> is the number of airports (vertices).</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Hierholzer&#x27;s traversal consumes every edge; lexical edge order selects the smallest valid itinerary.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Choosing a locally smallest edge without postorder/backtracking can strand unused tickets.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Hierholzer&#x27;s Algorithm (Iteration). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/reconstruct-flight-path.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-word-ladder.html"><small>← Previous</small><span>Word Ladder</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-min-cost-to-connect-all-points.html"><small>Next →</small><span>Min Cost to Connect All Points</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task Scheduler · Knowledge Hub</title>
+<meta name="description" content="Find the minimum CPU slots for tasks with a cooldown between identical tasks.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-task-scheduler">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Heap / Priority Queue</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Heap / Priority Queue</span></div><h1>Task Scheduler</h1><p class="lesson-intro">Find the minimum CPU slots for tasks with a cooldown between identical tasks.</p><p class="muted">4 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-task-scheduler"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-4">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Find the minimum CPU slots for tasks with a cooldown between identical tasks. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/task-scheduler/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[&quot;A&quot;, &quot;A&quot;, &quot;B&quot;, &quot;B&quot;], 2]
+Expected: 5</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>When tasks fill every gap, total task count dominates the formula.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Tasks A,A,B,B with cooldown2</h3><div class="dsa-state"><div class="dsa-cell">maximum frequency2</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Schedule A B idle</h3><div class="dsa-state"><div class="dsa-cell">one gap block has length3</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Finish A B</h3><div class="dsa-state"><div class="dsa-cell">5 slots total</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>The most frequent tasks impose a lower bound; other tasks fill their cooling gaps.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Math. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O(t * n)</code></td><td><code>O(t)</code></td></tr><tr><td><a href="#approach-2">2. Max-Heap</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(m)</code></td><td><code>O(1)</code> since we have at most <code>26</code> different characters.</td></tr><tr><td><a href="#approach-3">3. Greedy</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(m)</code></td><td><code>O(1)</code> since we have at most <code>26</code> different characters.</td></tr><tr><td><a href="#approach-4">4. Math</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(m)</code></td><td><code>O(1)</code> since we have at most <code>26</code> different characters.</td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>We simulate the CPU one time unit at a time.
+At every step, we look at all remaining tasks and pick:</p>
+<ul><li>A task that <strong>is not in the cooldown</strong> (not executed in the last <code>n</code> time units),</li><li>Among those, the one with the <strong>highest remaining count</strong>.</li></ul>
+<p>If no such task is available, the CPU <strong>idles</strong> for that time unit.
+We repeat this until all tasks are finished.
+This is a direct, brute-force simulation: very easy to understand, but not efficient.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Count how many times each task appears (e.g., using an array of size 26 or a map).</li><li>Build a list/array of pairs: <code>(remaining_count, task_id)</code> for all tasks with count &gt; 0.</li><li>Maintain:
+<ul><li><code>time</code> = 0 (total time elapsed),</li><li>A list/array <code>processed</code> storing, for each time unit, <strong>which task</strong> was executed (or an indicator like <code>-1</code> for idle).</li></ul></li><li>While there are still tasks left in the list:
+<ol><li>Set <code>best_task_index = -1</code>.</li><li>For each task in the list:
+<ul><li>Check if this task was <strong>not executed in any of the last <code>n</code> time units</strong>
+(i.e., its <code>task_id</code> does not appear in <code>processed[max(0, time − n) .. time − 1]</code>).</li><li>If it is allowed and either:
+<ul><li><code>best_task_index == -1</code>, or</li><li>its <code>remaining_count</code> is <strong>greater</strong> than the current best's <code>remaining_count</code>,
+then update <code>best_task_index</code> to this task.</li></ul></li></ul></li><li>Increase <code>time</code> by 1 (we are filling one time unit).</li><li>If <code>best_task_index != -1</code>:
+<ul><li>Execute that task in this time unit:
+<ul><li>Decrease its <code>remaining_count</code> by 1.</li><li>If its <code>remaining_count</code> becomes 0, remove it from the list.</li><li>Append its <code>task_id</code> to <code>processed</code>.
+Otherwise:</li></ul></li><li>No valid task can be executed (all are in cooldown), so:
+<ul><li>Append an idle marker (e.g., <code>-1</code>) to <code>processed</code>.</li></ul></li></ul></li></ol></li><li>When the list of tasks becomes empty, return <code>time</code> as the total minimum time required.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/task-scheduler/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int leastInterval(char[] tasks, int n) {
+        int[] count = new int[26];
+        for (char task : tasks) {
+            count[task - &#x27;A&#x27;]++;
+        }
+
+        List&lt;int[]&gt; arr = new ArrayList&lt;&gt;();
+        for (int i = 0; i &lt; 26; i++) {
+            if (count[i] &gt; 0) {
+                arr.add(new int[]{count[i], i});
+            }
+        }
+
+        int time = 0;
+        List&lt;Integer&gt; processed = new ArrayList&lt;&gt;();
+        while (!arr.isEmpty()) {
+            int maxi = -1;
+            for (int i = 0; i &lt; arr.size(); i++) {
+                boolean ok = true;
+                for (int j = Math.max(0, time - n); j &lt; time; j++) {
+                    if (j &lt; processed.size() &amp;&amp; processed.get(j) == arr.get(i)[1]) {
+                        ok = false;
+                        break;
+                    }
+                }
+                if (!ok) continue;
+                if (maxi == -1 || arr.get(maxi)[0] &lt; arr.get(i)[0]) {
+                    maxi = i;
+                }
+            }
+
+            time++;
+            int cur = -1;
+            if (maxi != -1) {
+                cur = arr.get(maxi)[1];
+                arr.get(maxi)[0]--;
+                if (arr.get(maxi)[0] == 0) {
+                    arr.remove(maxi);
+                }
+            }
+            processed.add(cur);
+        }
+        return time;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/task-scheduler/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int LeastInterval(char[] tasks, int n) {
+        int[] count = new int[26];
+        foreach (char task in tasks) {
+            count[task - &#x27;A&#x27;]++;
+        }
+
+        List&lt;int[]&gt; arr = new List&lt;int[]&gt;();
+        for (int i = 0; i &lt; 26; i++) {
+            if (count[i] &gt; 0) {
+                arr.Add(new int[] { count[i], i });
+            }
+        }
+
+        int time = 0;
+        List&lt;int&gt; processed = new List&lt;int&gt;();
+        while (arr.Count &gt; 0) {
+            int maxi = -1;
+            for (int i = 0; i &lt; arr.Count; i++) {
+                bool ok = true;
+                for (int j = Math.Max(0, time - n); j &lt; time; j++) {
+                    if (j &lt; processed.Count &amp;&amp; processed[j] == arr[i][1]) {
+                        ok = false;
+                        break;
+                    }
+                }
+                if (!ok) continue;
+                if (maxi == -1 || arr[maxi][0] &lt; arr[i][0]) {
+                    maxi = i;
+                }
+            }
+
+            time++;
+            int cur = -1;
+            if (maxi != -1) {
+                cur = arr[maxi][1];
+                arr[maxi][0]--;
+                if (arr[maxi][0] == 0) {
+                    arr.RemoveAt(maxi);
+                }
+            }
+            processed.Add(cur);
+        }
+        return time;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(t * n)</code></li><li>Space complexity: <code>O(t)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>t</code> is the time to process given tasks and <code>n</code> is the cooldown time.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Max-Heap</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>We always want to run the task that still has the <strong>most remaining occurrences</strong>, because those are the hardest to fit into the schedule (they need more slots with cooldown gaps).</p>
+<p>So we:</p>
+<ul><li>Keep a <strong>max-heap</strong> of tasks by their remaining count (most frequent on top).</li><li>At each time unit, we take the <strong>most frequent available task</strong> and run it.</li><li>After running a task, it goes into a <strong>cooldown queue</strong> with the time when it will be available again (current time + <code>n</code>).</li><li>When a task’s cooldown finishes, we push it back into the heap so it can be scheduled again.</li><li>If the heap is empty but some tasks are still in cooldown, we can <strong>jump the current time forward</strong> to the next time when a task becomes available.</li></ul>
+<p>This way we always use the CPU as efficiently as possible while respecting the cooldown.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Count how many times each task appears.</li><li>Build a <strong>max-heap</strong> where each entry is "remaining count" of a task (the higher the count, the higher its priority).</li><li>Create an empty <strong>queue</strong> (FIFO) to store pairs: <code>(remaining_count_after_running, next_available_time)</code>.</li><li>Set <code>time = 0</code>.</li><li>While the heap is not empty <strong>or</strong> the cooldown queue is not empty:
+<ol><li>Increment <code>time</code> by 1.</li><li>If the heap is <strong>not</strong> empty:
+<ul><li>Pop the task with the largest remaining count.</li><li>"Run" it once: <code>remaining_count -= 1</code>.</li><li>If <code>remaining_count &gt; 0</code>, push <code>(remaining_count, time + n)</code> into the cooldown queue (it can be used again after <code>n</code> units).</li></ul></li><li>Check the front of the cooldown queue:
+<ul><li>While the task at the front has <code>next_available_time == time</code>,
+remove it from the queue and push its <code>remaining_count</code> back into the max-heap.</li></ul></li><li>(Optional optimization)
+<ul><li>If the heap is empty <strong>and</strong> the cooldown queue is not empty:
+<ul><li>Let <code>next_time</code> be the <code>next_available_time</code> of the front element in the cooldown queue.</li><li>Set <code>time = next_time</code> (fast-forward), then process step 3 again for that time.</li></ul></li></ul></li></ol></li><li>When both the heap and cooldown queue are empty, return <code>time</code> as the minimum time required to finish all tasks.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/task-scheduler/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Max-Heap · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int leastInterval(char[] tasks, int n) {
+        int[] count = new int[26];
+        for (char task : tasks) {
+            count[task - &#x27;A&#x27;]++;
+        }
+
+        PriorityQueue&lt;Integer&gt; maxHeap = new PriorityQueue&lt;&gt;(Collections.reverseOrder());
+        for (int cnt : count) {
+            if (cnt &gt; 0) {
+                maxHeap.add(cnt);
+            }
+        }
+
+        int time = 0;
+        Queue&lt;int[]&gt; q = new LinkedList&lt;&gt;();
+        while (!maxHeap.isEmpty() || !q.isEmpty()) {
+            time++;
+
+            if (maxHeap.isEmpty()) {
+                time = q.peek()[1];
+            } else {
+                int cnt = maxHeap.poll() - 1;
+                if (cnt &gt; 0) {
+                    q.add(new int[]{cnt, time + n});
+                }
+            }
+
+            if (!q.isEmpty() &amp;&amp; q.peek()[1] == time) {
+                maxHeap.add(q.poll()[0]);
+            }
+        }
+
+        return time;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/task-scheduler/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Max-Heap · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int LeastInterval(char[] tasks, int n) {
+        int[] count = new int[26];
+        foreach (var task in tasks) {
+            count[task - &#x27;A&#x27;]++;
+        }
+
+        var maxHeap = new PriorityQueue&lt;int, int&gt;();
+        for (int i = 0; i &lt; 26; i++) {
+            if (count[i] &gt; 0) {
+                maxHeap.Enqueue(count[i], -count[i]);
+            }
+        }
+
+        int time = 0;
+        Queue&lt;int[]&gt; queue = new Queue&lt;int[]&gt;();
+        while (maxHeap.Count &gt; 0 || queue.Count &gt; 0) {
+            if (queue.Count &gt; 0 &amp;&amp; time &gt;= queue.Peek()[1]) {
+                int[] temp = queue.Dequeue();
+                maxHeap.Enqueue(temp[0], -temp[0]);
+            }
+            if (maxHeap.Count &gt; 0) {
+                int cnt = maxHeap.Dequeue() - 1;
+                if (cnt &gt; 0) {
+                    queue.Enqueue(new int[] { cnt, time + n + 1 });
+                }
+            }
+            time++;
+        }
+        return time;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m)</code></li><li>Space complexity: <code>O(1)</code> since we have at most <code>26</code> different characters.</li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of tasks.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Greedy</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>Instead of simulating the whole schedule, we can think in terms of <strong>slots</strong>:</p>
+<ul><li>Let <code>maxf</code> be the <strong>maximum frequency</strong> of any task (e.g., if <code>A</code> appears 5 times, <code>B</code> 3 times, then <code>maxf = 5</code>).</li><li><p>Imagine placing all copies of the most frequent task in a row:</p>
+<p><code>A _ _ A _ _ A _ _ A _ _ A</code></p></li><li>There are <code>maxf - 1</code> <strong>gaps</strong> between these most frequent tasks.</li><li>Each gap must be at least size <code>n</code> to satisfy the cooldown.</li><li>So initial <strong>idle slots needed</strong> = <code>(maxf - 1) * n</code>.</li></ul>
+<p>Now, we try to <strong>fill these idle slots</strong> using other tasks:</p>
+<ul><li>For each other task with count <code>c</code>, it can fill up to <code>min(c, maxf - 1)</code> of these gaps (because there are only <code>maxf - 1</code> gaps).</li><li>Subtract this filled amount from the idle slots.</li><li>After considering all tasks, if <code>idle</code> is still positive, we must add those idle slots to the total time.</li><li>If <code>idle</code> becomes zero or negative, it means all gaps are already filled (or over-filled) by tasks, so no extra idle time is needed.</li></ul>
+<p>Finally:</p>
+<ul><li>Total time = <code>len(tasks)</code> (each task takes 1 unit) + <code>max(0, idle)</code> (extra gaps we couldn’t fill).</li></ul>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Count how many times each task appears (frequency array or map).</li><li>Find <code>maxf</code> = maximum frequency among all tasks.</li><li>Compute initial idle slots: <code>idle = (maxf - 1) * n</code>.</li><li>For each other task with count <code>c</code>:
+<ul><li>Decrease <code>idle</code> by <code>min(maxf - 1, c)</code> (this task helps fill gaps).</li></ul></li><li>If <code>idle</code> is still positive, total time = <code>len(tasks) + idle</code>.</li><li>If <code>idle</code> is zero or negative, total time = <code>len(tasks)</code> (no extra idle time needed).</li><li>Return this total time.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/task-scheduler/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Greedy · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int leastInterval(char[] tasks, int n) {
+        int[] count = new int[26];
+        for (char task : tasks) {
+            count[task - &#x27;A&#x27;]++;
+        }
+
+        Arrays.sort(count);
+        int maxf = count[25];
+        int idle = (maxf - 1) * n;
+
+        for (int i = 24; i &gt;= 0; i--) {
+            idle -= Math.min(maxf - 1, count[i]);
+        }
+        return Math.max(0, idle) + tasks.length;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/task-scheduler/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Greedy · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int LeastInterval(char[] tasks, int n) {
+        int[] count = new int[26];
+        foreach (char task in tasks) {
+            count[task - &#x27;A&#x27;]++;
+        }
+
+        Array.Sort(count);
+        int maxf = count[25];
+        int idle = (maxf - 1) * n;
+
+        for (int i = 24; i &gt;= 0; i--) {
+            idle -= Math.Min(maxf - 1, count[i]);
+        }
+        return Math.Max(0, idle) + tasks.Length;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m)</code></li><li>Space complexity: <code>O(1)</code> since we have at most <code>26</code> different characters.</li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of tasks.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution" open><summary><span class="qa-num">4</span><span>Math · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>The task with the highest frequency determines the minimum needed structure of the schedule.
+If a task appears <code>maxf</code> times, these copies must be at least <code>n</code> units apart.
+This creates <code>(maxf - 1)</code> "gaps", and each gap must have a length of <code>(n + 1)</code> slots (the task itself + n cooldowns).</p>
+<p>If multiple tasks share this maximum frequency (<code>maxCount</code> tasks), they all occupy the final row of the structure.</p>
+<p>So the minimal time required to schedule all tasks without violating cooldown rules is: <code>time = (maxf - 1) * (n + 1) + maxCount</code></p>
+<p>However, if the number of tasks is larger than this calculated time, then simply performing all tasks takes longer.
+Thus, the actual answer must be: <code>max(len(tasks), time)</code></p>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Count how many times each task appears.</li><li>Find <code>maxf</code> = the highest task frequency.</li><li>Count how many tasks have this highest frequency → <code>maxCount</code>.</li><li>Compute: <code>time = (maxf - 1) * (n + 1) + maxCount</code></li><li>Return: <code>max(len(tasks), time)</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/task-scheduler/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Math · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int leastInterval(char[] tasks, int n) {
+        int[] count = new int[26];
+        for (char task : tasks) {
+            count[task - &#x27;A&#x27;]++;
+        }
+
+        int maxf = Arrays.stream(count).max().getAsInt();
+        int maxCount = 0;
+        for (int i : count) {
+            if (i == maxf) {
+                maxCount++;
+            }
+        }
+
+        int time = (maxf - 1) * (n + 1) + maxCount;
+        return Math.max(tasks.length, time);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/task-scheduler/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Math · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int LeastInterval(char[] tasks, int n) {
+        int[] count = new int[26];
+        foreach (char task in tasks) {
+            count[task - &#x27;A&#x27;]++;
+        }
+
+        int maxf = count.Max();
+        int maxCount = 0;
+        foreach (int i in count) {
+            if (i == maxf) {
+                maxCount++;
+            }
+        }
+
+        int time = (maxf - 1) * (n + 1) + maxCount;
+        return Math.Max(tasks.Length, time);
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m)</code></li><li>Space complexity: <code>O(1)</code> since we have at most <code>26</code> different characters.</li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of tasks.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>The most frequent tasks impose a lower bound; other tasks fill their cooling gaps.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>When tasks fill every gap, total task count dominates the formula.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Math. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/task-scheduling.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-kth-largest-element-in-an-array.html"><small>← Previous</small><span>Kth Largest Element In An Array</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-design-twitter.html"><small>Next →</small><span>Design Twitter</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

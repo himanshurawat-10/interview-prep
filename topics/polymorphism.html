@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polymorphism · Knowledge Hub</title>
+<meta name="description" content="First choose a member using compile-time lookup and overload resolution; then virtual/interface dispatch can select its runtime implementation. Override preserves an existing virtual contract; hiding with new creates a separate member selected through a different static view. Use polymorphism for su">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="polymorphism">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧬 OOPS</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧬 OOPS</span></div><h1>Polymorphism</h1><div class="tags"><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=oop">#oop</a><a class="tag" href="../index.html?tag=design-patterns">#design-patterns</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>OOPS/Polymorphism.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Overload selection and runtime dispatch</a><a href="#lesson-2">Hiding, overriding and interface strategies</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>First choose a member using compile-time lookup and overload resolution; then virtual/interface dispatch can select its runtime implementation.</li><li>Override preserves an existing virtual contract; hiding with new creates a separate member selected through a different static view.</li><li>Use polymorphism for substitutable capabilities and strategies, with explicit ownership, failure, and cancellation contracts.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Overload selection and runtime dispatch</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">There are two decisions at a call site: which member signature is selected and which implementation runs. Trace both using the static variable types and the runtime object.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="separate-member-selection-from-implementation-dispatch">Separate member selection from implementation dispatch<a class="anchor" href="#separate-member-selection-from-implementation-dispatch" aria-label="Link">#</a></h3>
+<p>For an ordinary statically typed call, the compiler first determines the available members and selects an overload using declared argument and receiver types. If the selected member is virtual or an interface member, runtime dispatch determines the implementation for the actual object. These are two stages, not competing explanations. Knowing only that an object is a Derived instance is insufficient to predict every overloaded or hidden call.</p>
+<p>The static view also limits available capabilities: an <code>IExporter</code> reference exposes that contract, not every helper on the concrete exporter. Repeated downcasts at the caller usually indicate the abstraction does not express what the caller needs. Prefer a clearer capability interface or a deliberately placed pattern match rather than turning every consumer into a catalogue of implementation types.</p></div>
+<div class="lesson-note note-body" data-source="OOPS/Polymorphism.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="c-polymorphism---complete-interview-guide">C# Polymorphism - Complete Interview Guide<a class="anchor" href="#c-polymorphism---complete-interview-guide" aria-label="Link">#</a></h3>
+<hr></details><h3 id="topic-overview">📌 Topic Overview</h3><p><strong>Polymorphism</strong> (meaning "many forms") in C# allows objects of different classes to respond to the same method invocation in their own unique way.</p>
+<h5 id="core-definition">Core Definition<a class="anchor" href="#core-definition" aria-label="Link">#</a></h5>
+<ul><li><strong>Compile-Time Polymorphism</strong> (Method Overloading / Static Binding): Method signatures differ by parameter count, type, or order within the same class. Resolved by the compiler at compile-time.</li><li><strong>Runtime Polymorphism</strong> (Method Overriding / Dynamic Binding): A derived class provides a specific implementation of a method declared as <code>virtual</code> or <code>abstract</code> in a base class or interface. Resolved at runtime using dynamic dispatch (vtable).</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="OOPS/Polymorphism.md"><h3 id="compile-time-polymorphism-method-overloading">⚡ Compile-Time Polymorphism (Method Overloading)</h3><p>Same method name, different parameter signature within the same class.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Calculator
+{
+    // Overload 1: Takes two ints
+    public int Add(int a, int b) =&gt; a + b;
+
+    // Overload 2: Takes two doubles
+    public double Add(double a, double b) =&gt; a + b;
+
+    // Overload 3: Takes three ints
+    public int Add(int a, int b, int c) =&gt; a + b + c;
+}</code></pre></div>
+<h5 id="real-life-analogy">Real-Life Analogy<a class="anchor" href="#real-life-analogy" aria-label="Link">#</a></h5>
+<p><strong>Mobile Phone Contact Search</strong>: Searching by Name vs. Searching by Phone Number vs. Searching by Email. It's the same "Search" operation, but takes different input types!</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="OOPS/Polymorphism.md"><h3 id="runtime-polymorphism-method-overriding">🔄 Runtime Polymorphism (Method Overriding)</h3><p>Base class defines a <code>virtual</code> or <code>abstract</code> method, and derived classes provide custom logic using the <code>override</code> keyword.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+
+public abstract class Payment
+{
+    // Base abstract method contract
+    public abstract void Pay(double amount);
+}
+
+public class UpiPayment : Payment
+{
+    public override void Pay(double amount)
+    {
+        Console.WriteLine($&quot;Paid {amount:C} via UPI&quot;);
+    }
+}
+
+public class CardPayment : Payment
+{
+    public override void Pay(double amount)
+    {
+        Console.WriteLine($&quot;Paid {amount:C} via Credit Card&quot;);
+    }
+}
+
+public class Program
+{
+    public static void Main()
+    {
+        // Polymorphic assignment: Base reference pointing to Derived instance
+        Payment payment = new UpiPayment();
+        payment.Pay(1000); // Output: Paid $1,000.00 via UPI
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-1-overload-selection-and-override-dispatch-together">Example 1: overload selection and override dispatch together<a class="anchor" href="#example-1-overload-selection-and-override-dispatch-together" aria-label="Link">#</a></h3>
+<p>A billing formatter has two overloads and a specialized implementation for invoices. The base-typed argument selects the Document overload even though its runtime value is an Invoice. Runtime dispatch then chooses the derived override of that selected overload.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Document { }
+public sealed class Invoice : Document { }
+
+public class DocumentFormatter
+{
+    public virtual string Format(Document document) =&gt; &quot;base document&quot;;
+    public virtual string Format(Invoice invoice) =&gt; &quot;base invoice&quot;;
+}
+
+public sealed class AccountingFormatter : DocumentFormatter
+{
+    public override string Format(Document document) =&gt; &quot;accounting document&quot;;
+    public override string Format(Invoice invoice) =&gt; &quot;accounting invoice&quot;;
+}
+
+DocumentFormatter formatter = new AccountingFormatter();
+Document document = new Invoice();
+Console.WriteLine(formatter.Format(document)); // accounting document
+Console.WriteLine(formatter.Format((Invoice)document)); // accounting invoice</code></pre></div>
+<p>The cast changes the argument's compile-time type at the second call. It does not change the object. Both calls use virtual dispatch, but they dispatch different selected members. In production, avoid overloads that make business meaning depend on accidental casts; explicit names or a single well-defined virtual contract are often easier to maintain.</p>
+<blockquote class="note-quote callout-gotcha"><p>Optional parameter values are ordinarily substituted at the call site from the statically selected declaration. An override can have a different default, so a base-typed and derived-typed call may pass different values to the same runtime implementation. Keep defaults consistent or avoid that design.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>One call, two decisions</h3><p class="viz-sub">A runtime Invoice does not change which overload a Document-typed argument selects.</p><div class="flow"><div class="node a"><b>Static argument: Document</b><small>Select Format(Document)</small></div><div class="arrow">→</div><div class="node p"><b>Runtime formatter</b><small>AccountingFormatter instance</small></div><div class="arrow">→</div><div class="node g"><b>Override executes</b><small>accounting document</small></div></div></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">How do overload resolution and virtual dispatch interact?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>For an ordinary statically typed call, overload resolution selects a member using compile-time types. If that member supports virtual/interface dispatch, runtime object type determines its implementation. A runtime-derived argument does not automatically select a more-specific overload. Dynamic calls have separate runtime binding rules.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Selection → dispatch → output.</em> "With a Document-typed variable holding an Invoice, Format(Document) is selected first. The formatter's runtime type then chooses that overload's override." Walk through both formatter example calls.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can a cast change the overload?</strong> Yes; it changes the call site's static argument type.</li><li><strong>Does a return type distinguish overloads?</strong> Not by itself for ordinary methods.</li><li><strong>Does dynamic use ordinary compile-time binding?</strong> It can defer overload binding to runtime.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Hiding, overriding and interface strategies</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Compare the call routes for new and override, then use a pricing strategy to replace concrete-type branching. Explain the contract and its trade-offs rather than naming polymorphism alone.</p>
+<div class="lesson-note note-body" data-source="OOPS/Polymorphism.md"><h3 id="polymorphism--deep-tricky--trap-questions-interview-gold">🚨 Polymorphism – Deep Tricky &amp; Trap Questions (Interview Gold 🔥)</h3><h5 id="1-method-overriding-vs-method-hiding-override-vs-new-trap">1. Method Overriding vs. Method Hiding (<code>override</code> vs <code>new</code>) Trap<a class="anchor" href="#1-method-overriding-vs-method-hiding-override-vs-new-trap" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p>💡 <strong>Golden Rule</strong>: <code>override</code> extends runtime polymorphism. <code>new</code> hides the base method and <strong>breaks polymorphism</strong>.</p></blockquote>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class BaseClass
+{
+    public virtual void Show() =&gt; Console.WriteLine(&quot;Base Show&quot;);
+}
+
+public class DerivedClass : BaseClass
+{
+    // Hides the base method using &#x27;new&#x27; keyword!
+    public new void Show() =&gt; Console.WriteLine(&quot;Derived Show&quot;);
+}
+
+// Usage:
+BaseClass obj = new DerivedClass();
+obj.Show(); 
+
+// 👉 Output: &quot;Base Show&quot; (polymorphism broken! Reference type &#x27;BaseClass&#x27; method is called)</code></pre></div>
+<hr>
+<h5 id="2-missing-virtual-keyword-trap">2. Missing <code>virtual</code> Keyword Trap<a class="anchor" href="#2-missing-virtual-keyword-trap" aria-label="Link">#</a></h5>
+<p>If a base class method lacks <code>virtual</code>, child classes cannot override it.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class A
+{
+    public void Show() =&gt; Console.WriteLine(&quot;A&quot;);
+}
+
+public class B : A
+{
+    public void Show() =&gt; Console.WriteLine(&quot;B&quot;);
+}
+
+A obj = new B();
+obj.Show(); 
+
+// 👉 Output: &quot;A&quot; (No virtual keyword -&gt; compile-time binding to reference type A)</code></pre></div>
+<hr>
+<h5 id="3-interface-reference-restriction-trap">3. Interface Reference Restriction Trap<a class="anchor" href="#3-interface-reference-restriction-trap" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p>💡 <strong>Golden Rule</strong>: The <strong>Reference Type</strong> decides which methods are accessible at compile-time. The <strong>Object Instance Type</strong> decides which implementation executes at runtime.</p></blockquote>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public interface ITest { void Show(); }
+
+public class Test : ITest
+{
+    public void Show() =&gt; Console.WriteLine(&quot;Show&quot;);
+    public void Extra() =&gt; Console.WriteLine(&quot;Extra&quot;);
+}
+
+// Usage:
+ITest obj = new Test();
+obj.Show();   // ✅ Accessible
+// obj.Extra(); ❌ COMPILE ERROR! Extra() is not defined on ITest interface.
+
+// Solution: Cast to concrete class type
+((Test)obj).Extra(); // ✅ Output: &quot;Extra&quot;</code></pre></div>
+<hr>
+<h5 id="4-sealed-method-trap">4. Sealed Method Trap<a class="anchor" href="#4-sealed-method-trap" aria-label="Link">#</a></h5>
+<p>Using <code>sealed override</code> prevents subsequent derived classes from overriding the method further.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class A
+{
+    public virtual void Show() =&gt; Console.WriteLine(&quot;A&quot;);
+}
+
+public class B : A
+{
+    public sealed override void Show() =&gt; Console.WriteLine(&quot;B&quot;);
+}
+
+public class C : B
+{
+    // public override void Show() { } ❌ COMPILE ERROR! Method &#x27;Show&#x27; is sealed in B.
+}</code></pre></div>
+<hr>
+<h5 id="5-base-constructor-execution-order-trap">5. Base Constructor Execution Order Trap<a class="anchor" href="#5-base-constructor-execution-order-trap" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p>💡 <strong>Golden Rule</strong>: Base class constructors ALWAYS run before derived class constructors.</p></blockquote>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class A
+{
+    public A() =&gt; Console.WriteLine(&quot;Constructor A&quot;);
+}
+
+public class B : A
+{
+    public B() =&gt; Console.WriteLine(&quot;Constructor B&quot;);
+}
+
+// Usage:
+new B();
+
+// 👉 Output:
+// Constructor A
+// Constructor B</code></pre></div>
+<hr>
+<h5 id="6-runtime-type-inspection-gettype-trap">6. Runtime Type Inspection (<code>GetType()</code>) Trap<a class="anchor" href="#6-runtime-type-inspection-gettype-trap" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">BaseClass obj = new DerivedClass();
+Console.WriteLine(obj.GetType()); 
+
+// 👉 Output: &quot;DerivedClass&quot; (GetType() always returns the actual runtime instance type)</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="OOPS/Polymorphism.md"><h3 id="rapid-fire-interview-questions">🎯 Rapid Fire Interview Questions</h3><ol><li><strong>Can polymorphism exist without inheritance?</strong>
+<ul><li><em>Answer</em>: Only compile-time polymorphism (method overloading) can exist without inheritance. Runtime polymorphism requires inheritance or interface implementation.</li></ul></li><li><strong>Does method overloading support runtime polymorphism?</strong>
+<ul><li><em>Answer</em>: ❌ No. Method overloading is resolved strictly at compile-time.</li></ul></li><li><strong>What decides which method implementation is EXECUTED at runtime?</strong>
+<ul><li><em>Answer</em>: The <strong>Object Instance Type</strong> on the heap (Dynamic Dispatch via vtable).</li></ul></li><li><strong>What decides which methods are ACCESSIBLE at compile-time?</strong>
+<ul><li><em>Answer</em>: The <strong>Variable Reference Type</strong> declared on the stack.</li></ul></li><li><strong>Can <code>static</code> methods be overridden in C#?</strong>
+<ul><li><em>Answer</em>: ❌ No. <code>static</code> methods belong to the class type itself, not instances, and cannot be marked <code>virtual</code> or <code>override</code>.</li></ul></li></ol>
+<hr></div>
+<div class="lesson-note note-body" data-source="OOPS/Polymorphism.md"><h3 id="key-takeaways--mental-model">📝 Key Takeaways &amp; Mental Model</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">===================================================================================
+                       POLYMORPHISM CHEAT SHEET
+===================================================================================
+
+• Method Overloading ➜ Same class, same method name, different parameters. (Compile-Time)
+• Method Overriding  ➜ Base/Derived classes, virtual + override keywords. (Runtime)
+• Method Hiding (new)➜ Breaks polymorphism; hides base method statically.
+• Reference Type     ➜ Controls ACCESSIBLE methods at compile-time.
+• Object Instance    ➜ Controls EXECUTED method logic at runtime.
+===================================================================================</code></pre></div></div>
+<div class="lesson-explanation prose"><h3 id="example-2-compose-polymorphic-pricing-without-concrete-type-checks">Example 2: compose polymorphic pricing without concrete-type checks<a class="anchor" href="#example-2-compose-polymorphic-pricing-without-concrete-type-checks" aria-label="Link">#</a></h3>
+<p>An order quote service can use a pricing capability implemented by different policies. Monetary values use decimal, input rules are explicit, and each implementation must preserve the common result contract. This example assumes nonnegative input and returns a nonnegative quote without external side effects.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public interface IShippingPrice
+{
+    decimal Quote(decimal weightKg);
+}
+
+public sealed class StandardShipping : IShippingPrice
+{
+    public decimal Quote(decimal weightKg)
+    {
+        if (weightKg &lt; 0) throw new ArgumentOutOfRangeException(nameof(weightKg));
+        return 5m + 2m * weightKg;
+    }
+}
+
+public sealed class ExpressShipping : IShippingPrice
+{
+    public decimal Quote(decimal weightKg)
+    {
+        if (weightKg &lt; 0) throw new ArgumentOutOfRangeException(nameof(weightKg));
+        return 12m + 4m * weightKg;
+    }
+}
+
+public sealed class CheckoutQuote(IShippingPrice shipping)
+{
+    public decimal Total(decimal merchandise, decimal weightKg)
+    {
+        if (merchandise &lt; 0) throw new ArgumentOutOfRangeException(nameof(merchandise));
+        return checked(merchandise + shipping.Quote(weightKg));
+    }
+}</code></pre></div>
+<p>The caller does not use <code>if (shipping is ExpressShipping)</code> to decide the algorithm. Selection occurs at a composition boundary, such as choosing a policy for a requested delivery method. Validate the requested policy there; DI by itself does not authorize a caller to use every registered implementation. A strategy requiring remote I/O should expose a Task-returning contract and cancellation rather than hiding blocking work inside Quote.</p>
+<blockquote class="note-quote callout-gotcha"><p>Substitutability includes more than a matching signature. One implementation that rejects zero weight while the shared contract permits it, or silently changes currency, can break callers. Document units, rounding, overflow limits, and expected errors, and exercise each implementation against the same contract cases.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="hiding-sealing-and-interface-views">Hiding, sealing, and interface views<a class="anchor" href="#hiding-sealing-and-interface-views" aria-label="Link">#</a></h3>
+<p>With <code>new</code>, a derived member hides a base name. A call through a base reference still uses the base member's slot; a derived reference can select the hidden member. If the hidden member is declared <code>new virtual</code>, a further subtype can override that new slot. Therefore, <strong>Correction:</strong> hiding does not globally “break polymorphism”; it introduces a distinct lookup/dispatch path. Use it deliberately for compatibility, not as a substitute for overriding an intended base contract.</p>
+<p><code>sealed override</code> prevents later types from overriding that slot again while preserving its existing virtual dispatch behavior. A sealed class prevents further derivation. Sealing communicates an extension boundary; performance effects depend on compiler/JIT optimization and call-site knowledge, so do not promise a fixed speedup.</p>
+<p>An explicit interface implementation is available through the interface view, not as an ordinary public class member. If two interfaces share a method name, one public implementation can satisfy both when their contracts align; explicit implementations can distinguish them when necessary. That distinction should reflect real semantic differences rather than conceal a confusing API.</p></div>
+<div class="lesson-explanation prose"><h3 id="corrections-and-wider-forms-of-polymorphism">Corrections and wider forms of polymorphism<a class="anchor" href="#corrections-and-wider-forms-of-polymorphism" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> Ordinary overload resolution is static, but a call involving <code>dynamic</code> can defer overload binding to runtime. This is different from virtual dispatch and can fail with runtime binder errors.</li><li><strong>Correction:</strong> Overloads need not be declared in exactly the same class; inherited members and lookup rules can participate. A return type alone does not distinguish ordinary overloads.</li><li><strong>Correction:</strong> Class static methods are not overridable instance methods. C# 11+ does support static abstract/virtual interface members for constrained generic algorithms, such as generic math. That is not virtual dispatch on an object instance.</li><li><strong>Correction:</strong> Generic code is also a form of polymorphism. Restricting the discussion to overloads and class inheritance omits parametric and constrained interface-based designs.</li><li><strong>Correction:</strong> A variable's static type is not inherently “on the stack,” nor is runtime dispatch explained by where a reference happens to be stored. References can be fields, captured state, parameters, or locals.</li></ul>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Useful mechanism</th><th>Trade-off</th></tr></thead><tbody><tr><td>Runtime-swappable service behavior</td><td>Interface strategy</td><td>Requires a stable behavioral contract</td></tr><tr><td>Shared implementation with supported variation</td><td>Virtual/abstract base</td><td>Couples derived code to the base extension design</td></tr><tr><td>Several statically distinct input shapes</td><td>Overloads</td><td>Casts/defaults can make selection surprising</td></tr><tr><td>Generic algorithm over supported operators</td><td>Static interface members and constraints</td><td>Compile-time type parameter contract, not object dispatch</td></tr><tr><td>Small closed set of message shapes</td><td>Pattern matching</td><td>Adding variants requires revisiting consumers</td></tr></tbody></table></div></div>
+<div class="lesson-visual"><div class="viz"><h3>Override and hiding produce different routes</h3><p class="viz-sub">The reference's static view decides which member is selected first.</p><div class="table-wrap"><table><thead><tr><th>Declaration in derived type</th><th>Call through base view</th><th>Call through derived view</th></tr></thead><tbody><tr><td>override virtual member</td><td class="hl-g">Same slot → derived implementation</td><td class="hl-g">Same slot → derived implementation</td></tr><tr><td>new nonvirtual member</td><td>Base member remains selected</td><td class="hl">Hidden derived member selected</td></tr><tr><td>sealed override</td><td class="hl-g">Derived override executes</td><td>Further overriding prohibited</td></tr></tbody></table></div></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">How do override, new, and sealed override differ?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Override supplies an implementation for an inherited virtual slot. New hides a name and lets lookup through the derived view select a different member. Sealed override retains its override behavior but prohibits another override farther down the hierarchy. A hidden new virtual member can define a separate overridable slot.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Slot → static view → extension boundary.</em> "I use override for substitutable variation, new only for deliberate hiding, and sealed override when a slot must stop varying. I predict behavior through both base and derived references." Avoid saying hiding disables all runtime behavior.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can a nonvirtual class member be overridden?</strong> No.</li><li><strong>Can a hidden member itself be virtual?</strong> Yes, using a separate virtual slot.</li><li><strong>Does sealing guarantee a fixed performance gain?</strong> No; measure the relevant workload.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">What makes an interface strategy useful in production?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>It lets a consumer depend on a capability while implementations vary behind that boundary. The contract must include units, allowed inputs, errors, side effects, and any async/cancellation expectations. The composition boundary chooses an authorized strategy. Concrete-type checks scattered through consumers undermine that abstraction.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Capability → contract → selection.</em> "Checkout asks for a shipping quote without knowing the provider type. I define decimal currency and weight rules, then select a supported policy at the boundary." Describe when a remote strategy changes the API to async.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does DI enforce LSP?</strong> No; it only supplies objects.</li><li><strong>Should consumers downcast for every feature?</strong> Usually clarify the capability contract instead.</li><li><strong>Can explicit implementation distinguish interfaces?</strong> Yes; consumers invoke through the relevant interface.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">What subtleties should a senior developer mention beyond textbook polymorphism?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Optional argument defaults normally come from the static declaration, while the body can be a runtime override. Dynamic defers binding and introduces runtime failure modes. Generic code and static interface members provide other forms of polymorphism without behaving like an object's virtual method table. Behavioral compatibility matters more than terminology.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>One surprising call → wider mechanism → contract.</em> "I separate the default value inserted by the caller from the implementation that executes. I also distinguish generic static interface algorithms from object dispatch." Keep the explanation anchored to a concrete call.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can static class methods be overridden?</strong> No; static interface contracts are a distinct feature.</li><li><strong>Is every reference stored on a stack?</strong> No; storage location does not define dispatch semantics.</li><li><strong>Does a constructor's virtual call dispatch?</strong> It can, which is why it is unsafe during incomplete construction.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/inheritance.html"><small>← Previous</small><span>Inheritance</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/csharp-qna.html"><small>Next →</small><span>C# Interview Q&amp;A</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

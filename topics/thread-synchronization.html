@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thread Synchronization · Knowledge Hub</title>
+<meta name="description" content="A lock protects an **invariant**, not a block of code: *every* read and write of that shared state must go through the **same** lock object. Pick the cheapest tool that fits: `Interlocked` → `lock`/`Lock` → `SemaphoreSlim` (async) → `Mutex` (cross-process); prefer immutable data and concurrent colle">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="thread-synchronization">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧵 Multithreading</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧵 Multithreading</span></div><h1>Thread Synchronization</h1><div class="tags"><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=threads">#threads</a><a class="tag" href="../index.html?tag=locking">#locking</a><a class="tag" href="../index.html?tag=concurrency">#concurrency</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Multithreading/threadsynchronization.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Races and atomic invariants</a><a href="#lesson-2">Booking races across servers</a><a href="#lesson-3">Primitive choice and async critical sections</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>A lock protects an <strong>invariant</strong>, not a block of code: <em>every</em> read and write of that shared state must go through the <strong>same</strong> lock object.</li><li>Pick the cheapest tool that fits: <code>Interlocked</code> → <code>lock</code>/<code>Lock</code> → <code>SemaphoreSlim</code> (async) → <code>Mutex</code> (cross-process); prefer immutable data and concurrent collections.</li><li><code>lock</code> only works <strong>inside one process</strong> — scaled-out systems (2+ API instances) need database concurrency (atomic <code>UPDATE</code>, rowversion) or a distributed lock.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Races and atomic invariants</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Protect the state relationship that must stay true. Trace the lost increment before deciding whether a single atomic operation or an exclusive critical section matches the invariant.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-protect-the-invariant-not-the-line-of-code">The mental model: protect the invariant, not the line of code<a class="anchor" href="#the-mental-model-protect-the-invariant-not-the-line-of-code" aria-label="Link">#</a></h3>
+<p>Every shared data structure has <strong>invariants</strong> — "<code>Available</code> is never negative", "<code>Count</code> equals the number of items", "<code>Balance</code> equals the sum of postings". While a method updates that state, the invariant is <em>temporarily broken</em>. A critical section is simply the window where it's broken, and synchronization guarantees <strong>no other thread can observe or modify the state during that window</strong>.</p>
+<p>That framing explains three classic mistakes: locking the <em>writes</em> but not the <em>reads</em> (readers see half-updated state), using <em>different</em> lock objects for the same data (no mutual exclusion at all), and locking two separate steps of one logical operation (<code>if (stock &gt; 0)</code> in one lock, <code>stock--</code> in another — the invariant breaks between them).</p>
+<p>Synchronization solves three distinct hazards:</p>
+<ul><li><strong>Atomicity</strong> — a read-modify-write is interleaved: <code>count++</code> loses updates; check-then-act double-books a seat.</li><li><strong>Visibility</strong> — a write sits in a register/cache or a read is hoisted out of a loop by the JIT: <code>while (!_stop) {}</code> never exits.</li><li><strong>Ordering</strong> — the CPU/JIT reorders independent writes: another thread sees <code>_initialized = true</code> before the object's fields are set.</li></ul>
+<p><code>lock</code>, <code>Interlocked</code>, <code>Volatile</code> and all the other primitives provide the memory barriers that fix visibility and ordering — <em>for threads that use the same primitive</em>.</p></div>
+<div class="lesson-note note-body" data-source="Multithreading/threadsynchronization.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="c-thread-synchronization---complete-interview-guide">C# Thread Synchronization - Complete Interview Guide<a class="anchor" href="#c-thread-synchronization---complete-interview-guide" aria-label="Link">#</a></h3>
+<hr></details><h3 id="topic-overview">📌 Topic Overview</h3><p><strong>Thread Synchronization</strong> in C# is a mechanism that restricts concurrent threads from executing a <strong>Critical Section</strong> of code simultaneously, ensuring smooth and safe access to shared resources (in-memory data structures, files, database connections).</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text"> ┌──────────────────────────────────────────────────────────────────────────────────┐
+ │                            WITHOUT SYNCHRONIZATION                               │
+ ├──────────────────────────────────────────────────────────────────────────────────┤
+ │  Thread 1 ──► [ Critical Section / Shared Resource ] ◄── Thread 2 (Race Condition!)│
+ └──────────────────────────────────────────────────────────────────────────────────┘
+
+ ┌──────────────────────────────────────────────────────────────────────────────────┐
+ │                            WITH SYNCHRONIZATION                                  │
+ ├──────────────────────────────────────────────────────────────────────────────────┤
+ │  Thread 1 ──► [ Exclusive Lock ] ──► [ Critical Section ]                        │
+ │  Thread 2 ──► [ WAITING IN QUEUE... ]                                            │
+ └──────────────────────────────────────────────────────────────────────────────────┘</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/threadsynchronization.md"><h3 id="what-problem-does-synchronization-solve">💥 What Problem Does Synchronization Solve?</h3><ol><li><strong>Race Conditions</strong>: Occurs when two or more threads attempt to read and write shared state concurrently, causing unpredictable data corruption (e.g. two users booking the last remaining movie seat simultaneously).</li><li><strong>Atomicity Violation</strong>: Ensures complex multi-step state mutations execute as an <strong>indivisible single atomic operation</strong>.</li><li><strong>Memory Visibility</strong>: Guarantees that updates made by one CPU core thread become immediately visible to other threads (Memory Barriers).</li></ol>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/threadsynchronization.md"><h3 id="code-example-1-preventing-output-race-condition">💻 Code Example 1: Preventing Output Race Condition</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Threading;
+
+public class ConsoleSyncDemo
+{
+    private static readonly object _lockObj = new object();
+
+    public static void Main()
+    {
+        for (int i = 1; i &lt;= 3; i++)
+        {
+            Thread t = new Thread(PrintGreeting);
+            t.Start();
+        }
+    }
+
+    private static void PrintGreeting()
+    {
+        // ✅ &#x27;lock&#x27; ensures complete greeting is printed atomically without thread interleaving
+        lock (_lockObj)
+        {
+            Console.Write(&quot;[Welcome To The &quot;);
+            Thread.Sleep(200);
+            Console.WriteLine(&quot;World of .NET!]&quot;);
+        }
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1--counters-and-statistics-interlocked-not-lock">Real-world example 1 — counters and statistics: <code>Interlocked</code>, not <code>lock</code><a class="anchor" href="#real-world-example-1--counters-and-statistics-interlocked-not-lock" aria-label="Link">#</a></h3>
+<p>A request-metrics middleware increments counters on every request. A single atomic CPU instruction beats a lock:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public sealed class RequestStats
+{
+    private long _total, _failed;
+
+    public void Record(bool success)
+    {
+        Interlocked.Increment(ref _total);                 // atomic read-modify-write
+        if (!success) Interlocked.Increment(ref _failed);
+    }
+
+    public (long Total, long Failed) Snapshot() =&gt;
+        (Interlocked.Read(ref _total), Interlocked.Read(ref _failed));  // torn-read safe on 32-bit
+}</code></pre></div>
+<p>Note the snapshot is not <em>mutually</em> consistent (another request can land between the two reads). If the two numbers must agree, that is a multi-field invariant → use a <code>lock</code>.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>Race condition: why <code>count++</code> loses updates</h3>
+  <p class="viz-sub"><code>count++</code> is three steps — <b>read</b>, <b>add</b>, <b>write</b>. Interleave two threads and one increment vanishes.</p>
+  <svg viewBox="0 0 860 400" role="img" aria-label="Without a lock both threads read 5 and both write 6, losing an update; with a lock thread B waits and reads 6, writing 7">
+    <defs>
+      <marker id="thread-synchronization-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head"/></marker>
+    </defs>
+    <text x="215" y="24" text-anchor="middle" class="s-tr">❌ No synchronization</text>
+    <text x="645" y="24" text-anchor="middle" class="s-tg">✅ lock (_gate) { count++; }</text>
+    <line x1="430" y1="10" x2="430" y2="390" class="s-line s-dash"/>
+
+    <text x="90" y="52" text-anchor="middle" class="s-tb">Thread A</text>
+    <text x="215" y="52" text-anchor="middle" class="s-tb">count</text>
+    <text x="340" y="52" text-anchor="middle" class="s-tb">Thread B</text>
+    <rect x="20"  y="66"  width="140" height="34" rx="6" class="s-box-a"/><text x="90"  y="88"  text-anchor="middle" class="s-mono">read → 5</text>
+    <rect x="185" y="66"  width="60"  height="34" rx="6" class="s-box"/><text x="215" y="88"  text-anchor="middle" class="s-mono">5</text>
+    <rect x="185" y="110" width="60"  height="34" rx="6" class="s-box"/><text x="215" y="132" text-anchor="middle" class="s-mono">5</text>
+    <rect x="270" y="110" width="140" height="34" rx="6" class="s-box-p"/><text x="340" y="132" text-anchor="middle" class="s-mono">read → 5</text>
+    <rect x="20"  y="154" width="140" height="34" rx="6" class="s-box-a"/><text x="90"  y="176" text-anchor="middle" class="s-mono">5 + 1 = 6</text>
+    <rect x="270" y="198" width="140" height="34" rx="6" class="s-box-p"/><text x="340" y="220" text-anchor="middle" class="s-mono">5 + 1 = 6</text>
+    <rect x="20"  y="242" width="140" height="34" rx="6" class="s-box-a"/><text x="90"  y="264" text-anchor="middle" class="s-mono">write 6</text>
+    <rect x="185" y="242" width="60"  height="34" rx="6" class="s-box"/><text x="215" y="264" text-anchor="middle" class="s-mono">6</text>
+    <rect x="270" y="286" width="140" height="34" rx="6" class="s-box-p"/><text x="340" y="308" text-anchor="middle" class="s-mono">write 6</text>
+    <rect x="185" y="286" width="60"  height="34" rx="6" class="s-box-r"/><text x="215" y="308" text-anchor="middle" class="s-mono">6</text>
+    <text x="215" y="350" text-anchor="middle" class="s-tr">2 increments, result 6 — expected 7</text>
+    <text x="215" y="372" text-anchor="middle" class="s-tm">B's stale read overwrote A's write (lost update)</text>
+
+    <text x="520" y="52" text-anchor="middle" class="s-tb">Thread A</text>
+    <text x="645" y="52" text-anchor="middle" class="s-tb">count</text>
+    <text x="770" y="52" text-anchor="middle" class="s-tb">Thread B</text>
+    <rect x="450" y="66" width="140" height="122" rx="8" class="s-box-g"/>
+    <text x="520" y="86" text-anchor="middle" class="s-tg">🔒 holds lock</text>
+    <text x="520" y="112" text-anchor="middle" class="s-mono">read → 5</text>
+    <text x="520" y="136" text-anchor="middle" class="s-mono">5 + 1 = 6</text>
+    <text x="520" y="160" text-anchor="middle" class="s-mono">write 6</text>
+    <text x="520" y="180" text-anchor="middle" class="s-tm">release</text>
+    <rect x="700" y="66" width="140" height="122" rx="8" class="s-box s-dash"/>
+    <text x="770" y="112" text-anchor="middle" class="s-tm">Monitor.Enter</text>
+    <text x="770" y="132" text-anchor="middle" class="s-tm">blocked — waiting</text>
+    <text x="770" y="152" text-anchor="middle" class="s-tm">for the lock</text>
+    <rect x="615" y="154" width="60" height="34" rx="6" class="s-box"/><text x="645" y="176" text-anchor="middle" class="s-mono">6</text>
+    <rect x="700" y="198" width="140" height="122" rx="8" class="s-box-g"/>
+    <text x="770" y="218" text-anchor="middle" class="s-tg">🔒 holds lock</text>
+    <text x="770" y="244" text-anchor="middle" class="s-mono">read → 6</text>
+    <text x="770" y="268" text-anchor="middle" class="s-mono">6 + 1 = 7</text>
+    <text x="770" y="292" text-anchor="middle" class="s-mono">write 7</text>
+    <text x="770" y="312" text-anchor="middle" class="s-tm">release</text>
+    <rect x="615" y="286" width="60" height="34" rx="6" class="s-box-g"/><text x="645" y="308" text-anchor="middle" class="s-mono">7</text>
+    <text x="645" y="350" text-anchor="middle" class="s-tg">correct: 7</text>
+    <text x="645" y="372" text-anchor="middle" class="s-tm">or lock-free: Interlocked.Increment(ref count)</text>
+  </svg>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">What is a race condition? Show a simple example and how you would fix it.</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A race condition is a bug where correctness depends on the <strong>timing/interleaving</strong> of threads accessing shared state, at least one of them writing. The classic example is <code>count++</code> from several threads: it's a read-modify-write, so two threads can both read 5 and both write 6, losing an update. Fix it by making the operation atomic: <code>Interlocked.Increment(ref count)</code> for a single variable, or <code>lock (_gate) { ... }</code> when several fields must change together. Better still, avoid sharing — give each thread its own partial result and combine at the end.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Definition → <code>count++</code> decomposition → fixes in order of cost (Interlocked, lock, no sharing).</em> "It's a race whenever two threads touch the same data, one writes, and nothing orders them. <code>count++</code> looks atomic but compiles to load, add, store…"</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is <code>count++</code> on a <code>volatile int</code> safe?</strong> No — <code>volatile</code> gives visibility, not atomicity of read-modify-write.</li><li><strong>How do you reproduce races in tests?</strong> Hammer with many threads/iterations, use <code>Barrier</code> to align start, run under stress; races are probabilistic.</li><li><strong>Race condition vs data race?</strong> A data race is unsynchronized concurrent access to memory; a race condition is a logic-level timing bug — you can have one without the other (e.g., check-then-act with each step locked separately).</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">Why should you lock on a private readonly object, and what is wrong with locking on <code>this</code>, <code>typeof(T)</code>, strings or value types?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The lock object defines <em>who</em> can contend with you. A <strong>private readonly</strong> field means only your class can take that lock, and it can't be reassigned (reassigning would make threads lock different objects). <code>this</code> and <code>typeof(T)</code> are reachable by outside code, which can lock them too — causing unexpected contention or deadlocks you can't see. Strings are <strong>interned</strong>, so <code>lock(&quot;config&quot;)</code> is shared by every assembly in the process. Value types don't compile with <code>lock</code> (CS0185); with <code>Monitor.Enter(int)</code> they're <strong>boxed</strong> into a new object each call, so there's no mutual exclusion and <code>Exit</code> throws <code>SynchronizationLockException</code>. Use a static lock object for static state, an instance one for instance state.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Frame it as <em>encapsulation of the lock</em>: "a lock is part of your class's private contract." Then go through the bad targets one line each, and finish with the static-vs-instance rule.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why <code>readonly</code>?</strong> If the field is reassigned, threads lock different objects and exclusion silently breaks.</li><li><strong>Is locking on a private collection ok (<code>lock (_items)</code>)?</strong> Works, but a dedicated object (or <code>Lock</code>) is clearer and avoids leaking the lock via the collection reference.</li><li><strong>.NET 9 answer?</strong> <code>private readonly Lock _gate = new();</code> — a dedicated type the compiler recognises.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Booking races across servers</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">A local lock coordinates callers in one process. Work through the database-backed booking example to preserve the same rule when several application instances compete.</p>
+<div class="lesson-note note-body" data-source="Multithreading/threadsynchronization.md"><h3 id="code-example-2-real-world-ticket-booking-system-bookmyshow">💻 Code Example 2: Real-World Ticket Booking System (<code>BookMyShow</code>)</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Threading;
+
+public class TicketBookingSystem
+{
+    private readonly object _lockObj = new object();
+    private int _availableTickets = 3;
+
+    public void BookTicket(string passengerName, int requestedTickets)
+    {
+        Console.WriteLine($&quot;{passengerName} attempting to book {requestedTickets} ticket(s)...&quot;);
+
+        // ✅ CRITICAL SECTION: Synchronized to prevent double booking!
+        lock (_lockObj)
+        {
+            if (_availableTickets &gt;= requestedTickets)
+            {
+                Thread.Sleep(100); // Simulate database delay
+                _availableTickets -= requestedTickets;
+                Console.WriteLine($&quot;✅ SUCCESS: {requestedTickets} ticket(s) booked for {passengerName}. Remaining: {_availableTickets}&quot;);
+            }
+            else
+            {
+                Console.WriteLine($&quot;❌ FAILED: Not enough tickets available for {passengerName} (Requested: {requestedTickets}, Available: {_availableTickets})&quot;);
+            }
+        }
+    }
+}
+
+public class Program
+{
+    public static void Main()
+    {
+        TicketBookingSystem system = new TicketBookingSystem();
+
+        // 3 Users trying to book tickets concurrently
+        Thread u1 = new Thread(() =&gt; system.BookTicket(&quot;User 1 (Alice)&quot;, 2));
+        Thread u2 = new Thread(() =&gt; system.BookTicket(&quot;User 2 (Bob)&quot;, 2));
+        Thread u3 = new Thread(() =&gt; system.BookTicket(&quot;User 3 (Charlie)&quot;, 1));
+
+        u1.Start();
+        u2.Start();
+        u3.Start();
+
+        u1.Join();
+        u2.Join();
+        u3.Join();
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2--the-ticket-booking-that-works-on-one-server-and-fails-on-two">Real-world example 2 — the ticket booking that works on one server and fails on two<a class="anchor" href="#real-world-example-2--the-ticket-booking-that-works-on-one-server-and-fails-on-two" aria-label="Link">#</a></h3>
+<p>The notes' <code>lock</code> correctly prevents double-booking <strong>within one process</strong>. Deploy the API to two instances behind a load balancer and each instance has its own <code>_lockObj</code> and its own <code>_availableTickets</code> — the lock protects nothing. The source of truth must be the database, and the check-and-decrement must be <strong>one atomic statement</strong>:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// EF Core 7+: atomic conditional update — the DB does check + write in one statement
+int rows = await db.Shows
+    .Where(s =&gt; s.Id == showId &amp;&amp; s.AvailableSeats &gt;= requested)
+    .ExecuteUpdateAsync(s =&gt; s.SetProperty(x =&gt; x.AvailableSeats, x =&gt; x.AvailableSeats - requested), ct);
+
+if (rows == 0) return Results.Conflict(&quot;Not enough seats left&quot;);   // someone else got there first</code></pre></div>
+<p>Alternatives: optimistic concurrency with a <code>[Timestamp] byte[] RowVersion</code> (catch <code>DbUpdateConcurrencyException</code> and retry), or <code>SELECT ... WITH (UPDLOCK, ROWLOCK)</code> inside a transaction. In-process locks remain useful for in-memory caches and per-instance resources.</p></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Check-then-act: the ticket booking race</h3>
+  <p class="viz-sub">The check and the update must be one atomic unit — in memory <em>and</em> in the database.</p>
+  <div class="cmp">
+    <div class="bad"><h4>❌ Check and act are separate</h4><pre>if (_available &gt;= n)        // A and B both see 3
+{
+    Thread.Sleep(100);        // DB / payment latency
+    _available -= n;          // A: 3-2=1, B: 1-2=-1
+}
+// two bookings of 2 seats when only 3 existed</pre></div>
+    <div class="good"><h4>✅ One atomic unit</h4><pre>// single process
+lock (_gate)
+{
+    if (_available &lt; n) return false;
+    _available -= n;
+}
+// multiple instances: let the DB do it atomically
+UPDATE Shows SET Available = Available - @n
+WHERE Id = @id AND Available &gt;= @n;
+-- 0 rows affected = sold out</pre></div>
+  </div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">Your ticket-booking service uses <code>lock</code> to prevent overbooking. It now runs as three instances behind a load balancer. What breaks and how do you fix it?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Each instance has its own memory, its own lock object and its own seat counter, so the in-process <code>lock</code> only serializes requests <em>within</em> an instance — two instances can both sell the last seat. The fix is to move the atomic check-and-decrement to the <strong>shared source of truth</strong>: a conditional <code>UPDATE ... SET Available = Available - @n WHERE Id = @id AND Available &gt;= @n</code> and check the affected row count, or optimistic concurrency with a <code>rowversion</code> column and retry on conflict, or pessimistic row locks inside a short transaction. A distributed lock (Redis, blob lease) is possible but adds failure modes (lease expiry, clock issues), so prefer DB constraints where you can.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Show you think beyond one process: <em>identify scope of the lock → choose a shared arbiter → explain the atomic primitive there → mention trade-offs of distributed locks.</em> This is a favourite senior/system-design pivot.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Optimistic vs pessimistic here?</strong> Optimistic suits low contention; for a hot "last seats" scenario, the atomic conditional UPDATE avoids retry storms.</li><li><strong>What about seat <em>selection</em> (specific seat numbers)?</strong> Unique constraint on (ShowId, SeatNo) in a bookings table; the second insert fails.</li><li><strong>Holding seats during payment?</strong> Insert a reservation with an expiry and release it via a background job; never hold a lock across a payment call.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Primitive choice and async critical sections</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Choose by scope, ownership and whether work suspends. The token-refresh example connects an async critical section to the wider synchronization decision ladder.</p>
+<div class="lesson-note note-body" data-source="Multithreading/threadsynchronization.md"><h3 id="exclusive-locks-vs-non-exclusive-locks">🔒 Exclusive Locks vs. Non-Exclusive Locks</h3><div class="table-wrap"><table><thead><tr><th>Feature</th><th>Exclusive Locks</th><th>Non-Exclusive Locks</th></tr></thead><tbody><tr><td><strong>Concurrency Limit</strong></td><td><strong>Exactly 1 Thread</strong> at a time.</td><td><strong>Up to $N$ Threads</strong> or <strong>Multiple Readers / 1 Writer</strong>.</td></tr><tr><td><strong>C# Primitive Tools</strong></td><td><code>lock</code>, <code>Monitor</code>, <code>Mutex</code>, <code>SpinLock</code>.</td><td><code>Semaphore</code>, <code>SemaphoreSlim</code>, <code>ReaderWriterLockSlim</code>.</td></tr><tr><td><strong>Use Case</strong></td><td>Mutating shared data structures (Writes).</td><td>Throttling requests or high-frequency reads (<code>ReaderWriterLockSlim</code>).</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/threadsynchronization.md"><h3 id="how-the-lock-statement-works-under-the-hood">🛠️ How the <code>lock</code> Statement Works Under the Hood</h3><p>The compiler translates every <code>lock (obj) { ... }</code> into a <code>Monitor.Enter</code> / <code>Monitor.Exit</code> pattern wrapped in a <code>try...finally</code> block:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">bool lockTaken = false;
+try
+{
+    Monitor.Enter(_lockObj, ref lockTaken);
+    // Critical Section logic
+}
+finally
+{
+    if (lockTaken)
+    {
+        Monitor.Exit(_lockObj);
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/threadsynchronization.md"><h3 id="interview-questions--answers">🎯 Interview Questions &amp; Answers</h3><h5 id="q1-what-happens-if-you-lock-on-a-public-object-or-typeofmyclass">Q1: What happens if you lock on a public object or <code>typeof(MyClass)</code>?<a class="anchor" href="#q1-what-happens-if-you-lock-on-a-public-object-or-typeofmyclass" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer</strong>: It creates a severe risk of deadlocks! Third-party code outside your class can lock on the same reference, causing unexpected cross-library blocking. Always lock on a <code>private static readonly object _lock = new object();</code>.</li></ul>
+<h5 id="q2-what-is-readerwriterlockslim-and-when-should-you-use-it">Q2: What is <code>ReaderWriterLockSlim</code> and when should you use it?<a class="anchor" href="#q2-what-is-readerwriterlockslim-and-when-should-you-use-it" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer</strong>: <code>ReaderWriterLockSlim</code> supports <strong>Multiple Concurrent Readers</strong> while enforcing <strong>Exclusive Single Writer access</strong>. Use it when a data structure undergoes <strong>frequent reads and rare writes</strong> to maximize read throughput.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/threadsynchronization.md"><h3 id="notes--best-practices-summary">📝 Notes &amp; Best Practices Summary</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">===================================================================================
+                   THREAD SYNCHRONIZATION CHEAT SHEET
+===================================================================================
+
+• Purpose                  ➜ Prevent Race Conditions &amp; Atomicity Violations in Critical Sections.
+• Dedicated Lock Object    ➜ Always lock on &#x27;private readonly object _lockObj = new object();&#x27;.
+• Keep Locks Short         ➜ Do NOT perform file/network I/O inside a lock block!
+• Exclusive vs Non-Exclusive➜ Use &#x27;lock&#x27;/Monitor for single-writer access; Semaphore for N slots.
+===================================================================================</code></pre></div></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-3--an-async-critical-section-refreshing-an-access-token">Real-world example 3 — an async critical section: refreshing an access token<a class="anchor" href="#real-world-example-3--an-async-critical-section-refreshing-an-access-token" aria-label="Link">#</a></h3>
+<p>Many concurrent HTTP calls discover the token has expired. Only one should refresh; the rest should wait and reuse it. <code>lock</code> can't contain an <code>await</code> (compiler error CS1996), so use <code>SemaphoreSlim(1,1)</code> with double-checking:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">private readonly SemaphoreSlim _refreshGate = new(1, 1);
+private volatile AccessToken? _token;
+
+public async ValueTask&lt;string&gt; GetTokenAsync(CancellationToken ct)
+{
+    if (_token is { IsExpired: false } t) return t.Value;      // fast path, no lock
+
+    await _refreshGate.WaitAsync(ct);
+    try
+    {
+        if (_token is { IsExpired: false } t2) return t2.Value; // re-check: another caller may have refreshed
+        _token = await _identityClient.RequestTokenAsync(ct);
+        return _token.Value;
+    }
+    finally { _refreshGate.Release(); }
+}</code></pre></div>
+<blockquote class="note-quote callout-gotcha"><p><strong><code>Dictionary&lt;TKey,TValue&gt;</code> written from several threads can do worse than throw.</strong> Concurrent inserts can corrupt its internal bucket chains and leave a thread spinning forever at 100% CPU inside <code>FindValue</code>/<code>TryInsert</code> — a real production incident pattern for "static cache" dictionaries. Use <code>ConcurrentDictionary</code> or guard <em>every</em> access (reads too) with the same lock.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong>Concurrent collections don't make compound operations atomic.</strong> <code>if (!dict.ContainsKey(k)) dict[k] = Create();</code> is still check-then-act. Use <code>GetOrAdd</code>/<code>AddOrUpdate</code>, and note that <code>GetOrAdd</code>'s factory may run <strong>more than once</strong> under contention — wrap expensive or side-effecting factories in <code>Lazy&lt;T&gt;</code>: <code>_cache.GetOrAdd(key, k =&gt; new Lazy&lt;Report&gt;(() =&gt; Build(k))).Value</code>.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong>Locking reads matters too.</strong> Reading a <code>decimal</code>, <code>long</code> (on 32-bit), <code>DateTime</code> or a multi-field struct without the lock can observe a <em>torn</em> value, and reading two related fields can mix old and new. Only reads of a single reference or ≤ pointer-size primitive are atomic — and even those need <code>Volatile.Read</code> to be guaranteed fresh.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="corrections--nuances-to-the-notes">Corrections &amp; nuances to the notes<a class="anchor" href="#corrections--nuances-to-the-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction (Q1):</strong> "Always lock on a <code>private static readonly object</code>" is only right for <strong>static</strong> state. For <strong>instance</strong> state use an <strong>instance</strong> field (<code>private readonly object _gate = new();</code>), as the notes' own <code>TicketBookingSystem</code> does. A static lock for instance data needlessly serializes <em>every</em> instance — e.g., all users' carts contending on one lock.</li><li><strong>Correction (memory visibility):</strong> a lock does not make writes "immediately visible to other threads". It gives <strong>acquire/release</strong> semantics: a thread that <em>acquires the same lock afterwards</em> is guaranteed to see everything written before the previous release. A thread reading the field without the lock gets no such guarantee.</li><li><strong>Nuance (exclusive vs non-exclusive table):</strong> <code>ReaderWriterLockSlim</code>'s <em>write</em> lock is exclusive — it's "shared for readers, exclusive for writers". It is also heavier than <code>lock</code>; for short critical sections a plain <code>lock</code> is often faster even with many readers. Benchmark before switching, and consider an immutable snapshot swapped atomically (<code>ImmutableDictionary</code> + <code>Interlocked.Exchange</code>) for read-mostly data.</li><li><strong>Nuance (<code>SpinLock</code>):</strong> it's a <strong>struct</strong> — storing it in a <code>readonly</code> field or copying it silently breaks it (each call works on a copy). Rarely worth it outside micro-optimised code.</li><li><strong>Update (lock expansion):</strong> on .NET 9 / C# 13, if the lock target is a <code>System.Threading.Lock</code>, the compiler emits <code>using (gate.EnterScope()) { ... }</code> instead of <code>Monitor.Enter/Exit</code> — see the Monitor Class page for the full expansion and <code>Wait</code>/<code>Pulse</code>.</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="when-to-use-which-primitive">When to use which primitive<a class="anchor" href="#when-to-use-which-primitive" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Use</th><th>Why</th></tr></thead><tbody><tr><td>Single counter / flag / reference swap</td><td><code>Interlocked</code>, <code>Volatile</code></td><td>Lock-free, one CPU instruction</td></tr><tr><td>Multi-field invariant, short critical section, sync code</td><td><code>lock</code> (or <code>Lock</code> on .NET 9+)</td><td>Simple, fast when uncontended, re-entrant</td></tr><tr><td>Critical section contains <code>await</code></td><td><code>SemaphoreSlim(1,1)</code> + <code>WaitAsync</code></td><td>Not thread-affine; works across awaits</td></tr><tr><td>Limit concurrency to N (e.g., 10 outbound calls)</td><td><code>SemaphoreSlim(N)</code></td><td>Throttling, not mutual exclusion</td></tr><tr><td>Read-mostly, long reads, rare writes</td><td><code>ReaderWriterLockSlim</code> or immutable snapshot</td><td>Parallel readers</td></tr><tr><td>Shared map / queue</td><td><code>ConcurrentDictionary</code>, <code>Channel&lt;T&gt;</code></td><td>Fine-grained internal locking</td></tr><tr><td>Coordinate across <strong>processes</strong> on one machine</td><td>Named <code>Mutex</code></td><td>Kernel object with a name</td></tr><tr><td>Coordinate across <strong>machines</strong></td><td>DB constraints / atomic <code>UPDATE</code>, rowversion, distributed lock (Redis, blob lease)</td><td>In-process locks don't cross the network</td></tr></tbody></table></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>The synchronization ladder — climb only as high as you need</h3>
+  <p class="viz-sub">Higher rungs cover more scenarios but cost more (rough orders of magnitude, uncontended).</p>
+  <div class="layers">
+    <div class="layer g"><b>No shared mutable state</b><span class="chip">immutable records</span><span class="chip">per-thread / local copies</span><span class="chip">message passing (Channel&lt;T&gt;)</span><span class="chip">cost: 0</span></div>
+    <div class="layer c"><b>Lock-free atomics</b><span class="chip">Interlocked.Increment / CompareExchange</span><span class="chip">Volatile.Read/Write</span><span class="chip">~1–20 ns</span></div>
+    <div class="layer a"><b>In-process exclusive lock</b><span class="chip">lock / Monitor</span><span class="chip">System.Threading.Lock (.NET 9)</span><span class="chip">~20 ns uncontended</span></div>
+    <div class="layer p"><b>Async-aware / counted</b><span class="chip">SemaphoreSlim.WaitAsync</span><span class="chip">ReaderWriterLockSlim</span><span class="chip">concurrent collections</span><span class="chip">tens of ns</span></div>
+    <div class="layer y"><b>Cross-process (kernel objects)</b><span class="chip">named Mutex</span><span class="chip">named Semaphore (Windows)</span><span class="chip">~µs, syscall each time</span></div>
+    <div class="layer r"><b>Cross-machine</b><span class="chip">DB atomic UPDATE / rowversion</span><span class="chip">Redis / blob-lease lock</span><span class="chip">ms, network round-trip</span></div>
+  </div>
+  <p class="viz-cap">Contention changes everything: a contended lock costs a context switch (µs) — so shrinking critical sections often matters more than which primitive you pick.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">How do you choose between <code>lock</code>, <code>Interlocked</code>, <code>ReaderWriterLockSlim</code>, <code>SemaphoreSlim</code>, <code>Mutex</code> and concurrent collections?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Start from the scope and shape of the problem. Single variable → <code>Interlocked</code>. Multi-field invariant in synchronous code within one process → <code>lock</code> (<code>Lock</code> on .NET 9+). Critical section with <code>await</code> → <code>SemaphoreSlim(1,1)</code>; limiting concurrency to N → <code>SemaphoreSlim(N)</code>. Read-heavy data with long reads and rare writes → <code>ReaderWriterLockSlim</code> (after benchmarking) or an immutable snapshot. Shared maps/queues → <code>ConcurrentDictionary</code>, <code>Channel&lt;T&gt;</code>. Cross-process on one machine → named <code>Mutex</code>. Across machines → database atomicity or a distributed lock.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Walk the <em>ladder</em> from cheapest to most powerful and give one real use case per rung. Interviewers like hearing "I'd first try to remove the shared mutable state entirely."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is <code>ReaderWriterLockSlim</code> always faster for read-heavy loads?</strong> No — it has more overhead per acquire; it wins only with long reads under contention.</li><li><strong>Is <code>Mutex</code> re-entrant and thread-affine?</strong> Yes to both — the owning thread must release it, so it can't be used across <code>await</code>.</li><li><strong>When is <code>SpinLock</code> justified?</strong> Extremely short critical sections in hot paths where a context switch costs more than spinning — rarely in app code.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">Why can't you use <code>await</code> inside a <code>lock</code> block, and what do you use instead?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><code>lock</code> is built on <code>Monitor</code>, which is <strong>thread-affine</strong>: the thread that enters must be the one that exits. After an <code>await</code>, the continuation may resume on a <em>different</em> thread, which would then call <code>Monitor.Exit</code> on a lock it doesn't own; holding a lock across an arbitrary-length await would also invite deadlocks. The compiler therefore rejects it (CS1996). Use <code>SemaphoreSlim(1,1)</code> with <code>await WaitAsync()</code> and <code>Release()</code> in <code>finally</code> — it has no thread ownership. Keep the protected region small and pass a <code>CancellationToken</code>/timeout.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Thread-affinity explanation → compiler error → SemaphoreSlim pattern → caveats.</em> Mention that <code>SemaphoreSlim</code> isn't re-entrant, so a method that awaits the same gate twice will deadlock itself.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does <code>Monitor.Enter</code> + <code>await</code> + <code>Monitor.Exit</code> compile?</strong> Yes — and fails at runtime with <code>SynchronizationLockException</code> when resumed on another thread. The <code>lock</code> restriction exists to stop exactly that.</li><li><strong>Is <code>SemaphoreSlim</code> fair (FIFO)?</strong> No ordering guarantee.</li><li><strong>Does the .NET 9 <code>Lock</code> type work with <code>await</code>?</strong> No — it's also thread-affine; the compiler also blocks <code>await</code> inside <code>lock (Lock)</code>.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/join-isalive.html"><small>← Previous</small><span>Join() &amp; IsAlive</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/monitor-class.html"><small>Next →</small><span>Monitor Class</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

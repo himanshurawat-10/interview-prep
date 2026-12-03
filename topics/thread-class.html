@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Thread Class · Knowledge Hub</title>
+<meta name="description" content="A `Thread` is a **one-shot** wrapper over a real OS thread: `Start()` once, no return value, and an **unhandled exception kills the whole process**. **Foreground** threads keep the process alive; **background** threads (`IsBackground = true`, all pool threads/Tasks) are killed at exit *without runni">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="thread-class">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧵 Multithreading</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧵 Multithreading</span></div><h1>The Thread Class</h1><div class="tags"><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=threads">#threads</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Multithreading/threadclass.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Thread lifecycle and shutdown</a><a href="#lesson-2">Parameters, results and exception ownership</a><a href="#lesson-3">Dedicated threads and modern alternatives</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>A <code>Thread</code> is a <strong>one-shot</strong> wrapper over a real OS thread: <code>Start()</code> once, no return value, and an <strong>unhandled exception kills the whole process</strong>.</li><li><strong>Foreground</strong> threads keep the process alive; <strong>background</strong> threads (<code>IsBackground = true</code>, all pool threads/Tasks) are killed at exit <em>without running <code>finally</code></em>.</li><li>Stop threads <strong>cooperatively</strong> with <code>CancellationToken</code> — <code>Abort()</code>/<code>Suspend()</code> throw <code>PlatformNotSupportedException</code> on .NET 5+.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Thread lifecycle and shutdown</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">A raw thread has an independent lifecycle that your program must manage. Trace startup, cancellation and termination rather than treating background status as graceful cleanup.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-a-dedicated-worker-you-hire-manage-and-must-fire-properly">The mental model: a dedicated worker you hire, manage and must fire properly<a class="anchor" href="#the-mental-model-a-dedicated-worker-you-hire-manage-and-must-fire-properly" aria-label="Link">#</a></h3>
+<p><code>new Thread(...)</code> asks the OS for a brand-new kernel thread with its own stack. Unlike a <code>Task</code> (a <em>promise of a result</em> that the ThreadPool may run on any recycled worker), a <code>Thread</code> is <strong>identity-ful and one-shot</strong>: it has a name, a managed id, a priority, an apartment state, a stack size you can choose — and once its method returns it is dead forever (<code>Stopped</code>); calling <code>Start()</code> again throws <code>ThreadStateException</code>. It also has <strong>no built-in way to return a value or propagate an exception</strong> to its creator. Those gaps are exactly what <code>Task</code>/<code>Task&lt;T&gt;</code> were invented to fill, which is why raw threads are now reserved for the handful of cases that genuinely need a <em>dedicated</em> OS thread.</p></div>
+<div class="lesson-note note-body" data-source="Multithreading/threadclass.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="c-systemthreadingthread-class---complete-interview-guide">C# <code>System.Threading.Thread</code> Class - Complete Interview Guide<a class="anchor" href="#c-systemthreadingthread-class---complete-interview-guide" aria-label="Link">#</a></h3>
+<hr></details><h3 id="topic-overview">📌 Topic Overview</h3><p>The <strong><code>System.Threading.Thread</code></strong> class represents a managed execution thread in C#. It is a <strong>sealed class</strong> used to create, configure, start, and manage raw threads directly on the Operating System.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text"> ┌──────────────────────────────────────────────────────────────────────────────────┐
+ │                            MANAGED THREAD CLASSIFICATION                         │
+ ├────────────────────────────────────────┬─────────────────────────────────────────┤
+ │          FOREGROUND THREADS            │           BACKGROUND THREADS            │
+ ├────────────────────────────────────────┼─────────────────────────────────────────┤
+ │ Keeps the application process ALIVE    │ Does NOT keep application process alive.│
+ │ until all foreground threads finish.   │ Terminated abruptly when all foreground │
+ │ Default for manual &#x27;new Thread()&#x27;.     │ threads finish. Used in ThreadPool.     │
+ └────────────────────────────────────────┴─────────────────────────────────────────┘</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/threadclass.md"><h3 id="foreground-vs-background-threads">⚙️ Foreground vs. Background Threads</h3><div class="table-wrap"><table><thead><tr><th>Feature</th><th>Foreground Thread</th><th>Background Thread (<code>IsBackground = true</code>)</th></tr></thead><tbody><tr><td><strong>Process Lifetime</strong></td><td>Prevents app process from closing until thread finishes.</td><td>App process terminates immediately even if thread is active.</td></tr><tr><td><strong>Default Setting</strong></td><td>Default when creating <code>new Thread(...)</code>.</td><td>Default for <strong>ThreadPool threads</strong> and <strong><code>Task</code> objects</strong>.</td></tr><tr><td><strong>Use Case</strong></td><td>Critical operations (e.g. saving file to disk).</td><td>Non-critical background polling, metrics, telemetry.</td></tr></tbody></table></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">Thread worker = new Thread(DoWork);
+
+// Mark as Background thread before starting!
+worker.IsBackground = true; 
+worker.Start();</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/threadclass.md"><h3 id="essential-thread-class-properties--methods">📋 Essential Thread Class Properties &amp; Methods</h3><h5 id="key-properties">Key Properties<a class="anchor" href="#key-properties" aria-label="Link">#</a></h5>
+<ul><li><strong><code>CurrentThread</code></strong>: Gets the currently executing thread instance.</li><li><strong><code>ManagedThreadId</code></strong>: Gets a unique integer identifier for the managed thread.</li><li><strong><code>IsAlive</code></strong>: Returns <code>true</code> if the thread has been started and is currently running.</li><li><strong><code>IsBackground</code></strong>: Gets/sets whether the thread is a background thread.</li><li><strong><code>Priority</code></strong>: Gets/sets thread execution priority (<code>Lowest</code>, <code>BelowNormal</code>, <code>Normal</code>, <code>AboveNormal</code>, <code>Highest</code>).</li><li><strong><code>ThreadState</code></strong>: Returns current thread execution state (<code>Unstarted</code>, <code>Running</code>, <code>WaitSleepJoin</code>, <code>Stopped</code>).</li></ul>
+<h5 id="key-methods">Key Methods<a class="anchor" href="#key-methods" aria-label="Link">#</a></h5>
+<ul><li><strong><code>Start()</code></strong>: Causes the OS to transition thread state to <code>Running</code>.</li><li><strong><code>Sleep(milliseconds)</code></strong>: Suspends current thread for specified duration.</li><li><strong><code>Join()</code></strong>: Blocks caller thread until target thread terminates.</li><li><strong><code>Yield()</code></strong>: Causes calling thread to yield execution to another thread ready on current CPU core.</li></ul>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1--a-dedicated-gracefully-stoppable-feed-reader">Real-world example 1 — a dedicated, gracefully-stoppable feed reader<a class="anchor" href="#real-world-example-1--a-dedicated-gracefully-stoppable-feed-reader" aria-label="Link">#</a></h3>
+<p>A market-data or serial-port reader loops forever on a blocking native API. That would hog a ThreadPool worker, so a dedicated, named thread is legitimate — but it must be cancellable, crash-safe and joined on shutdown:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public sealed class PriceFeedReader : IDisposable
+{
+    private readonly CancellationTokenSource _cts = new();
+    private readonly Thread _thread;
+    private readonly IFeedSocket _socket;
+    private readonly ILogger _log;
+
+    public PriceFeedReader(IFeedSocket socket, ILogger log)
+    {
+        _socket = socket; _log = log;
+        _thread = new Thread(() =&gt; Run(_cts.Token))
+        {
+            Name = &quot;PriceFeedReader&quot;,          // shows up in debugger, dumps and logs
+            IsBackground = true,               // don&#x27;t block process exit if Dispose is forgotten
+            Priority = ThreadPriority.AboveNormal
+        };
+    }
+
+    public void Start() =&gt; _thread.Start();
+
+    private void Run(CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                var tick = _socket.Receive(TimeSpan.FromSeconds(1));  // bounded blocking call
+                if (tick is not null) Publish(tick);
+            }
+        }
+        catch (Exception ex)                   // an unhandled exception here would terminate the process
+        {
+            _log.LogCritical(ex, &quot;Feed reader crashed&quot;);
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        if (!_thread.Join(TimeSpan.FromSeconds(5)))           // bounded wait — see Join() &amp; IsAlive page
+            _log.LogWarning(&quot;Feed reader did not stop in time&quot;);
+        _cts.Dispose();
+    }
+}</code></pre></div></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>Thread lifecycle (ThreadState transitions)</h3>
+  <p class="viz-sub">A thread moves forward only — once <code>Stopped</code> it can never be restarted.</p>
+  <svg viewBox="0 40 860 290" role="img" aria-label="State diagram: Unstarted to Running via Start; Running to WaitSleepJoin via Sleep, Join, Wait or blocking lock and back on wake-up; Running to Stopped when the method returns or throws">
+    <defs>
+      <marker id="thread-class-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-a"/></marker>
+      <marker id="thread-class-arr-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-r"/></marker>
+      <marker id="thread-class-arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-g"/></marker>
+    </defs>
+    <rect x="20" y="60" width="160" height="70" rx="12" class="s-box"/>
+    <text x="100" y="90" text-anchor="middle" class="s-tb">Unstarted</text>
+    <text x="100" y="112" text-anchor="middle" class="s-tm">new Thread(...)</text>
+    <rect x="320" y="60" width="180" height="70" rx="12" class="s-box-g"/>
+    <text x="410" y="90" text-anchor="middle" class="s-tb">Running</text>
+    <text x="410" y="112" text-anchor="middle" class="s-tm">eligible for a CPU core</text>
+    <rect x="660" y="60" width="180" height="70" rx="12" class="s-box-r"/>
+    <text x="750" y="90" text-anchor="middle" class="s-tb">Stopped</text>
+    <text x="750" y="112" text-anchor="middle" class="s-tm">IsAlive = false, final</text>
+    <rect x="320" y="240" width="180" height="70" rx="12" class="s-box-y"/>
+    <text x="410" y="270" text-anchor="middle" class="s-tb">WaitSleepJoin</text>
+    <text x="410" y="292" text-anchor="middle" class="s-tm">blocked, IsAlive = true</text>
+    <line x1="182" y1="95" x2="316" y2="95" class="s-line-a" marker-end="url(#thread-class-arr)"/>
+    <text x="249" y="86" text-anchor="middle" class="s-ta">Start()</text>
+    <line x1="502" y1="95" x2="656" y2="95" class="s-line-r" marker-end="url(#thread-class-arr-r)"/>
+    <text x="579" y="80" text-anchor="middle" class="s-tr">method returns</text>
+    <text x="579" y="118" text-anchor="middle" class="s-tm">or unhandled exception</text>
+    <line x1="380" y1="134" x2="380" y2="236" class="s-line-a" marker-end="url(#thread-class-arr)"/>
+    <text x="370" y="168" text-anchor="end" class="s-ta">Sleep · Join · Monitor.Wait</text>
+    <text x="370" y="186" text-anchor="end" class="s-ta">blocked on lock / WaitHandle</text>
+    <line x1="440" y1="236" x2="440" y2="134" class="s-line-g" marker-end="url(#thread-class-arr-g)"/>
+    <text x="452" y="168" class="s-tg">timeout · Pulse · signal</text>
+    <text x="452" y="186" class="s-tg">lock released · Interrupt()</text>
+    <rect x="20" y="236" width="230" height="78" rx="10" class="s-box-r"/>
+    <text x="135" y="260" text-anchor="middle" class="s-tr">Start() a second time</text>
+    <text x="135" y="279" text-anchor="middle" class="s-tr">(Running or Stopped) → throws</text>
+    <text x="135" y="300" text-anchor="middle" class="s-mono">ThreadStateException</text>
+    <rect x="580" y="200" width="260" height="120" rx="10" class="s-box-p"/>
+    <text x="710" y="224" text-anchor="middle" class="s-tb">[Flags] — states combine</text>
+    <text x="710" y="248" text-anchor="middle" class="s-mono">Background | WaitSleepJoin</text>
+    <text x="710" y="268" text-anchor="middle" class="s-mono">= 4 | 32 = 36</text>
+    <text x="710" y="296" text-anchor="middle" class="s-tm">use state.HasFlag(...), not ==</text>
+  </svg>
+  <p class="viz-cap"><code>Abort</code>/<code>Suspend</code> states (<code>AbortRequested</code>, <code>Suspended</code>) still exist in the enum for .NET Framework compatibility but are unreachable on .NET 5+.</p>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">What is the difference between foreground and background threads, and what happens to each when the application exits?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A <strong>foreground</strong> thread keeps the process alive: the runtime waits for every foreground thread to finish before the process ends. A <strong>background</strong> thread does not: once the last foreground thread exits, background threads are stopped immediately — no exception is raised in them and their <code>finally</code> blocks do <strong>not</strong> run. <code>new Thread()</code> is foreground by default; ThreadPool threads, <code>Task.Run</code> work and timer callbacks are background. Toggle with <code>IsBackground</code>.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Definition → exit behaviour → defaults → design consequence.</em> "Foreground threads hold the process open, background threads are killed at exit without cleanup. So anything that must complete — flushing a buffer, writing a file — must either be foreground or, better, be shut down gracefully via cancellation and a bounded Join/StopAsync."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is the main thread foreground?</strong> Yes; when <code>Main</code> returns, the process still waits for other foreground threads.</li><li><strong>Can a forgotten foreground thread hang shutdown?</strong> Yes — a <code>while(true)</code> foreground thread keeps the process alive forever; a classic "app won't close" bug.</li><li><strong>Are Tasks foreground?</strong> No; they run on background pool threads, so a fire-and-forget <code>Task</code> can be cut off at exit.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">Why were <code>Thread.Abort()</code> and <code>Thread.Suspend()</code> removed, and how do you stop a thread correctly?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><code>Abort</code> injected a <code>ThreadAbortException</code> at an <em>arbitrary</em> instruction — possibly inside a static constructor, between acquiring a lock and entering <code>try</code>, or mid-way through updating a data structure — so the process could be left with corrupt state or orphaned locks. <code>Suspend</code> could freeze a thread while it held a lock (even the loader or GC lock), deadlocking everything. On .NET 5+ both throw <code>PlatformNotSupportedException</code>. The correct pattern is <strong>cooperative cancellation</strong>: pass a <code>CancellationToken</code>, check it at safe points (<code>ThrowIfCancellationRequested</code>), pass it into blocking APIs, then <code>Join</code> with a timeout.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Explain <em>why</em> (asynchronous exceptions at unsafe points) rather than just "it's obsolete", then show the token pattern and mention graceful shutdown in hosted apps (<code>BackgroundService</code> gets <code>stoppingToken</code>).</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>What if the thread is stuck in a blocking call that ignores tokens?</strong> Use APIs with timeouts, <code>token.WaitHandle</code> with <code>WaitHandle.WaitAny</code>, close the underlying socket/handle, or <code>Thread.Interrupt()</code> for managed waits.</li><li><strong>Truly un-cancellable code (third-party)?</strong> Run it in a separate <em>process</em> and kill the process — the only safe hard stop.</li><li><strong>Did Abort run finally blocks?</strong> Yes, but that didn't make it safe — the abort point itself was the problem.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Parameters, results and exception ownership</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">A thread entry point does not return an awaitable result. Work through explicit data transfer and failure observation before comparing thread and task behavior.</p>
+<div class="lesson-note note-body" data-source="Multithreading/threadclass.md"><h3 id="thread-delegates-threadstart-vs-parameterizedthreadstart">🛠️ Thread Delegates: <code>ThreadStart</code> vs. <code>ParameterizedThreadStart</code></h3><p>To create a thread, you pass a delegate pointing to the method execution target:</p>
+<ol><li><strong><code>ThreadStart</code></strong>: Delegate for methods with <strong>no parameters</strong> and <code>void</code> return type (<code>delegate void ThreadStart()</code>).</li><li><strong><code>ParameterizedThreadStart</code></strong>: Delegate for methods accepting a <strong>single <code>object</code> parameter</strong> (<code>delegate void ParameterizedThreadStart(object? obj)</code>).</li></ol>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Threading;
+
+public class ThreadDelegateDemo
+{
+    public static void Main()
+    {
+        // 1. ThreadStart (No parameters)
+        Thread t1 = new Thread(new ThreadStart(MethodWithoutParams));
+        t1.Start();
+
+        // 2. ParameterizedThreadStart (Accepts object parameter)
+        Thread t2 = new Thread(new ParameterizedThreadStart(MethodWithParams));
+        t2.Start(&quot;Hello from Main!&quot;);
+    }
+
+    private static void MethodWithoutParams()
+    {
+        Console.WriteLine(&quot;Executing method without parameters.&quot;);
+    }
+
+    private static void MethodWithParams(object? data)
+    {
+        Console.WriteLine($&quot;Received parameter: {data}&quot;);
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="passing-data-in-and-getting-results-out">Passing data in and getting results out<a class="anchor" href="#passing-data-in-and-getting-results-out" aria-label="Link">#</a></h3>
+<p><code>ParameterizedThreadStart</code> forces <code>object?</code> and a cast. A lambda closure is type-safe and can pass any number of arguments. For a <em>result</em>, a thread has nothing built in — write to a captured variable and <code>Join()</code>, or (better) use <code>Task&lt;T&gt;</code> / <code>TaskCompletionSource&lt;T&gt;</code> as above.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ParameterizedThreadStart: untyped, one argument, runtime cast
+var t1 = new Thread(o =&gt; Resize((string)o!));  t1.Start(&quot;photo.jpg&quot;);
+// Closure: typed, any number of args (watch out: captured variables are shared!)
+var t2 = new Thread(() =&gt; Resize(&quot;photo.jpg&quot;, width: 320)); t2.Start();</code></pre></div>
+<blockquote class="note-quote callout-gotcha"><p><strong>An unhandled exception on any thread terminates the process</strong> (since .NET 2.0). <code>AppDomain.CurrentDomain.UnhandledException</code> lets you <em>log</em> it but cannot stop the crash. Always wrap a raw thread's body in <code>try/catch</code>. <code>Task</code> behaves differently: it captures the exception and rethrows it on <code>await</code>/<code>.Result</code> (or raises <code>TaskScheduler.UnobservedTaskException</code> if nobody looks).</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong>Background threads die mid-instruction at shutdown.</strong> When the last foreground thread exits, the runtime stops background threads <em>without</em> throwing into them and <em>without running their <code>finally</code> blocks</em> — a half-written file stays half-written. Anything that must complete (flushing a log batch, committing a file) needs a foreground thread or, better, a graceful stop: cancel → <code>Join(timeout)</code> (or <code>IHostedService.StopAsync</code> in hosted apps).</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong><code>Priority</code> is only a hint — and can backfire.</strong> A <code>Highest</code> thread spinning on a lock held by a <code>Lowest</code> thread is <em>priority inversion</em>. The OS also boosts starved threads dynamically. Raise priority only for short, latency-critical work that never waits on lower-priority threads.</p></blockquote></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Process exit: foreground vs background threads</h3>
+  <p class="viz-sub">The process lives exactly as long as its <b>last foreground thread</b>.</p>
+  <svg viewBox="0 0 860 260" role="img" aria-label="Timeline: Main ends at t=2, a foreground worker runs to t=6 keeping the process alive, a background worker is killed at t=6 without running finally blocks">
+    <defs>
+      <marker id="thread-class-arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head"/></marker>
+    </defs>
+    <line x1="150" y1="220" x2="830" y2="220" class="s-line" marker-end="url(#thread-class-arr2)"/>
+    <text x="830" y="244" text-anchor="end" class="s-tm">time →</text>
+    <text x="20" y="50" class="s-tb">Main (fg)</text>
+    <rect x="150" y="32" width="200" height="28" rx="5" class="s-box-a"/>
+    <text x="250" y="51" text-anchor="middle" class="s-t">Main() returns at t=2</text>
+    <text x="20" y="100" class="s-tb">Saver (fg)</text>
+    <rect x="150" y="82" width="500" height="28" rx="5" class="s-box-g"/>
+    <text x="400" y="101" text-anchor="middle" class="s-t">writes report.pdf — completes, finally runs ✅</text>
+    <text x="20" y="150" class="s-tb">Poller (bg)</text>
+    <rect x="150" y="132" width="500" height="28" rx="5" class="s-box-y"/>
+    <rect x="650" y="132" width="170" height="28" rx="5" class="s-box s-dash"/>
+    <text x="400" y="151" text-anchor="middle" class="s-t">IsBackground = true · polling metrics</text>
+    <text x="735" y="151" text-anchor="middle" class="s-tm">would have continued</text>
+    <line x1="650" y1="20" x2="650" y2="210" class="s-line-r s-dash"/>
+    <text x="642" y="186" text-anchor="end" class="s-tr">t=6: last foreground thread exits → process ends</text>
+    <text x="642" y="205" text-anchor="end" class="s-tr">background thread killed, its finally never runs ❌</text>
+  </svg>
+  <p class="viz-cap">ThreadPool threads, <code>Task.Run</code> work and timer callbacks are all background — never rely on them to finish "on the way out".</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">What happens if code running on a raw <code>Thread</code> throws an unhandled exception? How is that different from a <code>Task</code>?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Since .NET 2.0 an unhandled exception on any thread <strong>terminates the whole process</strong>. <code>AppDomain.CurrentDomain.UnhandledException</code> fires so you can log, but you cannot prevent the crash. A <code>Task</code> instead <strong>captures</strong> the exception in the task object; it's rethrown when you <code>await</code> it (or wrapped in <code>AggregateException</code> by <code>.Wait()</code>/<code>.Result</code>). If nobody observes a faulted task, <code>TaskScheduler.UnobservedTaskException</code> fires and, by default since .NET 4.5, the process keeps running.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Contrast <em>crash vs captured</em>: "With threads the exception has nowhere to go so the runtime kills the process; with tasks the exception is data stored in the task." Then the practical rule: always <code>try/catch</code> + log at the top of a thread method.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does an exception in <code>async void</code> behave like a thread crash?</strong> Yes — it's raised on the captured context/pool and typically crashes the process.</li><li><strong>What about exceptions in <code>BackgroundService.ExecuteAsync</code>?</strong> Since .NET 6 the host stops by default (<code>BackgroundServiceExceptionBehavior.StopHost</code>).</li><li><strong>Can you get a thread's exception in the caller?</strong> Only by catching it inside and storing it (e.g., <code>TaskCompletionSource.SetException</code>).</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">How do you pass parameters to a thread and get a result back?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Pass data with a <strong>lambda closure</strong> (<code>new Thread(() =&gt; Process(order, retries))</code>) — type-safe and any number of arguments — or with <code>ParameterizedThreadStart</code> + <code>Start(object?)</code>, which allows one untyped argument and needs a cast. Threads have no return value, so for results either write to a captured variable/field and read it after <code>Join()</code> (the join provides the memory-visibility guarantee), or wrap the work in a <code>Task&lt;T&gt;</code>/<code>TaskCompletionSource&lt;T&gt;</code>.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Show both mechanisms in one line each, flag the closure-capture pitfall in loops, then pivot: "In practice if I need a result I want a <code>Task&lt;T&gt;</code>, which gives me the value, the exception and composition."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Closure pitfall?</strong> A <code>for</code> loop variable captured by several threads is one shared variable — copy it into a local first.</li><li><strong>Is reading the result after <code>Join</code> safe without <code>volatile</code>?</strong> Yes, <code>Join</code> implies a full memory barrier with respect to the joined thread's writes.</li><li><strong>Why prefer closures over <code>ParameterizedThreadStart</code>?</strong> Compile-time typing, no boxing of value types, multiple parameters.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Dedicated threads and modern alternatives</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Use a dedicated thread when the workload needs a thread-specific contract. The STA example and API comparison give concrete reasons to choose or avoid this low-level abstraction.</p>
+<div class="lesson-note note-body" data-source="Multithreading/threadclass.md"><h3 id="deprecated--obsolete-apis-warning">⚠️ Deprecated / Obsolete APIs Warning 🔥</h3><blockquote class="note-quote"><p>🚨 <strong>Critical Interview Trap</strong>: Never use <code>Thread.Abort()</code> or <code>Thread.Suspend()</code> / <code>Thread.Resume()</code> in modern C#!</p></blockquote>
+<ul><li><strong>Why <code>Thread.Abort()</code> is Obsolete</strong>: In .NET Core and .NET 5+, <code>Thread.Abort()</code> throws a <strong><code>PlatformNotSupportedException</code></strong>. Aborting threads forcibly leaves locks unreleased and corrupts shared state.</li><li><strong>Modern Solution</strong>: Use <strong><code>CancellationToken</code></strong> for safe, cooperative cancellation.</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ Deprecated / Obsolete (Throws exception in .NET Core / .NET 5+):
+// thread.Abort(); 
+
+// ✅ Modern Cooperative Cancellation using CancellationToken:
+public static void Work(CancellationToken token)
+{
+    while (!token.IsCancellationRequested)
+    {
+        // Perform work safely
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/threadclass.md"><h3 id="interview-questions--answers">🎯 Interview Questions &amp; Answers</h3><h5 id="q1-what-is-the-default-stack-size-allocated-for-a-new-thread-in-c">Q1: What is the default stack size allocated for a new <code>Thread</code> in C#?<a class="anchor" href="#q1-what-is-the-default-stack-size-allocated-for-a-new-thread-in-c" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer</strong>: By default, the CLR allocates <strong>1 MB of stack memory</strong> per thread on 64-bit Windows operating systems.</li></ul>
+<h5 id="q2-are-task-objects-created-on-new-raw-threads-by-default">Q2: Are <code>Task</code> objects created on new raw threads by default?<a class="anchor" href="#q2-are-task-objects-created-on-new-raw-threads-by-default" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer</strong>: <strong>NO!</strong> <code>Task</code> objects execute on worker threads managed by the <strong>ThreadPool</strong>. Spawning a raw <code>new Thread()</code> allocates a brand-new OS thread, whereas a <code>Task</code> recycles an existing ThreadPool worker thread.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/threadclass.md"><h3 id="notes--best-practices-summary">📝 Notes &amp; Best Practices Summary</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">===================================================================================
+                       THREAD CLASS CHEAT SHEET
+===================================================================================
+
+• New Thread()           ➜ Spawns a raw OS thread (~1MB stack). Expensive.
+• Foreground Thread      ➜ Keeps application process alive. Default for &#x27;new Thread()&#x27;.
+• Background Thread      ➜ Terminated abruptly when all foreground threads finish.
+• Obsolete Methods       ➜ NEVER use Thread.Abort() or Thread.Suspend() (Obsolete!).
+• Cooperative Cancel     ➜ ALWAYS use CancellationToken for safe thread cancellation.
+===================================================================================</code></pre></div></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2--an-sta-thread-for-com--clipboard--legacy-interop">Real-world example 2 — an STA thread for COM / clipboard / legacy interop<a class="anchor" href="#real-world-example-2--an-sta-thread-for-com--clipboard--legacy-interop" aria-label="Link">#</a></h3>
+<p>Some Windows components (clipboard, WinForms dialogs, many COM/Office objects) demand a <strong>single-threaded apartment</strong>. Pool threads are MTA and you can't change them, so this is a classic "must use <code>Thread</code>" case — and you can still expose it as a <code>Task</code>:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public static Task&lt;string?&gt; ReadClipboardTextAsync()
+{
+    var tcs = new TaskCompletionSource&lt;string?&gt;(TaskCreationOptions.RunContinuationsAsynchronously);
+    var sta = new Thread(() =&gt;
+    {
+        try   { tcs.SetResult(Clipboard.ContainsText() ? Clipboard.GetText() : null); }
+        catch (Exception ex) { tcs.SetException(ex); }          // marshal the exception to the awaiter
+    });
+    sta.SetApartmentState(ApartmentState.STA);                  // must be set BEFORE Start()
+    sta.IsBackground = true;
+    sta.Start();
+    return tcs.Task;                                            // caller just awaits — no Join needed
+}</code></pre></div></div>
+<div class="lesson-explanation prose"><h3 id="corrections--nuances-to-the-notes">Corrections &amp; nuances to the notes<a class="anchor" href="#corrections--nuances-to-the-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> <code>IsAlive</code> is <code>true</code> from <code>Start()</code> until the thread terminates — <strong>including while it is blocked</strong> in <code>Sleep</code>, <code>Join</code>, <code>lock</code> or I/O (state <code>WaitSleepJoin</code>). "Currently running" is misleading.</li><li><strong>Correction:</strong> <code>ThreadState</code> is a <strong><code>[Flags]</code> enum</strong>, not a single linear state. A sleeping background thread reports <code>Background | WaitSleepJoin</code> (value 36), so <code>state == ThreadState.WaitSleepJoin</code> is false — test with <code>HasFlag</code>. Microsoft documents <code>ThreadState</code> as a <em>debugging aid only</em>, never as a synchronization mechanism.</li><li><strong>Correction (Abort):</strong> <code>Thread.Abort</code> did run <code>finally</code> blocks (it threw <code>ThreadAbortException</code>). The real danger was that it could fire <strong>at any instruction</strong> — inside a static constructor, between <code>Monitor.Enter</code> and <code>try</code>, halfway through mutating a collection — leaving state corrupt. On .NET 5+ <code>Abort</code> is obsolete (<code>SYSLIB0006</code>) and throws <code>PlatformNotSupportedException</code>; <code>Suspend</code>/<code>Resume</code> are also unsupported. To wake a thread stuck in a wait you can still use <code>Thread.Interrupt()</code> (throws <code>ThreadInterruptedException</code> in that thread), but cancellation tokens are the right design.</li><li><strong>Correction (Q1 stack size):</strong> "1 MB" is the Windows default <strong>reservation</strong> (taken from the EXE header for the main thread); pages are committed on demand. Other platforms differ (Linux/macOS secondary threads use a different default), and you can choose one via <code>new Thread(start, maxStackSize)</code>.</li><li><strong>Correction (Q2 Tasks):</strong> <code>Task.Run</code>/<code>Task.Factory.StartNew</code> <em>usually</em> run on the ThreadPool, but <code>TaskCreationOptions.LongRunning</code> gets a dedicated thread, tasks can run on a UI <code>SynchronizationContext</code> or custom <code>TaskScheduler</code>, and promise-style tasks (an <code>HttpClient</code> call, <code>Task.Delay</code>) <strong>run on no thread at all</strong> while pending.</li><li><strong>Nuance:</strong> <code>IsBackground</code> can be changed at any time while the thread is alive, not only before <code>Start()</code> — but <code>SetApartmentState</code> really must be called before <code>Start()</code>.</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="when-to-use-a-raw-thread-vs-alternatives">When to use a raw <code>Thread</code> vs alternatives<a class="anchor" href="#when-to-use-a-raw-thread-vs-alternatives" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Use</th></tr></thead><tbody><tr><td>Short CPU work, fire-and-await</td><td><code>Task.Run</code> / <code>Parallel</code></td></tr><tr><td>I/O waits</td><td><code>async</code>/<code>await</code> — no thread at all</td></tr><tr><td>Long-running loop in an ASP.NET Core / worker app</td><td><code>BackgroundService</code> (+ <code>Channel&lt;T&gt;</code>)</td></tr><tr><td>Blocking native loop forever, custom stack size or priority</td><td><code>new Thread</code> or <code>Task.Factory.StartNew(..., TaskCreationOptions.LongRunning)</code></td></tr><tr><td>STA apartment (COM, clipboard, WinForms/WPF UI thread)</td><td><code>new Thread</code> + <code>SetApartmentState(STA)</code></td></tr><tr><td>Library that requires thread affinity (single-threaded native SDK)</td><td>One dedicated <code>Thread</code> + a work queue</td></tr></tbody></table></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Same job, three APIs</h3>
+  <p class="viz-sub">What you gain moving from raw <code>Thread</code> to <code>Task</code>.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Concern</th><th><code>new Thread</code></th><th><code>Task.Run</code></th><th><code>async</code> I/O</th></tr></thead>
+    <tbody>
+      <tr><td>OS thread</td><td class="hl-r">New, dedicated (~1 MB reserved)</td><td class="hl-g">Recycled pool worker</td><td class="hl-g">None while waiting</td></tr>
+      <tr><td>Return value</td><td class="hl-r">None — shared field + Join</td><td class="hl-g"><code>Task&lt;T&gt;</code></td><td class="hl-g"><code>Task&lt;T&gt;</code></td></tr>
+      <tr><td>Exception</td><td class="hl-r">Crashes the process</td><td class="hl-g">Captured, rethrown on await</td><td class="hl-g">Captured, rethrown on await</td></tr>
+      <tr><td>Cancellation</td><td>Manual token check</td><td>Token parameter</td><td>Token flows through APIs</td></tr>
+      <tr><td>Composition</td><td class="hl-r">Join each one</td><td class="hl-g">WhenAll / WhenAny / ContinueWith</td><td class="hl-g">WhenAll / WhenAny</td></tr>
+      <tr><td>Control (STA, priority, stack)</td><td class="hl-g">Full</td><td class="hl-r">None</td><td class="hl-r">None</td></tr>
+    </tbody>
+  </table></div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">In modern .NET, when would you still create a <code>Thread</code> instead of using <code>Task</code>?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>When you need something only a dedicated OS thread provides: an <strong>STA apartment</strong> (COM, clipboard, a WPF/WinForms UI thread), a <strong>custom stack size</strong>, a specific <strong>priority</strong>, <strong>thread affinity</strong> for a single-threaded native SDK, or a <strong>long-lived blocking loop</strong> that would otherwise monopolise a ThreadPool worker (though <code>TaskCreationOptions.LongRunning</code> also covers that). For everything else — short CPU work, I/O, background services — <code>Task</code>, <code>Parallel</code>, <code>async</code> and <code>BackgroundService</code> are simpler, cheaper and give results, exceptions and cancellation for free.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Lead with "almost never", then list the 4–5 concrete justifications. Mentioning <code>TaskCompletionSource</code> to wrap the dedicated thread in a <code>Task</code> API shows you know how to get the best of both.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is <code>Thread</code> faster than <code>Task</code>?</strong> Creating one is far slower (kernel thread + stack); tasks reuse pool threads.</li><li><strong>Can a pool thread be made STA?</strong> No — pool threads are MTA.</li><li><strong><code>Task.Factory.StartNew</code> + <code>LongRunning</code> vs <code>new Thread</code>?</strong> Equivalent dedicated thread, but you get a <code>Task</code> back (beware: with an async lambda the thread is released at the first <code>await</code>).</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/multithreading-overview.html"><small>← Previous</small><span>Multithreading Overview</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/join-isalive.html"><small>Next →</small><span>Join() &amp; IsAlive</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

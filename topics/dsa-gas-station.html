@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gas Station · Knowledge Hub</title>
+<meta name="description" content="Find a gas station from which a complete circular trip is possible.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-gas-station">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Greedy</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Greedy</span></div><h1>Gas Station</h1><p class="lesson-intro">Find a gas station from which a complete circular trip is possible.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-gas-station"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-3">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Find a gas station from which a complete circular trip is possible. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/gas-station/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[1, 1, 4], [2, 2, 2]]
+Expected: 2</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>The total balance must be nonnegative; resetting a local start cannot fix an overall deficit.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Gas [1,1,4], cost [2,2,2]</h3><div class="dsa-state"><div class="dsa-cell">differences [-1,-1,2]</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Fail from0 then1</h3><div class="dsa-state"><div class="dsa-cell">reset start to1 then2</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Start2</h3><div class="dsa-state"><div class="dsa-cell">gain2 covers two later deficits → return2</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>A negative segment balance rules out every starting station inside that failed segment.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Greedy. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O(n ^ 2)</code></td><td><code>O(1)</code></td></tr><tr><td><a href="#approach-2">2. Two Pointers</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td><code>O(1)</code></td></tr><tr><td><a href="#approach-3">3. Greedy</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n)</code></td><td><code>O(1)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>We need to find a starting gas station index such that we can travel around the entire circle exactly once without the gas tank ever going negative.</p>
+<p>The most direct (brute force) idea is:</p>
+<ul><li>try starting from every station <code>i</code></li><li>simulate the trip around the circle</li><li>if at any point the tank becomes negative, that start index fails</li><li>if we return back to <code>i</code> successfully, then <code>i</code> is a valid answer</li></ul>
+<p>At each station:</p>
+<ul><li>we gain <code>gas[j]</code></li><li>we spend <code>cost[j]</code> to travel to the next station
+So the tank changes by <code>gas[j] - cost[j]</code>.</li></ul>
+<p>This models refueling at station <code>j</code> first, then spending <code>cost[j]</code> to drive from station <code>j</code> to station <code>(j + 1) % n</code>.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Let <code>n</code> be the number of stations.</li><li>For each possible starting station <code>i</code> from <code>0</code> to <code>n - 1</code>:
+<ul><li>Initialize <code>tank = gas[i] - cost[i]</code></li><li>If <code>tank &lt; 0</code>, we cannot even leave station <code>i</code>, so skip it</li></ul></li><li>Set <code>j</code> to the next station <code>(i + 1) % n</code></li><li>While we haven’t returned to <code>i</code>:
+<ul><li>Add gas at station <code>j</code>: <code>tank += gas[j]</code></li><li>Subtract travel cost to next station: <code>tank -= cost[j]</code></li><li>If <code>tank &lt; 0</code>, this start <code>i</code> fails, stop the simulation</li><li>Move <code>j</code> to <code>(j + 1) % n</code></li></ul></li><li>If we successfully return to <code>i</code> (completed the circle):
+<ul><li>Return <code>i</code></li></ul></li><li>If no starting index works:
+<ul><li>Return <code>-1</code></li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/gas-station/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int canCompleteCircuit(int[] gas, int[] cost) {
+        int n = gas.length;
+
+        for (int i = 0; i &lt; n; i++) {
+            int tank = gas[i] - cost[i];
+            if (tank &lt; 0) continue;
+
+            int j = (i + 1) % n;
+            while (j != i) {
+                tank += gas[j] - cost[j];
+                if (tank &lt; 0) break;
+                j = (j + 1) % n;
+            }
+
+            if (j == i) return i;
+        }
+        return -1;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/gas-station/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int CanCompleteCircuit(int[] gas, int[] cost) {
+        int n = gas.Length;
+
+        for (int i = 0; i &lt; n; i++) {
+            int tank = gas[i] - cost[i];
+            if (tank &lt; 0) continue;
+
+            int j = (i + 1) % n;
+            while (j != i) {
+                tank += gas[j] - cost[j];
+                if (tank &lt; 0) break;
+                j = (j + 1) % n;
+            }
+
+            if (j == i) return i;
+        }
+
+        return -1;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Two Pointers</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>We need to find a gas station index from which we can complete the full circular route without the gas tank ever becoming negative.</p>
+<p>Instead of simulating the trip from every station (brute force), this approach uses <strong>two pointers</strong> to narrow down the possible starting station efficiently.</p>
+<p>Think of the route as a circle that we are trying to “cover” from both ends:</p>
+<ul><li><code>start</code> moves backward from the end of the array</li><li><code>end</code> moves forward from the beginning of the array</li><li><code>tank</code> keeps track of the current gas balance for the segment we are considering</li></ul>
+<p>At every step, we decide <strong>which side to expand</strong> based on whether the current <code>tank</code> is sufficient:</p>
+<ul><li>If the <code>tank</code> is negative, the current segment cannot work, so we must include more gas by moving <code>start</code> backward</li><li>If the <code>tank</code> is non-negative, we can safely extend the route forward by moving <code>end</code></li></ul>
+<p>By doing this, we gradually merge the segment until <code>start</code> meets <code>end</code>.
+If the final <code>tank</code> is non-negative, <code>start</code> is a valid starting station.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Let <code>n</code> be the number of gas stations.</li><li>Initialize two pointers:
+<ul><li><code>start = n - 1</code></li><li><code>end = 0</code></li></ul></li><li>Initialize <code>tank</code> with the net gas at <code>start</code>:
+<ul><li><code>tank = gas[start] - cost[start]</code></li></ul></li><li>While <code>start &gt; end</code>:
+<ul><li>If <code>tank &lt; 0</code>:
+<ul><li>Move <code>start</code> one step backward</li><li>Add the net gas of the new <code>start</code> station to <code>tank</code></li></ul></li><li>Else:
+<ul><li>Extend the route forward by including station <code>end</code></li><li>Add <code>gas[end] - cost[end]</code> to <code>tank</code></li><li>Move <code>end</code> one step forward</li></ul></li></ul></li><li>After the loop ends, all stations are included in the segment</li><li>If <code>tank &gt;= 0</code>, return <code>start</code> as the valid starting index.</li><li>Otherwise, return <code>-1</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/gas-station/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Two Pointers · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int canCompleteCircuit(int[] gas, int[] cost) {
+        int n = gas.length;
+        int start = n - 1, end = 0;
+        int tank = gas[start] - cost[start];
+        while (start &gt; end) {
+            if (tank &lt; 0) {
+                start--;
+                tank += gas[start] - cost[start];
+            } else {
+                tank += gas[end] - cost[end];
+                end++;
+            }
+        }
+        return tank &gt;= 0 ? start : -1;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/gas-station/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Two Pointers · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int CanCompleteCircuit(int[] gas, int[] cost) {
+        int n = gas.Length;
+        int start = n - 1, end = 0;
+        int tank = gas[start] - cost[start];
+        while (start &gt; end) {
+            if (tank &lt; 0) {
+                start--;
+                tank += gas[start] - cost[start];
+            } else {
+                tank += gas[end] - cost[end];
+                end++;
+            }
+        }
+        return tank &gt;= 0 ? start : -1;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution" open><summary><span class="qa-num">3</span><span>Greedy · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We want to find a gas station index from which we can complete the entire circular route without the gas tank ever going negative.</p>
+<p>First, notice an important fact:</p>
+<ul><li>If the <strong>total gas available</strong> is less than the <strong>total cost required</strong>, then it is <strong>impossible</strong> to complete the circuit from any station.</li></ul>
+<p>If the total gas is sufficient, then at least one valid starting station exists. Under this problem's guarantee, there will be at most one valid answer.</p>
+<p>The greedy idea is to scan the stations from left to right while keeping track of the <strong>current tank balance</strong>.</p>
+<ul><li>If at some index the tank becomes negative, it means <strong>we cannot start from any station between the previous start and this index</strong>, because they would all run out of gas at the same point.</li><li>So we reset the tank and try the <strong>next station as a new starting point</strong>.</li></ul>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Check if the total gas is less than the total cost:
+<ul><li>If <code>sum(gas) &lt; sum(cost)</code>, return <code>-1</code> immediately.</li></ul></li><li>Initialize:
+<ul><li><code>total = 0</code> to track the current gas balance.</li><li><code>res = 0</code> to store the candidate starting index.</li></ul></li><li>Iterate through all stations from index <code>0</code> to <code>n - 1</code>.</li><li>At each station <code>i</code>:
+<ul><li>Add the net gas change:
+<ul><li><code>total += gas[i] - cost[i]</code></li></ul></li></ul></li><li>If <code>total</code> becomes negative:
+<ul><li>The current starting point cannot work.</li><li>Reset <code>total = 0</code>.</li><li>Set the next station as the new candidate start: <code>res = i + 1</code>.</li></ul></li><li>After finishing the loop:
+<ul><li>Return <code>res</code> as the valid starting station.</li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/gas-station/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Greedy · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int canCompleteCircuit(int[] gas, int[] cost) {
+        if (Arrays.stream(gas).sum() &lt; Arrays.stream(cost).sum()) {
+            return -1;
+        }
+
+        int total = 0;
+        int res = 0;
+        for (int i = 0; i &lt; gas.length; i++) {
+            total += (gas[i] - cost[i]);
+
+            if (total &lt; 0) {
+                total = 0;
+                res = i + 1;
+            }
+        }
+
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/gas-station/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Greedy · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int CanCompleteCircuit(int[] gas, int[] cost) {
+        if (gas.Sum() &lt; cost.Sum()) {
+            return -1;
+        }
+
+        int total = 0;
+        int res = 0;
+        for (int i = 0; i &lt; gas.Length; i++) {
+            total += (gas[i] - cost[i]);
+
+            if (total &lt; 0) {
+                total = 0;
+                res = i + 1;
+            }
+        }
+
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>A negative segment balance rules out every starting station inside that failed segment.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>The total balance must be nonnegative; resetting a local start cannot fix an overall deficit.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Greedy. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/gas-station.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-jump-game-ii.html"><small>← Previous</small><span>Jump Game II</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-hand-of-straights.html"><small>Next →</small><span>Hand of Straights</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

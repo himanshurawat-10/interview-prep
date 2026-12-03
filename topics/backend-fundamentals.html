@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backend Fundamentals · Knowledge Hub</title>
+<meta name="description" content="The backend sits on the **trust boundary**. A request is the client&#x27;s *intent*; the server re-derives identity, permissions, prices and state from sources it controls. Correctness = **invariants under concurrency and failure**: atomic conditional updates, unique constraints, idempotency keys, timeou">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="backend-fundamentals">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧱 Backend Principles</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧱 Backend Principles</span></div><h1>Backend Fundamentals</h1><div class="tags"><a class="tag" href="../index.html?tag=backend">#backend</a><a class="tag" href="../index.html?tag=http">#http</a><a class="tag" href="../index.html?tag=architecture">#architecture</a><a class="tag" href="../index.html?tag=system-design">#system-design</a><a class="tag" href="../index.html?tag=aspnet-core">#aspnet-core</a><a class="tag" href="../index.html?tag=database">#database</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Backend Principles/1-roadmap.md</code>, <code>Backend Principles/notes3.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Requests and the trust boundary</a><a href="#lesson-2">Concurrency and safe retries</a><a href="#lesson-3">Persistence, side effects and system boundaries</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>The backend sits on the <strong>trust boundary</strong>. A request is the client's <em>intent</em>; the server re-derives identity, permissions, prices and state from sources it controls.</li><li>Correctness = <strong>invariants under concurrency and failure</strong>: atomic conditional updates, unique constraints, idempotency keys, timeouts, and an outbox for side effects.</li><li>Do only the work needed for a truthful response inside the request. Push the rest to <strong>durable</strong> queues with idempotent consumers.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Requests and the trust boundary</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Trace a request from the browser to authoritative server decisions. Your component and request-flow notes explain why client-side checks improve usability while server-side checks protect the data.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-every-request-crosses-a-trust-boundary">The mental model: every request crosses a trust boundary<a class="anchor" href="#the-mental-model-every-request-crosses-a-trust-boundary" aria-label="Link">#</a></h3>
+<p>Picture a line between "things the user controls" (browser, mobile app, Postman, any header, body, cookie or ID they send) and "things we control" (our servers, our database, our secrets). Everything that crosses the line is a <strong>claim</strong>, not a fact. The backend's job is to turn claims into authoritative decisions. It answers four questions in order, and each one maps to a concrete ASP.NET Core mechanism:</p>
+<div class="table-wrap"><table><thead><tr><th>Question</th><th>Typical failure if skipped</th><th>ASP.NET Core mechanism</th></tr></thead><tbody><tr><td><strong>Who</strong> is calling?</td><td>Anonymous writes, spoofed users</td><td><code>UseAuthentication()</code> + JWT/cookie handler</td></tr><tr><td><strong>May</strong> they do this to <em>this</em> resource?</td><td>IDOR: user 42 reads <code>/orders/99</code></td><td>Policies + resource-based <code>IAuthorizationService</code></td></tr><tr><td>Is the input <strong>well-formed and bounded</strong>?</td><td>500s, 50 MB bodies, injection</td><td>Model validation / FluentValidation, Kestrel <code>MaxRequestBodySize</code></td></tr><tr><td>Does the change keep <strong>invariants</strong> true under concurrency and retries?</td><td>Oversold stock, double charges</td><td>DB constraints, atomic <code>UPDATE … WHERE</code>, idempotency keys, transactions</td></tr></tbody></table></div>
+<p>The notes describe the backend's purpose (persistence, security, shared state, business rules, integration, coordination, recovery). The senior-level summary: <strong>a backend is a machine for keeping invariants true while clients lie, requests race, and dependencies fail halfway.</strong></p></div>
+<div class="lesson-note note-body" data-source="Backend Principles/1-roadmap.md"><h3 id="1-roadmap">1-roadmap</h3><ol><li>A High Level Understanding </li><li>HTTP Protocol </li><li>Routing</li><li>Deserialization and Serialization </li><li>Authentication &amp; Authorization </li><li>Validation &amp; Transformation</li><li>Middlewares</li><li>Request Context</li><li>Handlers On Controllers</li><li>CRUD Deep Dive</li><li>REST Best Practices</li><li>Databases with Postgres</li><li>Business Logic Layer ( BLL ) - didn't found this in playlist</li><li>Caching</li><li>Transactional Emails</li><li>Task Queus &amp; Scheduling ( Background jobs)</li><li>Elastic Search </li><li>Error Handling </li><li>Config Management </li><li>Logging, Monitoring &amp; Observability</li><li>Graceful Shutdown</li><li>Security</li><li>Scaling &amp; Performance</li><li>Concurrency &amp; Parallelism</li><li>Object Storage &amp; Large File Handling</li><li>Realtime Backend Systems - to be added </li><li>Testing &amp; Code Quality - to be added </li><li>12-Factor App Principles - to be added </li><li>OpenAPI Standards - to be added </li><li>Webhooks - to be added</li><li>DevOps For Backend Engineers - to be added</li></ol></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes3.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="1-a-high-level-understanding-of-backend-systems">1. A High-Level Understanding of Backend Systems<a class="anchor" href="#1-a-high-level-understanding-of-backend-systems" aria-label="Link">#</a></h3>
+<hr></details><h3 id="11-what-is-a-backend">1.1 What is a Backend?</h3><p>The <strong>backend</strong> is the trusted part of a software system that owns authoritative decisions, durable state, and coordination between clients and other systems. It commonly runs on infrastructure controlled by the system owner: application servers, containers, serverless functions, edge workers, background workers, databases, or a mixture of these.</p>
+<p>The most useful distinction is not simply "visible versus invisible" or even "browser versus server." It is a <strong>trust boundary</strong>:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Client:  an untrusted participant presenting an intention
+Backend: the trusted authority deciding whether and how it happens</code></pre></div>
+<p>A frontend can ask to purchase an item for Rs. 500, but the backend must independently determine the real product, price, discount, inventory, tax, and caller permissions. A request expresses intent; it does not establish truth.</p>
+<p>Think of any app as a <strong>restaurant</strong>:</p>
+<div class="table-wrap"><table><thead><tr><th>Restaurant Analogy</th><th>Software Equivalent</th></tr></thead><tbody><tr><td>The dining area (what customers see)</td><td><strong>Frontend</strong> (UI — browser, mobile app)</td></tr><tr><td>The kitchen (where food is made)</td><td><strong>Backend</strong> (server — where logic runs)</td></tr><tr><td>The menu (how you place an order)</td><td><strong>API</strong> (how frontend talks to backend)</td></tr><tr><td>The pantry/fridge (where ingredients are stored)</td><td><strong>Database</strong> (where data is persisted)</td></tr><tr><td>The waiter (who carries orders back and forth)</td><td><strong>HTTP / Network</strong> (transport layer)</td></tr></tbody></table></div>
+<p>A customer (user) never enters the kitchen. They just order from the menu (API), and the kitchen (backend) does the work.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes3.md"><h3 id="12-why-do-we-need-a-backend">1.2 Why Do We Need a Backend?</h3><p>You might ask — "why can't I just do everything in the browser / frontend?" The answer comes down to <strong>5 core problems</strong> that a backend solves:</p>
+<h5 id="1-persistence-data-needs-to-outlive-one-device-or-browser">1. Persistence (Data needs to outlive one device or browser)<a class="anchor" href="#1-persistence-data-needs-to-outlive-one-device-or-browser" aria-label="Link">#</a></h5>
+<ul><li>JavaScript variables and <code>sessionStorage</code> are short-lived. <code>localStorage</code> usually survives a closed tab, but it remains device-specific, user-controlled, limited, and removable.</li><li>A backend connects to durable storage — data survives individual requests, tabs, devices, and normal process restarts according to the system's retention and backup policy.</li><li><strong>Example</strong>: When you log into Instagram, your posts from 3 years ago appear. That's data persisted in a database, fetched by the backend.</li></ul>
+<h5 id="2-security-you-cant-trust-the-client">2. Security (You can't trust the client)<a class="anchor" href="#2-security-you-cant-trust-the-client" aria-label="Link">#</a></h5>
+<ul><li>The frontend runs on the <strong>user's machine</strong>. Any code in the frontend can be seen, modified, and abused.</li><li>Secrets (API keys, database passwords) would be exposed if kept in the frontend.</li><li><strong>Example</strong>: If you put your database password in frontend JavaScript, anyone could open DevTools and steal it. The backend keeps secrets hidden on the server.</li></ul>
+<h5 id="3-shared-state-multiple-users-need-to-see-the-same-data">3. Shared State (Multiple users need to see the same data)<a class="anchor" href="#3-shared-state-multiple-users-need-to-see-the-same-data" aria-label="Link">#</a></h5>
+<ul><li>Every user has their own browser and machine. Peer-to-peer sharing is possible in specialized designs, but clients alone do not provide a reliable, durable, trusted source of shared state.</li><li>The backend acts as the <strong>single source of truth</strong>.</li><li><strong>Example</strong>: When Alice sends Bob a WhatsApp message, Alice's frontend sends it to the backend. The backend stores it and delivers it to Bob's frontend. Without a backend, they can't talk to each other.</li></ul>
+<h5 id="4-business-logic-complex-rules-must-be-enforced">4. Business Logic (Complex rules must be enforced)<a class="anchor" href="#4-business-logic-complex-rules-must-be-enforced" aria-label="Link">#</a></h5>
+<ul><li>Business rules like "a user can only buy if they have enough wallet balance" or "a coupon can only be used once" <strong>must</strong> be enforced on the server.</li><li>If you do it only on the frontend, a user can bypass it by modifying the JavaScript.</li><li><strong>Example</strong>: Airlines enforce seat-booking rules on the backend. You can't just modify the frontend to book a seat for free.</li></ul>
+<h5 id="5-integration-with-external-services">5. Integration with External Services<a class="anchor" href="#5-integration-with-external-services" aria-label="Link">#</a></h5>
+<ul><li>Backends connect to payment gateways (Stripe, Razorpay), email providers (SendGrid), SMS services (Twilio), cloud storage (S3), etc.</li><li>These services require <strong>secret API keys</strong> that must never leave the server.</li><li><strong>Example</strong>: When you pay on Flipkart, the backend communicates with a payment gateway securely. The frontend just gets a "payment successful" response.</li></ul>
+<h5 id="6-concurrency-and-coordination">6. Concurrency and Coordination<a class="anchor" href="#6-concurrency-and-coordination" aria-label="Link">#</a></h5>
+<ul><li>Several clients may try to modify the same state at the same time. The backend must preserve invariants using transactions, unique constraints, atomic updates, or locking.</li><li><strong>Example</strong>: If two customers try to buy the last concert seat, a frontend availability check cannot decide the winner. The authoritative database update must allow exactly one reservation.</li></ul>
+<h5 id="7-reliability-and-recovery">7. Reliability and Recovery<a class="anchor" href="#7-reliability-and-recovery" aria-label="Link">#</a></h5>
+<ul><li>Networks time out, processes restart, messages are duplicated, and dependencies fail halfway through an operation.</li><li>A backend defines what retries mean, makes critical operations idempotent, records durable progress, and repairs incomplete workflows.</li><li><strong>Example</strong>: If a payment succeeds but the response is lost, the system must reconcile the existing payment rather than charge the customer again.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes3.md"><h3 id="13-what-does-a-backend-actually-do">1.3 What Does a Backend Actually Do?</h3><p>At its core, a backend does these things in response to incoming requests:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Receive Request
+      |
+Authenticate the User (Who are you?)
+      |
+Authorize the Action (Are you allowed to do this?)
+      |
+Validate the Input (Is the data correct?)
+      |
+Execute Business Logic (Do the actual work)
+      |
+Interact with Database / External Services
+      |
+Format the Response
+      |
+Send Response Back to Client</code></pre></div>
+<h5 id="real-life-example-booking-a-movie-ticket-on-bookmyshow">Real-Life Example: Booking a movie ticket on BookMyShow<a class="anchor" href="#real-life-example-booking-a-movie-ticket-on-bookmyshow" aria-label="Link">#</a></h5>
+<ol><li>You click "Book Now" → Frontend sends a <code>POST /bookings</code> request to the backend</li><li>Backend checks: <strong>Is the user logged in?</strong> (Authentication)</li><li>Backend checks: <strong>Does the user have permission to book?</strong> (Authorization)</li><li>Backend checks: <strong>Is the seat still available?</strong> (Business Logic)</li><li>Backend <strong>locks the seat</strong> temporarily (DB write — prevents double booking)</li><li>Backend <strong>calls the payment gateway</strong> (External service integration)</li><li>On payment success → Backend <strong>confirms the booking</strong> and stores it in DB</li><li>Backend <strong>sends a confirmation email</strong> (Email service)</li><li>Backend sends <code>200 OK</code> with booking details back to frontend</li><li>Frontend shows: "Booking Confirmed!"</li></ol>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes3.md"><h3 id="14-components-of-a-backend-system">1.4 Components of a Backend System</h3><p>A backend is not just "one server". It's a composition of multiple components:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">                          +----------------------------------+
+ Client (Browser/App) --&gt; |        Load Balancer             |
+                          +---------------+------------------+
+                                          |
+                    +---------------------+-------------------+
+                    |        Application Server(s)            |
+                    |  (Your code: Node.js, Go, Python, Java) |
+                    +------+-------------+-------------+------+
+                           |             |             |
+              +------------+-+  +--------+-----+  +---+------------+
+              |  Database    |  | Cache (Redis)|  | Message Queue  |
+              | (Postgres,   |  |              |  | (RabbitMQ,     |
+              |  MongoDB)    |  |              |  |  Kafka)        |
+              +--------------+  +--------------+  +-------+--------+
+                                                          |
+                                               +----------+----------+
+                                               | Background Workers  |
+                                               | (Email, SMS, Tasks) |
+                                               +--------------------+</code></pre></div>
+<div class="table-wrap"><table><thead><tr><th>Component</th><th>Purpose</th><th>Example</th></tr></thead><tbody><tr><td><strong>Application Server</strong></td><td>Runs your code, handles HTTP requests</td><td>Node.js, Django, Spring Boot</td></tr><tr><td><strong>Database</strong></td><td>Persists data permanently</td><td>PostgreSQL, MongoDB, MySQL</td></tr><tr><td><strong>Cache</strong></td><td>Fast temporary storage, reduces DB load</td><td>Redis, Memcached</td></tr><tr><td><strong>Load Balancer</strong></td><td>Distributes traffic across multiple servers</td><td>Nginx, AWS ALB</td></tr><tr><td><strong>Message Queue</strong></td><td>Async communication between services</td><td>RabbitMQ, Kafka, SQS</td></tr><tr><td><strong>Background Workers</strong></td><td>Process jobs asynchronously (email, reports)</td><td>Bull, Celery, Sidekiq</td></tr><tr><td><strong>File/Object Storage</strong></td><td>Store files (images, videos, PDFs)</td><td>AWS S3, Cloudinary</td></tr><tr><td><strong>CDN</strong></td><td>Serve static assets fast, globally</td><td>Cloudflare, AWS CloudFront</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes3.md"><h3 id="2-how-does-a-normal-http-request-actually-work">2. How Does a Normal HTTP Request Actually Work?</h3><h5 id="the-full-journey-of-typing-a-url-and-pressing-enter">The Full Journey of Typing a URL and Pressing Enter<a class="anchor" href="#the-full-journey-of-typing-a-url-and-pressing-enter" aria-label="Link">#</a></h5>
+<p>Let's say you go to <code>https://www.amazon.com/products/123</code>. Here's <strong>every single step</strong> that happens:</p>
+<hr>
+<h5 id="step-1-dns-resolution--where-does-this-server-live">Step 1: DNS Resolution — "Where does this server live?"<a class="anchor" href="#step-1-dns-resolution--where-does-this-server-live" aria-label="Link">#</a></h5>
+<p>Your browser doesn't understand <code>www.amazon.com</code>. It only understands <strong>IP addresses</strong> (e.g., <code>54.239.28.85</code>).</p>
+<p><strong>DNS (Domain Name System)</strong> is like the phonebook of the internet.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">You type: www.amazon.com
+              |
+Browser checks its local DNS cache (has it visited before?)
+              | (cache miss)
+OS checks its own DNS cache
+              | (cache miss)
+Query goes to your ISP&#x27;s DNS Resolver
+              |
+ISP queries Root DNS Server --&gt; &quot;who handles .com?&quot;
+              |
+Root server replies: &quot;Ask the .com TLD name server&quot;
+              |
+TLD server replies: &quot;Ask Amazon&#x27;s authoritative DNS server&quot;
+              |
+Amazon&#x27;s DNS replies: &quot;www.amazon.com is at IP 54.239.28.85&quot;
+              |
+Browser now knows the IP address --&gt; caches it for TTL duration</code></pre></div>
+<p><strong>Real-life analogy</strong>: DNS is like looking up a phone number in a phonebook. You know the name (amazon.com), you look it up, and you get the number (IP address) to call.</p>
+<hr>
+<h5 id="step-2-tcp-connection--open-a-line-of-communication">Step 2: TCP Connection — "Open a line of communication"<a class="anchor" href="#step-2-tcp-connection--open-a-line-of-communication" aria-label="Link">#</a></h5>
+<p>Now that we have the IP, the browser needs to <strong>establish a connection</strong> to Amazon's server.</p>
+<p>This uses <strong>TCP (Transmission Control Protocol)</strong> via the <strong>3-Way Handshake</strong>:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Browser (Client)              Amazon&#x27;s Server
+      |                              |
+      |--- SYN --------------------&gt; |   &quot;Hey, I want to talk&quot;
+      |                              |
+      | &lt;-- SYN-ACK -----------------|   &quot;Cool, I&#x27;m ready, are you?&quot;
+      |                              |
+      |--- ACK --------------------&gt; |   &quot;Yes! Let&#x27;s go.&quot;
+      |                              |
+      |  Connection Established      |</code></pre></div>
+<p><strong>Why TCP?</strong> TCP ensures <strong>reliable, ordered delivery</strong> of data. If a packet is lost, TCP retransmits it. HTTP/1.1 and HTTP/2 normally run on TCP. HTTP/3 instead uses <strong>QUIC over UDP</strong>, combining transport security and stream multiplexing while reducing some connection and packet-loss delays.</p>
+<hr>
+<h5 id="step-3-tls-handshake--make-it-secure-https">Step 3: TLS Handshake — "Make it secure (HTTPS)"<a class="anchor" href="#step-3-tls-handshake--make-it-secure-https" aria-label="Link">#</a></h5>
+<p>Since we're using <code>https://</code>, an additional <strong>TLS handshake</strong> happens to encrypt the connection.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Browser says: &quot;I support these encryption algorithms: [list]&quot;
+Server says:  &quot;Let&#x27;s use AES-256. Here&#x27;s my SSL certificate.&quot;
+Browser verifies: &quot;Is this certificate signed by a trusted CA (e.g. DigiCert)? YES&quot;
+Both parties exchange keys and derive a shared secret key
+All further communication is ENCRYPTED</code></pre></div>
+<p><strong>Why TLS matters</strong>: Without it, anyone between you and the server (your ISP, a hacker on public WiFi) can read your data — including passwords and credit card numbers.</p>
+<hr>
+<h5 id="step-4-http-request--actually-ask-for-the-page">Step 4: HTTP Request — "Actually ask for the page"<a class="anchor" href="#step-4-http-request--actually-ask-for-the-page" aria-label="Link">#</a></h5>
+<p>Now the browser sends an actual <strong>HTTP request</strong> over the secure channel:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">GET /products/123 HTTP/1.1
+Host: www.amazon.com
+Accept: text/html,application/json
+Accept-Language: en-US
+Accept-Encoding: gzip, deflate, br
+Cookie: session_id=abc123xyz; cart_id=def456
+User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0
+Connection: keep-alive</code></pre></div>
+<p>Breaking this down:</p>
+<ul><li><code>GET</code> — the <strong>HTTP method</strong> (we want to READ data, not send any)</li><li><code>/products/123</code> — the <strong>path</strong> (what resource we want)</li><li><code>HTTP/1.1</code> — the <strong>protocol version</strong></li><li><code>Host</code> — which server to talk to (multiple sites can share an IP)</li><li><code>Cookie</code> — carries the user's <strong>session token</strong> so the server knows who they are</li><li><code>User-Agent</code> — tells the server what kind of browser is making the request</li></ul>
+<hr>
+<h5 id="step-5-edge-infrastructure-receives-the-request">Step 5: Edge Infrastructure Receives the Request<a class="anchor" href="#step-5-edge-infrastructure-receives-the-request" aria-label="Link">#</a></h5>
+<p>The request normally passes through several layers before application code:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Internet
+   |
+Edge Network / CDN
+   |
+WAF / DDoS Protection / Rate Limiter
+   |
+Load Balancer (distributes traffic across thousands of servers)
+   |
+Application Server (one of Amazon&#x27;s backend servers)
+   |
+Your Backend Code runs:
+  1. Parse the request
+  2. Extract product ID = 123 from the URL
+  3. Check if user is authenticated (validate session cookie)
+  4. Check an application cache
+  5. Query the database if needed: SELECT * FROM products WHERE id = 123
+  6. Resolve inventory and pricing from their authoritative services
+  7. Format the response (HTML or JSON)</code></pre></div>
+<p>Not every request reaches an application server. A CDN can answer a cacheable request at the edge. Static assets may come directly from object storage through the CDN.</p>
+<hr>
+<h5 id="step-6-http-response--server-sends-back-the-answer">Step 6: HTTP Response — "Server sends back the answer"<a class="anchor" href="#step-6-http-response--server-sends-back-the-answer" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">HTTP/1.1 200 OK
+Content-Type: text/html; charset=UTF-8
+Content-Encoding: gzip
+Cache-Control: max-age=3600
+Set-Cookie: _session=newtoken; HttpOnly; Secure; SameSite=Strict
+X-Request-Id: req_abc123
+
+&lt;!DOCTYPE html&gt;
+&lt;html&gt;
+  &lt;head&gt;&lt;title&gt;iPhone 15 Pro - Amazon&lt;/title&gt;&lt;/head&gt;
+  &lt;body&gt;
+    &lt;h1&gt;iPhone 15 Pro&lt;/h1&gt;
+    &lt;p&gt;Price: Rs. 1,19,900&lt;/p&gt;
+    ...
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre></div>
+<p>Key parts of the response:</p>
+<ul><li><code>200 OK</code> — <strong>Status code</strong> (everything went fine)</li><li><code>Content-Type</code> — tells the browser what kind of data this is</li><li><code>Cache-Control</code> — tells the browser how long to cache this response</li><li><code>Set-Cookie</code> — server sets a new cookie on the browser (e.g., refreshed session)</li><li>The <strong>body</strong> — the actual HTML/JSON content</li></ul>
+<hr>
+<h5 id="step-7-browser-renders-the-page">Step 7: Browser Renders the Page<a class="anchor" href="#step-7-browser-renders-the-page" aria-label="Link">#</a></h5>
+<p>The browser receives the HTML and:</p>
+<ol><li><strong>Parses HTML</strong> → builds the DOM (Document Object Model)</li><li><strong>Discovers CSS</strong> → fetches stylesheets, applies styles</li><li><strong>Discovers JavaScript</strong> → fetches JS files, executes them</li><li><strong>Discovers images/fonts</strong> → fetches them (often from CDN)</li><li>Builds the render tree, calculates layout, paints, and composites the visual page</li></ol>
+<p>Loading one page commonly creates many additional HTTP requests. HTTP/2 and HTTP/3 can multiplex many request streams over a connection, so this does not necessarily mean one new connection per asset.</p>
+<hr>
+<h5 id="http-status-codes--the-language-of-responses">HTTP Status Codes — The Language of Responses<a class="anchor" href="#http-status-codes--the-language-of-responses" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Code</th><th>Meaning</th><th>Example</th></tr></thead><tbody><tr><td><code>200 OK</code></td><td>Success</td><td>Page loaded fine</td></tr><tr><td><code>201 Created</code></td><td>Resource was created</td><td>New user registered</td></tr><tr><td><code>301 Moved Permanently</code></td><td>Redirect forever</td><td>Old URL to new URL</td></tr><tr><td><code>400 Bad Request</code></td><td>Client sent invalid data</td><td>Missing required field</td></tr><tr><td><code>401 Unauthorized</code></td><td>Not logged in</td><td>Try to access without token</td></tr><tr><td><code>403 Forbidden</code></td><td>Logged in but no permission</td><td>Regular user accessing admin panel</td></tr><tr><td><code>404 Not Found</code></td><td>Resource doesn't exist</td><td>Product ID doesn't exist</td></tr><tr><td><code>422 Unprocessable Entity</code></td><td>Validation failed</td><td>Email format is invalid</td></tr><tr><td><code>429 Too Many Requests</code></td><td>Rate limit hit</td><td>Too many API calls</td></tr><tr><td><code>500 Internal Server Error</code></td><td>Backend crashed</td><td>Bug in server code</td></tr><tr><td><code>503 Service Unavailable</code></td><td>Server overloaded / down</td><td>Deploy or outage in progress</td></tr></tbody></table></div>
+<hr>
+<h5 id="http-methods--what-action-are-you-taking">HTTP Methods — What Action Are You Taking?<a class="anchor" href="#http-methods--what-action-are-you-taking" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Purpose</th><th>Analogy</th><th>Example</th></tr></thead><tbody><tr><td><code>GET</code></td><td>Read data</td><td>Asking to see a menu</td><td><code>GET /users/123</code></td></tr><tr><td><code>POST</code></td><td>Create new data</td><td>Placing an order</td><td><code>POST /users</code></td></tr><tr><td><code>PUT</code></td><td>Replace entire resource</td><td>Rewriting an order</td><td><code>PUT /users/123</code></td></tr><tr><td><code>PATCH</code></td><td>Partially update</td><td>Changing just the email</td><td><code>PATCH /users/123</code></td></tr><tr><td><code>DELETE</code></td><td>Delete a resource</td><td>Cancelling an order</td><td><code>DELETE /users/123</code></td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes3.md"><h3 id="3-how-does-the-frontend-work">3. How Does the Frontend Work?</h3><p>The <strong>frontend</strong> is everything the user sees and interacts with — it runs entirely in the <strong>user's browser</strong> (or the mobile app on their device).</p>
+<h5 id="frontend--html--css--javascript">Frontend = HTML + CSS + JavaScript<a class="anchor" href="#frontend--html--css--javascript" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">HTML  --&gt; Structure  (the skeleton: headings, paragraphs, buttons, inputs)
+CSS   --&gt; Style      (the skin: colors, fonts, layout, animations)
+JS    --&gt; Behavior   (the muscles: click handlers, API calls, dynamic updates)</code></pre></div>
+<h5 id="the-critical-boundary-what-runs-where">The Critical Boundary: What Runs Where?<a class="anchor" href="#the-critical-boundary-what-runs-where" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">+------------------------------------------------------------------+
+|                      USER&#x27;S BROWSER                              |
+|                                                                  |
+|  HTML + CSS + JavaScript  &lt;-- runs here, visible to everyone    |
+|                                                                  |
+|  Can access: DOM, localStorage, cookies (non-HttpOnly),         |
+|              screen, keyboard, camera, geolocation              |
+|                                                                  |
+|  Must not be trusted with: database credentials, permanent     |
+|  secrets, authorization decisions, or authoritative rules      |
++------------------------------------------------------------------+
+                         |  HTTP Requests (fetch, axios)
+                         v
++------------------------------------------------------------------+
+|                      YOUR SERVER                                 |
+|                                                                  |
+|  Backend Code (Node.js, Python, Go, Java...)                    |
+|                                                                  |
+|  Can access: databases, secrets, other APIs, file system,       |
+|              send emails, process payments, etc.                |
+|                                                                  |
+|  Controlled by the system owner; still needs secure design,     |
+|  access control, validation, isolation, and monitoring          |
++------------------------------------------------------------------+</code></pre></div>
+<h5 id="how-modern-frontends-are-rendered">How Modern Frontends Are Rendered<a class="anchor" href="#how-modern-frontends-are-rendered" aria-label="Link">#</a></h5>
+<p>Modern products use several rendering models. None is universally best.</p>
+<p><strong>Server-Side Rendering (SSR)</strong>:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">User clicks &quot;Next Page&quot;
+--&gt; Full page reload from server
+--&gt; Server renders entire new HTML page
+--&gt; Browser discards old page, renders new one
+--&gt; Simple and robust; can give fast initial content and good SEO</code></pre></div>
+<p><strong>Single Page Application (SPA)</strong>:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">User clicks &quot;Next Page&quot;
+--&gt; JavaScript intercepts the click (no page reload)
+--&gt; JS sends a fetch() / axios call to backend API
+--&gt; Backend returns JSON data (not full HTML)
+--&gt; JS updates only the part of the DOM that changed
+--&gt; Can provide rich, app-like interactions</code></pre></div>
+<p><strong>Hybrid rendering</strong> combines both: the server returns initial HTML and JavaScript "hydrates" it to add interactivity. Static generation creates HTML during a build or publishing step. Modern frameworks often mix these strategies route by route.</p>
+<p><strong>Example — Twitter/X Feed</strong>:</p>
+<ul><li>When you scroll down, JS fetches the next batch of tweets from <code>GET /api/timeline?page=2</code></li><li>Backend returns JSON: <code>[{ &quot;id&quot;: 1, &quot;text&quot;: &quot;Hello World&quot;, &quot;likes&quot;: 42 }, ...]</code></li><li>JS inserts new tweet cards into the DOM</li><li>No full page reload is needed. The application may still update the URL through the browser History API so pages remain linkable and navigable.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes3.md"><h3 id="4-why-cant-authoritative-backend-logic-live-only-in-the-frontend">4. Why Can't Authoritative Backend Logic Live Only in the Frontend?</h3><p>Some business logic can and should exist in the frontend. Formatting, immediate form feedback, optimistic updates, and hiding irrelevant controls all improve user experience. The rule is that <strong>security, correctness, and authoritative business decisions cannot rely only on frontend logic</strong>, because the client is controlled by the user.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Frontend validation: improves usability and provides fast feedback
+Backend validation:  establishes security and correctness</code></pre></div>
+<hr>
+<h5 id="reason-1-everything-in-frontend-code-is-visible">Reason 1: Everything in Frontend Code is Visible<a class="anchor" href="#reason-1-everything-in-frontend-code-is-visible" aria-label="Link">#</a></h5>
+<p><strong>Frontend code is downloaded to the user's browser and can be read by anyone.</strong></p>
+<p>Try it right now: Open any website → Right click → "View Page Source" or press F12 → Sources tab. You can see all the JavaScript.</p>
+<p><strong>Scenario</strong>: Imagine you built an e-commerce site and put this logic in the frontend:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-javascript">JavaScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-javascript">// NEVER do this — Frontend JavaScript
+const RAZORPAY_SECRET_KEY = &quot;rzp_live_super_secret_abc123&quot;;
+const DB_PASSWORD = &quot;mydbpass123&quot;;
+
+async function chargeUser(amount) {
+  // Call payment API directly from frontend
+  await fetch(&quot;https://api.razorpay.com/v1/payments&quot;, {
+    headers: { &quot;Authorization&quot;: &quot;Basic &quot; + btoa(RAZORPAY_SECRET_KEY + &quot;:&quot;) },
+    body: JSON.stringify({ amount })
+  });
+}</code></pre></div>
+<p><strong>Result</strong>: Anyone opens DevTools, finds <code>RAZORPAY_SECRET_KEY</code>, and can now charge unlimited money from your Razorpay account or steal from your customers.</p>
+<p><strong>Backend solution</strong>: The secret key lives only on the server, inside environment variables. The frontend sends <code>POST /create-payment</code> and the server handles the Razorpay API call securely.</p>
+<hr>
+<h5 id="reason-2-frontend-code-can-be-modified-by-the-user">Reason 2: Frontend Code Can Be Modified by the User<a class="anchor" href="#reason-2-frontend-code-can-be-modified-by-the-user" aria-label="Link">#</a></h5>
+<p>Users can not only <strong>read</strong> frontend JS — they can <strong>modify and re-run</strong> it in real time using DevTools Console.</p>
+<p><strong>Scenario</strong>: Imagine you have this discount logic in the frontend:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-javascript">JavaScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-javascript">// NEVER do this — Frontend JavaScript
+let price = 5000;
+let isAdmin = false;  // determined by frontend
+
+if (isAdmin) {
+  price = price * 0.1; // Admin gets 90% off
+}
+
+checkout(price);</code></pre></div>
+<p><strong>Attack</strong>: User opens Console, types <code>isAdmin = true</code>, clicks checkout. They get 90% off on everything.</p>
+<p><strong>Backend solution</strong>:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-javascript">JavaScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-javascript">// Backend (Node.js / any language)
+app.post(&#x27;/checkout&#x27;, async (req, res) =&gt; {
+  const user = await getUserFromDB(req.user.id);  // fetch from DB — can&#x27;t fake this
+  let price = product.price;
+
+  if (user.role === &#x27;admin&#x27;) {   // role is stored in database, user can&#x27;t change it
+    price = price * 0.1;
+  }
+
+  await chargeUser(user, price);
+  res.json({ success: true });
+});</code></pre></div>
+<hr>
+<h5 id="reason-3-frontend-storage-is-not-authoritative-shared-storage">Reason 3: Frontend Storage Is Not Authoritative Shared Storage<a class="anchor" href="#reason-3-frontend-storage-is-not-authoritative-shared-storage" aria-label="Link">#</a></h5>
+<p>A browser commonly has:</p>
+<ul><li><strong>localStorage</strong> — usually a few MB, persistent but removable and specific to one origin/browser/device</li><li><strong>sessionStorage</strong> — cleared when tab closes</li><li><strong>Cookies</strong> — small (commonly around 4KB each), mainly intended for server communication and session-related state</li><li><strong>IndexedDB</strong> — a larger client-side database suitable for offline data and caches</li></ul>
+<p>These technologies are useful for local caches, drafts, offline-first applications, and device-specific preferences. They are not by themselves a shared, trusted source of truth.</p>
+<p><strong>Scenario</strong>: You're building a notes app. If you store notes in localStorage:</p>
+<ul><li>A user opens the app on a different device — notes are gone</li><li>User clears browser data — notes are gone</li><li>The application must carefully isolate accounts and synchronize conflicts</li></ul>
+<p><strong>Real solution</strong>: Notes are stored in a database on the server. Every device can fetch them via <code>GET /notes</code>. They persist forever. They're private per user because the server checks authentication.</p>
+<hr>
+<h5 id="reason-4-frontend-state-is-normally-per-user">Reason 4: Frontend State Is Normally Per-User<a class="anchor" href="#reason-4-frontend-state-is-normally-per-user" aria-label="Link">#</a></h5>
+<p>Each user's browser is isolated by default. Browsers can sometimes communicate peer-to-peer through technologies such as WebRTC, but discovery, identity, authorization, offline delivery, durable history, and reliable coordination usually still require backend infrastructure.</p>
+<p><strong>Scenario</strong>: You're building a collaborative Google Docs clone.</p>
+<ul><li>If Alice types a character, Bob needs to see it <strong>immediately</strong>.</li><li>Alice's browser can't directly push data to Bob's browser.</li><li>You <strong>need a backend</strong> as the intermediary:
+<ul><li>Alice's browser sends keystroke to backend (via WebSocket)</li><li>Backend broadcasts to all users in that document (including Bob)</li><li>Bob's browser receives the update and re-renders</li></ul></li></ul>
+<hr>
+<h5 id="reason-5-business-rules-must-be-server-enforced">Reason 5: Business Rules Must Be Server-Enforced<a class="anchor" href="#reason-5-business-rules-must-be-server-enforced" aria-label="Link">#</a></h5>
+<p><strong>Critical rule in security</strong>: "Never trust the client."</p>
+<p>Any validation, rule, or restriction that lives only in the frontend is a <strong>suggestion</strong>, not a rule. Users can bypass it.</p>
+<p><strong>Scenario</strong>: Age verification</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-javascript">JavaScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-javascript">// Frontend-only check — completely useless for security
+if (userAge &lt; 18) {
+  alert(&quot;You must be 18+&quot;);
+  return; // user can remove this line in DevTools
+}
+buyAlcohol(); // user can call this directly from console</code></pre></div>
+<p><strong>Real solution</strong>: The backend <strong>must</strong> also verify age:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">POST /purchase-alcohol
+--&gt; Backend checks: user.age (from database) &gt;= 18?
+--&gt; If not: return 403 Forbidden
+--&gt; Frontend can&#x27;t bypass what the server refuses to do</code></pre></div>
+<hr>
+<h5 id="nuance-some-integrations-intentionally-run-partly-in-the-frontend">Nuance: Some Integrations Intentionally Run Partly in the Frontend<a class="anchor" href="#nuance-some-integrations-intentionally-run-partly-in-the-frontend" aria-label="Link">#</a></h5>
+<p>Payment providers often give the frontend a <strong>publishable key</strong>, hosted payment element, or short-lived client token. This allows sensitive card data to go directly to the payment provider. The backend still owns the secret key, authoritative amount, order creation, payment verification, webhook processing, and reconciliation.</p>
+<p>Similarly, a backend may issue a short-lived signed URL so a browser can upload a large file directly to object storage. Avoiding unnecessary data transfer through the application server does not transfer authorization ownership to the browser.</p>
+<h5 id="summary-frontend-vs-backend-responsibilities">Summary: Frontend vs Backend Responsibilities<a class="anchor" href="#summary-frontend-vs-backend-responsibilities" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Concern</th><th>Frontend</th><th>Backend</th></tr></thead><tbody><tr><td>What to show on screen</td><td>Yes</td><td>No</td></tr><tr><td>Routing / Navigation (SPA)</td><td>Yes</td><td>Partial</td></tr><tr><td>Input validation (UX)</td><td>Yes (nice UX)</td><td>Yes (MANDATORY for security)</td></tr><tr><td>Authentication check (visual)</td><td>Yes (hide admin UI)</td><td>Yes (MANDATORY — every request)</td></tr><tr><td>Storing plaintext passwords</td><td>NEVER</td><td>NEVER; store salted password hashes</td></tr><tr><td>Privileged database access/credentials</td><td>NEVER</td><td>Yes</td></tr><tr><td>Payment processing</td><td>NEVER</td><td>Yes</td></tr><tr><td>Sending emails/SMS</td><td>NEVER</td><td>Yes</td></tr><tr><td>Enforcing business rules</td><td>Can't rely on it</td><td>Yes (MANDATORY)</td></tr><tr><td>API keys / secrets</td><td>NEVER</td><td>Yes (env vars)</td></tr><tr><td>Animations, transitions</td><td>Yes</td><td>No</td></tr></tbody></table></div>
+<hr></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>The request journey across the trust boundary</h3>
+  <p class="viz-sub">Everything left of the dashed line is attacker-controllable. Each hop on the right can answer, reject, or fail on its own.</p>
+  <svg viewBox="0 0 880 330" role="img" aria-label="Request flows from client through DNS, TLS, CDN and WAF, load balancer, application pipeline, and data stores, with a trust boundary between client and edge">
+    <defs>
+      <marker id="backend-fundamentals-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head"/></marker>
+      <marker id="backend-fundamentals-arr-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-r"/></marker>
+    </defs>
+    <rect x="15" y="40" width="120" height="110" rx="10" class="s-box-p"/>
+    <text x="75" y="70" text-anchor="middle" class="s-tb">Client</text>
+    <text x="75" y="92" text-anchor="middle" class="s-tm">browser / app</text>
+    <text x="75" y="110" text-anchor="middle" class="s-tm">body, headers,</text>
+    <text x="75" y="126" text-anchor="middle" class="s-tm">IDs = claims</text>
+    <line x1="160" y1="20" x2="160" y2="300" class="s-line-r s-dash"/>
+    <text x="160" y="318" text-anchor="middle" class="s-tr">TRUST BOUNDARY</text>
+    <line x1="135" y1="95" x2="180" y2="95" class="s-line" marker-end="url(#backend-fundamentals-arr)"/>
+    <rect x="185" y="40" width="120" height="110" rx="10" class="s-box-c"/>
+    <text x="245" y="66" text-anchor="middle" class="s-tb">DNS → TCP/QUIC</text>
+    <text x="245" y="88" text-anchor="middle" class="s-tb">→ TLS 1.3</text>
+    <text x="245" y="112" text-anchor="middle" class="s-tm">hostname + cert</text>
+    <text x="245" y="128" text-anchor="middle" class="s-tm">verified</text>
+    <line x1="305" y1="95" x2="330" y2="95" class="s-line" marker-end="url(#backend-fundamentals-arr)"/>
+    <rect x="335" y="40" width="120" height="110" rx="10" class="s-box-y"/>
+    <text x="395" y="66" text-anchor="middle" class="s-tb">CDN / WAF</text>
+    <text x="395" y="88" text-anchor="middle" class="s-tm">may answer from</text>
+    <text x="395" y="104" text-anchor="middle" class="s-tm">cache or block</text>
+    <text x="395" y="128" text-anchor="middle" class="s-tm">rate limits, DDoS</text>
+    <line x1="455" y1="95" x2="480" y2="95" class="s-line" marker-end="url(#backend-fundamentals-arr)"/>
+    <rect x="485" y="40" width="110" height="110" rx="10" class="s-box-a"/>
+    <text x="540" y="66" text-anchor="middle" class="s-tb">Load</text>
+    <text x="540" y="84" text-anchor="middle" class="s-tb">balancer</text>
+    <text x="540" y="108" text-anchor="middle" class="s-tm">picks 1 of N</text>
+    <text x="540" y="124" text-anchor="middle" class="s-tm">stateless pods</text>
+    <line x1="595" y1="95" x2="620" y2="95" class="s-line" marker-end="url(#backend-fundamentals-arr)"/>
+    <rect x="625" y="20" width="240" height="160" rx="10" class="s-box-g"/>
+    <text x="745" y="42" text-anchor="middle" class="s-tb">Your ASP.NET Core app</text>
+    <text x="640" y="66" class="s-t">1. Authenticate (who?)</text>
+    <text x="640" y="88" class="s-t">2. Authorize (this resource?)</text>
+    <text x="640" y="110" class="s-t">3. Validate + bound input</text>
+    <text x="640" y="132" class="s-t">4. Business rule / invariant</text>
+    <text x="640" y="154" class="s-t">5. Map result → status code</text>
+    <line x1="700" y1="180" x2="660" y2="222" class="s-line" marker-end="url(#backend-fundamentals-arr)"/>
+    <line x1="745" y1="180" x2="745" y2="222" class="s-line" marker-end="url(#backend-fundamentals-arr)"/>
+    <line x1="790" y1="180" x2="830" y2="222" class="s-line" marker-end="url(#backend-fundamentals-arr)"/>
+    <rect x="600" y="226" width="90" height="46" rx="8" class="s-box-p"/>
+    <text x="645" y="254" text-anchor="middle" class="s-tb">Cache</text>
+    <rect x="700" y="226" width="90" height="46" rx="8" class="s-box-a"/>
+    <text x="745" y="248" text-anchor="middle" class="s-tb">Database</text>
+    <text x="745" y="264" text-anchor="middle" class="s-tm">source of truth</text>
+    <rect x="800" y="226" width="75" height="46" rx="8" class="s-box-y"/>
+    <text x="837" y="248" text-anchor="middle" class="s-tb">Queue</text>
+    <text x="837" y="264" text-anchor="middle" class="s-tm">workers</text>
+    <text x="500" y="296" text-anchor="middle" class="s-tm">Who can reply? CDN (cache hit) · WAF (403) · gateway (502/504) · app (2xx/4xx/5xx)</text>
+    <line x1="245" y1="150" x2="245" y2="250" class="s-line-r s-dash" marker-end="url(#backend-fundamentals-arr-r)"/>
+    <text x="255" y="236" class="s-tr">TLS / DNS failure</text>
+    <text x="255" y="252" class="s-tm">never reaches your logs</text>
+  </svg>
+  <p class="viz-cap">When debugging, first ask <b>which hop</b> produced the response. A 504 from the gateway and a 500 from your code are very different incidents.</p>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">The frontend already validates input and hides the admin button. Why must the backend repeat all of it?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The client is outside the trust boundary. Anyone can skip the UI and call the API with curl or a modified app, so frontend checks are <strong>UX, not security</strong>. The backend must re-derive everything that matters: identity from a validated token, permissions for <em>this specific resource</em>, prices and totals from its own database, and limits on input size and shape. The classic bugs are trusting a <code>price</code> or <code>userId</code> field in the body, and checking "is logged in" without checking "owns this order" (IDOR/BOLA, the #1 API vulnerability).</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Trust boundary → concrete exploit → server-side rule.</em> Opener: "I treat every request as a claim. Frontend validation gives fast feedback, but the server is the authority, so it recomputes prices, checks resource ownership, and validates input again." Then give the price-tampering or IDOR example.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Return 403 or 404 for someone else's order?</strong> Often 404, so you don't reveal that the resource exists.</li><li><strong>Are IDs from our own frontend trustworthy?</strong> No. They arrive over HTTP like any other input.</li><li><strong>Where does authorization live in .NET?</strong> Policies and <code>IAuthorizationService.AuthorizeAsync(user, resource, requirement)</code> for ownership checks, plus queries scoped by the caller's ID.</li></ul></div></div></details></div>
+<div class="lesson-explanation prose"><h3 id="corrections-to-the-notes">Corrections to the notes<a class="anchor" href="#corrections-to-the-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> in the Netflix login scenario, "password comparison must happen on server (DB access + <strong>secret hashing key</strong>)". bcrypt, PBKDF2 (ASP.NET Core Identity) and Argon2 don't use a secret key. The <strong>salt is random, stored next to the hash, and not secret</strong>. Its job is to defeat rainbow tables. The real reasons are that the hash must never reach the client and the server must rate-limit guesses. A <em>pepper</em> (a server-side secret mixed in) is optional, extra hardening.</li><li><strong>Correction:</strong> the BookMyShow flow ends with "Backend sends <code>200 OK</code>" after creating a booking. Creating a resource should return <strong><code>201 Created</code></strong> with a <code>Location</code> header. The flow also sends the confirmation email <em>inside</em> the request; that should be queued (outbox) so an email-provider outage can't fail or slow a paid booking.</li><li><strong>Nuance:</strong> "locks the seat temporarily" should not mean holding a DB row lock while calling the payment gateway, because that ties up a lock for seconds of network time. Model it as a <strong>state</strong> instead: <code>available → held (expires_at) → confirmed</code>, set with a conditional update, and run an expiry job that releases stale holds. That matches the notes' own state-machine section.</li><li><strong>Nuance:</strong> the TLS step ("Let's use AES-256. Here's my SSL certificate") describes TLS 1.2-era thinking. In TLS 1.3 the client sends its key share in the first message (one round trip), keys come from ephemeral ECDHE, and the client checks the certificate's <strong>hostname</strong> and validity, not only the CA signature. "SSL" itself is obsolete.</li><li>Minor: §1.2 announces "5 core problems" and then lists 7. The last two (concurrency, recovery) are the ones interviewers probe most.</li></ul></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Concurrency and safe retries</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">A correct checkout must survive both competing buyers and repeated requests. Keep the invariant visible while working through the conditional update and the interview race scenario.</p>
+<div class="lesson-note note-body" data-source="Backend Principles/notes3.md"><h3 id="5-real-life-scenarios--putting-it-all-together">5. Real-Life Scenarios — Putting It All Together</h3><h5 id="scenario-1-user-logs-in-to-netflix">Scenario 1: User Logs In to Netflix<a class="anchor" href="#scenario-1-user-logs-in-to-netflix" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">1. User enters email + password --&gt; clicks &quot;Sign In&quot;
+
+2. Frontend validates: &quot;Is email format correct?&quot; (just UX, not security)
+
+3. Frontend sends: POST /login
+   Body: { &quot;email&quot;: &quot;user@gmail.com&quot;, &quot;password&quot;: &quot;mypassword&quot; }
+
+4. Backend receives the request:
+   a. Find user in DB: SELECT * FROM users WHERE email = &#x27;user@gmail.com&#x27;
+   b. Use the password-hashing library to verify the entered password
+      against the stored salted hash (for example, bcrypt.compare)
+   c. If match: generate a JWT (JSON Web Token) — a signed token
+   d. Return: { &quot;token&quot;: &quot;eyJhbGciOiJIUzI1NiIsInR...&quot; }
+
+5. Frontend stores the token (in memory or a cookie)
+
+6. Every future request sends this token:
+   GET /api/home
+   Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR...
+
+7. Backend verifies the token on every single request before doing anything</code></pre></div>
+<p><strong>Why can't this be in the frontend?</strong></p>
+<ul><li>Password comparison must happen on server (DB access + secret hashing key)</li><li>JWT signing requires a <strong>secret key</strong> that must never leave the server</li><li>If you "logged in" on the frontend by just checking localStorage, anyone could fake it</li></ul>
+<hr>
+<h5 id="scenario-2-sending-a-whatsapp-message">Scenario 2: Sending a WhatsApp Message<a class="anchor" href="#scenario-2-sending-a-whatsapp-message" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">1. Alice types &quot;Hey Bob!&quot; and hits Send
+
+2. Alice&#x27;s app sends: POST /messages
+   Headers: { Authorization: Bearer alice_token }
+   Body: { &quot;to&quot;: &quot;bob_id&quot;, &quot;text&quot;: &quot;Hey Bob!&quot; }
+
+3. Backend:
+   a. Authenticates Alice (checks her token)
+   b. Validates Bob exists in the DB
+   c. Accepts ciphertext from the client in an end-to-end encrypted design,
+      or encrypts/protects data at rest in a server-readable design
+   d. Stores the message record and delivery metadata in the database
+   e. Notifies Bob&#x27;s device via WebSocket / Push Notification
+   f. Returns: { &quot;status&quot;: &quot;sent&quot;, &quot;messageId&quot;: &quot;msg_abc&quot; }
+
+4. Bob&#x27;s app receives push notification
+5. Bob opens app --&gt; fetches messages: GET /messages?with=alice_id
+6. Backend returns messages from DB
+7. Bob sees &quot;Hey Bob!&quot;</code></pre></div>
+<p><strong>Why backend?</strong> Alice and Bob are on different devices, possibly different countries. Peer-to-peer communication is possible in some designs, but backend infrastructure is normally needed for identity, discovery, authorization, durable storage, offline delivery, multi-device synchronization, abuse controls, and reliable operation at scale.</p>
+<hr>
+<h5 id="scenario-3-placing-an-order-on-swiggy">Scenario 3: Placing an Order on Swiggy<a class="anchor" href="#scenario-3-placing-an-order-on-swiggy" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">1. User selects food, clicks &quot;Place Order&quot;
+
+2. Frontend sends: POST /orders
+   Headers: { Authorization: Bearer user_token }
+   Body: { &quot;restaurant_id&quot;: 5, &quot;items&quot;: [{ &quot;id&quot;: 22, &quot;qty&quot;: 2 }] }
+
+3. Backend:
+   a. Authenticate user
+   b. Fetch restaurant details + menu prices from DB
+      (CRITICAL: backend fetches prices, never trusts prices from frontend)
+   c. Calculate total: Rs. 350
+   d. Check user&#x27;s wallet / payment method
+   e. Create or confirm the payment using an idempotency key
+   f. Record payment and order state durably; do not rely only on the immediate gateway response
+   g. Notify the restaurant (push notification / webhook)
+   h. Add task to queue: &quot;Assign delivery partner&quot;
+   i. Return: { &quot;orderId&quot;: &quot;ORD123&quot;, &quot;eta&quot;: &quot;30 mins&quot; }
+
+4. Background worker picks up the queue task:
+   - Finds nearest delivery partner
+   - Assigns them to the order
+   - Sends SMS to delivery partner
+
+5. Frontend shows: &quot;Order confirmed! Your food will arrive in 30 mins&quot;</code></pre></div>
+<p><strong>Key takeaways</strong>:</p>
+<ul><li><strong>Prices always come from the backend</strong> — never trust the price sent by the frontend</li><li><strong>Payment authority remains server-side</strong> — the provider's UI may run in the client, but secret keys, amounts, verification, and reconciliation remain trusted backend responsibilities</li><li><strong>Heavy work (assign delivery partner) goes to a queue</strong> — the user's request doesn't wait for it</li><li>The response is instant; background work happens asynchronously</li></ul>
+<hr>
+<h5 id="scenario-4-google-search">Scenario 4: Google Search<a class="anchor" href="#scenario-4-google-search" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">1. You type &quot;best pizza in Mumbai&quot; --&gt; press Enter
+
+2. Browser sends: GET https://www.google.com/search?q=best+pizza+in+mumbai
+
+3. Google&#x27;s backend:
+   a. Receives the query
+   b. Checks your session / cookies (logged in? language? region?)
+   c. Runs the query against a massive inverted search index
+      (NOT a regular SQL query — custom distributed search infra)
+   d. Runs PageRank + hundreds of ML ranking algorithms
+   e. Personalizes results based on your history
+   f. Fetches ad auction results from a separate ads backend
+   g. Assembles the results page
+   h. Returns HTML in ~200ms for millions of concurrent users
+
+4. Browser renders the search results page
+5. You click a link — this starts a whole new request cycle for that URL</code></pre></div>
+<p><strong>Why is this impossible in frontend?</strong> Google's search index is petabytes of data across thousands of machines. There's no way that can live in your browser. The backend does all the heavy lifting and returns only the results needed.</p>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1-checkout-without-trusting-the-client-and-without-overselling">Real-world example 1: checkout without trusting the client, and without overselling<a class="anchor" href="#real-world-example-1-checkout-without-trusting-the-client-and-without-overselling" aria-label="Link">#</a></h3>
+<p>The client sends <em>what</em> it wants (product IDs and quantities). The server computes <em>what it costs</em> and reserves stock <strong>atomically</strong>. The "read stock, then write stock" race in the notes becomes one conditional statement in EF Core 7+:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">app.MapPost(&quot;/api/orders&quot;, async (PlaceOrder cmd, ClaimsPrincipal user, ShopDb db, CancellationToken ct) =&gt;
+{
+    var customerId = user.GetCustomerId();                  // from the validated token, never from the body
+    await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+    decimal total = 0;
+    foreach (var line in cmd.Lines)
+    {
+        // Atomic check-and-decrement: two concurrent buyers of the last unit cannot both succeed
+        int reserved = await db.Products
+            .Where(p =&gt; p.Id == line.ProductId &amp;&amp; p.Stock &gt;= line.Quantity)
+            .ExecuteUpdateAsync(s =&gt; s.SetProperty(p =&gt; p.Stock, p =&gt; p.Stock - line.Quantity), ct);
+        if (reserved == 0)
+            return Results.Problem($&quot;Product {line.ProductId} is out of stock&quot;, statusCode: 409);
+
+        var price = await db.Products.Where(p =&gt; p.Id == line.ProductId)
+                                     .Select(p =&gt; p.Price).SingleAsync(ct);   // server-side price
+        total += price * line.Quantity;
+    }
+
+    var order = Order.Create(customerId, cmd.Lines, total);
+    db.Orders.Add(order);
+    await db.SaveChangesAsync(ct);
+    await tx.CommitAsync(ct);
+    return Results.Created($&quot;/api/orders/{order.Id}&quot;, new { order.Id, total });
+});</code></pre></div>
+<p>The affected-row count <strong>is</strong> the decision. No <code>lock</code>, no <code>SELECT … FOR UPDATE</code>, and it still works with 20 app instances behind a load balancer. A <code>CHECK (Stock &gt;= 0)</code> constraint is the safety net if someone later writes a buggy code path.</p></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Two buyers, one seat: check-then-act vs atomic update</h3>
+  <p class="viz-sub">Stock = 1. Both requests arrive within the same millisecond on different pods.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Time</th><th>Request A</th><th>Request B</th><th>Stock in DB</th></tr></thead>
+    <tbody>
+      <tr><td>t0</td><td><code>SELECT Stock</code> → 1</td><td><code>SELECT Stock</code> → 1</td><td>1</td></tr>
+      <tr><td>t1</td><td class="hl-g">1 &gt; 0 ✔ → <code>UPDATE Stock = 0</code></td><td class="hl-g">1 &gt; 0 ✔ → <code>UPDATE Stock = 0</code></td><td>0</td></tr>
+      <tr><td>t2</td><td>201 Created</td><td>201 Created</td><td class="hl-r">2 orders for 1 seat ❌</td></tr>
+    </tbody>
+  </table></div>
+  <div class="cmp" style="margin-top:12px">
+    <div class="bad"><h4>❌ Read, decide in C#, write</h4><pre>var p = await db.Products.FindAsync(id);
+if (p.Stock &gt; 0) {
+    p.Stock--;                 // lost update
+    await db.SaveChangesAsync();
+}</pre></div>
+    <div class="good"><h4>✅ Let the database decide atomically</h4><pre>var rows = await db.Products
+  .Where(p =&gt; p.Id == id &amp;&amp; p.Stock &gt; 0)
+  .ExecuteUpdateAsync(s =&gt;
+     s.SetProperty(p =&gt; p.Stock, p =&gt; p.Stock - 1));
+return rows == 1 ? Created(...) : Conflict();</pre></div>
+  </div>
+  <p class="viz-cap">Alternatives that are also correct: optimistic concurrency (<code>[Timestamp]</code> rowversion → <code>DbUpdateConcurrencyException</code>), or a unique index on <code>(ShowId, SeatNo)</code> in a bookings table.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">Two customers try to book the last seat at the same moment. How do you guarantee only one succeeds?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Push the decision into the database atomically, because the app runs as many instances and any in-process <code>lock</code> is useless. Options: a conditional update (<code>UPDATE Seats SET Status=&#x27;Held&#x27;, HeldBy=@u, HoldExpires=@t WHERE Id=@id AND Status=&#x27;Available&#x27;</code>) and check that exactly one row changed; a unique index on <code>(ShowId, SeatNo)</code> in a bookings table so the second insert fails; or optimistic concurrency with a rowversion column. Then model the workflow as states (<code>available → held → confirmed</code>, or <code>held → expired</code>) so a hold placed during payment can be released by an expiry job.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Why app-level checks race → atomic DB primitive → state machine for the long-running part → what the loser sees (409 Conflict).</em> Mention that you don't hold DB locks across the payment-gateway call.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why not <code>SELECT … FOR UPDATE</code> / <code>UPDLOCK</code>?</strong> It works for short transactions, but holding it across user or network time destroys throughput.</li><li><strong>Optimistic vs pessimistic?</strong> Optimistic suits low contention; under high contention (flash sales) use conditional updates or a queue that serializes per item.</li><li><strong>How does EF Core surface optimistic conflicts?</strong> <code>DbUpdateConcurrencyException</code>; reload, then retry or report 409.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">A client's <code>POST /payments</code> times out and it retries. How do you avoid charging twice?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Make the operation idempotent with an <strong>idempotency key</strong>. The client generates a unique key per logical operation and sends it in an <code>Idempotency-Key</code> header. The server stores <code>(caller, key) → request hash, status, response</code> behind a <strong>unique constraint</strong>, in the same transaction as the business change. A retry with the same key returns the stored response. The same key with a different body gets rejected. While the first request is still running, a duplicate either waits or gets <code>409</code>. Pass the same key to the payment provider too (Stripe and others support this), so the external side effect is deduplicated as well.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Explain the ambiguous outcome (did it commit?) → idempotency key design → atomicity (unique index, not an in-memory dictionary) → retention window → downstream key propagation.</em></p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Aren't PUT/DELETE already idempotent?</strong> By HTTP semantics yes, but your implementation must honour it (e.g., no "append audit row and send email" on every PUT).</li><li><strong>How long do you keep keys?</strong> A documented window (24h–7d), cleaned up by a job.</li><li><strong>What about queue consumers?</strong> At-least-once delivery means the same pattern: dedupe on message ID.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Persistence, side effects and system boundaries</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Decide which work must commit together, which can run later, and how failure is recovered. Connect the outbox example to the production checklist before choosing an architecture.</p>
+<div class="lesson-note note-body" data-source="Backend Principles/notes3.md"><h3 id="6-backend-principles-for-production-systems">6. Backend Principles for Production Systems</h3><p>Framework knowledge explains how to write a handler. Backend engineering explains how to keep the system correct when requests are concurrent, dependencies are slow, messages are duplicated, and machines fail.</p>
+<h5 id="61-treat-every-external-value-as-untrusted">6.1 Treat Every External Value as Untrusted<a class="anchor" href="#61-treat-every-external-value-as-untrusted" aria-label="Link">#</a></h5>
+<p>Untrusted input includes more than form fields:</p>
+<ul><li>URL parameters and query strings</li><li>JSON bodies and uploaded files</li><li>cookies, tokens, and headers</li><li>webhook payloads</li><li>message-queue events</li><li>data returned by another service</li><li>identifiers originally generated by your own frontend</li></ul>
+<p>Validation has several layers:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Syntactic: Is this valid JSON? Is quantity an integer?
+Structural: Are all required fields present?
+Semantic:  Is the requested date allowed by the domain?
+Security:  May this caller act on this particular resource?
+Capacity:  Is the body/file/list within an acceptable size?</code></pre></div>
+<p>Client-side validation is useful for UX, but the server must repeat every rule required for correctness or security.</p>
+<h5 id="62-authentication-is-not-authorization">6.2 Authentication Is Not Authorization<a class="anchor" href="#62-authentication-is-not-authorization" aria-label="Link">#</a></h5>
+<p><strong>Authentication</strong> answers: "Who is making this request?"</p>
+<p><strong>Authorization</strong> answers: "May this identity perform this action on this resource?"</p>
+<p>Knowing that the caller is user <code>42</code> does not prove that they may access <code>/orders/99</code>. Object ownership, organization membership, role, action, resource state, and sometimes time or location can all affect authorization.</p>
+<p>Hiding an admin button is presentation logic. Rejecting a non-admin request at the endpoint is authorization.</p>
+<h5 id="63-make-business-invariants-explicit">6.3 Make Business Invariants Explicit<a class="anchor" href="#63-make-business-invariants-explicit" aria-label="Link">#</a></h5>
+<p>An invariant is a condition that must remain true regardless of concurrency or failure:</p>
+<ul><li>inventory cannot become negative;</li><li>an email is unique per tenant;</li><li>the same payment cannot settle an order twice;</li><li>a confirmed booking must refer to a reserved seat;</li><li>a ledger transaction remains balanced.</li></ul>
+<p>Protect important invariants as close to the authoritative state as possible. Useful database mechanisms include:</p>
+<ul><li>unique constraints;</li><li>foreign keys;</li><li>check constraints;</li><li>transactions;</li><li>atomic conditional updates;</li><li>optimistic version columns;</li><li>row-level locks when necessary.</li></ul>
+<p>Application validation gives useful errors. Database constraints remain effective when requests race or application code contains a bug.</p>
+<h5 id="64-concurrency-changes-correctness">6.4 Concurrency Changes Correctness<a class="anchor" href="#64-concurrency-changes-correctness" aria-label="Link">#</a></h5>
+<p>This code is unsafe when two requests execute simultaneously:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">stock = readStock(product)
+if stock &gt; 0:
+    writeStock(product, stock - 1)</code></pre></div>
+<p>Both requests can read <code>1</code> and both can succeed. Prefer an atomic state transition:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">UPDATE products
+SET stock = stock - 1
+WHERE id = :id AND stock &gt; 0;</code></pre></div>
+<p>The affected-row count decides whether the purchase reserved inventory. Other domains may need transactions, uniqueness constraints, optimistic locking, or serialized processing.</p>
+<h5 id="65-design-mutations-for-retries-and-duplicates">6.5 Design Mutations for Retries and Duplicates<a class="anchor" href="#65-design-mutations-for-retries-and-duplicates" aria-label="Link">#</a></h5>
+<p>A client can time out after the server completes an operation. It cannot know whether the request failed before or after committing, so it may retry.</p>
+<p>For critical mutations, support idempotency:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">POST /payments
+Idempotency-Key: checkout-7f29</code></pre></div>
+<p>Repeated requests using the same key and operation should return the original result rather than repeat the side effect. This is especially important for payments, order creation, job submission, and webhook processing.</p>
+<p>HTTP method semantics help but do not solve the whole problem. <code>GET</code>, <code>PUT</code>, and <code>DELETE</code> are intended to be idempotent; application implementation must still honor those semantics. <code>POST</code> can be made idempotent using an application-level key.</p>
+<h5 id="66-put-timeouts-on-remote-calls">6.6 Put Timeouts on Remote Calls<a class="anchor" href="#66-put-timeouts-on-remote-calls" aria-label="Link">#</a></h5>
+<p>Every database, cache, queue, and HTTP dependency can become slow. Calls should have explicit deadlines. Without them, slow dependencies consume connections, memory, threads, or event-loop capacity until the caller also fails.</p>
+<p>Retries should be:</p>
+<ul><li>limited;</li><li>restricted to retryable failures;</li><li>safe for the operation being repeated;</li><li>delayed with exponential backoff;</li><li>randomized with jitter to prevent synchronized retry storms.</li></ul>
+<p>Retries are not free reliability. Blind retries can multiply traffic during an outage and make recovery harder.</p>
+<h5 id="67-expect-partial-failure">6.7 Expect Partial Failure<a class="anchor" href="#67-expect-partial-failure" aria-label="Link">#</a></h5>
+<p>In a distributed workflow, one step can succeed while another fails:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Database commit succeeded
+Payment provider succeeded
+Email provider failed
+Client connection disappeared before receiving the response</code></pre></div>
+<p>A single database transaction works only for data controlled by that database. It cannot normally roll back a payment provider or an email already sent.</p>
+<p>Common recovery techniques include:</p>
+<ul><li><strong>transactional outbox</strong>: commit a state change and an event record together, then publish the event asynchronously;</li><li><strong>saga/compensation</strong>: model a multi-service workflow and define actions that compensate for later failure;</li><li><strong>dead-letter queue</strong>: isolate repeatedly failing messages for inspection or repair;</li><li><strong>reconciliation job</strong>: periodically compare local records with an external provider and repair mismatches;</li><li><strong>state machine</strong>: represent explicit states and allowed transitions instead of several loosely related booleans.</li></ul>
+<h5 id="68-model-long-workflows-as-state-machines">6.8 Model Long Workflows as State Machines<a class="anchor" href="#68-model-long-workflows-as-state-machines" aria-label="Link">#</a></h5>
+<p>A ticket booking is not simply successful or unsuccessful:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">available → held → confirmed
+               ↘ expired → available
+               ↘ payment_failed → available</code></pre></div>
+<p>Payment may have its own independent states:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">created → authorized → captured → refunded
+             ↘ failed</code></pre></div>
+<p>Explicit transitions make retries, expiry, support tooling, auditing, and recovery much easier to reason about.</p>
+<h5 id="69-use-asynchronous-work-deliberately">6.9 Use Asynchronous Work Deliberately<a class="anchor" href="#69-use-asynchronous-work-deliberately" aria-label="Link">#</a></h5>
+<p>The synchronous request should normally perform the work required to produce a truthful immediate response. Non-critical or long-running work can be queued:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Request:
+  validate order
+  reserve inventory
+  commit authoritative order state
+  durably enqueue follow-up work
+  return order ID
+
+Workers:
+  send confirmation
+  generate invoice
+  notify analytics
+  arrange fulfillment</code></pre></div>
+<p>Do not use an in-memory "fire and forget" task for important work; the process may terminate immediately after responding. Queue publication must itself be durable or recoverable, often through the outbox pattern.</p>
+<p>Queue consumers should assume <strong>at-least-once delivery</strong> unless the system proves otherwise. That means a message can arrive more than once, and the handler must be idempotent.</p>
+<h5 id="610-cache-with-a-freshness-contract">6.10 Cache With a Freshness Contract<a class="anchor" href="#610-cache-with-a-freshness-contract" aria-label="Link">#</a></h5>
+<p>Caching trades freshness and complexity for latency and capacity. For every cache, answer:</p>
+<ol><li>What is the cache key?</li><li>What does an entry contain?</li><li>How long may it be stale?</li><li>What invalidates it?</li><li>What happens on a miss?</li><li>What happens if many requests miss simultaneously?</li><li>Can the system operate when the cache is unavailable?</li></ol>
+<p>Typical layers include browser caches, CDNs, reverse proxies, application caches, Redis, and database buffer caches. A cache should usually be treated as an optimization rather than the sole source of irreplaceable state.</p>
+<p>Beware of a <strong>cache stampede</strong>, where many callers simultaneously rebuild an expired popular entry. Mitigations include request coalescing, randomized TTLs, stale-while-revalidate, and locks around expensive recomputation.</p>
+<h5 id="611-define-consistency-requirements-from-the-domain">6.11 Define Consistency Requirements From the Domain<a class="anchor" href="#611-define-consistency-requirements-from-the-domain" aria-label="Link">#</a></h5>
+<p>Not every read needs the newest value, and not every value may be stale.</p>
+<ul><li>A social-media like count can often be eventually consistent.</li><li>A bank balance used to approve a withdrawal cannot rely on an arbitrarily stale cache.</li><li>A product description can tolerate delayed replication.</li><li>Preventing two owners for one seat requires strong coordination at the write boundary.</li></ul>
+<p>Choose consistency based on the invariant and user expectation, not from a blanket preference for "strong" or "eventual" consistency.</p>
+<h5 id="612-bound-resource-usage">6.12 Bound Resource Usage<a class="anchor" href="#612-bound-resource-usage" aria-label="Link">#</a></h5>
+<p>Protect the service from accidental and malicious overload:</p>
+<ul><li>limit request-body and upload sizes;</li><li>paginate list endpoints;</li><li>bound database query cost;</li><li>configure connection pools;</li><li>limit concurrency for expensive jobs;</li><li>apply rate limits and quotas;</li><li>stream large data instead of loading it entirely into memory;</li><li>reject work early when the service is already saturated.</li></ul>
+<p>Backpressure is the ability to slow or reject incoming work rather than accepting more than the system can safely process.</p>
+<h5 id="613-observe-the-system">6.13 Observe the System<a class="anchor" href="#613-observe-the-system" aria-label="Link">#</a></h5>
+<p>A production system needs three complementary signals:</p>
+<div class="table-wrap"><table><thead><tr><th>Signal</th><th>Best For</th><th>Example</th></tr></thead><tbody><tr><td><strong>Logs</strong></td><td>Explaining individual events</td><td>Order <code>123</code> failed authorization</td></tr><tr><td><strong>Metrics</strong></td><td>Trends, rates, alerts, capacity</td><td>p95 latency, error rate, queue depth</td></tr><tr><td><strong>Traces</strong></td><td>Following work across boundaries</td><td>API → inventory → database → payment</td></tr></tbody></table></div>
+<p>Propagate a request or correlation ID, use structured logs, and avoid recording passwords, tokens, payment details, or unnecessary personal data.</p>
+<p>Useful service-level indicators frequently include:</p>
+<ul><li>request rate;</li><li>error rate;</li><li>latency percentiles rather than only averages;</li><li>resource saturation;</li><li>dependency latency and failures;</li><li>queue depth and oldest-message age;</li><li>domain metrics such as payment success or booking completion rate.</li></ul>
+<h5 id="614-separate-domain-logic-from-transport-details">6.14 Separate Domain Logic From Transport Details<a class="anchor" href="#614-separate-domain-logic-from-transport-details" aria-label="Link">#</a></h5>
+<p>An HTTP controller should translate a request into a use-case call and translate the result into an HTTP response. Core rules should not depend unnecessarily on Express, Spring, Django, a queue library, or a particular database driver.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Transport layer: HTTP/gRPC/message parsing and response mapping
+Application layer: use-case orchestration and transaction boundary
+Domain layer: business rules and state transitions
+Infrastructure: database, queue, email, payment, object storage</code></pre></div>
+<p>This is a design direction, not a command to create four folders or hundreds of interfaces. The goal is to keep important business behavior testable and understandable without coupling it to delivery mechanisms.</p>
+<h5 id="615-start-with-the-simplest-deployment-that-fits">6.15 Start With the Simplest Deployment That Fits<a class="anchor" href="#615-start-with-the-simplest-deployment-that-fits" aria-label="Link">#</a></h5>
+<p>A modular monolith is often the best initial architecture. Microservices introduce real costs:</p>
+<ul><li>network and partial failures;</li><li>eventual consistency;</li><li>duplicated operational infrastructure;</li><li>distributed tracing;</li><li>API and schema evolution;</li><li>deployment and testing coordination;</li><li>unclear ownership of shared data.</li></ul>
+<p>Split a service when there is a concrete boundary and benefit, such as independent scaling, security isolation, reliability isolation, team ownership, or deployment cadence. Code organization can be modular long before deployment becomes distributed.</p>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2-surviving-retries-and-side-effects-idempotency--outbox">Real-world example 2: surviving retries and side effects (idempotency + outbox)<a class="anchor" href="#real-world-example-2-surviving-retries-and-side-effects-idempotency--outbox" aria-label="Link">#</a></h3>
+<p>A client times out after <code>POST /payments</code>. It can't know whether you committed, so it retries. Two mechanisms make this safe:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// 1) Idempotency: a UNIQUE (CustomerId, Key) row is the dedupe, enforced by the DB, not by memory
+var existing = await db.IdempotencyRecords
+    .SingleOrDefaultAsync(r =&gt; r.CustomerId == customerId &amp;&amp; r.Key == idempotencyKey, ct);
+if (existing is not null)
+    return existing.RequestHash == requestHash
+        ? Results.Json(existing.Response, statusCode: existing.StatusCode)   // replay the original result
+        : Results.Problem(&quot;Idempotency-Key reused with a different body&quot;, statusCode: 422);
+
+// 2) Outbox: the state change and the &quot;event to publish&quot; commit in ONE local transaction
+db.Payments.Add(payment);
+db.OutboxMessages.Add(OutboxMessage.From(new PaymentCaptured(payment.Id, payment.OrderId)));
+db.IdempotencyRecords.Add(new(customerId, idempotencyKey, requestHash, 201, payment.ToDto()));
+await db.SaveChangesAsync(ct);   // a concurrent duplicate fails on the unique index, so return the stored result
+// A BackgroundService later reads OutboxMessages and publishes them to the broker (at-least-once)</code></pre></div>
+<p>This avoids the <strong>dual-write problem</strong>: "save to DB, then publish to RabbitMQ" can't be made atomic. If the process dies between the two steps, the order exists but nobody is told. The outbox turns that into one local commit plus a retryable publish, and consumers deduplicate by message ID.</p>
+<blockquote class="note-quote callout-gotcha"><p><strong>In-memory "fire and forget" is not asynchronous processing.</strong> <code>_ = Task.Run(() =&gt; SendEmail(order))</code> disappears on a deploy, a crash, or an app-pool recycle, and its exceptions go nowhere. If the work matters, record it durably (outbox row, queue message) <em>before</em> returning success.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong>Authenticated ≠ authorized for this object.</strong> The most common real API vulnerability (OWASP API #1, BOLA/IDOR) is <code>GET /orders/{id}</code> that checks "is logged in" but not "owns order <code>id</code>". Always scope queries by the caller: <code>db.Orders.Where(o =&gt; o.Id == id &amp;&amp; o.CustomerId == customerId)</code>. Return <code>404</code> instead of <code>403</code> when even revealing existence is a leak.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong>Retries without timeouts and jitter make outages worse.</strong> Three retries at every one of four layers is 4⁴ = 256 calls per user click. Retry at one layer, with exponential backoff, jitter and a total deadline. In .NET 8, <code>AddStandardResilienceHandler()</code> on an <code>HttpClient</code> gives sensible defaults (timeout, retry, circuit breaker).</p></blockquote></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>What stays in the request vs what goes to workers</h3>
+  <p class="viz-sub">Respond truthfully and quickly. Make side effects durable, retryable and idempotent.</p>
+  <svg viewBox="0 0 860 250" role="img" aria-label="API commits order and outbox row in one transaction; relay publishes to broker; workers send email, invoice, analytics">
+    <defs>
+      <marker id="backend-fundamentals-arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-a"/></marker>
+    </defs>
+    <rect x="15" y="30" width="390" height="190" rx="12" class="s-box-a"/>
+    <text x="210" y="54" text-anchor="middle" class="s-tb">Synchronous request (POST /orders)</text>
+    <text x="35" y="84" class="s-t">✔ authenticate + authorize</text>
+    <text x="35" y="106" class="s-t">✔ validate, price on server</text>
+    <text x="35" y="128" class="s-t">✔ reserve stock (conditional UPDATE)</text>
+    <rect x="30" y="142" width="360" height="56" rx="8" class="s-box-g"/>
+    <text x="210" y="164" text-anchor="middle" class="s-tb">ONE local transaction</text>
+    <text x="210" y="184" text-anchor="middle" class="s-mono">INSERT Orders + INSERT OutboxMessages</text>
+    <text x="210" y="240" text-anchor="middle" class="s-ta">→ 201 Created, Location: /orders/42</text>
+    <line x1="405" y1="170" x2="455" y2="170" class="s-line-a" marker-end="url(#backend-fundamentals-arr2)"/>
+    <rect x="460" y="140" width="130" height="60" rx="10" class="s-box-y"/>
+    <text x="525" y="164" text-anchor="middle" class="s-tb">Outbox relay</text>
+    <text x="525" y="184" text-anchor="middle" class="s-tm">BackgroundService</text>
+    <line x1="590" y1="170" x2="625" y2="170" class="s-line-a" marker-end="url(#backend-fundamentals-arr2)"/>
+    <rect x="630" y="140" width="100" height="60" rx="10" class="s-box-p"/>
+    <text x="680" y="164" text-anchor="middle" class="s-tb">Broker</text>
+    <text x="680" y="184" text-anchor="middle" class="s-tm">at-least-once</text>
+    <line x1="730" y1="160" x2="760" y2="70" class="s-line-a" marker-end="url(#backend-fundamentals-arr2)"/>
+    <line x1="730" y1="170" x2="760" y2="135" class="s-line-a" marker-end="url(#backend-fundamentals-arr2)"/>
+    <line x1="730" y1="185" x2="760" y2="205" class="s-line-a" marker-end="url(#backend-fundamentals-arr2)"/>
+    <rect x="765" y="45" width="85" height="40" rx="8" class="s-box-c"/>
+    <text x="807" y="70" text-anchor="middle" class="s-t">Email</text>
+    <rect x="765" y="112" width="85" height="40" rx="8" class="s-box-c"/>
+    <text x="807" y="137" text-anchor="middle" class="s-t">Invoice</text>
+    <rect x="765" y="185" width="85" height="40" rx="8" class="s-box-c"/>
+    <text x="807" y="210" text-anchor="middle" class="s-t">Analytics</text>
+    <text x="560" y="60" text-anchor="middle" class="s-tm">Consumers dedupe by MessageId</text>
+    <text x="560" y="78" text-anchor="middle" class="s-tm">(duplicates WILL happen)</text>
+  </svg>
+  <p class="viz-cap">If the process dies after commit, the relay publishes on restart. If the broker is down, the API still succeeds. Nothing is "half done".</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">After saving an order you must publish an <code>OrderPlaced</code> event. How do you make that reliable?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>You can't atomically write to SQL Server and RabbitMQ (the <strong>dual-write problem</strong>). If you commit and then crash before publishing, the event is lost. If you publish first and the commit fails, consumers act on an order that doesn't exist. The fix is the <strong>transactional outbox</strong>: insert the event into an <code>OutboxMessages</code> table in the same local transaction as the order, then a background relay reads unpublished rows, publishes them, and marks them sent. That gives at-least-once delivery, so consumers must be idempotent. Libraries such as MassTransit's EF Core outbox, or CDC (Debezium), implement this.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Name the problem (dual write), show both failure orderings, give the outbox plus idempotent consumer, and mention operational aspects: relay lag metric, cleanup of sent rows, ordering per aggregate.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why not a distributed transaction (2PC/MSDTC)?</strong> Poor availability and coupling, and most brokers and cloud services don't support it.</li><li><strong>Outbox vs inbox?</strong> The inbox is the consumer-side dedupe table keyed by message ID.</li><li><strong>How do you handle a multi-step workflow across services?</strong> A saga: each step has a compensating action, plus reconciliation jobs for anything left ambiguous.</li></ul></div></div></details></div>
+<div class="lesson-explanation prose"><h3 id="when-to-choose-what">When to choose what<a class="anchor" href="#when-to-choose-what" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Decision</th><th>Prefer</th><th>Avoid / only when</th></tr></thead><tbody><tr><td>Enforcing a uniqueness/stock invariant</td><td>DB unique index / conditional <code>UPDATE</code></td><td>App-level "check then insert" (races)</td></tr><tr><td>Concurrent edits to the same record</td><td>Optimistic concurrency (<code>rowversion</code>, <code>If-Match</code>)</td><td>Pessimistic locks across user think-time</td></tr><tr><td>Slow or non-critical follow-up work</td><td>Outbox + queue + idempotent worker</td><td><code>Task.Run</code> inside the request</td></tr><tr><td>Cross-service workflow</td><td>Saga with compensations + reconciliation</td><td>Distributed 2PC across services</td></tr><tr><td>Initial architecture</td><td>Modular monolith with clear boundaries</td><td>Microservices before boundaries are known</td></tr><tr><td>Read freshness</td><td>Decide per invariant (balance: strong; likes: eventual)</td><td>One blanket rule for every read</td></tr></tbody></table></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">Would you start a new product as microservices or a monolith?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Usually a <strong>modular monolith</strong>: one deployable unit with strongly separated modules (own namespaces, own DbContext or schema, communication through interfaces or in-process events). Microservices bring network failures, eventual consistency, distributed tracing, versioned contracts and many pipelines, and they pay off only when you have a concrete driver: independent scaling, separate teams and deploy cadence, fault or security isolation. Well-drawn module boundaries make a later extraction cheap. Wrong service boundaries drawn early are very expensive to undo.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Default + reasoning → the costs microservices add → triggers that justify splitting → how to keep the option open.</em> Showing you know the costs (data ownership, sagas, observability) is what makes the answer senior.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Signs a module should become a service?</strong> Different scaling profile, a separate team blocked by shared releases, or a need for isolation (PCI scope).</li><li><strong>Shared database between services?</strong> An anti-pattern. It couples schemas and deployments; each service should own its data.</li><li><strong>How do you enforce module boundaries in .NET?</strong> Separate projects with <code>internal</code> types, architecture tests (NetArchTest), and no cross-module DB joins.</li></ul></div></div></details></div>
+<div class="lesson-explanation prose"><h3 id="rapid-fire-revision-principle--net-implementation">Rapid-fire revision: principle → .NET implementation<a class="anchor" href="#rapid-fire-revision-principle--net-implementation" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Principle (from notes §6)</th><th>How it looks in ASP.NET Core</th></tr></thead><tbody><tr><td>Untrusted input, bounded</td><td><code>[ApiController]</code> auto-400, validators, <code>RequestSizeLimit</code>, pagination caps</td></tr><tr><td>Timeouts on remote calls</td><td><code>HttpClient.Timeout</code>, resilience handler, <code>CommandTimeout</code>, linked <code>CancellationToken</code></td></tr><tr><td>Bound resource usage</td><td><code>AddRateLimiter()</code>, bounded <code>Channel&lt;T&gt;</code>, connection-pool limits</td></tr><tr><td>Observe the system</td><td>OpenTelemetry traces/metrics, structured logging, <code>traceparent</code> correlation</td></tr><tr><td>Separate domain from transport</td><td>Thin endpoints → application service → domain → infrastructure</td></tr><tr><td>Graceful shutdown</td><td><code>IHostApplicationLifetime.ApplicationStopping</code>, honour <code>stoppingToken</code></td></tr></tbody></table></div></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes3.md"><h3 id="7-experienced-developers-request-checklist">7. Experienced Developer's Request Checklist</h3><p>When designing an endpoint or background operation, ask:</p>
+<ol><li>Who is calling, and how is identity established?</li><li>Are they authorized for this action on this exact resource?</li><li>Which inputs are untrusted, and how are they bounded?</li><li>What is the authoritative source of truth?</li><li>Which business invariant must remain true?</li><li>What happens if two requests execute concurrently?</li><li>What happens if the request or message is delivered twice?</li><li>What happens if a dependency is slow, unavailable, or returns an ambiguous result?</li><li>Which changes must be committed atomically?</li><li>Which work must finish before responding, and which can be asynchronous?</li><li>What state enables recovery after a crash?</li><li>How will an operator diagnose failure in production?</li></ol>
+<p>These questions are more transferable than a particular framework. Node.js, Java, Go, Python, .NET, PHP, and Rust differ in implementation, but the backend principles remain the same.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes3.md"><h3 id="key-takeaways">Key Takeaways</h3><ol><li><strong>The backend is the trusted authority</strong> — clients request actions; the backend decides and records what is true.</li><li><strong>A URL navigation triggers a protocol journey</strong> — URL parsing, DNS, TCP+TLS or QUIC, HTTP, edge routing, application processing, response, and rendering.</li><li><strong>Frontend and backend are responsibility boundaries</strong> — presentation and local interaction versus trusted decisions, shared state, and coordination.</li><li><strong>Never trust the client</strong> — validate and authorize every request, even if the official frontend already checked it.</li><li><strong>Secrets and permanent credentials never belong in distributed client code</strong> — use server-side secrets, short-lived tokens, publishable keys, or signed capabilities as appropriate.</li><li><strong>Correctness includes concurrency and failure</strong> — transactions, constraints, idempotency, timeouts, and recovery are core business logic.</li><li><strong>HTTP is a protocol, not an architecture</strong> — applications may also use WebSockets, gRPC, queues, events, and background workers.</li><li><strong>Persistent storage provides durable state</strong> — databases, logs, and object stores serve different data and access patterns.</li><li><strong>Async work improves responsiveness but adds delivery semantics</strong> — assume duplicates and make consumers idempotent.</li><li><strong>Operability is part of the design</strong> — logs, metrics, traces, correlation IDs, alerts, and reconciliation make the system supportable.</li></ol></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/async-programming.html"><small>← Previous</small><span>Async Programming in C#</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/http-for-backend.html"><small>Next →</small><span>HTTP for Backend Engineers</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

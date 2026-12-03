@@ -1,0 +1,2378 @@
+{
+  "contains-duplicate": {
+    "0": {
+      "java": "assets/dsa/code/contains-duplicate/0/Solution.java",
+      "csharp": "assets/dsa/code/contains-duplicate/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/contains-duplicate/1/Solution.java",
+      "csharp": "assets/dsa/code/contains-duplicate/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/contains-duplicate/2/Solution.java",
+      "csharp": "assets/dsa/code/contains-duplicate/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/contains-duplicate/3/Solution.java",
+      "csharp": "assets/dsa/code/contains-duplicate/3/Solution.cs"
+    }
+  },
+  "valid-anagram": {
+    "0": {
+      "java": "assets/dsa/code/valid-anagram/0/Solution.java",
+      "csharp": "assets/dsa/code/valid-anagram/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/valid-anagram/1/Solution.java",
+      "csharp": "assets/dsa/code/valid-anagram/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/valid-anagram/2/Solution.java",
+      "csharp": "assets/dsa/code/valid-anagram/2/Solution.cs"
+    }
+  },
+  "two-sum": {
+    "0": {
+      "java": "assets/dsa/code/two-sum/0/Solution.java",
+      "csharp": "assets/dsa/code/two-sum/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/two-sum/1/Solution.java",
+      "csharp": "assets/dsa/code/two-sum/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/two-sum/2/Solution.java",
+      "csharp": "assets/dsa/code/two-sum/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/two-sum/3/Solution.java",
+      "csharp": "assets/dsa/code/two-sum/3/Solution.cs"
+    }
+  },
+  "group-anagrams": {
+    "0": {
+      "java": "assets/dsa/code/group-anagrams/0/Solution.java",
+      "csharp": "assets/dsa/code/group-anagrams/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/group-anagrams/1/Solution.java",
+      "csharp": "assets/dsa/code/group-anagrams/1/Solution.cs"
+    }
+  },
+  "top-k-frequent-elements": {
+    "0": {
+      "java": "assets/dsa/code/top-k-frequent-elements/0/Solution.java",
+      "csharp": "assets/dsa/code/top-k-frequent-elements/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/top-k-frequent-elements/1/Solution.java",
+      "csharp": "assets/dsa/code/top-k-frequent-elements/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/top-k-frequent-elements/2/Solution.java",
+      "csharp": "assets/dsa/code/top-k-frequent-elements/2/Solution.cs"
+    }
+  },
+  "product-of-array-except-self": {
+    "0": {
+      "java": "assets/dsa/code/product-of-array-except-self/0/Solution.java",
+      "csharp": "assets/dsa/code/product-of-array-except-self/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/product-of-array-except-self/1/Solution.java",
+      "csharp": "assets/dsa/code/product-of-array-except-self/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/product-of-array-except-self/2/Solution.java",
+      "csharp": "assets/dsa/code/product-of-array-except-self/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/product-of-array-except-self/3/Solution.java",
+      "csharp": "assets/dsa/code/product-of-array-except-self/3/Solution.cs"
+    }
+  },
+  "valid-sudoku": {
+    "0": {
+      "java": "assets/dsa/code/valid-sudoku/0/Solution.java",
+      "csharp": "assets/dsa/code/valid-sudoku/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/valid-sudoku/1/Solution.java",
+      "csharp": "assets/dsa/code/valid-sudoku/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/valid-sudoku/2/Solution.java",
+      "csharp": "assets/dsa/code/valid-sudoku/2/Solution.cs"
+    }
+  },
+  "encode-and-decode-strings": {
+    "0": {
+      "java": "assets/dsa/code/encode-and-decode-strings/0/Solution.java",
+      "csharp": "assets/dsa/code/encode-and-decode-strings/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/encode-and-decode-strings/1/Solution.java",
+      "csharp": "assets/dsa/code/encode-and-decode-strings/1/Solution.cs"
+    }
+  },
+  "longest-consecutive-sequence": {
+    "0": {
+      "java": "assets/dsa/code/longest-consecutive-sequence/0/Solution.java",
+      "csharp": "assets/dsa/code/longest-consecutive-sequence/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/longest-consecutive-sequence/1/Solution.java",
+      "csharp": "assets/dsa/code/longest-consecutive-sequence/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/longest-consecutive-sequence/2/Solution.java",
+      "csharp": "assets/dsa/code/longest-consecutive-sequence/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/longest-consecutive-sequence/3/Solution.java",
+      "csharp": "assets/dsa/code/longest-consecutive-sequence/3/Solution.cs"
+    }
+  },
+  "valid-palindrome": {
+    "0": {
+      "java": "assets/dsa/code/valid-palindrome/0/Solution.java",
+      "csharp": "assets/dsa/code/valid-palindrome/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/valid-palindrome/1/Solution.java",
+      "csharp": "assets/dsa/code/valid-palindrome/1/Solution.cs"
+    }
+  },
+  "two-sum-ii-input-array-is-sorted": {
+    "0": {
+      "java": "assets/dsa/code/two-sum-ii-input-array-is-sorted/0/Solution.java",
+      "csharp": "assets/dsa/code/two-sum-ii-input-array-is-sorted/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/two-sum-ii-input-array-is-sorted/1/Solution.java",
+      "csharp": "assets/dsa/code/two-sum-ii-input-array-is-sorted/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/two-sum-ii-input-array-is-sorted/2/Solution.java",
+      "csharp": "assets/dsa/code/two-sum-ii-input-array-is-sorted/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/two-sum-ii-input-array-is-sorted/3/Solution.java",
+      "csharp": "assets/dsa/code/two-sum-ii-input-array-is-sorted/3/Solution.cs"
+    }
+  },
+  "3sum": {
+    "0": {
+      "java": "assets/dsa/code/3sum/0/Solution.java",
+      "csharp": "assets/dsa/code/3sum/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/3sum/1/Solution.java",
+      "csharp": "assets/dsa/code/3sum/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/3sum/2/Solution.java",
+      "csharp": "assets/dsa/code/3sum/2/Solution.cs"
+    }
+  },
+  "container-with-most-water": {
+    "0": {
+      "java": "assets/dsa/code/container-with-most-water/0/Solution.java",
+      "csharp": "assets/dsa/code/container-with-most-water/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/container-with-most-water/1/Solution.java",
+      "csharp": "assets/dsa/code/container-with-most-water/1/Solution.cs"
+    }
+  },
+  "trapping-rain-water": {
+    "0": {
+      "java": "assets/dsa/code/trapping-rain-water/0/Solution.java",
+      "csharp": "assets/dsa/code/trapping-rain-water/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/trapping-rain-water/1/Solution.java",
+      "csharp": "assets/dsa/code/trapping-rain-water/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/trapping-rain-water/2/Solution.java",
+      "csharp": "assets/dsa/code/trapping-rain-water/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/trapping-rain-water/3/Solution.java",
+      "csharp": "assets/dsa/code/trapping-rain-water/3/Solution.cs"
+    }
+  },
+  "best-time-to-buy-and-sell-stock": {
+    "0": {
+      "java": "assets/dsa/code/best-time-to-buy-and-sell-stock/0/Solution.java",
+      "csharp": "assets/dsa/code/best-time-to-buy-and-sell-stock/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/best-time-to-buy-and-sell-stock/1/Solution.java",
+      "csharp": "assets/dsa/code/best-time-to-buy-and-sell-stock/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/best-time-to-buy-and-sell-stock/2/Solution.java",
+      "csharp": "assets/dsa/code/best-time-to-buy-and-sell-stock/2/Solution.cs"
+    }
+  },
+  "longest-substring-without-repeating-characters": {
+    "0": {
+      "java": "assets/dsa/code/longest-substring-without-repeating-characters/0/Solution.java",
+      "csharp": "assets/dsa/code/longest-substring-without-repeating-characters/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/longest-substring-without-repeating-characters/1/Solution.java",
+      "csharp": "assets/dsa/code/longest-substring-without-repeating-characters/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/longest-substring-without-repeating-characters/2/Solution.java",
+      "csharp": "assets/dsa/code/longest-substring-without-repeating-characters/2/Solution.cs"
+    }
+  },
+  "longest-repeating-character-replacement": {
+    "0": {
+      "java": "assets/dsa/code/longest-repeating-character-replacement/0/Solution.java",
+      "csharp": "assets/dsa/code/longest-repeating-character-replacement/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/longest-repeating-character-replacement/1/Solution.java",
+      "csharp": "assets/dsa/code/longest-repeating-character-replacement/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/longest-repeating-character-replacement/2/Solution.java",
+      "csharp": "assets/dsa/code/longest-repeating-character-replacement/2/Solution.cs"
+    }
+  },
+  "permutation-in-string": {
+    "0": {
+      "java": "assets/dsa/code/permutation-in-string/0/Solution.java",
+      "csharp": "assets/dsa/code/permutation-in-string/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/permutation-in-string/1/Solution.java",
+      "csharp": "assets/dsa/code/permutation-in-string/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/permutation-in-string/2/Solution.java",
+      "csharp": "assets/dsa/code/permutation-in-string/2/Solution.cs"
+    }
+  },
+  "minimum-window-substring": {
+    "0": {
+      "java": "assets/dsa/code/minimum-window-substring/0/Solution.java",
+      "csharp": "assets/dsa/code/minimum-window-substring/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/minimum-window-substring/1/Solution.java",
+      "csharp": "assets/dsa/code/minimum-window-substring/1/Solution.cs"
+    }
+  },
+  "sliding-window-maximum": {
+    "0": {
+      "java": "assets/dsa/code/sliding-window-maximum/0/Solution.java",
+      "csharp": "assets/dsa/code/sliding-window-maximum/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/sliding-window-maximum/1/Solution.java",
+      "csharp": "assets/dsa/code/sliding-window-maximum/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/sliding-window-maximum/2/Solution.java",
+      "csharp": "assets/dsa/code/sliding-window-maximum/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/sliding-window-maximum/3/Solution.java",
+      "csharp": "assets/dsa/code/sliding-window-maximum/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/sliding-window-maximum/4/Solution.java",
+      "csharp": "assets/dsa/code/sliding-window-maximum/4/Solution.cs"
+    }
+  },
+  "valid-parentheses": {
+    "0": {
+      "java": "assets/dsa/code/valid-parentheses/0/Solution.java",
+      "csharp": "assets/dsa/code/valid-parentheses/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/valid-parentheses/1/Solution.java",
+      "csharp": "assets/dsa/code/valid-parentheses/1/Solution.cs"
+    }
+  },
+  "min-stack": {
+    "0": {
+      "java": "assets/dsa/code/min-stack/0/MinStack.java",
+      "csharp": "assets/dsa/code/min-stack/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/min-stack/1/MinStack.java",
+      "csharp": "assets/dsa/code/min-stack/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/min-stack/2/MinStack.java",
+      "csharp": "assets/dsa/code/min-stack/2/Solution.cs"
+    }
+  },
+  "evaluate-reverse-polish-notation": {
+    "0": {
+      "java": "assets/dsa/code/evaluate-reverse-polish-notation/0/Solution.java",
+      "csharp": "assets/dsa/code/evaluate-reverse-polish-notation/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/evaluate-reverse-polish-notation/1/Solution.java",
+      "csharp": "assets/dsa/code/evaluate-reverse-polish-notation/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/evaluate-reverse-polish-notation/2/Solution.java",
+      "csharp": "assets/dsa/code/evaluate-reverse-polish-notation/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/evaluate-reverse-polish-notation/3/Solution.java",
+      "csharp": "assets/dsa/code/evaluate-reverse-polish-notation/3/Solution.cs"
+    }
+  },
+  "generate-parentheses": {
+    "0": {
+      "java": "assets/dsa/code/generate-parentheses/0/Solution.java",
+      "csharp": "assets/dsa/code/generate-parentheses/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/generate-parentheses/1/Solution.java",
+      "csharp": "assets/dsa/code/generate-parentheses/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/generate-parentheses/2/Solution.java",
+      "csharp": "assets/dsa/code/generate-parentheses/2/Solution.cs"
+    }
+  },
+  "daily-temperatures": {
+    "0": {
+      "java": "assets/dsa/code/daily-temperatures/0/Solution.java",
+      "csharp": "assets/dsa/code/daily-temperatures/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/daily-temperatures/1/Solution.java",
+      "csharp": "assets/dsa/code/daily-temperatures/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/daily-temperatures/2/Solution.java",
+      "csharp": "assets/dsa/code/daily-temperatures/2/Solution.cs"
+    }
+  },
+  "car-fleet": {
+    "0": {
+      "java": "assets/dsa/code/car-fleet/0/Solution.java",
+      "csharp": "assets/dsa/code/car-fleet/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/car-fleet/1/Solution.java",
+      "csharp": "assets/dsa/code/car-fleet/1/Solution.cs"
+    }
+  },
+  "largest-rectangle-in-histogram": {
+    "0": {
+      "java": "assets/dsa/code/largest-rectangle-in-histogram/0/Solution.java",
+      "csharp": "assets/dsa/code/largest-rectangle-in-histogram/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/largest-rectangle-in-histogram/1/Solution.java",
+      "csharp": "assets/dsa/code/largest-rectangle-in-histogram/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/largest-rectangle-in-histogram/2/Solution.java",
+      "csharp": "assets/dsa/code/largest-rectangle-in-histogram/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/largest-rectangle-in-histogram/3/Solution.java",
+      "csharp": "assets/dsa/code/largest-rectangle-in-histogram/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/largest-rectangle-in-histogram/4/Solution.java",
+      "csharp": "assets/dsa/code/largest-rectangle-in-histogram/4/Solution.cs"
+    }
+  },
+  "binary-search": {
+    "0": {
+      "java": "assets/dsa/code/binary-search/0/Solution.java",
+      "csharp": "assets/dsa/code/binary-search/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/binary-search/1/Solution.java",
+      "csharp": "assets/dsa/code/binary-search/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/binary-search/2/Solution.java",
+      "csharp": "assets/dsa/code/binary-search/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/binary-search/3/Solution.java",
+      "csharp": "assets/dsa/code/binary-search/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/binary-search/4/Solution.java",
+      "csharp": "assets/dsa/code/binary-search/4/Solution.cs"
+    }
+  },
+  "search-a-2d-matrix": {
+    "0": {
+      "java": "assets/dsa/code/search-a-2d-matrix/0/Solution.java",
+      "csharp": "assets/dsa/code/search-a-2d-matrix/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/search-a-2d-matrix/1/Solution.java",
+      "csharp": "assets/dsa/code/search-a-2d-matrix/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/search-a-2d-matrix/2/Solution.java",
+      "csharp": "assets/dsa/code/search-a-2d-matrix/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/search-a-2d-matrix/3/Solution.java",
+      "csharp": "assets/dsa/code/search-a-2d-matrix/3/Solution.cs"
+    }
+  },
+  "koko-eating-bananas": {
+    "0": {
+      "java": "assets/dsa/code/koko-eating-bananas/0/Solution.java",
+      "csharp": "assets/dsa/code/koko-eating-bananas/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/koko-eating-bananas/1/Solution.java",
+      "csharp": "assets/dsa/code/koko-eating-bananas/1/Solution.cs"
+    }
+  },
+  "find-minimum-in-rotated-sorted-array": {
+    "0": {
+      "java": "assets/dsa/code/find-minimum-in-rotated-sorted-array/0/Solution.java",
+      "csharp": "assets/dsa/code/find-minimum-in-rotated-sorted-array/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/find-minimum-in-rotated-sorted-array/1/Solution.java",
+      "csharp": "assets/dsa/code/find-minimum-in-rotated-sorted-array/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/find-minimum-in-rotated-sorted-array/2/Solution.java",
+      "csharp": "assets/dsa/code/find-minimum-in-rotated-sorted-array/2/Solution.cs"
+    }
+  },
+  "search-in-rotated-sorted-array": {
+    "0": {
+      "java": "assets/dsa/code/search-in-rotated-sorted-array/0/Solution.java",
+      "csharp": "assets/dsa/code/search-in-rotated-sorted-array/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/search-in-rotated-sorted-array/1/Solution.java",
+      "csharp": "assets/dsa/code/search-in-rotated-sorted-array/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/search-in-rotated-sorted-array/2/Solution.java",
+      "csharp": "assets/dsa/code/search-in-rotated-sorted-array/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/search-in-rotated-sorted-array/3/Solution.java",
+      "csharp": "assets/dsa/code/search-in-rotated-sorted-array/3/Solution.cs"
+    }
+  },
+  "time-based-key-value-store": {
+    "0": {
+      "java": "assets/dsa/code/time-based-key-value-store/0/TimeMap.java",
+      "csharp": "assets/dsa/code/time-based-key-value-store/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/time-based-key-value-store/1/TimeMap.java",
+      "csharp": "assets/dsa/code/time-based-key-value-store/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/time-based-key-value-store/2/TimeMap.java",
+      "csharp": "assets/dsa/code/time-based-key-value-store/2/Solution.cs"
+    }
+  },
+  "median-of-two-sorted-arrays": {
+    "0": {
+      "java": "assets/dsa/code/median-of-two-sorted-arrays/0/Solution.java",
+      "csharp": "assets/dsa/code/median-of-two-sorted-arrays/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/median-of-two-sorted-arrays/1/Solution.java",
+      "csharp": "assets/dsa/code/median-of-two-sorted-arrays/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/median-of-two-sorted-arrays/2/Solution.java",
+      "csharp": "assets/dsa/code/median-of-two-sorted-arrays/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/median-of-two-sorted-arrays/3/Solution.java",
+      "csharp": "assets/dsa/code/median-of-two-sorted-arrays/3/Solution.cs"
+    }
+  },
+  "reverse-linked-list": {
+    "0": {
+      "java": "assets/dsa/code/reverse-linked-list/0/Solution.java",
+      "csharp": "assets/dsa/code/reverse-linked-list/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/reverse-linked-list/1/Solution.java",
+      "csharp": "assets/dsa/code/reverse-linked-list/1/Solution.cs"
+    }
+  },
+  "merge-two-sorted-lists": {
+    "0": {
+      "java": "assets/dsa/code/merge-two-sorted-lists/0/Solution.java",
+      "csharp": "assets/dsa/code/merge-two-sorted-lists/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/merge-two-sorted-lists/1/Solution.java",
+      "csharp": "assets/dsa/code/merge-two-sorted-lists/1/Solution.cs"
+    }
+  },
+  "reorder-list": {
+    "0": {
+      "java": "assets/dsa/code/reorder-list/0/Solution.java",
+      "csharp": "assets/dsa/code/reorder-list/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/reorder-list/1/Solution.java",
+      "csharp": "assets/dsa/code/reorder-list/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/reorder-list/2/Solution.java",
+      "csharp": "assets/dsa/code/reorder-list/2/Solution.cs"
+    }
+  },
+  "remove-nth-node-from-end-of-list": {
+    "0": {
+      "java": "assets/dsa/code/remove-nth-node-from-end-of-list/0/Solution.java",
+      "csharp": "assets/dsa/code/remove-nth-node-from-end-of-list/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/remove-nth-node-from-end-of-list/1/Solution.java",
+      "csharp": "assets/dsa/code/remove-nth-node-from-end-of-list/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/remove-nth-node-from-end-of-list/2/Solution.java",
+      "csharp": "assets/dsa/code/remove-nth-node-from-end-of-list/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/remove-nth-node-from-end-of-list/3/Solution.java",
+      "csharp": "assets/dsa/code/remove-nth-node-from-end-of-list/3/Solution.cs"
+    }
+  },
+  "copy-list-with-random-pointer": {
+    "0": {
+      "java": "assets/dsa/code/copy-list-with-random-pointer/0/Solution.java",
+      "csharp": "assets/dsa/code/copy-list-with-random-pointer/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/copy-list-with-random-pointer/1/Solution.java",
+      "csharp": "assets/dsa/code/copy-list-with-random-pointer/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/copy-list-with-random-pointer/2/Solution.java",
+      "csharp": "assets/dsa/code/copy-list-with-random-pointer/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/copy-list-with-random-pointer/3/Solution.java",
+      "csharp": "assets/dsa/code/copy-list-with-random-pointer/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/copy-list-with-random-pointer/4/Solution.java",
+      "csharp": "assets/dsa/code/copy-list-with-random-pointer/4/Solution.cs"
+    }
+  },
+  "add-two-numbers": {
+    "0": {
+      "java": "assets/dsa/code/add-two-numbers/0/Solution.java",
+      "csharp": "assets/dsa/code/add-two-numbers/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/add-two-numbers/1/Solution.java",
+      "csharp": "assets/dsa/code/add-two-numbers/1/Solution.cs"
+    }
+  },
+  "linked-list-cycle": {
+    "0": {
+      "java": "assets/dsa/code/linked-list-cycle/0/Solution.java",
+      "csharp": "assets/dsa/code/linked-list-cycle/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/linked-list-cycle/1/Solution.java",
+      "csharp": "assets/dsa/code/linked-list-cycle/1/Solution.cs"
+    }
+  },
+  "find-the-duplicate-number": {
+    "0": {
+      "java": "assets/dsa/code/find-the-duplicate-number/0/Solution.java",
+      "csharp": "assets/dsa/code/find-the-duplicate-number/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/find-the-duplicate-number/1/Solution.java",
+      "csharp": "assets/dsa/code/find-the-duplicate-number/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/find-the-duplicate-number/2/Solution.java",
+      "csharp": "assets/dsa/code/find-the-duplicate-number/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/find-the-duplicate-number/3/Solution.java",
+      "csharp": "assets/dsa/code/find-the-duplicate-number/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/find-the-duplicate-number/4/Solution.java",
+      "csharp": "assets/dsa/code/find-the-duplicate-number/4/Solution.cs"
+    },
+    "5": {
+      "java": "assets/dsa/code/find-the-duplicate-number/5/Solution.java",
+      "csharp": "assets/dsa/code/find-the-duplicate-number/5/Solution.cs"
+    },
+    "6": {
+      "java": "assets/dsa/code/find-the-duplicate-number/6/Solution.java",
+      "csharp": "assets/dsa/code/find-the-duplicate-number/6/Solution.cs"
+    }
+  },
+  "lru-cache": {
+    "0": {
+      "java": "assets/dsa/code/lru-cache/0/LRUCache.java",
+      "csharp": "assets/dsa/code/lru-cache/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/lru-cache/1/LRUCache.java",
+      "csharp": "assets/dsa/code/lru-cache/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/lru-cache/2/LRUCache.java",
+      "csharp": "assets/dsa/code/lru-cache/2/Solution.cs"
+    }
+  },
+  "merge-k-sorted-lists": {
+    "0": {
+      "java": "assets/dsa/code/merge-k-sorted-lists/0/Solution.java",
+      "csharp": "assets/dsa/code/merge-k-sorted-lists/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/merge-k-sorted-lists/1/Solution.java",
+      "csharp": "assets/dsa/code/merge-k-sorted-lists/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/merge-k-sorted-lists/2/Solution.java",
+      "csharp": "assets/dsa/code/merge-k-sorted-lists/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/merge-k-sorted-lists/3/Solution.java",
+      "csharp": "assets/dsa/code/merge-k-sorted-lists/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/merge-k-sorted-lists/4/Solution.java",
+      "csharp": "assets/dsa/code/merge-k-sorted-lists/4/Solution.cs"
+    },
+    "5": {
+      "java": "assets/dsa/code/merge-k-sorted-lists/5/Solution.java",
+      "csharp": "assets/dsa/code/merge-k-sorted-lists/5/Solution.cs"
+    }
+  },
+  "reverse-nodes-in-k-group": {
+    "0": {
+      "java": "assets/dsa/code/reverse-nodes-in-k-group/0/Solution.java",
+      "csharp": "assets/dsa/code/reverse-nodes-in-k-group/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/reverse-nodes-in-k-group/1/Solution.java",
+      "csharp": "assets/dsa/code/reverse-nodes-in-k-group/1/Solution.cs"
+    }
+  },
+  "invert-binary-tree": {
+    "0": {
+      "java": "assets/dsa/code/invert-binary-tree/0/Solution.java",
+      "csharp": "assets/dsa/code/invert-binary-tree/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/invert-binary-tree/1/Solution.java",
+      "csharp": "assets/dsa/code/invert-binary-tree/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/invert-binary-tree/2/Solution.java",
+      "csharp": "assets/dsa/code/invert-binary-tree/2/Solution.cs"
+    }
+  },
+  "maximum-depth-of-binary-tree": {
+    "0": {
+      "java": "assets/dsa/code/maximum-depth-of-binary-tree/0/Solution.java",
+      "csharp": "assets/dsa/code/maximum-depth-of-binary-tree/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/maximum-depth-of-binary-tree/1/Solution.java",
+      "csharp": "assets/dsa/code/maximum-depth-of-binary-tree/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/maximum-depth-of-binary-tree/2/Solution.java",
+      "csharp": "assets/dsa/code/maximum-depth-of-binary-tree/2/Solution.cs"
+    }
+  },
+  "diameter-of-binary-tree": {
+    "0": {
+      "java": "assets/dsa/code/diameter-of-binary-tree/0/Solution.java",
+      "csharp": "assets/dsa/code/diameter-of-binary-tree/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/diameter-of-binary-tree/1/Solution.java",
+      "csharp": "assets/dsa/code/diameter-of-binary-tree/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/diameter-of-binary-tree/2/Solution.java",
+      "csharp": "assets/dsa/code/diameter-of-binary-tree/2/Solution.cs"
+    }
+  },
+  "balanced-binary-tree": {
+    "0": {
+      "java": "assets/dsa/code/balanced-binary-tree/0/Solution.java",
+      "csharp": "assets/dsa/code/balanced-binary-tree/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/balanced-binary-tree/1/Solution.java",
+      "csharp": "assets/dsa/code/balanced-binary-tree/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/balanced-binary-tree/2/Solution.java",
+      "csharp": "assets/dsa/code/balanced-binary-tree/2/Solution.cs"
+    }
+  },
+  "same-tree": {
+    "0": {
+      "java": "assets/dsa/code/same-tree/0/Solution.java",
+      "csharp": "assets/dsa/code/same-tree/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/same-tree/1/Solution.java",
+      "csharp": "assets/dsa/code/same-tree/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/same-tree/2/Solution.java",
+      "csharp": "assets/dsa/code/same-tree/2/Solution.cs"
+    }
+  },
+  "subtree-of-another-tree": {
+    "0": {
+      "java": "assets/dsa/code/subtree-of-another-tree/0/Solution.java",
+      "csharp": "assets/dsa/code/subtree-of-another-tree/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/subtree-of-another-tree/1/Solution.java",
+      "csharp": "assets/dsa/code/subtree-of-another-tree/1/Solution.cs"
+    }
+  },
+  "lowest-common-ancestor-of-a-binary-search-tree": {
+    "0": {
+      "java": "assets/dsa/code/lowest-common-ancestor-of-a-binary-search-tree/0/Solution.java",
+      "csharp": "assets/dsa/code/lowest-common-ancestor-of-a-binary-search-tree/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/lowest-common-ancestor-of-a-binary-search-tree/1/Solution.java",
+      "csharp": "assets/dsa/code/lowest-common-ancestor-of-a-binary-search-tree/1/Solution.cs"
+    }
+  },
+  "binary-tree-level-order-traversal": {
+    "0": {
+      "java": "assets/dsa/code/binary-tree-level-order-traversal/0/Solution.java",
+      "csharp": "assets/dsa/code/binary-tree-level-order-traversal/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/binary-tree-level-order-traversal/1/Solution.java",
+      "csharp": "assets/dsa/code/binary-tree-level-order-traversal/1/Solution.cs"
+    }
+  },
+  "binary-tree-right-side-view": {
+    "0": {
+      "java": "assets/dsa/code/binary-tree-right-side-view/0/Solution.java",
+      "csharp": "assets/dsa/code/binary-tree-right-side-view/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/binary-tree-right-side-view/1/Solution.java",
+      "csharp": "assets/dsa/code/binary-tree-right-side-view/1/Solution.cs"
+    }
+  },
+  "count-good-nodes-in-binary-tree": {
+    "0": {
+      "java": "assets/dsa/code/count-good-nodes-in-binary-tree/0/Solution.java",
+      "csharp": "assets/dsa/code/count-good-nodes-in-binary-tree/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/count-good-nodes-in-binary-tree/1/Solution.java",
+      "csharp": "assets/dsa/code/count-good-nodes-in-binary-tree/1/Solution.cs"
+    }
+  },
+  "validate-binary-search-tree": {
+    "0": {
+      "java": "assets/dsa/code/validate-binary-search-tree/0/Solution.java",
+      "csharp": "assets/dsa/code/validate-binary-search-tree/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/validate-binary-search-tree/1/Solution.java",
+      "csharp": "assets/dsa/code/validate-binary-search-tree/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/validate-binary-search-tree/2/Solution.java",
+      "csharp": "assets/dsa/code/validate-binary-search-tree/2/Solution.cs"
+    }
+  },
+  "kth-smallest-element-in-a-bst": {
+    "0": {
+      "java": "assets/dsa/code/kth-smallest-element-in-a-bst/0/Solution.java",
+      "csharp": "assets/dsa/code/kth-smallest-element-in-a-bst/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/kth-smallest-element-in-a-bst/1/Solution.java",
+      "csharp": "assets/dsa/code/kth-smallest-element-in-a-bst/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/kth-smallest-element-in-a-bst/2/Solution.java",
+      "csharp": "assets/dsa/code/kth-smallest-element-in-a-bst/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/kth-smallest-element-in-a-bst/3/Solution.java",
+      "csharp": "assets/dsa/code/kth-smallest-element-in-a-bst/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/kth-smallest-element-in-a-bst/4/Solution.java",
+      "csharp": "assets/dsa/code/kth-smallest-element-in-a-bst/4/Solution.cs"
+    }
+  },
+  "construct-binary-tree-from-preorder-and-inorder-traversal": {
+    "0": {
+      "java": "assets/dsa/code/construct-binary-tree-from-preorder-and-inorder-traversal/0/Solution.java",
+      "csharp": "assets/dsa/code/construct-binary-tree-from-preorder-and-inorder-traversal/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/construct-binary-tree-from-preorder-and-inorder-traversal/1/Solution.java",
+      "csharp": "assets/dsa/code/construct-binary-tree-from-preorder-and-inorder-traversal/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/construct-binary-tree-from-preorder-and-inorder-traversal/2/Solution.java",
+      "csharp": "assets/dsa/code/construct-binary-tree-from-preorder-and-inorder-traversal/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/construct-binary-tree-from-preorder-and-inorder-traversal/3/Solution.java",
+      "csharp": "assets/dsa/code/construct-binary-tree-from-preorder-and-inorder-traversal/3/Solution.cs"
+    }
+  },
+  "binary-tree-maximum-path-sum": {
+    "0": {
+      "java": "assets/dsa/code/binary-tree-maximum-path-sum/0/Solution.java",
+      "csharp": "assets/dsa/code/binary-tree-maximum-path-sum/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/binary-tree-maximum-path-sum/1/Solution.java",
+      "csharp": "assets/dsa/code/binary-tree-maximum-path-sum/1/Solution.cs"
+    }
+  },
+  "serialize-and-deserialize-binary-tree": {
+    "0": {
+      "java": "assets/dsa/code/serialize-and-deserialize-binary-tree/0/Codec.java",
+      "csharp": "assets/dsa/code/serialize-and-deserialize-binary-tree/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/serialize-and-deserialize-binary-tree/1/Codec.java",
+      "csharp": "assets/dsa/code/serialize-and-deserialize-binary-tree/1/Solution.cs"
+    }
+  },
+  "implement-trie-prefix-tree": {
+    "0": {
+      "java": "assets/dsa/code/implement-trie-prefix-tree/0/PrefixTree.java",
+      "csharp": "assets/dsa/code/implement-trie-prefix-tree/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/implement-trie-prefix-tree/1/PrefixTree.java",
+      "csharp": "assets/dsa/code/implement-trie-prefix-tree/1/Solution.cs"
+    }
+  },
+  "design-add-and-search-words-data-structure": {
+    "0": {
+      "java": "assets/dsa/code/design-add-and-search-words-data-structure/0/WordDictionary.java",
+      "csharp": "assets/dsa/code/design-add-and-search-words-data-structure/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/design-add-and-search-words-data-structure/1/WordDictionary.java",
+      "csharp": "assets/dsa/code/design-add-and-search-words-data-structure/1/Solution.cs"
+    }
+  },
+  "word-search-ii": {
+    "0": {
+      "java": "assets/dsa/code/word-search-ii/0/Solution.java",
+      "csharp": "assets/dsa/code/word-search-ii/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/word-search-ii/1/Solution.java",
+      "csharp": "assets/dsa/code/word-search-ii/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/word-search-ii/2/Solution.java",
+      "csharp": "assets/dsa/code/word-search-ii/2/Solution.cs"
+    }
+  },
+  "kth-largest-element-in-a-stream": {
+    "0": {
+      "java": "assets/dsa/code/kth-largest-element-in-a-stream/0/KthLargest.java",
+      "csharp": "assets/dsa/code/kth-largest-element-in-a-stream/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/kth-largest-element-in-a-stream/1/KthLargest.java",
+      "csharp": "assets/dsa/code/kth-largest-element-in-a-stream/1/Solution.cs"
+    }
+  },
+  "last-stone-weight": {
+    "0": {
+      "java": "assets/dsa/code/last-stone-weight/0/Solution.java",
+      "csharp": "assets/dsa/code/last-stone-weight/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/last-stone-weight/1/Solution.java",
+      "csharp": "assets/dsa/code/last-stone-weight/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/last-stone-weight/2/Solution.java",
+      "csharp": "assets/dsa/code/last-stone-weight/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/last-stone-weight/3/Solution.java",
+      "csharp": "assets/dsa/code/last-stone-weight/3/Solution.cs"
+    }
+  },
+  "k-closest-points-to-origin": {
+    "0": {
+      "java": "assets/dsa/code/k-closest-points-to-origin/0/Solution.java",
+      "csharp": "assets/dsa/code/k-closest-points-to-origin/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/k-closest-points-to-origin/1/Solution.java",
+      "csharp": "assets/dsa/code/k-closest-points-to-origin/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/k-closest-points-to-origin/2/Solution.java",
+      "csharp": "assets/dsa/code/k-closest-points-to-origin/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/k-closest-points-to-origin/3/Solution.java",
+      "csharp": "assets/dsa/code/k-closest-points-to-origin/3/Solution.cs"
+    }
+  },
+  "kth-largest-element-in-an-array": {
+    "0": {
+      "java": "assets/dsa/code/kth-largest-element-in-an-array/0/Solution.java",
+      "csharp": "assets/dsa/code/kth-largest-element-in-an-array/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/kth-largest-element-in-an-array/1/Solution.java",
+      "csharp": "assets/dsa/code/kth-largest-element-in-an-array/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/kth-largest-element-in-an-array/2/Solution.java",
+      "csharp": "assets/dsa/code/kth-largest-element-in-an-array/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/kth-largest-element-in-an-array/3/Solution.java",
+      "csharp": "assets/dsa/code/kth-largest-element-in-an-array/3/Solution.cs"
+    }
+  },
+  "task-scheduler": {
+    "0": {
+      "java": "assets/dsa/code/task-scheduler/0/Solution.java",
+      "csharp": "assets/dsa/code/task-scheduler/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/task-scheduler/1/Solution.java",
+      "csharp": "assets/dsa/code/task-scheduler/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/task-scheduler/2/Solution.java",
+      "csharp": "assets/dsa/code/task-scheduler/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/task-scheduler/3/Solution.java",
+      "csharp": "assets/dsa/code/task-scheduler/3/Solution.cs"
+    }
+  },
+  "design-twitter": {
+    "0": {
+      "java": "assets/dsa/code/design-twitter/0/Twitter.java",
+      "csharp": "assets/dsa/code/design-twitter/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/design-twitter/1/Twitter.java",
+      "csharp": "assets/dsa/code/design-twitter/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/design-twitter/2/Twitter.java",
+      "csharp": "assets/dsa/code/design-twitter/2/Solution.cs"
+    }
+  },
+  "find-median-from-data-stream": {
+    "0": {
+      "java": "assets/dsa/code/find-median-from-data-stream/0/MedianFinder.java",
+      "csharp": "assets/dsa/code/find-median-from-data-stream/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/find-median-from-data-stream/1/MedianFinder.java",
+      "csharp": "assets/dsa/code/find-median-from-data-stream/1/Solution.cs"
+    }
+  },
+  "subsets": {
+    "0": {
+      "java": "assets/dsa/code/subsets/0/Solution.java",
+      "csharp": "assets/dsa/code/subsets/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/subsets/1/Solution.java",
+      "csharp": "assets/dsa/code/subsets/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/subsets/2/Solution.java",
+      "csharp": "assets/dsa/code/subsets/2/Solution.cs"
+    }
+  },
+  "combination-sum": {
+    "0": {
+      "java": "assets/dsa/code/combination-sum/0/Solution.java",
+      "csharp": "assets/dsa/code/combination-sum/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/combination-sum/1/Solution.java",
+      "csharp": "assets/dsa/code/combination-sum/1/Solution.cs"
+    }
+  },
+  "permutations": {
+    "0": {
+      "java": "assets/dsa/code/permutations/0/Solution.java",
+      "csharp": "assets/dsa/code/permutations/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/permutations/1/Solution.java",
+      "csharp": "assets/dsa/code/permutations/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/permutations/2/Solution.java",
+      "csharp": "assets/dsa/code/permutations/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/permutations/3/Solution.java",
+      "csharp": "assets/dsa/code/permutations/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/permutations/4/Solution.java",
+      "csharp": "assets/dsa/code/permutations/4/Solution.cs"
+    }
+  },
+  "subsets-ii": {
+    "0": {
+      "java": "assets/dsa/code/subsets-ii/0/Solution.java",
+      "csharp": "assets/dsa/code/subsets-ii/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/subsets-ii/1/Solution.java",
+      "csharp": "assets/dsa/code/subsets-ii/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/subsets-ii/2/Solution.java",
+      "csharp": "assets/dsa/code/subsets-ii/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/subsets-ii/3/Solution.java",
+      "csharp": "assets/dsa/code/subsets-ii/3/Solution.cs"
+    }
+  },
+  "combination-sum-ii": {
+    "0": {
+      "java": "assets/dsa/code/combination-sum-ii/0/Solution.java",
+      "csharp": "assets/dsa/code/combination-sum-ii/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/combination-sum-ii/1/Solution.java",
+      "csharp": "assets/dsa/code/combination-sum-ii/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/combination-sum-ii/2/Solution.java",
+      "csharp": "assets/dsa/code/combination-sum-ii/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/combination-sum-ii/3/Solution.java",
+      "csharp": "assets/dsa/code/combination-sum-ii/3/Solution.cs"
+    }
+  },
+  "word-search": {
+    "0": {
+      "java": "assets/dsa/code/word-search/0/Solution.java",
+      "csharp": "assets/dsa/code/word-search/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/word-search/1/Solution.java",
+      "csharp": "assets/dsa/code/word-search/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/word-search/2/Solution.java",
+      "csharp": "assets/dsa/code/word-search/2/Solution.cs"
+    }
+  },
+  "palindrome-partitioning": {
+    "0": {
+      "java": "assets/dsa/code/palindrome-partitioning/0/Solution.java",
+      "csharp": "assets/dsa/code/palindrome-partitioning/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/palindrome-partitioning/1/Solution.java",
+      "csharp": "assets/dsa/code/palindrome-partitioning/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/palindrome-partitioning/2/Solution.java",
+      "csharp": "assets/dsa/code/palindrome-partitioning/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/palindrome-partitioning/3/Solution.java",
+      "csharp": "assets/dsa/code/palindrome-partitioning/3/Solution.cs"
+    }
+  },
+  "letter-combinations-of-a-phone-number": {
+    "0": {
+      "java": "assets/dsa/code/letter-combinations-of-a-phone-number/0/Solution.java",
+      "csharp": "assets/dsa/code/letter-combinations-of-a-phone-number/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/letter-combinations-of-a-phone-number/1/Solution.java",
+      "csharp": "assets/dsa/code/letter-combinations-of-a-phone-number/1/Solution.cs"
+    }
+  },
+  "n-queens": {
+    "0": {
+      "java": "assets/dsa/code/n-queens/0/Solution.java",
+      "csharp": "assets/dsa/code/n-queens/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/n-queens/1/Solution.java",
+      "csharp": "assets/dsa/code/n-queens/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/n-queens/2/Solution.java",
+      "csharp": "assets/dsa/code/n-queens/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/n-queens/3/Solution.java",
+      "csharp": "assets/dsa/code/n-queens/3/Solution.cs"
+    }
+  },
+  "number-of-islands": {
+    "0": {
+      "java": "assets/dsa/code/number-of-islands/0/Solution.java",
+      "csharp": "assets/dsa/code/number-of-islands/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/number-of-islands/1/Solution.java",
+      "csharp": "assets/dsa/code/number-of-islands/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/number-of-islands/2/Solution.java",
+      "csharp": "assets/dsa/code/number-of-islands/2/Solution.cs"
+    }
+  },
+  "clone-graph": {
+    "0": {
+      "java": "assets/dsa/code/clone-graph/0/Solution.java",
+      "csharp": "assets/dsa/code/clone-graph/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/clone-graph/1/Solution.java",
+      "csharp": "assets/dsa/code/clone-graph/1/Solution.cs"
+    }
+  },
+  "max-area-of-island": {
+    "0": {
+      "java": "assets/dsa/code/max-area-of-island/0/Solution.java",
+      "csharp": "assets/dsa/code/max-area-of-island/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/max-area-of-island/1/Solution.java",
+      "csharp": "assets/dsa/code/max-area-of-island/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/max-area-of-island/2/Solution.java",
+      "csharp": "assets/dsa/code/max-area-of-island/2/Solution.cs"
+    }
+  },
+  "pacific-atlantic-water-flow": {
+    "0": {
+      "java": "assets/dsa/code/pacific-atlantic-water-flow/0/Solution.java",
+      "csharp": "assets/dsa/code/pacific-atlantic-water-flow/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/pacific-atlantic-water-flow/1/Solution.java",
+      "csharp": "assets/dsa/code/pacific-atlantic-water-flow/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/pacific-atlantic-water-flow/2/Solution.java",
+      "csharp": "assets/dsa/code/pacific-atlantic-water-flow/2/Solution.cs"
+    }
+  },
+  "surrounded-regions": {
+    "0": {
+      "java": "assets/dsa/code/surrounded-regions/0/Solution.java",
+      "csharp": "assets/dsa/code/surrounded-regions/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/surrounded-regions/1/Solution.java",
+      "csharp": "assets/dsa/code/surrounded-regions/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/surrounded-regions/2/Solution.java",
+      "csharp": "assets/dsa/code/surrounded-regions/2/Solution.cs"
+    }
+  },
+  "rotting-oranges": {
+    "0": {
+      "java": "assets/dsa/code/rotting-oranges/0/Solution.java",
+      "csharp": "assets/dsa/code/rotting-oranges/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/rotting-oranges/1/Solution.java",
+      "csharp": "assets/dsa/code/rotting-oranges/1/Solution.cs"
+    }
+  },
+  "walls-and-gates": {
+    "0": {
+      "java": "assets/dsa/code/walls-and-gates/0/Solution.java",
+      "csharp": "assets/dsa/code/walls-and-gates/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/walls-and-gates/1/Solution.java",
+      "csharp": "assets/dsa/code/walls-and-gates/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/walls-and-gates/2/Solution.java",
+      "csharp": "assets/dsa/code/walls-and-gates/2/Solution.cs"
+    }
+  },
+  "course-schedule": {
+    "0": {
+      "java": "assets/dsa/code/course-schedule/0/Solution.java",
+      "csharp": "assets/dsa/code/course-schedule/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/course-schedule/1/Solution.java",
+      "csharp": "assets/dsa/code/course-schedule/1/Solution.cs"
+    }
+  },
+  "course-schedule-ii": {
+    "0": {
+      "java": "assets/dsa/code/course-schedule-ii/0/Solution.java",
+      "csharp": "assets/dsa/code/course-schedule-ii/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/course-schedule-ii/1/Solution.java",
+      "csharp": "assets/dsa/code/course-schedule-ii/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/course-schedule-ii/2/Solution.java",
+      "csharp": "assets/dsa/code/course-schedule-ii/2/Solution.cs"
+    }
+  },
+  "redundant-connection": {
+    "0": {
+      "java": "assets/dsa/code/redundant-connection/0/Solution.java",
+      "csharp": "assets/dsa/code/redundant-connection/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/redundant-connection/1/Solution.java",
+      "csharp": "assets/dsa/code/redundant-connection/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/redundant-connection/2/Solution.java",
+      "csharp": "assets/dsa/code/redundant-connection/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/redundant-connection/3/Solution.java",
+      "csharp": "assets/dsa/code/redundant-connection/3/Solution.cs"
+    }
+  },
+  "number-of-connected-components-in-an-undirected-graph": {
+    "0": {
+      "java": "assets/dsa/code/number-of-connected-components-in-an-undirected-graph/0/Solution.java",
+      "csharp": "assets/dsa/code/number-of-connected-components-in-an-undirected-graph/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/number-of-connected-components-in-an-undirected-graph/1/Solution.java",
+      "csharp": "assets/dsa/code/number-of-connected-components-in-an-undirected-graph/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/number-of-connected-components-in-an-undirected-graph/2/Solution.java",
+      "csharp": "assets/dsa/code/number-of-connected-components-in-an-undirected-graph/2/Solution.cs"
+    }
+  },
+  "graph-valid-tree": {
+    "0": {
+      "java": "assets/dsa/code/graph-valid-tree/0/Solution.java",
+      "csharp": "assets/dsa/code/graph-valid-tree/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/graph-valid-tree/1/Solution.java",
+      "csharp": "assets/dsa/code/graph-valid-tree/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/graph-valid-tree/2/Solution.java",
+      "csharp": "assets/dsa/code/graph-valid-tree/2/Solution.cs"
+    }
+  },
+  "word-ladder": {
+    "0": {
+      "java": "assets/dsa/code/word-ladder/0/Solution.java",
+      "csharp": "assets/dsa/code/word-ladder/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/word-ladder/1/Solution.java",
+      "csharp": "assets/dsa/code/word-ladder/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/word-ladder/2/Solution.java",
+      "csharp": "assets/dsa/code/word-ladder/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/word-ladder/3/Solution.java",
+      "csharp": "assets/dsa/code/word-ladder/3/Solution.cs"
+    }
+  },
+  "reconstruct-itinerary": {
+    "0": {
+      "java": "assets/dsa/code/reconstruct-itinerary/0/Solution.java",
+      "csharp": "assets/dsa/code/reconstruct-itinerary/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/reconstruct-itinerary/1/Solution.java",
+      "csharp": "assets/dsa/code/reconstruct-itinerary/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/reconstruct-itinerary/2/Solution.java",
+      "csharp": "assets/dsa/code/reconstruct-itinerary/2/Solution.cs"
+    }
+  },
+  "min-cost-to-connect-all-points": {
+    "0": {
+      "java": "assets/dsa/code/min-cost-to-connect-all-points/0/Solution.java",
+      "csharp": "assets/dsa/code/min-cost-to-connect-all-points/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/min-cost-to-connect-all-points/1/Solution.java",
+      "csharp": "assets/dsa/code/min-cost-to-connect-all-points/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/min-cost-to-connect-all-points/2/Solution.java",
+      "csharp": "assets/dsa/code/min-cost-to-connect-all-points/2/Solution.cs"
+    }
+  },
+  "network-delay-time": {
+    "0": {
+      "java": "assets/dsa/code/network-delay-time/0/Solution.java",
+      "csharp": "assets/dsa/code/network-delay-time/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/network-delay-time/1/Solution.java",
+      "csharp": "assets/dsa/code/network-delay-time/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/network-delay-time/2/Solution.java",
+      "csharp": "assets/dsa/code/network-delay-time/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/network-delay-time/3/Solution.java",
+      "csharp": "assets/dsa/code/network-delay-time/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/network-delay-time/4/Solution.java",
+      "csharp": "assets/dsa/code/network-delay-time/4/Solution.cs"
+    }
+  },
+  "swim-in-rising-water": {
+    "0": {
+      "java": "assets/dsa/code/swim-in-rising-water/0/Solution.java",
+      "csharp": "assets/dsa/code/swim-in-rising-water/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/swim-in-rising-water/1/Solution.java",
+      "csharp": "assets/dsa/code/swim-in-rising-water/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/swim-in-rising-water/2/Solution.java",
+      "csharp": "assets/dsa/code/swim-in-rising-water/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/swim-in-rising-water/3/Solution.java",
+      "csharp": "assets/dsa/code/swim-in-rising-water/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/swim-in-rising-water/4/Solution.java",
+      "csharp": "assets/dsa/code/swim-in-rising-water/4/Solution.cs"
+    }
+  },
+  "alien-dictionary": {
+    "0": {
+      "java": "assets/dsa/code/alien-dictionary/0/Solution.java",
+      "csharp": "assets/dsa/code/alien-dictionary/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/alien-dictionary/1/Solution.java",
+      "csharp": "assets/dsa/code/alien-dictionary/1/Solution.cs"
+    }
+  },
+  "cheapest-flights-within-k-stops": {
+    "0": {
+      "java": "assets/dsa/code/cheapest-flights-within-k-stops/0/Solution.java",
+      "csharp": "assets/dsa/code/cheapest-flights-within-k-stops/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/cheapest-flights-within-k-stops/1/Solution.java",
+      "csharp": "assets/dsa/code/cheapest-flights-within-k-stops/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/cheapest-flights-within-k-stops/2/Solution.java",
+      "csharp": "assets/dsa/code/cheapest-flights-within-k-stops/2/Solution.cs"
+    }
+  },
+  "climbing-stairs": {
+    "0": {
+      "java": "assets/dsa/code/climbing-stairs/0/Solution.java",
+      "csharp": "assets/dsa/code/climbing-stairs/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/climbing-stairs/1/Solution.java",
+      "csharp": "assets/dsa/code/climbing-stairs/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/climbing-stairs/2/Solution.java",
+      "csharp": "assets/dsa/code/climbing-stairs/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/climbing-stairs/3/Solution.java",
+      "csharp": "assets/dsa/code/climbing-stairs/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/climbing-stairs/4/Solution.java",
+      "csharp": "assets/dsa/code/climbing-stairs/4/Solution.cs"
+    },
+    "5": {
+      "java": "assets/dsa/code/climbing-stairs/5/Solution.java",
+      "csharp": "assets/dsa/code/climbing-stairs/5/Solution.cs"
+    }
+  },
+  "min-cost-climbing-stairs": {
+    "0": {
+      "java": "assets/dsa/code/min-cost-climbing-stairs/0/Solution.java",
+      "csharp": "assets/dsa/code/min-cost-climbing-stairs/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/min-cost-climbing-stairs/1/Solution.java",
+      "csharp": "assets/dsa/code/min-cost-climbing-stairs/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/min-cost-climbing-stairs/2/Solution.java",
+      "csharp": "assets/dsa/code/min-cost-climbing-stairs/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/min-cost-climbing-stairs/3/Solution.java",
+      "csharp": "assets/dsa/code/min-cost-climbing-stairs/3/Solution.cs"
+    }
+  },
+  "house-robber": {
+    "0": {
+      "java": "assets/dsa/code/house-robber/0/Solution.java",
+      "csharp": "assets/dsa/code/house-robber/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/house-robber/1/Solution.java",
+      "csharp": "assets/dsa/code/house-robber/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/house-robber/2/Solution.java",
+      "csharp": "assets/dsa/code/house-robber/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/house-robber/3/Solution.java",
+      "csharp": "assets/dsa/code/house-robber/3/Solution.cs"
+    }
+  },
+  "house-robber-ii": {
+    "0": {
+      "java": "assets/dsa/code/house-robber-ii/0/Solution.java",
+      "csharp": "assets/dsa/code/house-robber-ii/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/house-robber-ii/1/Solution.java",
+      "csharp": "assets/dsa/code/house-robber-ii/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/house-robber-ii/2/Solution.java",
+      "csharp": "assets/dsa/code/house-robber-ii/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/house-robber-ii/3/Solution.java",
+      "csharp": "assets/dsa/code/house-robber-ii/3/Solution.cs"
+    }
+  },
+  "longest-palindromic-substring": {
+    "0": {
+      "java": "assets/dsa/code/longest-palindromic-substring/0/Solution.java",
+      "csharp": "assets/dsa/code/longest-palindromic-substring/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/longest-palindromic-substring/1/Solution.java",
+      "csharp": "assets/dsa/code/longest-palindromic-substring/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/longest-palindromic-substring/2/Solution.java",
+      "csharp": "assets/dsa/code/longest-palindromic-substring/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/longest-palindromic-substring/3/Solution.java",
+      "csharp": "assets/dsa/code/longest-palindromic-substring/3/Solution.cs"
+    }
+  },
+  "palindromic-substrings": {
+    "0": {
+      "java": "assets/dsa/code/palindromic-substrings/0/Solution.java",
+      "csharp": "assets/dsa/code/palindromic-substrings/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/palindromic-substrings/1/Solution.java",
+      "csharp": "assets/dsa/code/palindromic-substrings/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/palindromic-substrings/2/Solution.java",
+      "csharp": "assets/dsa/code/palindromic-substrings/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/palindromic-substrings/3/Solution.java",
+      "csharp": "assets/dsa/code/palindromic-substrings/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/palindromic-substrings/4/Solution.java",
+      "csharp": "assets/dsa/code/palindromic-substrings/4/Solution.cs"
+    }
+  },
+  "decode-ways": {
+    "0": {
+      "java": "assets/dsa/code/decode-ways/0/Solution.java",
+      "csharp": "assets/dsa/code/decode-ways/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/decode-ways/1/Solution.java",
+      "csharp": "assets/dsa/code/decode-ways/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/decode-ways/2/Solution.java",
+      "csharp": "assets/dsa/code/decode-ways/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/decode-ways/3/Solution.java",
+      "csharp": "assets/dsa/code/decode-ways/3/Solution.cs"
+    }
+  },
+  "coin-change": {
+    "0": {
+      "java": "assets/dsa/code/coin-change/0/Solution.java",
+      "csharp": "assets/dsa/code/coin-change/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/coin-change/1/Solution.java",
+      "csharp": "assets/dsa/code/coin-change/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/coin-change/2/Solution.java",
+      "csharp": "assets/dsa/code/coin-change/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/coin-change/3/Solution.java",
+      "csharp": "assets/dsa/code/coin-change/3/Solution.cs"
+    }
+  },
+  "maximum-product-subarray": {
+    "0": {
+      "java": "assets/dsa/code/maximum-product-subarray/0/Solution.java",
+      "csharp": "assets/dsa/code/maximum-product-subarray/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/maximum-product-subarray/1/Solution.java",
+      "csharp": "assets/dsa/code/maximum-product-subarray/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/maximum-product-subarray/2/Solution.java",
+      "csharp": "assets/dsa/code/maximum-product-subarray/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/maximum-product-subarray/3/Solution.java",
+      "csharp": "assets/dsa/code/maximum-product-subarray/3/Solution.cs"
+    }
+  },
+  "word-break": {
+    "0": {
+      "java": "assets/dsa/code/word-break/0/Solution.java",
+      "csharp": "assets/dsa/code/word-break/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/word-break/1/Solution.java",
+      "csharp": "assets/dsa/code/word-break/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/word-break/2/Solution.java",
+      "csharp": "assets/dsa/code/word-break/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/word-break/3/Solution.java",
+      "csharp": "assets/dsa/code/word-break/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/word-break/4/Solution.java",
+      "csharp": "assets/dsa/code/word-break/4/Solution.cs"
+    },
+    "5": {
+      "java": "assets/dsa/code/word-break/5/Solution.java",
+      "csharp": "assets/dsa/code/word-break/5/Solution.cs"
+    }
+  },
+  "longest-increasing-subsequence": {
+    "0": {
+      "java": "assets/dsa/code/longest-increasing-subsequence/0/Solution.java",
+      "csharp": "assets/dsa/code/longest-increasing-subsequence/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/longest-increasing-subsequence/1/Solution.java",
+      "csharp": "assets/dsa/code/longest-increasing-subsequence/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/longest-increasing-subsequence/2/Solution.java",
+      "csharp": "assets/dsa/code/longest-increasing-subsequence/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/longest-increasing-subsequence/3/Solution.java",
+      "csharp": "assets/dsa/code/longest-increasing-subsequence/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/longest-increasing-subsequence/4/Solution.java",
+      "csharp": "assets/dsa/code/longest-increasing-subsequence/4/Solution.cs"
+    },
+    "5": {
+      "java": "assets/dsa/code/longest-increasing-subsequence/5/Solution.java",
+      "csharp": "assets/dsa/code/longest-increasing-subsequence/5/Solution.cs"
+    },
+    "6": {
+      "java": "assets/dsa/code/longest-increasing-subsequence/6/Solution.java",
+      "csharp": "assets/dsa/code/longest-increasing-subsequence/6/Solution.cs"
+    }
+  },
+  "partition-equal-subset-sum": {
+    "0": {
+      "java": "assets/dsa/code/partition-equal-subset-sum/0/Solution.java",
+      "csharp": "assets/dsa/code/partition-equal-subset-sum/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/partition-equal-subset-sum/1/Solution.java",
+      "csharp": "assets/dsa/code/partition-equal-subset-sum/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/partition-equal-subset-sum/2/Solution.java",
+      "csharp": "assets/dsa/code/partition-equal-subset-sum/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/partition-equal-subset-sum/3/Solution.java",
+      "csharp": "assets/dsa/code/partition-equal-subset-sum/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/partition-equal-subset-sum/4/Solution.java",
+      "csharp": "assets/dsa/code/partition-equal-subset-sum/4/Solution.cs"
+    },
+    "5": {
+      "java": "assets/dsa/code/partition-equal-subset-sum/5/Solution.java",
+      "csharp": "assets/dsa/code/partition-equal-subset-sum/5/Solution.cs"
+    },
+    "6": {
+      "java": "assets/dsa/code/partition-equal-subset-sum/6/Solution.java",
+      "csharp": "assets/dsa/code/partition-equal-subset-sum/6/Solution.cs"
+    }
+  },
+  "unique-paths": {
+    "0": {
+      "java": "assets/dsa/code/unique-paths/0/Solution.java",
+      "csharp": "assets/dsa/code/unique-paths/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/unique-paths/1/Solution.java",
+      "csharp": "assets/dsa/code/unique-paths/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/unique-paths/2/Solution.java",
+      "csharp": "assets/dsa/code/unique-paths/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/unique-paths/3/Solution.java",
+      "csharp": "assets/dsa/code/unique-paths/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/unique-paths/4/Solution.java",
+      "csharp": "assets/dsa/code/unique-paths/4/Solution.cs"
+    },
+    "5": {
+      "java": "assets/dsa/code/unique-paths/5/Solution.java",
+      "csharp": "assets/dsa/code/unique-paths/5/Solution.cs"
+    }
+  },
+  "longest-common-subsequence": {
+    "0": {
+      "java": "assets/dsa/code/longest-common-subsequence/0/Solution.java",
+      "csharp": "assets/dsa/code/longest-common-subsequence/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/longest-common-subsequence/1/Solution.java",
+      "csharp": "assets/dsa/code/longest-common-subsequence/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/longest-common-subsequence/2/Solution.java",
+      "csharp": "assets/dsa/code/longest-common-subsequence/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/longest-common-subsequence/3/Solution.java",
+      "csharp": "assets/dsa/code/longest-common-subsequence/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/longest-common-subsequence/4/Solution.java",
+      "csharp": "assets/dsa/code/longest-common-subsequence/4/Solution.cs"
+    }
+  },
+  "best-time-to-buy-and-sell-stock-with-cooldown": {
+    "0": {
+      "java": "assets/dsa/code/best-time-to-buy-and-sell-stock-with-cooldown/0/Solution.java",
+      "csharp": "assets/dsa/code/best-time-to-buy-and-sell-stock-with-cooldown/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/best-time-to-buy-and-sell-stock-with-cooldown/1/Solution.java",
+      "csharp": "assets/dsa/code/best-time-to-buy-and-sell-stock-with-cooldown/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/best-time-to-buy-and-sell-stock-with-cooldown/2/Solution.java",
+      "csharp": "assets/dsa/code/best-time-to-buy-and-sell-stock-with-cooldown/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/best-time-to-buy-and-sell-stock-with-cooldown/3/Solution.java",
+      "csharp": "assets/dsa/code/best-time-to-buy-and-sell-stock-with-cooldown/3/Solution.cs"
+    }
+  },
+  "coin-change-ii": {
+    "0": {
+      "java": "assets/dsa/code/coin-change-ii/0/Solution.java",
+      "csharp": "assets/dsa/code/coin-change-ii/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/coin-change-ii/1/Solution.java",
+      "csharp": "assets/dsa/code/coin-change-ii/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/coin-change-ii/2/Solution.java",
+      "csharp": "assets/dsa/code/coin-change-ii/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/coin-change-ii/3/Solution.java",
+      "csharp": "assets/dsa/code/coin-change-ii/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/coin-change-ii/4/Solution.java",
+      "csharp": "assets/dsa/code/coin-change-ii/4/Solution.cs"
+    }
+  },
+  "target-sum": {
+    "0": {
+      "java": "assets/dsa/code/target-sum/0/Solution.java",
+      "csharp": "assets/dsa/code/target-sum/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/target-sum/1/Solution.java",
+      "csharp": "assets/dsa/code/target-sum/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/target-sum/2/Solution.java",
+      "csharp": "assets/dsa/code/target-sum/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/target-sum/3/Solution.java",
+      "csharp": "assets/dsa/code/target-sum/3/Solution.cs"
+    }
+  },
+  "interleaving-string": {
+    "0": {
+      "java": "assets/dsa/code/interleaving-string/0/Solution.java",
+      "csharp": "assets/dsa/code/interleaving-string/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/interleaving-string/1/Solution.java",
+      "csharp": "assets/dsa/code/interleaving-string/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/interleaving-string/2/Solution.java",
+      "csharp": "assets/dsa/code/interleaving-string/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/interleaving-string/3/Solution.java",
+      "csharp": "assets/dsa/code/interleaving-string/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/interleaving-string/4/Solution.java",
+      "csharp": "assets/dsa/code/interleaving-string/4/Solution.cs"
+    }
+  },
+  "longest-increasing-path-in-a-matrix": {
+    "0": {
+      "java": "assets/dsa/code/longest-increasing-path-in-a-matrix/0/Solution.java",
+      "csharp": "assets/dsa/code/longest-increasing-path-in-a-matrix/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/longest-increasing-path-in-a-matrix/1/Solution.java",
+      "csharp": "assets/dsa/code/longest-increasing-path-in-a-matrix/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/longest-increasing-path-in-a-matrix/2/Solution.java",
+      "csharp": "assets/dsa/code/longest-increasing-path-in-a-matrix/2/Solution.cs"
+    }
+  },
+  "distinct-subsequences": {
+    "0": {
+      "java": "assets/dsa/code/distinct-subsequences/0/Solution.java",
+      "csharp": "assets/dsa/code/distinct-subsequences/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/distinct-subsequences/1/Solution.java",
+      "csharp": "assets/dsa/code/distinct-subsequences/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/distinct-subsequences/2/Solution.java",
+      "csharp": "assets/dsa/code/distinct-subsequences/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/distinct-subsequences/3/Solution.java",
+      "csharp": "assets/dsa/code/distinct-subsequences/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/distinct-subsequences/4/Solution.java",
+      "csharp": "assets/dsa/code/distinct-subsequences/4/Solution.cs"
+    }
+  },
+  "edit-distance": {
+    "0": {
+      "java": "assets/dsa/code/edit-distance/0/Solution.java",
+      "csharp": "assets/dsa/code/edit-distance/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/edit-distance/1/Solution.java",
+      "csharp": "assets/dsa/code/edit-distance/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/edit-distance/2/Solution.java",
+      "csharp": "assets/dsa/code/edit-distance/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/edit-distance/3/Solution.java",
+      "csharp": "assets/dsa/code/edit-distance/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/edit-distance/4/Solution.java",
+      "csharp": "assets/dsa/code/edit-distance/4/Solution.cs"
+    }
+  },
+  "burst-balloons": {
+    "0": {
+      "java": "assets/dsa/code/burst-balloons/0/Solution.java",
+      "csharp": "assets/dsa/code/burst-balloons/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/burst-balloons/1/Solution.java",
+      "csharp": "assets/dsa/code/burst-balloons/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/burst-balloons/2/Solution.java",
+      "csharp": "assets/dsa/code/burst-balloons/2/Solution.cs"
+    }
+  },
+  "regular-expression-matching": {
+    "0": {
+      "java": "assets/dsa/code/regular-expression-matching/0/Solution.java",
+      "csharp": "assets/dsa/code/regular-expression-matching/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/regular-expression-matching/1/Solution.java",
+      "csharp": "assets/dsa/code/regular-expression-matching/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/regular-expression-matching/2/Solution.java",
+      "csharp": "assets/dsa/code/regular-expression-matching/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/regular-expression-matching/3/Solution.java",
+      "csharp": "assets/dsa/code/regular-expression-matching/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/regular-expression-matching/4/Solution.java",
+      "csharp": "assets/dsa/code/regular-expression-matching/4/Solution.cs"
+    }
+  },
+  "maximum-subarray": {
+    "0": {
+      "java": "assets/dsa/code/maximum-subarray/0/Solution.java",
+      "csharp": "assets/dsa/code/maximum-subarray/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/maximum-subarray/1/Solution.java",
+      "csharp": "assets/dsa/code/maximum-subarray/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/maximum-subarray/2/Solution.java",
+      "csharp": "assets/dsa/code/maximum-subarray/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/maximum-subarray/3/Solution.java",
+      "csharp": "assets/dsa/code/maximum-subarray/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/maximum-subarray/4/Solution.java",
+      "csharp": "assets/dsa/code/maximum-subarray/4/Solution.cs"
+    },
+    "5": {
+      "java": "assets/dsa/code/maximum-subarray/5/Solution.java",
+      "csharp": "assets/dsa/code/maximum-subarray/5/Solution.cs"
+    },
+    "6": {
+      "java": "assets/dsa/code/maximum-subarray/6/Solution.java",
+      "csharp": "assets/dsa/code/maximum-subarray/6/Solution.cs"
+    }
+  },
+  "jump-game": {
+    "0": {
+      "java": "assets/dsa/code/jump-game/0/Solution.java",
+      "csharp": "assets/dsa/code/jump-game/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/jump-game/1/Solution.java",
+      "csharp": "assets/dsa/code/jump-game/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/jump-game/2/Solution.java",
+      "csharp": "assets/dsa/code/jump-game/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/jump-game/3/Solution.java",
+      "csharp": "assets/dsa/code/jump-game/3/Solution.cs"
+    }
+  },
+  "jump-game-ii": {
+    "0": {
+      "java": "assets/dsa/code/jump-game-ii/0/Solution.java",
+      "csharp": "assets/dsa/code/jump-game-ii/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/jump-game-ii/1/Solution.java",
+      "csharp": "assets/dsa/code/jump-game-ii/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/jump-game-ii/2/Solution.java",
+      "csharp": "assets/dsa/code/jump-game-ii/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/jump-game-ii/3/Solution.java",
+      "csharp": "assets/dsa/code/jump-game-ii/3/Solution.cs"
+    }
+  },
+  "gas-station": {
+    "0": {
+      "java": "assets/dsa/code/gas-station/0/Solution.java",
+      "csharp": "assets/dsa/code/gas-station/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/gas-station/1/Solution.java",
+      "csharp": "assets/dsa/code/gas-station/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/gas-station/2/Solution.java",
+      "csharp": "assets/dsa/code/gas-station/2/Solution.cs"
+    }
+  },
+  "hand-of-straights": {
+    "0": {
+      "java": "assets/dsa/code/hand-of-straights/0/Solution.java",
+      "csharp": "assets/dsa/code/hand-of-straights/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/hand-of-straights/1/Solution.java",
+      "csharp": "assets/dsa/code/hand-of-straights/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/hand-of-straights/2/Solution.java",
+      "csharp": "assets/dsa/code/hand-of-straights/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/hand-of-straights/3/Solution.java",
+      "csharp": "assets/dsa/code/hand-of-straights/3/Solution.cs"
+    }
+  },
+  "merge-triplets-to-form-target-triplet": {
+    "0": {
+      "java": "assets/dsa/code/merge-triplets-to-form-target-triplet/0/Solution.java",
+      "csharp": "assets/dsa/code/merge-triplets-to-form-target-triplet/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/merge-triplets-to-form-target-triplet/1/Solution.java",
+      "csharp": "assets/dsa/code/merge-triplets-to-form-target-triplet/1/Solution.cs"
+    }
+  },
+  "partition-labels": {
+    "0": {
+      "java": "assets/dsa/code/partition-labels/0/Solution.java",
+      "csharp": "assets/dsa/code/partition-labels/0/Solution.cs"
+    }
+  },
+  "valid-parenthesis-string": {
+    "0": {
+      "java": "assets/dsa/code/valid-parenthesis-string/0/Solution.java",
+      "csharp": "assets/dsa/code/valid-parenthesis-string/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/valid-parenthesis-string/1/Solution.java",
+      "csharp": "assets/dsa/code/valid-parenthesis-string/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/valid-parenthesis-string/2/Solution.java",
+      "csharp": "assets/dsa/code/valid-parenthesis-string/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/valid-parenthesis-string/3/Solution.java",
+      "csharp": "assets/dsa/code/valid-parenthesis-string/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/valid-parenthesis-string/4/Solution.java",
+      "csharp": "assets/dsa/code/valid-parenthesis-string/4/Solution.cs"
+    },
+    "5": {
+      "java": "assets/dsa/code/valid-parenthesis-string/5/Solution.java",
+      "csharp": "assets/dsa/code/valid-parenthesis-string/5/Solution.cs"
+    }
+  },
+  "insert-interval": {
+    "0": {
+      "java": "assets/dsa/code/insert-interval/0/Solution.java",
+      "csharp": "assets/dsa/code/insert-interval/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/insert-interval/1/Solution.java",
+      "csharp": "assets/dsa/code/insert-interval/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/insert-interval/2/Solution.java",
+      "csharp": "assets/dsa/code/insert-interval/2/Solution.cs"
+    }
+  },
+  "merge-intervals": {
+    "0": {
+      "java": "assets/dsa/code/merge-intervals/0/Solution.java",
+      "csharp": "assets/dsa/code/merge-intervals/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/merge-intervals/1/Solution.java",
+      "csharp": "assets/dsa/code/merge-intervals/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/merge-intervals/2/Solution.java",
+      "csharp": "assets/dsa/code/merge-intervals/2/Solution.cs"
+    }
+  },
+  "non-overlapping-intervals": {
+    "0": {
+      "java": "assets/dsa/code/non-overlapping-intervals/0/Solution.java",
+      "csharp": "assets/dsa/code/non-overlapping-intervals/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/non-overlapping-intervals/1/Solution.java",
+      "csharp": "assets/dsa/code/non-overlapping-intervals/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/non-overlapping-intervals/2/Solution.java",
+      "csharp": "assets/dsa/code/non-overlapping-intervals/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/non-overlapping-intervals/3/Solution.java",
+      "csharp": "assets/dsa/code/non-overlapping-intervals/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/non-overlapping-intervals/4/Solution.java",
+      "csharp": "assets/dsa/code/non-overlapping-intervals/4/Solution.cs"
+    },
+    "5": {
+      "java": "assets/dsa/code/non-overlapping-intervals/5/Solution.java",
+      "csharp": "assets/dsa/code/non-overlapping-intervals/5/Solution.cs"
+    }
+  },
+  "meeting-rooms": {
+    "0": {
+      "java": "assets/dsa/code/meeting-rooms/0/Solution.java",
+      "csharp": "assets/dsa/code/meeting-rooms/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/meeting-rooms/1/Solution.java",
+      "csharp": "assets/dsa/code/meeting-rooms/1/Solution.cs"
+    }
+  },
+  "meeting-rooms-ii": {
+    "0": {
+      "java": "assets/dsa/code/meeting-rooms-ii/0/Solution.java",
+      "csharp": "assets/dsa/code/meeting-rooms-ii/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/meeting-rooms-ii/1/Solution.java",
+      "csharp": "assets/dsa/code/meeting-rooms-ii/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/meeting-rooms-ii/2/Solution.java",
+      "csharp": "assets/dsa/code/meeting-rooms-ii/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/meeting-rooms-ii/3/Solution.java",
+      "csharp": "assets/dsa/code/meeting-rooms-ii/3/Solution.cs"
+    }
+  },
+  "minimum-interval-to-include-each-query": {
+    "0": {
+      "java": "assets/dsa/code/minimum-interval-to-include-each-query/0/Solution.java",
+      "csharp": "assets/dsa/code/minimum-interval-to-include-each-query/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/minimum-interval-to-include-each-query/1/Solution.java",
+      "csharp": "assets/dsa/code/minimum-interval-to-include-each-query/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/minimum-interval-to-include-each-query/2/Solution.java",
+      "csharp": "assets/dsa/code/minimum-interval-to-include-each-query/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/minimum-interval-to-include-each-query/3/Solution.java",
+      "csharp": "assets/dsa/code/minimum-interval-to-include-each-query/3/Solution.cs"
+    }
+  },
+  "rotate-image": {
+    "0": {
+      "java": "assets/dsa/code/rotate-image/0/Solution.java",
+      "csharp": "assets/dsa/code/rotate-image/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/rotate-image/1/Solution.java",
+      "csharp": "assets/dsa/code/rotate-image/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/rotate-image/2/Solution.java",
+      "csharp": "assets/dsa/code/rotate-image/2/Solution.cs"
+    }
+  },
+  "spiral-matrix": {
+    "0": {
+      "java": "assets/dsa/code/spiral-matrix/0/Solution.java",
+      "csharp": "assets/dsa/code/spiral-matrix/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/spiral-matrix/1/Solution.java",
+      "csharp": "assets/dsa/code/spiral-matrix/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/spiral-matrix/2/Solution.java",
+      "csharp": "assets/dsa/code/spiral-matrix/2/Solution.cs"
+    }
+  },
+  "set-matrix-zeroes": {
+    "0": {
+      "java": "assets/dsa/code/set-matrix-zeroes/0/Solution.java",
+      "csharp": "assets/dsa/code/set-matrix-zeroes/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/set-matrix-zeroes/1/Solution.java",
+      "csharp": "assets/dsa/code/set-matrix-zeroes/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/set-matrix-zeroes/2/Solution.java",
+      "csharp": "assets/dsa/code/set-matrix-zeroes/2/Solution.cs"
+    }
+  },
+  "happy-number": {
+    "0": {
+      "java": "assets/dsa/code/happy-number/0/Solution.java",
+      "csharp": "assets/dsa/code/happy-number/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/happy-number/1/Solution.java",
+      "csharp": "assets/dsa/code/happy-number/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/happy-number/2/Solution.java",
+      "csharp": "assets/dsa/code/happy-number/2/Solution.cs"
+    }
+  },
+  "plus-one": {
+    "0": {
+      "java": "assets/dsa/code/plus-one/0/Solution.java",
+      "csharp": "assets/dsa/code/plus-one/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/plus-one/1/Solution.java",
+      "csharp": "assets/dsa/code/plus-one/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/plus-one/2/Solution.java",
+      "csharp": "assets/dsa/code/plus-one/2/Solution.cs"
+    }
+  },
+  "powx-n": {
+    "0": {
+      "java": "assets/dsa/code/powx-n/0/Solution.java",
+      "csharp": "assets/dsa/code/powx-n/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/powx-n/1/Solution.java",
+      "csharp": "assets/dsa/code/powx-n/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/powx-n/2/Solution.java",
+      "csharp": "assets/dsa/code/powx-n/2/Solution.cs"
+    }
+  },
+  "multiply-strings": {
+    "0": {
+      "java": "assets/dsa/code/multiply-strings/0/Solution.java",
+      "csharp": "assets/dsa/code/multiply-strings/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/multiply-strings/1/Solution.java",
+      "csharp": "assets/dsa/code/multiply-strings/1/Solution.cs"
+    }
+  },
+  "detect-squares": {
+    "0": {
+      "java": "assets/dsa/code/detect-squares/0/CountSquares.java",
+      "csharp": "assets/dsa/code/detect-squares/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/detect-squares/1/CountSquares.java",
+      "csharp": "assets/dsa/code/detect-squares/1/Solution.cs"
+    }
+  },
+  "single-number": {
+    "0": {
+      "java": "assets/dsa/code/single-number/0/Solution.java",
+      "csharp": "assets/dsa/code/single-number/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/single-number/1/Solution.java",
+      "csharp": "assets/dsa/code/single-number/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/single-number/2/Solution.java",
+      "csharp": "assets/dsa/code/single-number/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/single-number/3/Solution.java",
+      "csharp": "assets/dsa/code/single-number/3/Solution.cs"
+    }
+  },
+  "number-of-1-bits": {
+    "0": {
+      "java": "assets/dsa/code/number-of-1-bits/0/Solution.java",
+      "csharp": "assets/dsa/code/number-of-1-bits/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/number-of-1-bits/1/Solution.java",
+      "csharp": "assets/dsa/code/number-of-1-bits/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/number-of-1-bits/2/Solution.java",
+      "csharp": "assets/dsa/code/number-of-1-bits/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/number-of-1-bits/3/Solution.java",
+      "csharp": "assets/dsa/code/number-of-1-bits/3/Solution.cs"
+    }
+  },
+  "counting-bits": {
+    "0": {
+      "java": "assets/dsa/code/counting-bits/0/Solution.java",
+      "csharp": "assets/dsa/code/counting-bits/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/counting-bits/1/Solution.java",
+      "csharp": "assets/dsa/code/counting-bits/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/counting-bits/2/Solution.java",
+      "csharp": "assets/dsa/code/counting-bits/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/counting-bits/3/Solution.java",
+      "csharp": "assets/dsa/code/counting-bits/3/Solution.cs"
+    },
+    "4": {
+      "java": "assets/dsa/code/counting-bits/4/Solution.java",
+      "csharp": "assets/dsa/code/counting-bits/4/Solution.cs"
+    }
+  },
+  "reverse-bits": {
+    "0": {
+      "java": "assets/dsa/code/reverse-bits/0/Solution.java",
+      "csharp": "assets/dsa/code/reverse-bits/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/reverse-bits/1/Solution.java",
+      "csharp": "assets/dsa/code/reverse-bits/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/reverse-bits/2/Solution.java",
+      "csharp": "assets/dsa/code/reverse-bits/2/Solution.cs"
+    }
+  },
+  "missing-number": {
+    "0": {
+      "java": "assets/dsa/code/missing-number/0/Solution.java",
+      "csharp": "assets/dsa/code/missing-number/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/missing-number/1/Solution.java",
+      "csharp": "assets/dsa/code/missing-number/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/missing-number/2/Solution.java",
+      "csharp": "assets/dsa/code/missing-number/2/Solution.cs"
+    },
+    "3": {
+      "java": "assets/dsa/code/missing-number/3/Solution.java",
+      "csharp": "assets/dsa/code/missing-number/3/Solution.cs"
+    }
+  },
+  "sum-of-two-integers": {
+    "0": {
+      "java": "assets/dsa/code/sum-of-two-integers/0/Solution.java",
+      "csharp": "assets/dsa/code/sum-of-two-integers/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/sum-of-two-integers/1/Solution.java",
+      "csharp": "assets/dsa/code/sum-of-two-integers/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/sum-of-two-integers/2/Solution.java",
+      "csharp": "assets/dsa/code/sum-of-two-integers/2/Solution.cs"
+    }
+  },
+  "reverse-integer": {
+    "0": {
+      "java": "assets/dsa/code/reverse-integer/0/Solution.java",
+      "csharp": "assets/dsa/code/reverse-integer/0/Solution.cs"
+    },
+    "1": {
+      "java": "assets/dsa/code/reverse-integer/1/Solution.java",
+      "csharp": "assets/dsa/code/reverse-integer/1/Solution.cs"
+    },
+    "2": {
+      "java": "assets/dsa/code/reverse-integer/2/Solution.java",
+      "csharp": "assets/dsa/code/reverse-integer/2/Solution.cs"
+    }
+  }
+}

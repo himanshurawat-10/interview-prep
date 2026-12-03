@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Movie Search &amp; Services · Knowledge Hub</title>
+<meta name="description" content="Typeahead pipeline: `debounceTime` (wait for a pause) → `map(trim)` + `distinctUntilChanged` (skip repeats) → `switchMap` (cancel stale HTTP) → `catchError` **inside** `switchMap` (keep the stream alive). `mergeMap` for user-driven queries lets a slow old response overwrite a newer one; and every `|">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="ng-movie-app">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Code Examples</span><span>›</span><span>🅰️ Angular 19 Examples</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-example">Code Example</span><span class="muted">🅰️ Angular 19 Examples</span></div><h1>Movie Search &amp; Services</h1><div class="tags"><a class="tag" href="../index.html?tag=angular">#angular</a><a class="tag" href="../index.html?tag=rxjs">#rxjs</a><a class="tag" href="../index.html?tag=http">#http</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=testing">#testing</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Angualr 19/angular19-features-examples/src/app/movie-search</code>, <code>Angualr 19/angular19-features-examples/src/app/movie-recommendation</code>, <code>Angualr 19/angular19-features-examples/src/app/services</code>, <code>Angualr 19/angular19-features-examples/src/app/Mocks</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Typeahead, cancellation and error boundaries</a><a href="#lesson-2">Recommendations without races or duplicate work</a><a href="#lesson-3">Service contracts, mocks and HTTP tests</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Typeahead pipeline: <code>debounceTime</code> (wait for a pause) → <code>map(trim)</code> + <code>distinctUntilChanged</code> (skip repeats) → <code>switchMap</code> (cancel stale HTTP) → <code>catchError</code> <strong>inside</strong> <code>switchMap</code> (keep the stream alive).</li><li><code>mergeMap</code> for user-driven queries lets a slow old response overwrite a newer one; and every <code>| async</code> on a cold HTTP observable fires <strong>another request</strong> — share it or read it once.</li><li>Keep HTTP in typed services, build URLs with <code>HttpParams</code>, and mock with DI swaps or <code>HttpTestingController</code> — never ship backend keys in front-end code.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Typeahead, cancellation and error boundaries</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Follow a value from keystroke to HTTP response. Place cancellation and recovery inside the request workflow so one failure does not stop future searches.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-a-pipeline-that-throws-work-away-on-purpose">The mental model: a pipeline that throws work away on purpose<a class="anchor" href="#the-mental-model-a-pipeline-that-throws-work-away-on-purpose" aria-label="Link">#</a></h3>
+<p>A search box produces far more events than you want to turn into HTTP calls. The RxJS pipeline in <code>MovieSearchComponent</code> is a series of filters, each discarding work for a different reason:</p>
+<div class="table-wrap"><table><thead><tr><th>Operator</th><th>Discards…</th><th>Without it</th></tr></thead><tbody><tr><td><code>debounceTime(500)</code></td><td>keystrokes until the user pauses 500 ms</td><td>one request per character</td></tr><tr><td><code>distinctUntilChanged()</code></td><td>a query equal to the previous one</td><td>re-fetching after typing and deleting a letter</td></tr><tr><td><code>switchMap(q =&gt; http…)</code></td><td>the <strong>in-flight</strong> request when a new query arrives (unsubscribe → XHR abort)</td><td>stale results racing newer ones</td></tr><tr><td><code>catchError</code> (inside)</td><td>the error, replacing it with a fallback value</td><td>first failure kills the whole search box</td></tr></tbody></table></div>
+<p>The owner's version gets the core order right, and puts <code>catchError</code> <em>inside</em> <code>switchMap</code> — the most common mistake avoided:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">movie-search.component.ts — the original pipeline</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">  constructor(private movieService: MovieService) {
+    this.searchSubject
+      .pipe(
+        debounceTime(500),
+        distinctUntilChanged(),
+        switchMap((query) =&gt; {
+          this.loading = true;
+          this.errorMessage = &#x27;&#x27;;
+          return this.movieService.searchMovies(query).pipe(
+            catchError((error) =&gt; {
+              this.errorMessage = error.message; // Display error message to user
+              return of([]); // Return an empty list so the app remains functional
+            })
+          );
+        })
+      )
+      .subscribe((results) =&gt; {
+        this.movies = results;
+        this.loading = false;
+      });
+  }</code></pre></div></div>
+<div class="lesson-note note-body" data-source="Angualr 19/angular19-features-examples/src/app/movie-search"><details class="note-sec code-file" id="file-movie-searchcomponentcss" open><summary>📄 movie-search.component.css<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/movie-search/movie-search.component.css</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-css">CSS</span><span class="code-title">movie-search.component.css</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-css">.error {
+    color: red;
+    margin-top: 10px;
+}
+
+.card-header {
+    background: linear-gradient(45deg, #007bff, #0056b3);
+}
+
+.form-control::placeholder {
+    color: #6c757d;
+    font-style: italic;
+}
+
+.list-group-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.list-group-item strong {
+    color: #212529;
+}</code></pre></div></details>
+<details class="note-sec code-file" id="file-movie-searchcomponenthtml" open><summary>📄 movie-search.component.html<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/movie-search/movie-search.component.html</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-html">HTML</span><span class="code-title">movie-search.component.html</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-html">&lt;div class=&quot;container my-5&quot;&gt;
+    &lt;div class=&quot;card shadow-sm&quot;&gt;
+      &lt;div class=&quot;card-header bg-primary text-white&quot;&gt;
+        &lt;h3 class=&quot;card-title mb-0&quot;&gt;Movie Search&lt;/h3&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;card-body&quot;&gt;
+        &lt;div class=&quot;mb-4&quot;&gt;
+          &lt;input
+            type=&quot;text&quot;
+            [(ngModel)]=&quot;searchTerm&quot;
+            (ngModelChange)=&quot;onSearch($event)&quot;
+            class=&quot;form-control form-control-lg&quot;
+            placeholder=&quot;Search movies by title...&quot;
+          /&gt;
+        &lt;/div&gt;
+        &lt;div *ngIf=&quot;loading&quot; class=&quot;text-center&quot;&gt;
+          &lt;div class=&quot;spinner-border text-primary&quot; role=&quot;status&quot;&gt;
+            &lt;span class=&quot;visually-hidden&quot;&gt;Loading...&lt;/span&gt;
+          &lt;/div&gt;
+          &lt;p class=&quot;mt-2 text-muted&quot;&gt;Fetching movies...&lt;/p&gt;
+        &lt;/div&gt;
+        &lt;div *ngIf=&quot;errorMessage&quot; class=&quot;alert alert-danger&quot;&gt;
+          {{ errorMessage }}
+        &lt;/div&gt;
+        &lt;ul *ngIf=&quot;movies.length&quot; class=&quot;list-group&quot;&gt;
+          &lt;li *ngFor=&quot;let movie of movies&quot; class=&quot;list-group-item&quot;&gt;
+            &lt;strong&gt;{{ movie.title }}&lt;/strong&gt;
+            &lt;span class=&quot;text-muted&quot;&gt;({{ movie.year }})&lt;/span&gt;
+          &lt;/li&gt;
+        &lt;/ul&gt;
+        &lt;div *ngIf=&quot;!movies.length &amp;&amp; !loading &amp;&amp; !errorMessage&quot; class=&quot;text-center text-muted mt-4&quot;&gt;
+          No movies found. Try searching for a different title.
+        &lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;</code></pre></div></details>
+<details class="note-sec code-file" id="file-movie-searchcomponentts" open><summary>📄 movie-search.component.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/movie-search/movie-search.component.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">movie-search.component.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { CommonModule } from &#x27;@angular/common&#x27;;
+import { Component } from &#x27;@angular/core&#x27;;
+import { FormsModule } from &#x27;@angular/forms&#x27;;
+import { Subject, debounceTime, distinctUntilChanged, switchMap, catchError, of } from &#x27;rxjs&#x27;;
+import { MovieService } from &#x27;../services/movie.service&#x27;;
+
+@Component({
+  selector: &#x27;app-movie-search&#x27;,
+  imports: [CommonModule, FormsModule],
+  templateUrl: &#x27;./movie-search.component.html&#x27;,
+  styleUrl: &#x27;./movie-search.component.css&#x27;
+})
+export class MovieSearchComponent {
+  movies: any[] = [];
+  searchTerm = &#x27;&#x27;;
+  loading = false;
+  errorMessage = &#x27;&#x27;;
+
+  private searchSubject = new Subject&lt;string&gt;();
+
+  constructor(private movieService: MovieService) {
+    this.searchSubject
+      .pipe(
+        debounceTime(500),
+        distinctUntilChanged(),
+        switchMap((query) =&gt; {
+          this.loading = true;
+          this.errorMessage = &#x27;&#x27;;
+          return this.movieService.searchMovies(query).pipe(
+            catchError((error) =&gt; {
+              this.errorMessage = error.message; // Display error message to user
+              return of([]); // Return an empty list so the app remains functional
+            })
+          );
+        })
+      )
+      .subscribe((results) =&gt; {
+        this.movies = results;
+        this.loading = false;
+      });
+  }
+
+  onSearch(query: string): void {
+    this.searchSubject.next(query);
+  }
+}</code></pre></div></details></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1--the-search-component-production-style">Real-world example 1 — the search component, production-style<a class="anchor" href="#real-world-example-1--the-search-component-production-style" aria-label="Link">#</a></h3>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">export interface Movie { id: number; title: string; year: number }
+
+@Injectable({ providedIn: &#x27;root&#x27; })
+export class MovieService {
+  private http = inject(HttpClient);
+  private baseUrl = inject(API_BASE_URL);                  // InjectionToken, set per environment
+
+  search(term: string): Observable&lt;Movie[]&gt; {
+    return this.http.get&lt;Movie[]&gt;(`${this.baseUrl}/movies`, {
+      params: new HttpParams().set(&#x27;search&#x27;, term),       // encodes &quot;&amp;&quot;, spaces, unicode
+    });
+  }
+}
+
+@Component({ selector: &#x27;app-movie-search&#x27;, imports: [FormsModule], templateUrl: &#x27;./movie-search.html&#x27; })
+export class MovieSearchComponent {
+  private movies = inject(MovieService);
+  query = signal(&#x27;&#x27;);
+
+  private state = toSignal(
+    toObservable(this.query).pipe(
+      debounceTime(400),
+      map(q =&gt; q.trim()),
+      distinctUntilChanged(),
+      switchMap(q =&gt; q.length &lt; 2
+        ? of({ status: &#x27;idle&#x27; as const, items: [] as Movie[] })
+        : this.movies.search(q).pipe(
+            map(items =&gt; ({ status: &#x27;done&#x27; as const, items })),
+            startWith({ status: &#x27;loading&#x27; as const, items: [] as Movie[] }),
+            catchError(() =&gt; of({ status: &#x27;error&#x27; as const, items: [] as Movie[] })),   // INSIDE switchMap
+          )),
+    ),
+    { initialValue: { status: &#x27;idle&#x27; as const, items: [] as Movie[] } },
+  );                                                       // toSignal unsubscribes on destroy
+
+  status = computed(() =&gt; this.state().status);
+  results = computed(() =&gt; this.state().items);
+}</code></pre></div>
+<p>Template: <code>&lt;input [ngModel]=&quot;query()&quot; (ngModelChange)=&quot;query.set($event)&quot;&gt;</code> and <code>@for (m of results(); track m.id) { … } @empty { No movies found }</code>. Loading and error are <em>derived from the stream</em> instead of being flipped by side effects inside <code>switchMap</code> — no flag can get stuck at <code>true</code>.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>Marble diagram: the search pipeline</h3>
+  <p class="viz-sub">User types "mat", pauses, types "rix", deletes and re-types "x". Only two HTTP calls survive; the first is cancelled by the second.</p>
+  <svg viewBox="0 0 880 470" role="img" aria-label="Marble diagram showing keystrokes reduced by debounceTime, distinctUntilChanged, and switchMap which cancels the stale request">
+    <defs>
+      <marker id="ng-movie-app-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head"/></marker>
+    </defs>
+    <text x="20" y="50" class="s-tb">input</text>
+    <line x1="180" y1="45" x2="860" y2="45" class="s-line" marker-end="url(#ng-movie-app-arr)"/>
+    <circle cx="210" cy="45" r="13" class="s-box-a"/><text x="210" y="50" text-anchor="middle" class="s-t">m</text>
+    <circle cx="245" cy="45" r="13" class="s-box-a"/><text x="245" y="50" text-anchor="middle" class="s-t">ma</text>
+    <circle cx="280" cy="45" r="13" class="s-box-a"/><text x="280" y="50" text-anchor="middle" class="s-t">mat</text>
+    <circle cx="470" cy="45" r="13" class="s-box-a"/><text x="470" y="50" text-anchor="middle" class="s-t">r</text>
+    <circle cx="505" cy="45" r="13" class="s-box-a"/><text x="505" y="50" text-anchor="middle" class="s-t">i</text>
+    <circle cx="540" cy="45" r="13" class="s-box-a"/><text x="540" y="50" text-anchor="middle" class="s-t">x</text>
+    <circle cx="575" cy="45" r="13" class="s-box-r"/><text x="575" y="50" text-anchor="middle" class="s-t">⌫</text>
+    <circle cx="610" cy="45" r="13" class="s-box-a"/><text x="610" y="50" text-anchor="middle" class="s-t">x</text>
+    <text x="400" y="80" text-anchor="middle" class="s-tm">pause ≥ 500 ms</text>
+
+    <text x="20" y="140" class="s-tb">debounceTime(500)</text>
+    <line x1="180" y1="135" x2="860" y2="135" class="s-line" marker-end="url(#ng-movie-app-arr)"/>
+    <rect x="345" y="120" width="62" height="30" rx="15" class="s-box-p"/><text x="376" y="140" text-anchor="middle" class="s-t">"mat"</text>
+    <rect x="645" y="120" width="80" height="30" rx="15" class="s-box-p"/><text x="685" y="140" text-anchor="middle" class="s-t">"matrix"</text>
+    <text x="560" y="168" text-anchor="middle" class="s-tm">r · i · x · ⌫ · x collapse into one value</text>
+
+    <text x="20" y="225" class="s-tb">distinctUntilChanged</text>
+    <line x1="180" y1="220" x2="860" y2="220" class="s-line" marker-end="url(#ng-movie-app-arr)"/>
+    <rect x="345" y="205" width="62" height="30" rx="15" class="s-box-p"/><text x="376" y="225" text-anchor="middle" class="s-t">"mat"</text>
+    <rect x="645" y="205" width="80" height="30" rx="15" class="s-box-p"/><text x="685" y="225" text-anchor="middle" class="s-t">"matrix"</text>
+    <text x="560" y="253" text-anchor="middle" class="s-tm">(would drop a repeated "matrix" here)</text>
+
+    <text x="20" y="310" class="s-tb">switchMap(http)</text>
+    <line x1="180" y1="305" x2="860" y2="305" class="s-line" marker-end="url(#ng-movie-app-arr)"/>
+    <line x1="376" y1="305" x2="685" y2="305" class="s-line-r s-dash"/>
+    <text x="376" y="333" text-anchor="middle" class="s-tm">GET ?search=mat</text>
+    <text x="680" y="290" text-anchor="middle" class="s-tr">✕ unsubscribed (XHR aborted)</text>
+    <line x1="685" y1="300" x2="685" y2="312" class="s-line-r"/>
+    <line x1="685" y1="318" x2="800" y2="318" class="s-line-g"/>
+    <text x="745" y="340" text-anchor="middle" class="s-tg">GET ?search=matrix</text>
+
+    <text x="20" y="410" class="s-tb">results</text>
+    <line x1="180" y1="405" x2="860" y2="405" class="s-line" marker-end="url(#ng-movie-app-arr)"/>
+    <rect x="770" y="390" width="70" height="30" rx="15" class="s-box-g"/><text x="805" y="410" text-anchor="middle" class="s-t">[3]</text>
+    <text x="520" y="445" text-anchor="middle" class="s-tm">"mat" results never reach the UI — no flicker, no stale overwrite</text>
+  </svg>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">Explain a typeahead search pipeline in RxJS. Why does the order of operators matter?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Typical order: <code>debounceTime(300)</code> waits for a typing pause; <code>map(trim)</code> + <code>filter</code>/length check normalise input; <code>distinctUntilChanged()</code> drops repeats; <code>switchMap(q =&gt; http(q).pipe(catchError(...)))</code> maps each query to a request and cancels the previous one. Order matters because each operator reduces work for the next: <code>distinctUntilChanged</code> before <code>debounceTime</code> would compare individual keystrokes instead of settled values, and <code>catchError</code> outside <code>switchMap</code> would terminate the whole stream on the first error.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Walk through it like a marble diagram — "events in, what each stage throws away, what comes out". Mention cancellation actually aborts the XHR because <code>HttpClient</code> observables abort on unsubscribe.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why not <code>throttleTime</code>?</strong> Throttle emits during typing (first/last in window); debounce waits for a pause — better for search.</li><li><strong>How do you show a loading indicator?</strong> <code>startWith({ loading: true })</code> inside the inner observable, or derive from status; avoid flags set in side effects.</li><li><strong>Minimum length?</strong> Return <code>of([])</code> from <code>switchMap</code> for short queries so results clear.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">Where should <code>catchError</code> go in a long-lived stream, and what other error-handling traps exist?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Inside the flattening operator, on the inner observable: <code>switchMap(q =&gt; http(q).pipe(catchError(() =&gt; of([]))))</code>. An error that reaches the outer chain terminates it — a search box that stops working after one failure. Other traps: <code>retry</code> on non-idempotent POSTs, swallowing errors without telling the user, <code>throwError(...).pipe(delay(n))</code> not delaying the error (delay only affects <code>next</code>), and loading flags that stay <code>true</code> when an inner observable completes without emitting.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>State the rule, demonstrate the failure mode, then list the subtler traps. Mention a central <code>HttpInterceptor</code> for logging/401 handling while components still decide UI fallback.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Retry with backoff?</strong> <code>retry({ count: 3, delay: (e, i) =&gt; timer(2 ** i * 500) })</code> for idempotent GETs.</li><li><strong>Where do you log?</strong> In the interceptor or service <code>catchError</code>, then rethrow a friendly error (as <code>MovieService</code> does).</li><li><strong><code>finalize</code> vs <code>complete</code>?</strong> <code>finalize</code> runs on complete, error <em>and</em> unsubscribe — ideal for resetting loading state.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Recommendations without races or duplicate work</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">A newer filter value should control what is shown. Compare request completion order, subscription count and the recommendation rewrite before choosing an operator.</p>
+<div class="lesson-note note-body" data-source="Angualr 19/angular19-features-examples/src/app/movie-recommendation"><details class="note-sec code-file" id="file-movie-recommendationcomponentcss" open><summary>📄 movie-recommendation.component.css<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/movie-recommendation/movie-recommendation.component.css</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-css">CSS</span><span class="code-title">movie-recommendation.component.css</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-css">.card-header {
+    background: linear-gradient(45deg, #28a745, #218838);
+  }
+  .form-control::placeholder {
+    color: #6c757d;
+    font-style: italic;
+  }
+  .list-group-item {
+    border-left: 4px solid #28a745;
+  }
+  .list-group-item strong {
+    font-size: 1.1rem;
+  }
+  .badge {
+    font-size: 0.9rem;
+  }</code></pre></div></details>
+<details class="note-sec code-file" id="file-movie-recommendationcomponenthtml" open><summary>📄 movie-recommendation.component.html<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/movie-recommendation/movie-recommendation.component.html</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-html">HTML</span><span class="code-title">movie-recommendation.component.html</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-html">&lt;div class=&quot;container my-5&quot;&gt;
+    &lt;div class=&quot;card shadow-sm&quot;&gt;
+      &lt;div class=&quot;card-header bg-success text-white&quot;&gt;
+        &lt;h3 class=&quot;card-title mb-0&quot;&gt;Movie Recommendations&lt;/h3&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;card-body&quot;&gt;
+        &lt;form class=&quot;row g-3&quot;&gt;
+          &lt;div class=&quot;col-md-4&quot;&gt;
+            &lt;label for=&quot;genreInput&quot; class=&quot;form-label&quot;&gt;Genre&lt;/label&gt;
+            &lt;input
+              type=&quot;text&quot;
+              id=&quot;genreInput&quot;
+              class=&quot;form-control&quot;
+              (input)=&quot;updateGenre($event)&quot;
+              placeholder=&quot;e.g., Sci-Fi&quot;
+            /&gt;
+          &lt;/div&gt;
+          &lt;div class=&quot;col-md-4&quot;&gt;
+            &lt;label for=&quot;yearInput&quot; class=&quot;form-label&quot;&gt;Year&lt;/label&gt;
+            &lt;input
+              type=&quot;text&quot;
+              id=&quot;yearInput&quot;
+              class=&quot;form-control&quot;
+              (input)=&quot;updateYear($event)&quot;
+              placeholder=&quot;e.g., 2010&quot;
+            /&gt;
+          &lt;/div&gt;
+          &lt;div class=&quot;col-md-4&quot;&gt;
+            &lt;label for=&quot;ratingInput&quot; class=&quot;form-label&quot;&gt;Rating&lt;/label&gt;
+            &lt;input
+              type=&quot;text&quot;
+              id=&quot;ratingInput&quot;
+              class=&quot;form-control&quot;
+              (input)=&quot;updateRating($event)&quot;
+              placeholder=&quot;e.g., 8&quot;
+            /&gt;
+          &lt;/div&gt;
+        &lt;/form&gt;
+  
+        &lt;div class=&quot;mt-4&quot;&gt;
+          &lt;div *ngIf=&quot;recommendations$ | async as recommendations&quot;&gt;
+            &lt;ul class=&quot;list-group&quot;&gt;
+              &lt;li *ngFor=&quot;let movie of recommendations&quot; class=&quot;list-group-item d-flex justify-content-between align-items-center&quot;&gt;
+                &lt;div&gt;
+                  &lt;strong&gt;{{ movie.title }}&lt;/strong&gt;
+                  &lt;span class=&quot;text-muted&quot;&gt;({{ movie.year }})&lt;/span&gt; - {{ movie.genre }}
+                &lt;/div&gt;
+                &lt;span class=&quot;badge bg-primary rounded-pill&quot;&gt;Rating: {{ movie.rating }}&lt;/span&gt;
+              &lt;/li&gt;
+            &lt;/ul&gt;
+          &lt;/div&gt;
+          &lt;div *ngIf=&quot;!(recommendations$ | async)?.length&quot; class=&quot;text-center text-muted mt-4&quot;&gt;
+            No recommendations available. Please update your preferences.
+          &lt;/div&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;</code></pre></div></details>
+<details class="note-sec code-file" id="file-movie-recommendationcomponentts" open><summary>📄 movie-recommendation.component.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/movie-recommendation/movie-recommendation.component.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">movie-recommendation.component.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { CommonModule } from &#x27;@angular/common&#x27;;
+import { HttpClient } from &#x27;@angular/common/http&#x27;;
+import { Component } from &#x27;@angular/core&#x27;;
+import { FormsModule } from &#x27;@angular/forms&#x27;;
+import { BehaviorSubject, combineLatest, filter, map, mergeMap } from &#x27;rxjs&#x27;;
+
+@Component({
+  selector: &#x27;app-movie-recommendation&#x27;,
+  imports: [CommonModule, FormsModule],
+  templateUrl: &#x27;./movie-recommendation.component.html&#x27;,
+  styleUrl: &#x27;./movie-recommendation.component.css&#x27;,
+})
+export class MovieRecommendationComponent {
+  private genreSubject = new BehaviorSubject&lt;string&gt;(&#x27;&#x27;);
+  private yearSubject = new BehaviorSubject&lt;string&gt;(&#x27;&#x27;);
+  private ratingSubject = new BehaviorSubject&lt;string&gt;(&#x27;&#x27;);
+  private localurl = &#x27;http://localhost:7205/api/GetMovieRecommendations&#x27;;
+  private azureurl = &#x27;https://rxjs-lsc.azurewebsites.net/api/GetMovieRecommendations?code=T37X7m8JyhlhxBPwlvazAaRYiuQiQNGAH31f0MmdVolqAzFuJBTJcg%3D%3D&#x27;;
+
+  recommendations$ = combineLatest([
+    this.genreSubject,
+    this.yearSubject,
+    this.ratingSubject,
+  ]).pipe(
+    filter(([genre, year, rating]) =&gt; !!genre || !!year || !!rating), // Emit only if at least one preference exists
+    map(([genre, year, rating]) =&gt; ({ genre, year, rating })),
+    mergeMap((params) =&gt;
+      this.http.get&lt;any[]&gt;(
+        this.azureurl,
+        { params }
+      )
+    )
+  );
+
+  constructor(private http: HttpClient) {}
+
+  ngOnInit(): void {}
+
+  updateGenre(event: Event) {
+    const input = event.target as HTMLInputElement;
+    this.genreSubject.next(input.value);
+  }
+
+  updateYear(event: Event) {
+    const input = event.target as HTMLInputElement;
+    this.yearSubject.next(input.value);
+  }
+
+  updateRating(event: Event) {
+    const input = event.target as HTMLInputElement;
+    this.ratingSubject.next(input.value);
+  }
+}</code></pre></div></details></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2--recommendations-without-races-or-double-requests">Real-world example 2 — recommendations without races or double requests<a class="anchor" href="#real-world-example-2--recommendations-without-races-or-double-requests" aria-label="Link">#</a></h3>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">recommendations = toSignal(
+  combineLatest([this.genre$, this.year$, this.rating$]).pipe(
+    debounceTime(300),
+    map(([genre, year, rating]) =&gt; ({ genre: genre.trim(), year: year.trim(), rating: rating.trim() })),
+    distinctUntilChanged((a, b) =&gt; a.genre === b.genre &amp;&amp; a.year === b.year &amp;&amp; a.rating === b.rating),
+    switchMap(p =&gt; !p.genre &amp;&amp; !p.year &amp;&amp; !p.rating
+      ? of([])                                             // cleared → clear results (filter() kept stale ones)
+      : this.api.recommend(p).pipe(catchError(() =&gt; of([])))),
+  ),
+  { initialValue: [] as Movie[] },
+);
+// template reads recommendations() as many times as it likes — one subscription, one request per change</code></pre></div>
+<blockquote class="note-quote callout-gotcha"><p><code>throwError(...).pipe(delay(1000))</code> in <code>MockUserService</code> does <strong>not</strong> delay the error — <code>delay</code> only shifts <code>next</code> notifications; errors pass through immediately. To simulate a slow failure use <code>timer(1000).pipe(switchMap(() =&gt; throwError(() =&gt; new Error(&#x27;Failed&#x27;))))</code>.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p>Setting <code>this.loading = true</code> <em>inside</em> <code>switchMap</code> and resetting it in <code>subscribe</code> works only while every inner observable emits. An inner <code>EMPTY</code> (or a <code>filter</code> that drops the value) leaves the spinner on forever. Derive loading state from the stream (<code>startWith</code>) or use <code>finalize</code>.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="choosing-the-flattening-operator">Choosing the flattening operator<a class="anchor" href="#choosing-the-flattening-operator" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Scenario</th><th>Operator</th><th>Why</th></tr></thead><tbody><tr><td>Typeahead, filters, route-param loads</td><td><code>switchMap</code></td><td>only the latest query matters</td></tr><tr><td>Save/autosave in order</td><td><code>concatMap</code></td><td>preserve order, no lost writes</td></tr><tr><td>Independent parallel work (bulk delete)</td><td><code>mergeMap</code></td><td>max throughput, order irrelevant</td></tr><tr><td>Submit / login / refresh button</td><td><code>exhaustMap</code></td><td>ignore clicks while busy</td></tr></tbody></table></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>mergeMap vs switchMap: the out-of-order response race</h3>
+  <p class="viz-sub">Recommendation filters: the user types genre "Sci" then "Sci-Fi". The first request is slower.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>t (ms)</th><th>Event</th><th><code>mergeMap</code> (original) UI</th><th><code>switchMap</code> UI</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>request A: genre=Sci (takes 900 ms)</td><td>—</td><td>—</td></tr>
+      <tr><td>200</td><td>request B: genre=Sci-Fi (takes 300 ms)</td><td>A and B both in flight</td><td class="hl">A cancelled</td></tr>
+      <tr><td>500</td><td>B responds</td><td class="hl-g">Sci-Fi results</td><td class="hl-g">Sci-Fi results</td></tr>
+      <tr><td>900</td><td>A responds</td><td class="hl-r">overwritten with "Sci" results ✗</td><td>(never arrives)</td></tr>
+    </tbody>
+  </table></div>
+  <div class="grid-2" style="margin-top:12px">
+    <div class="mini-card r"><h4>Also in the original: 2× requests</h4><code>recommendations$ | async</code> appears twice → two subscriptions to a cold HTTP observable → every change hits the API twice.</div>
+    <div class="mini-card g"><h4>Fix</h4><code>debounceTime</code> + <code>switchMap</code> + inner <code>catchError</code>, read once via <code>toSignal()</code> or <code>@let</code>.</div>
+  </div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q"><code>switchMap</code>, <code>mergeMap</code>, <code>concatMap</code>, <code>exhaustMap</code> — what goes wrong if you pick <code>mergeMap</code> for search/recommendations?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>All four map a value to an inner observable; they differ in what happens when a new value arrives while an inner one is active. <code>mergeMap</code> runs them all concurrently, so a slower old request can resolve <em>after</em> a newer one and overwrite the UI with stale results — exactly the bug in the recommendations component — and it wastes backend capacity. <code>switchMap</code> unsubscribes the old one (latest wins), <code>concatMap</code> queues, <code>exhaustMap</code> ignores new values until the current one completes.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Give the one-liner per operator, then the concrete race with timestamps (A slow, B fast). Close with the mapping: search → switch, save → concat, parallel → merge, submit → exhaust.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Danger of <code>switchMap</code> for writes?</strong> Cancelling the client doesn't undo a server-side POST; you can lose track of a completed write.</li><li><strong>Limit concurrency?</strong> <code>mergeMap(fn, 3)</code> caps parallel inner subscriptions.</li><li><strong>Does <code>switchMap</code> alone stop request spam?</strong> No — it cancels, but requests are still sent; add <code>debounceTime</code>.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">Why did the recommendations page send two HTTP requests per change, and how do you prevent it?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><code>HttpClient</code> observables are <strong>cold</strong>: each subscription executes a new request. The template used <code>recommendations$ | async</code> in two places, creating two subscriptions. Fixes: subscribe once (<code>@let recs = recommendations$ | async;</code>, <code>*ngIf=&quot;… as recs&quot;</code>, or <code>toSignal()</code> and read the signal anywhere), or multicast with <code>shareReplay({ bufferSize: 1, refCount: true })</code> when several consumers genuinely need the same stream.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Define cold vs hot, show the duplicated <code>async</code> pipe, then present "read once" as the default and <code>shareReplay</code> as the tool for shared streams — mentioning <code>refCount: true</code> to avoid keeping the source alive forever.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is a <code>Subject</code> hot?</strong> Yes — subscribers share emissions and miss earlier ones (<code>BehaviorSubject</code>/<code>ReplaySubject</code> replay).</li><li><strong>Risk of <code>shareReplay(1)</code> without <code>refCount</code>?</strong> The source stays subscribed after all consumers leave — a leak for long-lived sources.</li><li><strong>How do you spot it?</strong> Network tab shows duplicate identical requests; or <code>tap(() =&gt; console.count(&#x27;req&#x27;))</code>.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Service contracts, mocks and HTTP tests</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Replace dependencies at the lowest useful seam while keeping the code above exercised. Connect the existing services and mock to the testing alternatives.</p>
+<div class="lesson-note note-body" data-source="Angualr 19/angular19-features-examples/src/app/services"><details class="note-sec code-file" id="file-contactservicets" open><summary>📄 contact.service.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/services/contact.service.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">contact.service.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { Injectable } from &#x27;@angular/core&#x27;;
+import { HttpClient } from &#x27;@angular/common/http&#x27;;
+import { Observable, throwError } from &#x27;rxjs&#x27;;
+import { catchError } from &#x27;rxjs/operators&#x27;;
+
+@Injectable({
+  providedIn: &#x27;root&#x27;
+})
+export class ContactService {
+  
+  private readonly API_URL = 
+  //&#x27;http://localhost:7205/api/movies?&#x27;
+  
+  &#x27;https://rxjs-lsc.azurewebsites.net/api/movies?code=T37X7m8JyhlhxBPwlvazAaRYiuQiQNGAH31f0MmdVolqAzFuJBTJcg%3D%3D&amp;&#x27;;
+
+  constructor(private http: HttpClient) {}
+
+  searchMovies(query: string): Observable&lt;any[]&gt; {
+    return this.http.get&lt;any[]&gt;(`${this.API_URL}search=${query}`).pipe(
+      catchError((error) =&gt; {
+        console.error(&#x27;Error occurred while fetching movies:&#x27;, error);
+        return throwError(() =&gt; new Error(&#x27;Unable to fetch movies. Please try again later.&#x27;));
+      })
+    );
+  }
+
+  
+  sendMessage(contactData: any): Observable&lt;any&gt; {
+    return this.http.post(`${this.API_URL}/contact`, contactData);
+  }
+}</code></pre></div></details>
+<details class="note-sec code-file" id="file-movieservicets" open><summary>📄 movie.service.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/services/movie.service.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">movie.service.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { Injectable } from &#x27;@angular/core&#x27;;
+import { HttpClient } from &#x27;@angular/common/http&#x27;;
+import { Observable, throwError } from &#x27;rxjs&#x27;;
+import { catchError } from &#x27;rxjs/operators&#x27;;
+
+@Injectable({
+  providedIn: &#x27;root&#x27;
+})
+export class MovieService {
+  private readonly API_URL = 
+  //&#x27;http://localhost:7205/api/movies?&#x27;
+  
+  &#x27;https://rxjs-lsc.azurewebsites.net/api/movies?code=T37X7m8JyhlhxBPwlvazAaRYiuQiQNGAH31f0MmdVolqAzFuJBTJcg%3D%3D&amp;&#x27;;
+
+  constructor(private http: HttpClient) {}
+
+  searchMovies(query: string): Observable&lt;any[]&gt; {
+    return this.http.get&lt;any[]&gt;(`${this.API_URL}search=${query}`).pipe(
+      catchError((error) =&gt; {
+        console.error(&#x27;Error occurred while fetching movies:&#x27;, error);
+        return throwError(() =&gt; new Error(&#x27;Unable to fetch movies. Please try again later.&#x27;));
+      })
+    );
+  }
+}</code></pre></div></details></div>
+<div class="lesson-note note-body" data-source="Angualr 19/angular19-features-examples/src/app/Mocks"><details class="note-sec code-file" id="file-mockservicets" open><summary>📄 mock.service.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/Mocks/mock.service.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">mock.service.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { Injectable } from &#x27;@angular/core&#x27;;
+import { Observable, of, throwError } from &#x27;rxjs&#x27;;
+import { delay } from &#x27;rxjs/operators&#x27;;
+
+export interface User {
+  id: number;
+  name: string;
+  age: number;
+  isActive: boolean;
+}
+
+@Injectable({
+  providedIn: &#x27;root&#x27;
+})
+export class MockUserService {
+  private shouldFail = false; // Toggle this to simulate errors
+
+  getUsers(): Observable&lt;User[]&gt; {
+    if (this.shouldFail) {
+      return throwError(() =&gt; new Error(&#x27;Failed to fetch users&#x27;)).pipe(delay(1000));
+    }
+
+    const users: User[] = [
+      { id: 1, name: &#x27;Alice&#x27;, age: 25, isActive: true },
+      { id: 2, name: &#x27;Bob&#x27;, age: 30, isActive: false },
+      { id: 3, name: &#x27;Charlie&#x27;, age: 22, isActive: true },
+      { id: 4, name: &#x27;Daisy&#x27;, age: 28, isActive: true }
+    ];
+
+    return of(users).pipe(delay(1000));
+  }
+}</code></pre></div></details></div>
+<div class="lesson-explanation prose"><h3 id="what-to-improve-in-the-original-code">What to improve in the original code<a class="anchor" href="#what-to-improve-in-the-original-code" aria-label="Link">#</a></h3>
+<p><strong>Correction (lifetime):</strong> the pipeline is subscribed in the constructor and never unsubscribed. After navigating away, a pending debounce timer or HTTP response still runs the <code>subscribe</code> callback against a destroyed component. Add <code>takeUntilDestroyed()</code> (or expose the results as a signal/observable and let the template subscribe).</p>
+<p><strong>Correction (query hygiene):</strong> no <code>trim()</code>/minimum length, so clearing the box sends <code>search=</code> and <code>&quot;matrix &quot;</code> ≠ <code>&quot;matrix&quot;</code>. The service also concatenates the raw query into the URL — a title like <em>Fast &amp; Furious</em> breaks the query string at <code>&amp;</code>. Use <code>HttpParams</code>, which encodes values.</p>
+<p><strong>Correction (recommendations race):</strong> <code>MovieRecommendationComponent</code> uses <strong><code>mergeMap</code></strong> with no debounce: every keystroke in three inputs fires a request, all run in parallel, and whichever response arrives <em>last</em> wins — often an older, slower query. It should be <code>debounceTime</code> + <code>switchMap</code>.</p>
+<p><strong>Correction (double HTTP):</strong> its template uses <code>recommendations$ | async</code> <strong>twice</strong> (list + "no recommendations" check). An HTTP observable is <em>cold</em>, so each <code>async</code> pipe subscribes separately and <strong>every change fires two requests</strong>. Read once with <code>@let</code> / <code>*ngIf … as</code>, or <code>toSignal()</code>.</p>
+<p><strong>Correction (no error handling):</strong> the recommendations pipeline has no <code>catchError</code>; one 500 errors the <code>combineLatest</code> chain and the component never fetches again until reload.</p>
+<p><strong>Correction (duplication):</strong> <code>ContactService</code> is a copy of <code>MovieService</code> (same URL, same <code>searchMovies</code>) plus <code>sendMessage()</code>, which appends <code>/contact</code> to a URL that ends with a query string — a malformed address.</p>
+<blockquote class="note-quote callout-gotcha"><p><strong>A key in front-end code is not a secret.</strong> <code>MovieService</code>, <code>ContactService</code> and <code>MovieRecommendationComponent</code> embed an Azure Functions access key (<code>code=</code> query parameter) in TypeScript. Anything shipped to the browser is readable in DevTools, and it is now in source control too. Treat it as compromised: rotate it, and either make the function anonymous with CORS + real user auth, or call it from your own backend that holds the key server-side. (This page deliberately doesn't repeat the value.)</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="mocking-three-levels">Mocking: three levels<a class="anchor" href="#mocking-three-levels" aria-label="Link">#</a></h3>
+<ul><li><strong>DI swap (dev/demo):</strong> <code>MockUserService</code> returns <code>of(users).pipe(delay(1000))</code>. Make it a drop-in: <code>providers: [{ provide: UserService, useClass: environment.mock ? MockUserService : UserService }]</code> so components don't import the mock directly (<code>DebugDemoComponent</code> injects <code>MockUserService</code> by name today).</li><li><strong>HTTP interceptor mock backend:</strong> a functional interceptor that returns canned <code>HttpResponse</code>s for <code>/api/movies</code> — exercises the real service code and <code>HttpParams</code>.</li><li><strong>Unit tests:</strong> <code>provideHttpClient()</code> + <code>provideHttpClientTesting()</code>, then <code>HttpTestingController.expectOne(...)</code>.</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">it(&#x27;encodes the search term and maps results&#x27;, () =&gt; {
+  TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
+                                               { provide: API_BASE_URL, useValue: &#x27;/api&#x27; }] });
+  const svc = TestBed.inject(MovieService);
+  const http = TestBed.inject(HttpTestingController);
+  let result: Movie[] = [];
+
+  svc.search(&#x27;Fast &amp; Furious&#x27;).subscribe(r =&gt; (result = r));
+  const req = http.expectOne(r =&gt; r.url === &#x27;/api/movies&#x27;);
+  expect(req.request.params.get(&#x27;search&#x27;)).toBe(&#x27;Fast &amp; Furious&#x27;);
+  req.flush([{ id: 1, title: &#x27;Fast &amp; Furious&#x27;, year: 2009 }]);
+
+  expect(result.length).toBe(1);
+  http.verify();                                           // no unexpected requests
+});</code></pre></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Where to mock: swap points in the HTTP stack</h3>
+  <p class="viz-sub">Mock as low as possible so the real code above it still runs.</p>
+  <div class="flow">
+    <div class="node a"><b>Component</b><small>MovieSearch / DebugDemo</small></div>
+    <div class="arrow">→</div>
+    <div class="node p"><b>Service</b><small>MovieService · UserService</small></div>
+    <div class="arrow">→</div>
+    <div class="node c"><b>HttpClient</b><small>HttpParams, typed get&lt;T&gt;</small></div>
+    <div class="arrow">→</div>
+    <div class="node y"><b>Interceptors</b><small>auth, errors, mock backend</small></div>
+    <div class="arrow">→</div>
+    <div class="node g"><b>Backend</b><small>Azure Function API</small></div>
+  </div>
+  <div class="grid-3" style="margin-top:12px">
+    <div class="mini-card p"><h4>DI swap</h4><code>{ provide: UserService, useClass: MockUserService }</code> — demos, Storybook</div>
+    <div class="mini-card y"><h4>Interceptor mock</h4>returns canned <code>HttpResponse</code>; real service + params still exercised</div>
+    <div class="mini-card c"><h4>HttpTestingController</h4>unit tests: <code>expectOne</code>, <code>flush</code>, <code>verify</code></div>
+  </div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">How do you test and mock an Angular service that uses <code>HttpClient</code>?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Use <code>provideHttpClient()</code> and <code>provideHttpClientTesting()</code> in <code>TestBed</code>, inject the service and <code>HttpTestingController</code>, call the method, assert the request with <code>expectOne</code> (URL, method, params, headers), <code>flush</code> a fake response (or <code>flush(..., { status: 500, statusText })</code> for errors), assert the mapped result, and finish with <code>verify()</code>. For components, mock the <em>service</em> (<code>jasmine.createSpyObj</code> returning <code>of(...)</code>). For running the app without a backend, provide a mock service via DI or a mock-backend interceptor rather than importing mock classes into components.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Separate the levels: service unit test (HttpTestingController), component test (mock service), dev-time mock (DI/interceptor). Show you know the standalone-era providers (not the old <code>HttpClientTestingModule</code>).</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Test debounce?</strong> <code>fakeAsync</code> + <code>tick(400)</code>, or RxJS <code>TestScheduler</code> marble tests.</li><li><strong>Why does <code>DebugDemoComponent</code> injecting <code>MockUserService</code> directly hurt?</strong> You can't switch to the real service without editing the component; inject an abstraction and swap the provider.</li><li><strong><code>HttpClientTestingModule</code>?</strong> Still works but is deprecated in favour of <code>provideHttpClientTesting()</code>.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/ng-copilot-demos.html"><small>← Previous</small><span>Copilot Demo Components</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/ng-app-shell.html"><small>Next →</small><span>App Shell, Routing &amp; Feature Components</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

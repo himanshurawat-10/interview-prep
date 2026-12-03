@@ -1,0 +1,881 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Middleware · Knowledge Hub</title>
+<meta name="description" content="Each middleware wraps the next delegate: requests enter in registration order, successful returns unwind in reverse order. Short-circuiting skips downstream components; exception handlers, authorization, tracing, and cache placement therefore affect observable behavior. Set headers before the respon">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="middleware">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧱 Backend Principles</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧱 Backend Principles</span></div><h1>Middleware</h1><div class="tags"><a class="tag" href="../index.html?tag=backend">#backend</a><a class="tag" href="../index.html?tag=aspnet-core">#aspnet-core</a><a class="tag" href="../index.html?tag=pipeline">#pipeline</a><a class="tag" href="../index.html?tag=dotnet">#dotnet</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Backend Principles/middleware.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Nested execution and short-circuits</a><a href="#lesson-2">Ordering, scopes and endpoint decisions</a><a href="#lesson-3">Branches, filters and extension points</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Each middleware wraps the next delegate: requests enter in registration order, successful returns unwind in reverse order.</li><li>Short-circuiting skips downstream components; exception handlers, authorization, tracing, and cache placement therefore affect observable behavior.</li><li>Set headers before the response starts; keep request state local and resolve scoped dependencies through the correct activation model.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Nested execution and short-circuits</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Read middleware as nested calls rather than a flat list. Follow the tracing example on the way in, on the way out and when downstream code fails or returns early.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="think-in-nested-function-calls">Think in nested function calls<a class="anchor" href="#think-in-nested-function-calls" aria-label="Link">#</a></h3>
+<p>The pipeline is a composition of delegates, each receiving the same request's <code>HttpContext</code>. Middleware A calls B, B calls the endpoint, then B and A resume after their awaits. This is normal nested control flow, not a separate response pipeline or a guarantee of returning to the same thread. If B does not invoke its next delegate, downstream components never run; A can still resume when B completes.</p>
+<p>An exception changes the path: statements after an awaited delegate are skipped unless a catch handles the exception, while finally blocks still execute. This explains why timing belongs in a finally block, error handling wraps the operations it protects, and a header written after <code>await next(...)</code> may be too late. Endpoint execution can already have committed headers and streamed body bytes.</p></div>
+<div class="lesson-note note-body" data-source="Backend Principles/middleware.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="middleware-in-aspnet-core">Middleware in ASP.NET Core<a class="anchor" href="#middleware-in-aspnet-core" aria-label="Link">#</a></h3>
+<blockquote class="note-quote"><p>Senior-level guide covering the request/response pipeline, built-in middleware, custom middleware patterns, ordering rules, and the distinction between middleware, filters, and endpoint middleware — with C# examples, ASCII diagrams, and interview Q&amp;A.</p></blockquote>
+<hr></details><h3 id="concept-map">📌 Concept Map</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">ASP.NET Core Middleware
+├── Pipeline Fundamentals
+│   ├── Request / Response pipeline
+│   ├── Short-circuiting
+│   └── next() delegate
+├── Registration Methods
+│   ├── Use   (with next)
+│   ├── Run   (terminal)
+│   ├── Map   (branch by path)
+│   └── MapWhen (branch by predicate)
+├── Custom Middleware
+│   ├── Convention-based (InvokeAsync method)
+│   └── IMiddleware interface (DI-friendly)
+├── Middleware Ordering
+│   └── Critical sequence rules
+├── Built-in Middleware
+│   ├── Exception Handling
+│   ├── HTTPS Redirection
+│   ├── Static Files
+│   ├── Routing
+│   ├── CORS
+│   ├── Authentication
+│   ├── Authorization
+│   └── Response Compression
+└── Middleware vs Filters vs Endpoint Middleware</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/middleware.md"><h3 id="1-aspnet-core-middleware-pipeline">1. ASP.NET Core Middleware Pipeline</h3><h5 id="overview">Overview<a class="anchor" href="#overview" aria-label="Link">#</a></h5>
+<p>Every HTTP request in ASP.NET Core passes through a pipeline of middleware components. Each middleware can inspect, modify, or short-circuit the request, and can also process the response on the way back out. The pipeline is built at application startup and is immutable at runtime.</p>
+<h5 id="fundamentals">Fundamentals<a class="anchor" href="#fundamentals" aria-label="Link">#</a></h5>
+<p><strong>What:</strong> A chain of request-handling delegates. Each component receives the request, optionally processes it, calls the next delegate, and then processes the response.</p>
+<p><strong>Why:</strong> Provides a composable, ordered mechanism for cross-cutting concerns (logging, authentication, compression, caching) without polluting business logic.</p>
+<p><strong>When:</strong> Every HTTP request passes through the full pipeline in order. Middleware is registered in <code>Program.cs</code> and applies application-wide (unlike filters which are controller/action scoped).</p>
+<h5 id="requestresponse-pipeline--ascii-diagram">Request/Response Pipeline — ASCII Diagram<a class="anchor" href="#requestresponse-pipeline--ascii-diagram" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">HTTP Request
+     │
+     ▼
+┌────────────────────────────────────────────────────────────────┐
+│  ASP.NET Core Middleware Pipeline                              │
+│                                                                │
+│  ┌──────────────────────────────┐                             │
+│  │  1. Exception Handler        │ ◄── Outermost (catches all) │
+│  │  ┌──────────────────────┐    │                             │
+│  │  │  2. HTTPS Redirect   │    │                             │
+│  │  │  ┌────────────────┐  │    │                             │
+│  │  │  │  3. Static Files│  │    │                             │
+│  │  │  │  ┌──────────┐  │  │    │                             │
+│  │  │  │  │4. Routing│  │  │    │                             │
+│  │  │  │  │┌────────┐│  │  │    │                             │
+│  │  │  │  ││  5.CORS││  │  │    │                             │
+│  │  │  │  ││┌──────┐││  │  │    │                             │
+│  │  │  │  │││6.Auth│││  │  │    │                             │
+│  │  │  │  │││┌────┐│││  │  │    │                             │
+│  │  │  │  ││││7.Az.││││  │  │    │                             │
+│  │  │  │  ││││┌──┐│││││  │  │    │                             │
+│  │  │  │  │││││EP│││││││  │  │    │                             │
+│  │  │  │  ││││└──┘│││││  │  │    │  ← Endpoint (controller)   │
+│  │  │  │  ││││    ││││  │  │    │                             │
+│  │  │  │  │└──────┘│││  │  │    │                             │
+│  │  │  │  └────────┘││  │  │    │                             │
+│  │  │  └────────────┘│  │  │    │                             │
+│  │  └────────────────┘  │  │    │                             │
+│  └──────────────────────┘  │    │                             │
+│                             │    │                             │
+│  Request flows IN  ──────►  │                                 │
+│  Response flows OUT ◄──────                                   │
+└────────────────────────────────────────────────────────────────┘
+     │
+     ▼
+HTTP Response</code></pre></div>
+<h5 id="short-circuiting">Short-Circuiting<a class="anchor" href="#short-circuiting" aria-label="Link">#</a></h5>
+<p>A middleware can short-circuit the pipeline by NOT calling <code>next()</code>. The response is sent directly, and no subsequent middleware runs.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">app.Use(async (context, next) =&gt;
+{
+    // Maintenance mode check — short-circuit all requests
+    if (IsMaintenanceMode())
+    {
+        context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        context.Response.ContentType = &quot;application/json&quot;;
+        await context.Response.WriteAsJsonAsync(new { message = &quot;Service under maintenance&quot; });
+        return; // ← Does NOT call next() — pipeline stops here
+    }
+
+    await next(context); // Continue pipeline
+});</code></pre></div>
+<h5 id="request-vs-response-processing">Request vs Response Processing<a class="anchor" href="#request-vs-response-processing" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">app.Use(async (context, next) =&gt;
+{
+    // ── REQUEST PHASE ── (before next)
+    var stopwatch = Stopwatch.StartNew();
+    var requestId = Guid.NewGuid();
+    context.Items[&quot;RequestId&quot;] = requestId;
+    context.Request.Headers[&quot;X-Request-Id&quot;] = requestId.ToString();
+
+    await next(context); // ← Call next middleware / endpoint
+
+    // ── RESPONSE PHASE ── (after next returns)
+    stopwatch.Stop();
+    context.Response.Headers[&quot;X-Response-Time-Ms&quot;] =
+        stopwatch.ElapsedMilliseconds.ToString();
+    // Note: response headers must be set BEFORE body is written
+});</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/middleware.md"><h3 id="3-writing-custom-middleware">3. Writing Custom Middleware</h3><h5 id="convention-based-middleware">Convention-Based Middleware<a class="anchor" href="#convention-based-middleware" aria-label="Link">#</a></h5>
+<p>The simplest approach. ASP.NET Core uses reflection to find the <code>InvokeAsync</code> (or <code>Invoke</code>) method. Dependencies are injected directly into <code>InvokeAsync</code> (not the constructor) to support scoped services.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class RequestLoggingMiddleware
+{
+    private readonly RequestDelegate _next;
+    private readonly ILogger&lt;RequestLoggingMiddleware&gt; _logger;
+
+    // Constructor: only SINGLETON services here (middleware is instantiated once)
+    public RequestLoggingMiddleware(
+        RequestDelegate next,
+        ILogger&lt;RequestLoggingMiddleware&gt; logger)
+    {
+        _next = next;
+        _logger = logger;
+    }
+
+    // InvokeAsync: SCOPED or TRANSIENT services can be injected here
+    public async Task InvokeAsync(HttpContext context, ICurrentUserService currentUser)
+    {
+        var requestId = Guid.NewGuid();
+        using var scope = _logger.BeginScope(new Dictionary&lt;string, object&gt;
+        {
+            [&quot;RequestId&quot;] = requestId,
+            [&quot;UserId&quot;] = currentUser.UserId ?? &quot;anonymous&quot;,
+            [&quot;Path&quot;] = context.Request.Path.Value ?? &quot;&quot;
+        });
+
+        _logger.LogInformation(
+            &quot;Incoming {Method} {Path}&quot;,
+            context.Request.Method,
+            context.Request.Path);
+
+        var sw = Stopwatch.StartNew();
+
+        try
+        {
+            await _next(context);
+        }
+        finally
+        {
+            sw.Stop();
+            _logger.LogInformation(
+                &quot;Completed {StatusCode} in {Elapsed}ms&quot;,
+                context.Response.StatusCode,
+                sw.ElapsedMilliseconds);
+        }
+    }
+}
+
+// Extension method (cleaner registration)
+public static class RequestLoggingMiddlewareExtensions
+{
+    public static IApplicationBuilder UseRequestLogging(this IApplicationBuilder app)
+        =&gt; app.UseMiddleware&lt;RequestLoggingMiddleware&gt;();
+}
+
+// Usage in Program.cs
+app.UseRequestLogging();</code></pre></div>
+<h5 id="imiddleware-interface-di-friendly">IMiddleware Interface (DI-Friendly)<a class="anchor" href="#imiddleware-interface-di-friendly" aria-label="Link">#</a></h5>
+<p><code>IMiddleware</code> makes the middleware a proper DI citizen — registered in the DI container and resolved per-request. Supports scoped services in the constructor.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class TenantResolutionMiddleware : IMiddleware
+{
+    // Scoped services CAN go in constructor because IMiddleware is resolved per-request
+    private readonly ITenantResolver _tenantResolver;
+    private readonly ILogger&lt;TenantResolutionMiddleware&gt; _logger;
+
+    public TenantResolutionMiddleware(
+        ITenantResolver tenantResolver,
+        ILogger&lt;TenantResolutionMiddleware&gt; logger)
+    {
+        _tenantResolver = tenantResolver;
+        _logger = logger;
+    }
+
+    public async Task InvokeAsync(HttpContext context, RequestDelegate next)
+    {
+        var tenantId = context.Request.Headers[&quot;X-Tenant-Id&quot;].FirstOrDefault()
+            ?? context.Request.Host.Host.Split(&#x27;.&#x27;).FirstOrDefault();
+
+        if (tenantId is null)
+        {
+            context.Response.StatusCode = 400;
+            await context.Response.WriteAsJsonAsync(new { error = &quot;Tenant not identified&quot; });
+            return;
+        }
+
+        var tenant = await _tenantResolver.ResolveAsync(tenantId);
+        if (tenant is null)
+        {
+            context.Response.StatusCode = 404;
+            await context.Response.WriteAsJsonAsync(new { error = &quot;Tenant not found&quot; });
+            return;
+        }
+
+        context.Items[&quot;Tenant&quot;] = tenant;
+        _logger.LogInformation(&quot;Tenant resolved: {TenantId}&quot;, tenant.Id);
+
+        await next(context);
+    }
+}
+
+// Registration — MUST register in DI container
+builder.Services.AddScoped&lt;TenantResolutionMiddleware&gt;();
+
+// Program.cs
+app.UseMiddleware&lt;TenantResolutionMiddleware&gt;();</code></pre></div>
+<h5 id="convention-based-vs-imiddleware">Convention-Based vs IMiddleware<a class="anchor" href="#convention-based-vs-imiddleware" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Aspect</th><th>Convention-Based</th><th>IMiddleware</th></tr></thead><tbody><tr><td>DI container registration</td><td>Not required</td><td>Required (AddScoped/Transient)</td></tr><tr><td>Scoped services in constructor</td><td>❌ (only in InvokeAsync params)</td><td>✅</td></tr><tr><td>Lifetime</td><td>Singleton (instantiated once at startup)</td><td>Per registration (Scoped typical)</td></tr><tr><td>Performance</td><td>Slightly faster (no DI resolution)</td><td>Slightly more overhead</td></tr><tr><td>Testability</td><td>Harder (needs full HttpContext mock)</td><td>Easier (standard DI injection)</td></tr><tr><td>Recommended for</td><td>Simple, high-frequency middleware</td><td>Complex middleware with scoped deps</td></tr></tbody></table></div>
+<h5 id="real-world-example-global-exception-handler-middleware">Real-World Example: Global Exception Handler Middleware<a class="anchor" href="#real-world-example-global-exception-handler-middleware" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class GlobalExceptionMiddleware(RequestDelegate next, ILogger&lt;GlobalExceptionMiddleware&gt; logger)
+{
+    public async Task InvokeAsync(HttpContext context)
+    {
+        try
+        {
+            await next(context);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, &quot;Unhandled exception for {Method} {Path}&quot;,
+                context.Request.Method, context.Request.Path);
+
+            await HandleExceptionAsync(context, ex);
+        }
+    }
+
+    private static async Task HandleExceptionAsync(HttpContext context, Exception ex)
+    {
+        context.Response.ContentType = &quot;application/problem+json&quot;;
+
+        var (statusCode, title, detail) = ex switch
+        {
+            ValidationException ve =&gt; (400, &quot;Validation Failed&quot;, ve.Message),
+            NotFoundException ne   =&gt; (404, &quot;Not Found&quot;,         ne.Message),
+            UnauthorizedException  =&gt; (401, &quot;Unauthorized&quot;,      &quot;Authentication required&quot;),
+            ForbiddenException     =&gt; (403, &quot;Forbidden&quot;,         &quot;Insufficient permissions&quot;),
+            _                      =&gt; (500, &quot;Internal Server Error&quot;, &quot;An unexpected error occurred&quot;)
+        };
+
+        context.Response.StatusCode = statusCode;
+
+        var problem = new ProblemDetails
+        {
+            Status = statusCode,
+            Title = title,
+            Detail = detail,
+            Instance = context.Request.Path,
+            Extensions = { [&quot;traceId&quot;] = Activity.Current?.Id ?? context.TraceIdentifier }
+        };
+
+        await context.Response.WriteAsJsonAsync(problem);
+    }
+}</code></pre></div>
+<h5 id="rate-limiting-middleware-example">Rate Limiting Middleware Example<a class="anchor" href="#rate-limiting-middleware-example" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class RateLimitingMiddleware(
+    RequestDelegate next,
+    IConnectionMultiplexer redis,
+    ILogger&lt;RateLimitingMiddleware&gt; logger)
+{
+    private const int RequestLimit = 100;
+    private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
+
+    public async Task InvokeAsync(HttpContext context)
+    {
+        var clientIp = context.Connection.RemoteIpAddress?.ToString() ?? &quot;unknown&quot;;
+        var key = $&quot;ratelimit:{clientIp}:{DateTime.UtcNow:yyyyMMddHHmm}&quot;;
+
+        var db = redis.GetDatabase();
+        var count = await db.StringIncrementAsync(key);
+
+        if (count == 1)
+            await db.KeyExpireAsync(key, Window);
+
+        context.Response.Headers[&quot;X-RateLimit-Limit&quot;]     = RequestLimit.ToString();
+        context.Response.Headers[&quot;X-RateLimit-Remaining&quot;] = Math.Max(0, RequestLimit - (int)count).ToString();
+
+        if (count &gt; RequestLimit)
+        {
+            logger.LogWarning(&quot;Rate limit exceeded for {ClientIp}&quot;, clientIp);
+            context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            context.Response.Headers[&quot;Retry-After&quot;] = &quot;60&quot;;
+            await context.Response.WriteAsJsonAsync(new { error = &quot;Too many requests&quot; });
+            return;
+        }
+
+        await next(context);
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-1-trace-every-reached-request-safely">Example 1: trace every reached request safely<a class="anchor" href="#example-1-trace-every-reached-request-safely" aria-label="Link">#</a></h3>
+<p>This conventional middleware generates a server-side request ID from <code>TraceIdentifier</code>, adds it through <code>OnStarting</code>, and records elapsed pipeline time even when downstream throws. It does not log request bodies, query strings, credentials, or arbitrary client-provided correlation text.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System.Diagnostics;
+
+public sealed class RequestTimingMiddleware(
+    RequestDelegate next, ILogger&lt;RequestTimingMiddleware&gt; logger)
+{
+    public async Task InvokeAsync(HttpContext context)
+    {
+        var timer = Stopwatch.StartNew();
+        var requestId = context.TraceIdentifier;
+        using var scope = logger.BeginScope(
+            new Dictionary&lt;string, object&gt; { [&quot;RequestId&quot;] = requestId });
+
+        // Register before invoking anything that might start the response.
+        context.Response.OnStarting(() =&gt;
+        {
+            context.Response.Headers[&quot;X-Request-Id&quot;] = requestId;
+            return Task.CompletedTask;
+        });
+
+        try
+        {
+            await next(context);
+        }
+        finally
+        {
+            timer.Stop();
+            logger.LogInformation(
+                &quot;Pipeline ended after {ElapsedMs}ms; status {Status}; started {Started}&quot;,
+                timer.ElapsedMilliseconds, context.Response.StatusCode,
+                context.Response.HasStarted);
+        }
+    }
+}</code></pre></div>
+<p>Place timing outside the exception handler if the log must observe the status after exception translation. Then place the handler before the application middleware it protects. That choice means errors inside the outer timing component are outside that handler; keep the component small. If timing is inside the handler, its finally block can execute before the handler changes the status, so an apparent 200 can be logged for a request that ultimately fails. Elapsed pipeline time also does not prove the client received every byte.</p>
+<blockquote class="note-quote callout-gotcha"><p><strong>Correction:</strong> The notes' response-time example changes headers after <code>await next(context)</code>. That can throw once the response has started. Register <code>OnStarting</code> before calling next, or set known headers immediately. A timing header measured in <code>OnStarting</code> measures time to response start, not complete response duration.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>Nested calls explain both directions</h3>
+  <p class="viz-sub">A successful endpoint return resumes each awaiting caller in reverse order.</p>
+  <div class="table-wrap"><table><thead><tr><th>Step</th><th>Component</th><th>Operation</th></tr></thead><tbody><tr><td>1</td><td class="hl">A enters</td><td>Starts tracing, awaits B</td></tr><tr><td>2</td><td>B enters</td><td>Checks request, awaits endpoint</td></tr><tr><td>3</td><td class="hl-g">Endpoint</td><td>Produces response</td></tr><tr><td>4</td><td>B resumes</td><td>Continues after its await</td></tr><tr><td>5</td><td class="hl">A resumes</td><td>Continues after its await</td></tr></tbody></table></div>
+  <p class="viz-cap">If the endpoint throws, ordinary after-await statements are skipped until a catch handles it; finally blocks still run.</p>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">In what order does middleware execute, and what changes on a short-circuit or exception?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Request-side code runs in registration order as each component calls the next. On successful completion, code after those awaits runs in reverse order. A short-circuit skips downstream components while already-entered outer middleware can resume. An exception skips normal continuation until caught, but finally blocks still execute.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Trace → early return → exception.</em> "For A, B, endpoint, the normal trace is A-in, B-in, endpoint, B-out, A-out. If B returns early, the endpoint is absent; if the endpoint throws, finally blocks perform cleanup." Explain the consequence for telemetry.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does next run a new thread?</strong> No; it invokes the next request delegate and may complete asynchronously.</li><li><strong>Must every middleware call next?</strong> Only if it intends to continue that branch.</li><li><strong>Can next be called twice?</strong> That can execute downstream work twice and is generally a defect.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">Why can changing response headers after await next fail?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The endpoint may already have started the response by writing or flushing its body. Once headers are committed, changing them is too late. Set known headers before invoking next or register an OnStarting callback beforehand. A global exception handler also cannot replace an already-streaming response with a fresh error document.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Commit boundary → reproduction → fix.</em> "A streaming endpoint makes the bug obvious: it writes a chunk before returning. I register headers before calling next and keep completion timing in logs." Distinguish time to first response from total pipeline duration.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does HasStarted fix missing headers afterward?</strong> It avoids an invalid mutation but cannot send a header retroactively.</li><li><strong>Can I buffer the whole response?</strong> Sometimes, at added memory and latency cost; it is unsuitable for indefinite streams.</li><li><strong>What if the client disconnects?</strong> Respect RequestAborted and avoid trying to send a replacement body to a gone client.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Ordering, scopes and endpoint decisions</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Each component depends on facts established earlier in the pipeline. Connect tenant membership, authentication and cache placement to service lifetime and the request being reached.</p>
+<div class="lesson-note note-body" data-source="Backend Principles/middleware.md"><h3 id="4-middleware-ordering">4. Middleware Ordering</h3><h5 id="why-order-matters">Why Order Matters<a class="anchor" href="#why-order-matters" aria-label="Link">#</a></h5>
+<p>Middleware order is critical. Each component wraps the next, so the first registered runs outermost (first on request, last on response). Security-critical middleware must run early.</p>
+<h5 id="correct-pipeline-order">Correct Pipeline Order<a class="anchor" href="#correct-pipeline-order" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">app.UseExceptionHandler(&quot;/error&quot;);         // 1. Must be first — catches exceptions from all below
+app.UseHsts();                             // 2. Security headers
+app.UseHttpsRedirection();                 // 3. Force HTTPS before anything else processes
+app.UseStaticFiles();                      // 4. Short-circuit before routing for static content
+app.UseRouting();                          // 5. Route resolution (sets endpoint metadata)
+app.UseCors();                             // 6. After routing (needs endpoint metadata for CORS policy)
+app.UseAuthentication();                   // 7. Establish identity
+app.UseAuthorization();                    // 8. Check permissions (needs identity from step 7)
+app.UseOutputCache();                      // 9. After auth (cache per-user if needed)
+app.UseResponseCompression();              // 10. Compress responses
+app.UseMiddleware&lt;RateLimitingMiddleware&gt;(); // 11. Custom middleware after auth
+app.MapControllers();                      // 12. Endpoint execution (terminal)</code></pre></div>
+<h5 id="why-each-position-matters">Why Each Position Matters<a class="anchor" href="#why-each-position-matters" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Position  Middleware          Reason
+────────  ──────────          ──────
+1st       ExceptionHandler    Catches exceptions thrown by ALL subsequent middleware
+2nd       HSTS                HTTP header — needs to run before any response
+3rd       HttpsRedirection    Redirect before wasting resources on auth/routing
+4th       StaticFiles         Short-circuit: serve .css/.js without auth overhead
+5th       Routing             Must run before CORS/Auth (they need endpoint metadata)
+6th       CORS                Needs route data to apply endpoint-specific CORS policy
+7th       Authentication      Must run before Authorization
+8th       Authorization       Needs identity set by Authentication
+9th       OutputCache         After auth — cached responses respect authorization
+10th      Compression         Wrap response body compression around endpoint
+Last      MapControllers      Terminal — actually executes the controller action</code></pre></div>
+<h5 id="common-ordering-mistakes">⚠️ Common Ordering Mistakes<a class="anchor" href="#common-ordering-mistakes" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ Static files AFTER routing — every static file request hits the router
+app.UseRouting();
+app.UseStaticFiles(); // Wrong position
+
+// ❌ Authorization BEFORE Authentication — no identity to check
+app.UseAuthorization();
+app.UseAuthentication(); // Wrong order
+
+// ❌ CORS before Routing — CORS policy can&#x27;t read endpoint metadata
+app.UseCors();
+app.UseRouting(); // Wrong order
+
+// ❌ Exception handler NOT first — exceptions from HTTPS redirect won&#x27;t be caught
+app.UseHttpsRedirection();
+app.UseExceptionHandler(&quot;/error&quot;); // Too late</code></pre></div>
+<h5 id="middleware-order-with-branching">Middleware Order with Branching<a class="anchor" href="#middleware-order-with-branching" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Global middleware (applies to all)
+app.UseExceptionHandler(&quot;/error&quot;);
+app.UseHttpsRedirection();
+app.UseStaticFiles();
+app.UseRouting();
+
+// Branch: health checks without authentication
+app.MapHealthChecks(&quot;/health&quot;).AllowAnonymous();
+
+// Everything else requires authentication
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/middleware.md"><h3 id="5-built-in-middleware">5. Built-in Middleware</h3><h5 id="exception-handling">Exception Handling<a class="anchor" href="#exception-handling" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Development: detailed error page
+if (app.Environment.IsDevelopment())
+    app.UseDeveloperExceptionPage();
+else
+    app.UseExceptionHandler(&quot;/error&quot;); // Production: generic error endpoint
+
+// OR: UseStatusCodePages for non-exception status codes
+app.UseStatusCodePagesWithReExecute(&quot;/error/{0}&quot;);
+// Internally re-executes the pipeline with /error/404, /error/500, etc.
+
+// Problem Details (.NET 7+)
+builder.Services.AddProblemDetails(options =&gt;
+{
+    options.CustomizeProblemDetails = ctx =&gt;
+    {
+        ctx.ProblemDetails.Extensions[&quot;traceId&quot;] =
+            Activity.Current?.Id ?? ctx.HttpContext.TraceIdentifier;
+        ctx.ProblemDetails.Instance = ctx.HttpContext.Request.Path;
+    };
+});
+app.UseExceptionHandler(); // Uses ProblemDetails automatically</code></pre></div>
+<h5 id="cors">CORS<a class="anchor" href="#cors" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">builder.Services.AddCors(options =&gt;
+{
+    options.AddPolicy(&quot;AllowFrontend&quot;, policy =&gt;
+        policy
+            .WithOrigins(&quot;https://app.example.com&quot;, &quot;https://staging.example.com&quot;)
+            .WithMethods(&quot;GET&quot;, &quot;POST&quot;, &quot;PUT&quot;, &quot;DELETE&quot;, &quot;PATCH&quot;)
+            .WithHeaders(&quot;Content-Type&quot;, &quot;Authorization&quot;, &quot;X-Tenant-Id&quot;)
+            .AllowCredentials()
+            .SetPreflightMaxAge(TimeSpan.FromMinutes(10)));
+
+    // Public API: allow all
+    options.AddPolicy(&quot;Public&quot;, policy =&gt;
+        policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader());
+});
+
+app.UseRouting();
+app.UseCors(&quot;AllowFrontend&quot;); // After UseRouting
+
+// Per-endpoint CORS
+app.MapControllers().RequireCors(&quot;AllowFrontend&quot;);
+
+[EnableCors(&quot;Public&quot;)]
+[HttpGet(&quot;public-data&quot;)]
+public IActionResult GetPublicData() { }</code></pre></div>
+<h5 id="authentication--authorization">Authentication &amp; Authorization<a class="anchor" href="#authentication--authorization" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Authentication: validates credentials, sets HttpContext.User
+app.UseAuthentication();
+
+// Authorization: checks policies/roles against HttpContext.User
+app.UseAuthorization();
+
+// Minimal API endpoint authorization
+app.MapGet(&quot;/secret&quot;, () =&gt; &quot;Top secret&quot;)
+   .RequireAuthorization(&quot;AdminPolicy&quot;);
+
+app.MapGet(&quot;/public&quot;, () =&gt; &quot;Hello world&quot;)
+   .AllowAnonymous();</code></pre></div>
+<h5 id="static-files">Static Files<a class="anchor" href="#static-files" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Default: serves from wwwroot
+app.UseStaticFiles();
+
+// Custom directory
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(
+        Path.Combine(builder.Environment.ContentRootPath, &quot;MyStaticFiles&quot;)),
+    RequestPath = &quot;/static&quot;,
+    OnPrepareResponse = ctx =&gt;
+    {
+        // Cache static files for 1 year
+        ctx.Context.Response.Headers[&quot;Cache-Control&quot;] = &quot;public,max-age=31536000&quot;;
+    }
+});
+
+// Serve directory listing (disabled by default)
+app.UseDirectoryBrowser();</code></pre></div>
+<h5 id="response-compression">Response Compression<a class="anchor" href="#response-compression" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">builder.Services.AddResponseCompression(options =&gt;
+{
+    options.EnableForHttps = true; // ⚠️ Beware BREACH attack for sensitive endpoints
+    options.Providers.Add&lt;BrotliCompressionProvider&gt;();
+    options.Providers.Add&lt;GzipCompressionProvider&gt;();
+    options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(
+        new[] { &quot;application/json&quot;, &quot;image/svg+xml&quot; });
+});
+
+builder.Services.Configure&lt;BrotliCompressionProviderOptions&gt;(opts =&gt;
+    opts.Level = CompressionLevel.Optimal);
+
+app.UseResponseCompression(); // Before static files and endpoints</code></pre></div>
+<h5 id="health-checks">Health Checks<a class="anchor" href="#health-checks" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">builder.Services.AddHealthChecks()
+    .AddDbContextCheck&lt;AppDbContext&gt;(&quot;database&quot;)
+    .AddRedis(config.GetConnectionString(&quot;Redis&quot;)!, &quot;redis&quot;)
+    .AddCheck(&quot;custom&quot;, () =&gt;
+        IsExternalServiceHealthy()
+            ? HealthCheckResult.Healthy(&quot;OK&quot;)
+            : HealthCheckResult.Degraded(&quot;External service slow&quot;));
+
+app.MapHealthChecks(&quot;/health&quot;, new HealthCheckOptions
+{
+    ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
+}).AllowAnonymous();
+
+app.MapHealthChecks(&quot;/health/ready&quot;,
+    new HealthCheckOptions { Predicate = check =&gt; check.Tags.Contains(&quot;ready&quot;) });
+app.MapHealthChecks(&quot;/health/live&quot;,
+    new HealthCheckOptions { Predicate = _ =&gt; false }); // Just 200 OK</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-2-a-scoped-tenant-membership-guard">Example 2: a scoped tenant-membership guard<a class="anchor" href="#example-2-a-scoped-tenant-membership-guard" aria-label="Link">#</a></h3>
+<p>Use factory-activated <code>IMiddleware</code> when a component needs scoped constructor dependencies. Here <code>ITenantMembership</code> is an application-defined scoped service with <code>CanAccessAsync(subject, tenant, ct)</code>. Both subject and tenant come from the validated identity. The guard performs a live membership check and is applied only to the designated tenant API branch.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using Microsoft.AspNetCore.Authentication;
+
+public sealed class TenantMembershipGuard(ITenantMembership membership)
+    : IMiddleware
+{
+    public async Task InvokeAsync(HttpContext context, RequestDelegate next)
+    {
+        if (context.User.Identity?.IsAuthenticated != true)
+        {
+            await context.ChallengeAsync();
+            return;
+        }
+
+        var subject = context.User.FindFirst(&quot;sub&quot;)?.Value;
+        var tenant = context.User.FindFirst(&quot;tenant_id&quot;)?.Value;
+        if (subject is null || tenant is null ||
+            !await membership.CanAccessAsync(
+                subject, tenant, context.RequestAborted))
+        {
+            await context.ForbidAsync();
+            return;
+        }
+
+        context.Items[&quot;ValidatedTenant&quot;] = tenant;
+        await next(context);
+    }
+}
+
+// Before builder.Build(); ITenantMembership also needs its implementation:
+builder.Services.AddScoped&lt;TenantMembershipGuard&gt;();
+
+// After routing and authentication, before tenant endpoints execute:
+app.UseWhen(ctx =&gt; ctx.Request.Path.StartsWithSegments(&quot;/tenant-api&quot;),
+    branch =&gt; branch.UseMiddleware&lt;TenantMembershipGuard&gt;());</code></pre></div>
+<p>This assumes the app has a configured default authenticate/challenge scheme and preserves <code>sub</code> and <code>tenant_id</code> claim names. It is a coarse membership boundary, not a replacement for resource-level authorization. Tenant queries must still constrain returned rows. If only a few endpoints need this rule, a named authorization policy and handler may express it more clearly than a path-based guard. Use middleware when tenant context truly is needed across several downstream HTTP components.</p>
+<blockquote class="note-quote callout-gotcha"><p>Conventional middleware is normally created once for the pipeline. Never keep <code>HttpContext</code>, a current user, a request stopwatch, or a scoped <code>DbContext</code> in its fields. Inject scoped services into its <code>InvokeAsync</code> method, or register an <code>IMiddleware</code> implementation with a scoped/transient lifetime. The interface itself does not force a safe registration lifetime.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="order-components-by-their-dependencies">Order components by their dependencies<a class="anchor" href="#order-components-by-their-dependencies" aria-label="Link">#</a></h3>
+<p>This is a partial pipeline for an application that has registered its authentication scheme, policies, CORS policy, output cache, and controllers. It shows dependency order rather than every possible middleware:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">app.UseMiddleware&lt;RequestTimingMiddleware&gt;();
+app.UseExceptionHandler();  // Requires AddProblemDetails for this setup.
+app.UseHttpsRedirection();
+app.UseStaticFiles();       // Public wwwroot assets only.
+app.UseRouting();
+app.UseCors(&quot;Frontend&quot;);
+app.UseAuthentication();
+// Optional tenant guard goes here.
+app.UseAuthorization();
+app.UseOutputCache();
+app.MapControllers();</code></pre></div>
+<p>Routing selects endpoint metadata; it does not execute the handler. CORS and authorization can read that metadata before endpoint execution. Authentication establishes the principal before authorization evaluates it. Putting output caching after authorization prevents applicable authorization from being skipped on a cache hit; its default policy still excludes authenticated responses.</p>
+<p>For an app behind a proxy, configure forwarded-header trust deliberately and process those headers before components relying on the original scheme or client address. Otherwise HTTPS redirection can loop and IP rate limits can treat every client as the proxy. Do not accept forwarded headers from arbitrary senders. Position rate limiting before the expensive work it must protect, after routing for endpoint policies, and after authentication when its partition uses identity.</p></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>A cache hit changes which code runs</h3>
+  <p class="viz-sub">Place checks before any short-circuit that must never bypass them.</p>
+  <div class="flow"><div class="node a"><b>Tracing</b><small>Entered and later resumed</small></div><div class="arrow">→</div><div class="node p"><b>Authorization</b><small>Evaluates endpoint rules</small></div><div class="arrow">→</div><div class="node g"><b>Output cache hit</b><small>Returns stored output</small></div></div>
+  <div class="grid-2" style="margin-top:16px"><div class="mini-card g"><h4>Runs</h4>Applicable outer middleware and its return path.</div><div class="mini-card r"><h4>Skipped</h4>The endpoint and middleware downstream of the cache hit.</div></div>
+  <p class="viz-cap">This flow illustrates placement; default output-cache policy does not cache authenticated responses.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">How do you choose between conventional middleware and IMiddleware?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Conventional middleware is normally constructed once for the pipeline and receives RequestDelegate through its constructor. Scoped services can be supplied to its InvokeAsync method. IMiddleware is activated through a factory and registered in DI, commonly scoped or transient, which permits scoped constructor dependencies under that registration. Both approaches need request-local state and safe dependency lifetimes.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Activation → dependencies → example.</em> "A stateless timing wrapper can use conventional middleware. A tenant component depending on a scoped membership service can use a scoped IMiddleware registration." Avoid making performance claims without measurements.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can IMiddleware be singleton?</strong> Yes, if registered that way; it then cannot safely capture scoped dependencies.</li><li><strong>Does UseMiddleware register IMiddleware in DI?</strong> No; register the implementation separately.</li><li><strong>Can a field store the current HttpContext?</strong> No; use method locals for request state.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">What determines authentication, authorization, CORS, and cache ordering?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Dependencies determine the order. Routing selects metadata, CORS can apply the endpoint's policy, authentication establishes the principal, and authorization checks applicable access rules before endpoint execution. Cache middleware that may short-circuit must not bypass required checks. Early public static-file serving intentionally skips later components, so it is unsuitable for private downloads.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Dependency → ordering → bypass example.</em> "I justify each position by what it needs and what it can skip. Private files in public wwwroot are still public when StaticFiles returns before authorization." Include cache-hit and anonymous-request paths in validation.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does CORS authenticate a caller?</strong> No; it controls browser cross-origin behavior.</li><li><strong>Can forwarding affect redirects and rate limits?</strong> Yes; trusted original scheme and address must be established first.</li><li><strong>Where does identity-based rate limiting run?</strong> After authentication, and after routing for endpoint-specific policies.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Branches, filters and extension points</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Choose the extension point that has the context you need. Compare branches with endpoint registration and distinguish request-wide middleware from MVC and endpoint filters.</p>
+<div class="lesson-note note-body" data-source="Backend Principles/middleware.md"><h3 id="2-use-vs-map-vs-mapwhen-vs-run-vs-next">2. Use vs Map vs MapWhen vs Run vs next()</h3><h5 id="use--standard-middleware-registration">Use — Standard Middleware Registration<a class="anchor" href="#use--standard-middleware-registration" aria-label="Link">#</a></h5>
+<p><code>Use</code> adds middleware to the pipeline. The delegate receives <code>HttpContext</code> and the <code>next</code> delegate. Middleware SHOULD call <code>next()</code> to continue the pipeline (unless intentionally short-circuiting).</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Inline middleware with Use
+app.Use(async (context, next) =&gt;
+{
+    // Pre-processing
+    Console.WriteLine($&quot;Request: {context.Request.Method} {context.Request.Path}&quot;);
+
+    await next(context); // Pass to next middleware
+
+    // Post-processing (response phase)
+    Console.WriteLine($&quot;Response: {context.Response.StatusCode}&quot;);
+});</code></pre></div>
+<h5 id="run--terminal-middleware">Run — Terminal Middleware<a class="anchor" href="#run--terminal-middleware" aria-label="Link">#</a></h5>
+<p><code>Run</code> adds a terminal middleware — it never calls <code>next()</code>. Useful at the end of the pipeline or end of a branch.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">app.Run(async context =&gt;
+{
+    // This is the final handler — no next()
+    await context.Response.WriteAsync(&quot;Hello from terminal middleware&quot;);
+});</code></pre></div>
+<h5 id="map--branch-by-path-prefix">Map — Branch by Path Prefix<a class="anchor" href="#map--branch-by-path-prefix" aria-label="Link">#</a></h5>
+<p><code>Map</code> creates a sub-pipeline that executes when the request path starts with a given prefix. The path prefix is stripped from <code>Request.Path</code> inside the branch.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Requests to /api/* go to the API branch
+app.Map(&quot;/api&quot;, apiApp =&gt;
+{
+    apiApp.UseAuthentication();
+    apiApp.UseAuthorization();
+    apiApp.Run(async ctx =&gt; await ctx.Response.WriteAsync(&quot;API branch&quot;));
+});
+
+// Requests to /health go here
+app.Map(&quot;/health&quot;, healthApp =&gt;
+{
+    healthApp.Run(async ctx =&gt; await ctx.Response.WriteAsync(&quot;Healthy&quot;));
+});
+
+// Everything else falls through to main pipeline
+app.Run(async ctx =&gt; await ctx.Response.WriteAsync(&quot;Main pipeline&quot;));</code></pre></div>
+<h5 id="mapwhen--branch-by-predicate">MapWhen — Branch by Predicate<a class="anchor" href="#mapwhen--branch-by-predicate" aria-label="Link">#</a></h5>
+<p><code>MapWhen</code> branches based on any condition on <code>HttpContext</code>. More flexible than <code>Map</code>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Branch for WebSocket upgrade requests
+app.MapWhen(
+    predicate: ctx =&gt; ctx.WebSockets.IsWebSocketRequest,
+    configuration: wsApp =&gt;
+    {
+        wsApp.Run(async ctx =&gt;
+        {
+            var ws = await ctx.WebSockets.AcceptWebSocketAsync();
+            // Handle WebSocket...
+        });
+    });
+
+// Branch for mobile user agents
+app.MapWhen(
+    ctx =&gt; ctx.Request.Headers[&quot;User-Agent&quot;].ToString().Contains(&quot;Mobile&quot;),
+    mobileApp =&gt; mobileApp.Run(async ctx =&gt;
+        await ctx.Response.WriteAsync(&quot;Mobile endpoint&quot;)));</code></pre></div>
+<h5 id="usewhen--conditional-branch-that-rejoins">UseWhen — Conditional Branch that Rejoins<a class="anchor" href="#usewhen--conditional-branch-that-rejoins" aria-label="Link">#</a></h5>
+<p>Unlike <code>MapWhen</code>, <code>UseWhen</code> branches conditionally but the request rejoins the main pipeline afterward (unless short-circuited).</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Add extra logging only for /api paths — still continues to main pipeline
+app.UseWhen(
+    ctx =&gt; ctx.Request.Path.StartsWithSegments(&quot;/api&quot;),
+    apiApp =&gt; apiApp.Use(async (ctx, next) =&gt;
+    {
+        _logger.LogInformation(&quot;API request: {Path}&quot;, ctx.Request.Path);
+        await next(ctx);
+    }));
+
+// Main pipeline continues for ALL requests
+app.UseRouting();
+app.UseAuthorization();
+app.MapControllers();</code></pre></div>
+<h5 id="comparison-table">Comparison Table<a class="anchor" href="#comparison-table" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Calls next?</th><th>Path-based?</th><th>Rejoins main pipeline?</th></tr></thead><tbody><tr><td><code>Use</code></td><td>Optional</td><td>No</td><td>Yes (if next called)</td></tr><tr><td><code>Run</code></td><td>Never</td><td>No</td><td>No (terminal)</td></tr><tr><td><code>Map</code></td><td>N/A</td><td>Yes (prefix)</td><td>No (separate branch)</td></tr><tr><td><code>MapWhen</code></td><td>N/A</td><td>Predicate</td><td>No (separate branch)</td></tr><tr><td><code>UseWhen</code></td><td>Optional</td><td>Predicate</td><td>Yes</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/middleware.md"><h3 id="6-middleware-vs-filters-vs-endpoint-middleware">6. Middleware vs Filters vs Endpoint Middleware</h3><h5 id="scope-diagram">Scope Diagram<a class="anchor" href="#scope-diagram" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">┌──────────────────────────────────────────────────────────────────────┐
+│  Middleware (pipeline-level)                                         │
+│  Applies to ALL requests (including static files, health checks)     │
+│                                                                      │
+│  ┌────────────────────────────────────────────────────────────────┐  │
+│  │  MVC Filter Pipeline (controller/action-level)                  │  │
+│  │                                                                  │  │
+│  │  ResourceFilter → AuthorizationFilter → ActionFilter →          │  │
+│  │  → Controller.Action → ResultFilter → ExceptionFilter           │  │
+│  │                                                                  │  │
+│  │  ┌──────────────────────────────────────────────────────────┐  │  │
+│  │  │  Endpoint Middleware (.NET 7+)                            │  │  │
+│  │  │  Runs between routing and endpoint execution             │  │  │
+│  │  └──────────────────────────────────────────────────────────┘  │  │
+│  └────────────────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────────────┘</code></pre></div>
+<h5 id="middleware-vs-filters">Middleware vs Filters<a class="anchor" href="#middleware-vs-filters" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Aspect</th><th>Middleware</th><th>MVC Filters</th></tr></thead><tbody><tr><td>Scope</td><td>All HTTP requests</td><td>MVC endpoints only</td></tr><tr><td>Access to MVC context</td><td>❌ (HttpContext only)</td><td>✅ (ActionContext, ModelState, etc.)</td></tr><tr><td>DI injection</td><td>Constructor (singleton) or InvokeAsync (scoped)</td><td>Constructor (scoped)</td></tr><tr><td>Short-circuit</td><td>Yes (don't call next)</td><td>Yes (set Result, return early)</td></tr><tr><td>Exception handling</td><td>try/catch around next()</td><td>IExceptionFilter</td></tr><tr><td>Best for</td><td>Cross-cutting HTTP concerns (auth, logging, compression)</td><td>MVC-specific concerns (validation, model binding, result shaping)</td></tr><tr><td>Order control</td><td><code>app.Use()</code> order</td><td>FilterScope: Global &gt; Controller &gt; Action</td></tr></tbody></table></div>
+<h5 id="filter-types-and-execution-order">Filter Types and Execution Order<a class="anchor" href="#filter-types-and-execution-order" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Authorization Filters    ← First (before model binding)
+       │
+Resource Filters         ← Wrap entire action execution (caching)
+       │
+Model Binding
+       │
+Action Filters           ← Before/After action method runs
+       │
+Action Method            ← Actual controller code
+       │
+Exception Filters        ← Handle exceptions from action
+       │
+Result Filters           ← Before/After result executes
+       │
+Result Execution         ← IActionResult.ExecuteResultAsync</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Custom Action Filter
+public class ValidateModelFilter : IActionFilter
+{
+    public void OnActionExecuting(ActionExecutingContext context)
+    {
+        if (!context.ModelState.IsValid)
+            context.Result = new UnprocessableEntityObjectResult(
+                new ValidationProblemDetails(context.ModelState));
+    }
+
+    public void OnActionExecuted(ActionExecutedContext context) { }
+}
+
+// Register globally
+builder.Services.AddControllers(options =&gt;
+    options.Filters.Add&lt;ValidateModelFilter&gt;());</code></pre></div>
+<h5 id="endpoint-middleware-net-7">Endpoint Middleware (.NET 7+)<a class="anchor" href="#endpoint-middleware-net-7" aria-label="Link">#</a></h5>
+<p>Runs between routing and endpoint execution. Closer than traditional middleware to the endpoint, with access to route metadata.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// IEndpointFilter (Minimal APIs)
+app.MapPost(&quot;/orders&quot;, async (OrderDto dto, IOrderService svc) =&gt;
+{
+    var order = await svc.CreateAsync(dto);
+    return Results.Created($&quot;/orders/{order.Id}&quot;, order);
+})
+.AddEndpointFilter(async (ctx, next) =&gt;
+{
+    // Validate before handler runs
+    if (ctx.Arguments.OfType&lt;OrderDto&gt;().FirstOrDefault() is { } dto
+        &amp;&amp; dto.Quantity &lt;= 0)
+        return Results.ValidationProblem(new Dictionary&lt;string, string[]&gt;
+        {
+            [&quot;quantity&quot;] = [&quot;Quantity must be greater than 0&quot;]
+        });
+
+    return await next(ctx);
+})
+.RequireAuthorization(&quot;CanCreateOrders&quot;);
+
+// Reusable IEndpointFilter
+public class IdempotencyFilter : IEndpointFilter
+{
+    public async ValueTask&lt;object?&gt; InvokeAsync(
+        EndpointFilterInvocationContext ctx, EndpointFilterDelegate next)
+    {
+        var idempotencyKey = ctx.HttpContext.Request.Headers[&quot;Idempotency-Key&quot;].ToString();
+        if (string.IsNullOrEmpty(idempotencyKey))
+            return Results.BadRequest(&quot;Idempotency-Key header required&quot;);
+
+        // Check cache for existing response
+        var cache = ctx.HttpContext.RequestServices.GetRequiredService&lt;IDistributedCache&gt;();
+        var cached = await cache.GetStringAsync(idempotencyKey);
+        if (cached is not null)
+            return Results.Ok(JsonSerializer.Deserialize&lt;object&gt;(cached));
+
+        var result = await next(ctx);
+
+        // Store result for idempotency window
+        if (result is IValueHttpResult { Value: { } value })
+            await cache.SetStringAsync(idempotencyKey,
+                JsonSerializer.Serialize(value),
+                new DistributedCacheEntryOptions
+                {
+                    AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(24)
+                });
+
+        return result;
+    }
+}</code></pre></div>
+<h5 id="when-to-use-what">When to Use What<a class="anchor" href="#when-to-use-what" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Use Case</th><th>Use Middleware</th><th>Use Filter</th><th>Use Endpoint Middleware</th></tr></thead><tbody><tr><td>Request logging (all requests)</td><td>✅</td><td></td><td></td></tr><tr><td>Exception handling (global)</td><td>✅</td><td></td><td></td></tr><tr><td>Authentication</td><td>✅ (built-in)</td><td></td><td></td></tr><tr><td>Authorization</td><td>✅ (built-in)</td><td></td><td></td></tr><tr><td>Model validation</td><td></td><td>✅ ActionFilter</td><td></td></tr><tr><td>Response shaping/wrapping</td><td></td><td>✅ ResultFilter</td><td></td></tr><tr><td>Rate limiting (IP-based)</td><td>✅</td><td></td><td></td></tr><tr><td>Idempotency per-endpoint</td><td></td><td></td><td>✅</td></tr><tr><td>Input validation per-route</td><td></td><td></td><td>✅</td></tr><tr><td>CORS (global)</td><td>✅</td><td></td><td></td></tr><tr><td>Cache specific endpoints</td><td></td><td></td><td>✅</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/middleware.md"><h3 id="7-request-pipeline-with-full-ascii-diagram">7. Request Pipeline with Full ASCII Diagram</h3><h5 id="complete-pipeline-with-timing">Complete Pipeline with Timing<a class="anchor" href="#complete-pipeline-with-timing" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">                     HTTP REQUEST
+                          │
+                          ▼
+                 ╔════════════════╗
+                 ║  Kestrel / IIS ║  (Web Server — TCP/TLS termination)
+                 ╚════════╦═══════╝
+                          │ HttpContext created
+                          ▼
+┌─────────────────────────────────────────────────────────────┐
+│               MIDDLEWARE PIPELINE (outer → inner)           │
+│                                                             │
+│  ┌──────────────────────────────────────────────────────┐   │
+│  │ ExceptionHandlerMiddleware                           │   │
+│  │  ┌────────────────────────────────────────────────┐ │   │
+│  │  │ HttpsRedirectionMiddleware                     │ │   │
+│  │  │  ┌────────────────────────────────────────┐   │ │   │
+│  │  │  │ StaticFileMiddleware                   │   │ │   │
+│  │  │  │  ┌──────────────────────────────────┐  │   │ │   │
+│  │  │  │  │ RoutingMiddleware                 │  │   │ │   │
+│  │  │  │  │ (sets IEndpointFeature)           │  │   │ │   │
+│  │  │  │  │  ┌────────────────────────────┐   │  │   │ │   │
+│  │  │  │  │  │ CorsMiddleware             │   │  │   │ │   │
+│  │  │  │  │  │  ┌──────────────────────┐  │   │  │   │ │   │
+│  │  │  │  │  │  │ AuthMiddleware       │  │   │  │   │ │   │
+│  │  │  │  │  │  │ (sets User)          │  │   │  │   │ │   │
+│  │  │  │  │  │  │  ┌────────────────┐  │  │   │  │   │ │   │
+│  │  │  │  │  │  │  │ AuthzMiddleware│  │  │   │  │   │ │   │
+│  │  │  │  │  │  │  │  ┌──────────┐  │  │  │   │  │   │ │   │
+│  │  │  │  │  │  │  │  │ Output   │  │  │  │   │  │   │ │   │
+│  │  │  │  │  │  │  │  │ Cache    │  │  │  │   │  │   │ │   │
+│  │  │  │  │  │  │  │  │  ┌─────┐ │  │  │  │   │  │   │ │   │
+│  │  │  │  │  │  │  │  │  │ EP  │ │  │  │  │   │  │   │ │   │
+│  │  │  │  │  │  │  │  │  │     │ │  │  │  │   │  │   │ │   │
+│  │  │  │  │  │  │  │  │  │Ctrl/│ │  │  │  │   │  │   │ │   │
+│  │  │  │  │  │  │  │  │  │Actn │ │  │  │  │   │  │   │ │   │
+│  │  │  │  │  │  │  │  │  └──┬──┘ │  │  │  │   │  │   │ │   │
+│  │  │  │  │  │  │  │  │     │    │  │  │  │   │  │   │ │   │
+│  └──▼──▼──▼──▼──▼──▼──▼──▼──▼──▼──▼──▼──▼──▼──▼──▼──▼──┘   │
+│     Response flows back OUT through each layer               │
+└─────────────────────────────────────────────────────────────┘
+                          │
+                          ▼
+                     HTTP RESPONSE
+
+Request  →→→→→→→ flows inward (top to bottom above)
+Response ←←←←←←← flows outward (bottom to top above)</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="corrections-and-scope-boundaries">Corrections and scope boundaries<a class="anchor" href="#corrections-and-scope-boundaries" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> A short-circuit means some requests never reach later middleware. The original statement that every request traverses the full pipeline is too broad. Likewise an exception handler catches only downstream exceptions, not failures in outer components.</li><li><strong>Correction:</strong> <code>UseStaticFiles</code> after routing is not inherently invalid. Before authorization it commonly serves public assets without protection. Private documents belong outside the public web root and behind an authorized download endpoint or a deliberately secured pipeline.</li><li><strong>Correction:</strong> <code>MapControllers</code>, <code>MapGet</code>, and <code>MapHealthChecks</code> register endpoints; they are not ordinary path-branch middleware at the position of the call. <code>AllowAnonymous</code> is authorization metadata, not a branch that bypasses all earlier middleware. By contrast, <code>Map(&quot;/prefix&quot;, branch =&gt; ...)</code> creates a middleware branch and adjusts Path/PathBase.</li><li><strong>Correction:</strong> <code>IEndpointFilter</code> is a Minimal API endpoint filter, not middleware inserted between routing and endpoint execution and not nested inside MVC filters. It can inspect bound handler arguments. MVC authorization filters precede resource filters; MVC exception filters do not catch every pipeline or response-writing failure.</li><li><strong>Correction:</strong> A cache-based idempotency lookup followed by executing and storing a response is not atomic. Two requests can both miss and perform the operation. Real idempotency needs atomic request-key ownership, a payload fingerprint, durable result/state handling, and appropriate caller/tenant scoping.</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="pick-the-narrowest-useful-extension-point">Pick the narrowest useful extension point<a class="anchor" href="#pick-the-narrowest-useful-extension-point" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Requirement</th><th>Useful extension point</th><th>Why</th></tr></thead><tbody><tr><td>HTTP tracing and global error translation</td><td>Middleware</td><td>Can wrap requests that reach it, including non-MVC endpoints</td></tr><tr><td>Access decisions</td><td>Built-in authorization plus handlers</td><td>Consistent schemes, policies, challenge, and forbid semantics</td></tr><tr><td>MVC action or result context</td><td>MVC filters</td><td>Access model/action/result information</td></tr><tr><td>Minimal API argument validation</td><td>Endpoint filter</td><td>Runs around the route handler with bound arguments</td></tr><tr><td>Domain invariants</td><td>Application/domain service</td><td>Must also hold for jobs and other non-HTTP callers</td></tr></tbody></table></div>
+<p>When diagnosing an ordering defect, record entry/exit markers, the selected endpoint, identity state, and whether the response has started. Reproduce success, denial, exceptions, and early termination. A happy-path request alone cannot show whether private data is served before authorization or whether a cache hit bypasses a required component.</p></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Branching is different from endpoint registration</h3>
+  <p class="viz-sub">Choose whether matching requests should rejoin the main pipeline.</p>
+  <div class="grid-3"><div class="mini-card a"><h4>UseWhen</h4>Conditional subpipeline rejoins the main pipeline when it calls through.</div><div class="mini-card p"><h4>Map / MapWhen</h4>Matching requests enter a separate branch; they do not continue into the main tail.</div><div class="mini-card y"><h4>MapGet / MapControllers</h4>Register endpoints that routing selects and endpoint middleware executes.</div></div>
+  <p class="viz-cap">The parameterless app.Run() starts the host; app.Run(handler) registers terminal middleware.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">How do middleware, MVC filters, endpoint filters, and branches differ?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Middleware operates on the HTTP pipeline for requests that reach it. MVC filters run within MVC and expose action/model/result-specific context. Minimal API endpoint filters wrap handler invocation and can inspect its bound arguments. UseWhen conditionally rejoins the pipeline, while Map and MapWhen create separate matching branches; MapGet and MapControllers register endpoints instead.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Scope → available data → control flow.</em> "I put global HTTP tracing in middleware, MVC result shaping in a result filter, and Minimal API argument checks in an endpoint filter. I use a branch only when the request flow needs that structure." Keep domain validation inside application services too.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does AllowAnonymous create a middleware bypass?</strong> No; it supplies authorization metadata for the selected endpoint.</li><li><strong>Does an MVC exception filter cover static-file failures?</strong> No; those failures are outside MVC.</li><li><strong>Does an idempotency filter with cache Get/Set prevent duplicate writes?</strong> No; it lacks atomic operation ownership.</li></ul></div></div></details></div>
+<div class="lesson-note note-body" data-source="Backend Principles/middleware.md"><h3 id="interview-qa">Interview Q&amp;A</h3><p><strong>Q: What happens if you don't call next() in middleware?</strong>
+A: The pipeline is short-circuited. No subsequent middleware or endpoint runs. The response is sent as-is. This is used intentionally for authentication failures, maintenance mode, rate limiting, or serving a cached response.</p>
+<p><strong>Q: Why must UseAuthentication come before UseAuthorization?</strong>
+A: <code>UseAuthentication</code> validates credentials and sets <code>HttpContext.User</code> (the ClaimsPrincipal). <code>UseAuthorization</code> then reads <code>HttpContext.User</code> to evaluate policies and roles. If authentication runs after authorization, <code>User</code> is unauthenticated and all authorization checks fail — even for authenticated users.</p>
+<p><strong>Q: Why must UseRouting come before UseCors?</strong>
+A: From .NET 3.0+, CORS middleware uses endpoint metadata (set by routing) to determine which CORS policy applies per endpoint. Without routing having run first, endpoint-specific CORS policies (via <code>[EnableCors(&quot;PolicyName&quot;)]</code> or <code>.RequireCors()</code>) cannot be resolved.</p>
+<p><strong>Q: What is the difference between IMiddleware and convention-based middleware?</strong>
+A: Convention-based middleware is instantiated once at startup (singleton lifetime), so it cannot safely hold scoped services in its constructor (inject them via <code>InvokeAsync</code> parameters instead). <code>IMiddleware</code> is registered in the DI container and resolved per request, allowing scoped services in the constructor. <code>IMiddleware</code> has a small performance overhead but is more DI-idiomatic and testable.</p>
+<p><strong>Q: Can middleware access MVC-specific context (ModelState, ActionDescriptor)?</strong>
+A: No. Middleware only has access to <code>HttpContext</code>. For MVC-specific context (ModelState, filter context, action arguments), use MVC Filters (<code>IActionFilter</code>, <code>IResultFilter</code>, etc.). Endpoint Filters (<code>IEndpointFilter</code>) for Minimal APIs bridge the gap with access to endpoint metadata and handler arguments.</p>
+<p><strong>Q: How does UseWhen differ from MapWhen?</strong>
+A: <code>MapWhen</code> creates a completely separate branch — the request never returns to the main pipeline after entering the branch. <code>UseWhen</code> conditionally executes middleware but then rejoins the main pipeline (unless the branch short-circuits). Use <code>UseWhen</code> for conditional processing that should always end up at the main endpoint; use <code>MapWhen</code> for entirely separate request paths (e.g., WebSocket handling vs HTTP).</p>
+<p><strong>Q: Where would you place custom middleware for request tracing/correlation IDs?</strong>
+A: Very early in the pipeline — just after exception handling. This ensures: (1) the correlation ID is available in all subsequent middleware for logging; (2) it can be set before any short-circuiting occurs so even early failures carry the trace ID. Also set the correlation ID on the response headers before the response is committed.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/middleware.md"><h3 id="2-minute-revision-sheet">🔁 2-Minute Revision Sheet</h3><div class="table-wrap"><table><thead><tr><th>Topic</th><th>Key Fact</th></tr></thead><tbody><tr><td>Pipeline direction</td><td>Request flows in (outer→inner); response flows out (inner→outer)</td></tr><tr><td>Use</td><td>Adds middleware; MUST call next() to continue pipeline</td></tr><tr><td>Run</td><td>Terminal middleware; never calls next(); ends pipeline</td></tr><tr><td>Map</td><td>Branches on path prefix; does NOT rejoin main pipeline</td></tr><tr><td>MapWhen</td><td>Branches on predicate; does NOT rejoin main pipeline</td></tr><tr><td>UseWhen</td><td>Conditional middleware; DOES rejoin main pipeline</td></tr><tr><td>Short-circuit</td><td>Don't call next(); used for auth failure, maintenance, cache hit</td></tr><tr><td>Convention middleware</td><td>Singleton lifetime; scoped deps go in InvokeAsync params</td></tr><tr><td>IMiddleware</td><td>DI-resolved per request; scoped deps OK in constructor</td></tr><tr><td>Correct order</td><td>Exception → HTTPS → Static → Routing → CORS → Auth → Authz → Endpoint</td></tr><tr><td>UseStaticFiles position</td><td>Before routing — short-circuit before auth/routing overhead</td></tr><tr><td>UseCors position</td><td>After UseRouting — needs endpoint metadata for per-route policies</td></tr><tr><td>UseAuthentication vs UseAuthorization</td><td>Auth sets User; Authz reads User — Auth MUST come first</td></tr><tr><td>Middleware vs Filters</td><td>Middleware = all requests, HttpContext only; Filters = MVC only, rich context</td></tr><tr><td>IEndpointFilter</td><td>Per-endpoint logic in Minimal APIs; access to handler arguments</td></tr></tbody></table></div>
+<p>🚀 <strong>Key Points:</strong></p>
+<ul><li>Order matters — wrong ordering causes subtle security bugs (auth bypass) or exceptions</li><li>Convention middleware is a singleton; never store request state in fields</li><li>Use <code>IMiddleware</code> when your middleware has complex dependencies on scoped services</li><li>Middleware is for cross-cutting HTTP concerns; use Filters for MVC-specific logic</li><li><code>UseWhen</code> rejoins; <code>MapWhen</code> doesn't — this distinction matters for routing</li><li>Always put exception handler middleware FIRST so it catches all downstream errors</li></ul></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/caching.html"><small>← Previous</small><span>Caching</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/collections-overview.html"><small>Next →</small><span>Collections Overview</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

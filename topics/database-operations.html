@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Database Reliability, Migrations &amp; Recovery · Knowledge Hub</title>
+<meta name="description" content="Backups, high availability and read replicas solve different failure modes; practice restoration and verify the result. Use expand-and-contract migrations so old and new application versions can coexist safely. Monitor PostgreSQL transactions, vacuum and replica behavior alongside application connec">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="database-operations">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🗄️ PostgreSQL &amp; Databases</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🗄️ PostgreSQL &amp; Databases</span></div><h1>Database Reliability, Migrations &amp; Recovery</h1><div class="tags"><a class="tag" href="../index.html?tag=postgres">#postgres</a><a class="tag" href="../index.html?tag=database">#database</a><a class="tag" href="../index.html?tag=aws">#aws</a><a class="tag" href="../index.html?tag=reliability">#reliability</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Backup, restore and recovery objectives</a><a href="#lesson-2">Expand-and-contract schema changes</a><a href="#lesson-3">Replication, maintenance and storage choices</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Backups, high availability and read replicas solve different failure modes; practice restoration and verify the result.</li><li>Use expand-and-contract migrations so old and new application versions can coexist safely.</li><li>Monitor PostgreSQL transactions, vacuum and replica behavior alongside application connection budgets.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Backup, restore and recovery objectives</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Define how much data loss and downtime the business can tolerate, then rehearse the recovery path that is meant to meet those objectives.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="backup-restore-and-recovery-objectives">Backup, restore and recovery objectives<a class="anchor" href="#backup-restore-and-recovery-objectives" aria-label="Link">#</a></h3>
+<p>RPO describes acceptable data loss over time; RTO describes acceptable time to restore service. Neither is established by checking a backup checkbox. You need a completed restore, application validation, access configuration and a measured cutover rehearsal.</p>
+<p>The following commands are for an isolated laboratory database with connection settings supplied securely by the environment or local tooling:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-bash">Bash</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-bash">pg_dump --format=custom --file=interview-lab.dump --dbname=interview_lab
+createdb interview_restore_lab
+pg_restore --exit-on-error --no-owner \
+  --dbname=interview_restore_lab interview-lab.dump</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- Validate in the restored lab, using a table from the laboratory dataset.
+SELECT count(*), min(id), max(id) FROM orders;</code></pre></div>
+<p>Counts are only one sanity check. Verify constraints, permissions, extensions, representative queries and business invariants, and confirm that the application can use the restored database. Protect backup artifacts as copies of the data; do not commit them into source control.</p>
+<p>Logical dumps support object-level restore and portability trade-offs. Physical backups and WAL-based recovery address a different operational workflow. RDS point-in-time recovery creates a new instance, so the application endpoint and the recovered state require validation before cutover. A restore can recover deleted data while a replica may faithfully reproduce the deletion.</p>
+<blockquote class="note-quote callout-gotcha"><p>High availability does not replace historical recovery. Replication can propagate a logical mistake rapidly.</p></blockquote>
+<p><strong>Scenario:</strong> an accidental update is discovered after deployment. State the desired recovery point, how new legitimate writes are protected or reconciled, how the recovered dataset is verified, and who authorizes cutover. Avoid describing an untested restore as an assured recovery time.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>Recovery includes validation and cutover</h3><div class="flow"><div class="node a"><b>Choose recovery point</b><small>RPO, available history and affected writes</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Restore separately</b><small>Recover and validate application data</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Cut over deliberately</b><small>Endpoint, access, reconciliation and monitoring</small></div></div><p class="viz-cap">A backup file or a running restored instance is only part of restoring a correct service.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">How do you prove that a database backup strategy works?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Restore into an isolated environment and validate data, permissions, extensions and representative application behavior. Measure the full recovery process against RPO and RTO, including cutover and reconciliation. Keep the runbook and recovery prerequisites accessible during the failure being planned for.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Failure scenario → recovery objective → restore rehearsal → business validation. Distinguish backup availability from demonstrated recovery.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does an asynchronous replica preserve data before a bad update?</strong> Usually it replays the update too.</li><li><strong>Does RDS PITR modify the original instance in place?</strong> It creates a new restored instance.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Expand-and-contract schema changes</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Release compatible schema and application changes in phases so a rolling deployment does not require every process to switch simultaneously.</p>
+<div class="lesson-explanation prose"><h3 id="expand-and-contract-schema-changes">Expand-and-contract schema changes<a class="anchor" href="#expand-and-contract-schema-changes" aria-label="Link">#</a></h3>
+<p>Suppose an existing app_users table has an id and name and must introduce display_name. Adding a required field immediately can break old writers. Expand the schema, make both application versions compatible, migrate data in bounded batches, then enforce the stronger invariant and remove the obsolete path later.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">ALTER TABLE app_users ADD COLUMN display_name text;
+
+-- Repeat this backfill batch until no rows change.
+WITH batch AS (
+  SELECT id FROM app_users
+  WHERE display_name IS NULL
+  ORDER BY id LIMIT 1000 FOR UPDATE SKIP LOCKED
+)
+UPDATE app_users AS u SET display_name = u.name
+FROM batch WHERE u.id = batch.id;
+
+-- Only after every active writer supplies display_name and backfill is complete:
+ALTER TABLE app_users ADD CONSTRAINT display_name_present
+  CHECK (display_name IS NOT NULL) NOT VALID;
+ALTER TABLE app_users VALIDATE CONSTRAINT display_name_present;</code></pre></div>
+<p>This is a migration excerpt against the stated existing table, not a command to run on the owner's projects. Inspect lock requirements and execution cost for the actual engine version and dataset. A NOT VALID check still applies to new or changed rows; adding it while old writers remain can break them. Set a bounded operational policy for lock waiting and monitor progress.</p>
+<p>Version migrations, test upgrading a copy of the previous schema, and separate migration ownership from application replica startup. Understand transaction restrictions around operations such as CREATE INDEX CONCURRENTLY; do not assume every DDL step can be wrapped in one transaction.</p>
+<blockquote class="note-quote callout-gotcha"><p>Rolling back an application artifact does not automatically reverse a data migration. Destructive changes can make the old application unusable or lose data.</p></blockquote>
+<p><strong>Scenario:</strong> ten application replicas run mixed versions for several minutes. Walk through the column's read/write behavior in every phase and identify the first phase after which the old artifact cannot safely be restored.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Compatible migration sequence</h3><div class="flow"><div class="node a"><b>Expand</b><small>Add compatible schema and tolerant code</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Migrate</b><small>Backfill and observe all writers</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Contract</b><small>Enforce and later remove old paths</small></div></div><p class="viz-cap">Contract cleanup happens after new behavior is established and old application versions are no longer active.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">Why separate a schema migration from a rolling application deployment?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Old and new replicas may run simultaneously and must both tolerate the schema during the transition. A phased change allows backfill, validation and observation before stronger constraints or destructive cleanup. The deployment plan must state compatibility and rollback limits for each phase.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Mixed-version timeline → expand → backfill → enforce → remove. Show the write that would fail if a new constraint were added too early.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does NOT VALID ignore new writes?</strong> No; it avoids validating existing rows initially, while enforcing applicable new changes.</li><li><strong>Can app rollback undo a dropped column?</strong> It cannot recreate the lost data by itself.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Replication, maintenance and storage choices</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Choose data systems from access patterns and consistency requirements, then operate the chosen system within an explicit capacity budget.</p>
+<div class="lesson-explanation prose"><h3 id="replication-maintenance-and-storage-choices">Replication, maintenance and storage choices<a class="anchor" href="#replication-maintenance-and-storage-choices" aria-label="Link">#</a></h3>
+<p>Keep an authoritative write path and understand when a replica can serve stale reads. A user reading immediately after writing may need the primary or another deliberate read-your-writes mechanism. Adding a replica does not increase primary write capacity and does not remove connection, maintenance or recovery work.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- Primary-side observation; permissions and managed-service visibility vary.
+SELECT application_name, state, sync_state,
+       pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn) AS replay_bytes_behind
+FROM pg_stat_replication;
+
+-- Investigate long transactions without exporting raw application query text.
+SELECT pid, state, wait_event_type, wait_event,
+       now() - xact_start AS transaction_age
+FROM pg_stat_activity
+WHERE xact_start IS NOT NULL
+ORDER BY xact_start;</code></pre></div>
+<p>Interpret null values and workload state before alerting. A replica timestamp age can include an idle primary; one number is not a complete lag diagnosis. Long-running transactions can retain old snapshots, impede cleanup and contribute to storage or performance problems. Autovacuum and ANALYZE are part of normal PostgreSQL operation, not emergency features to disable reflexively.</p>
+<p>Choose PostgreSQL when relational integrity, joins and transactional updates fit the access pattern. Consider key-value or document systems when their query and partition contracts better match the workload, rather than because a product is labeled scalable. Design a DynamoDB partition key from known access patterns and evaluate hot keys and read consistency; do not port arbitrary relational queries unchanged. Keep Redis cache authority distinct from durable records.</p>
+<blockquote class="note-quote callout-gotcha"><p>More application replicas can exhaust the same database pool budget faster. Budget total possible connections across API instances, workers, migrations and administrative headroom.</p></blockquote>
+<p><strong>Scenario:</strong> reads are stale and storage is growing. Distinguish replica replay delay, long transactions, vacuum progress and primary saturation using evidence; propose a correction whose effect can be observed.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Availability, scale and recovery are different decisions</h3><div class="grid-3"><div class="mini-card a"><b>Primary</b><small>Authoritative transactional changes</small></div><div class="mini-card p"><b>Replica / cache</b><small>Additional reads with a consistency policy</small></div><div class="mini-card g"><b>Backup history</b><small>Recover a prior valid data state</small></div></div><p class="viz-cap">One mechanism rarely covers all failure and consistency requirements.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">When would you add a read replica, and what problems would it leave unsolved?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Add one for a measured read workload that tolerates or explicitly manages replication delay. It does not independently solve write scaling, application correctness, connection overload or historical recovery. Account for routing, lag, failure behavior and the operations required to maintain it.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Access pattern → acceptable consistency → routing → operational cost. Give a read that must observe a just-committed write.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does a replica replace backups?</strong> No; it usually follows changes rather than preserving arbitrary history.</li><li><strong>Can idle time distort replay-timestamp lag?</strong> Yes; use additional replay and workload evidence.</li></ul></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://www.postgresql.org/docs/current/backup.html" target="_blank" rel="noopener noreferrer">PostgreSQL backup and restore</a></li><li><a href="https://www.postgresql.org/docs/current/routine-vacuuming.html" target="_blank" rel="noopener noreferrer">Routine vacuuming</a></li><li><a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html" target="_blank" rel="noopener noreferrer">RDS point-in-time recovery</a></li><li><a href="https://www.postgresql.org/docs/current/monitoring-stats.html" target="_blank" rel="noopener noreferrer">PostgreSQL monitoring</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/postgres-query-labs.html"><small>← Previous</small><span>PostgreSQL Query &amp; Performance Labs</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><span></span></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NgRx Store · Knowledge Hub</title>
+<meta name="description" content="Flow is one-way: component **dispatches** an action → pure **reducer** returns a *new* state object → memoized **selectors** push slices back; **effects** handle I/O and dispatch more actions. Never mutate in a reducer — spread every level you change. Same reference = selectors don&#x27;t emit = UI doesn">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="ng-ngrx-store">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Code Examples</span><span>›</span><span>🅰️ Angular 19 Examples</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-example">Code Example</span><span class="muted">🅰️ Angular 19 Examples</span></div><h1>NgRx Store</h1><div class="tags"><a class="tag" href="../index.html?tag=angular">#angular</a><a class="tag" href="../index.html?tag=ngrx">#ngrx</a><a class="tag" href="../index.html?tag=state-management">#state-management</a><a class="tag" href="../index.html?tag=rxjs">#rxjs</a><a class="tag" href="../index.html?tag=signals">#signals</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Angualr 19/angular19-features-examples/src/app/store</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Actions, immutable state and derived views</a><a href="#lesson-2">Effects, submission and store boundaries</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Flow is one-way: component <strong>dispatches</strong> an action → pure <strong>reducer</strong> returns a <em>new</em> state object → memoized <strong>selectors</strong> push slices back; <strong>effects</strong> handle I/O and dispatch more actions.</li><li>Never mutate in a reducer — spread every level you change. Same reference = selectors don't emit = UI doesn't update (and dev runtime checks throw).</li><li>Modern NgRx 19: <code>createActionGroup</code> + <code>createFeature</code> (auto selectors), register <strong>once</strong> with <code>provideStore</code>/<code>provideState</code>, read with <code>store.selectSignal()</code>.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Actions, immutable state and derived views</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Trace the original reducers and selectors through the unidirectional flow. Connect the job-screener rewrite to reference changes and selector memoization.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-an-event-log-replayed-through-pure-functions">The mental model: an event log replayed through pure functions<a class="anchor" href="#the-mental-model-an-event-log-replayed-through-pure-functions" aria-label="Link">#</a></h3>
+<p>NgRx is <strong>Redux for Angular</strong>: the whole client state is one immutable object tree, and the only way to change it is to describe <em>what happened</em> (an <strong>action</strong>) and let a pure function (the <strong>reducer</strong>) compute the next state. Because every change is <code>newState = reducer(oldState, action)</code>, state is predictable, time-travel debuggable (Store DevTools replays the action log), and trivially unit-testable — no TestBed needed.</p>
+<p>The owner's examples show both halves nicely:</p>
+<ul><li><strong>Banking questionnaire</strong> — one action <code>[Questionnaire] Answer Question</code>, a reducer that merges the answer into <code>answers</code>, and a <code>selectAnswers</code> selector.</li><li><strong>Job screener</strong> — three actions (<code>Answer</code>, <code>Go To Previous</code>, <code>Reset</code>), a reducer that also tracks <code>currentQuestion</code>, and two selectors. Navigation itself is now <em>state</em>, so DevTools can replay the whole wizard.</li></ul>
+<div class="table-wrap"><table><thead><tr><th>Piece</th><th>Rule of thumb</th><th>In this code</th></tr></thead><tbody><tr><td>Action</td><td>Past-tense <em>event</em>, unique <code>[Source] Event</code> type, minimal payload</td><td><code>answerJobQuestion({ questionNumber, answer })</code></td></tr><tr><td>Reducer</td><td>Pure, synchronous, immutable, no I/O</td><td><code>jobReducer</code></td></tr><tr><td>Selector</td><td>Memoized projection; derive, don't store</td><td><code>selectCurrentJobQuestion</code>, <code>selectJobAnswers</code></td></tr><tr><td>Effect</td><td>All side effects: HTTP, storage, navigation, timers</td><td><em>none yet</em> — <code>provideEffects()</code> is registered empty</td></tr><tr><td>Component</td><td>Dispatches events, renders selector output, no business logic</td><td><code>JobScreenerComponent</code></td></tr></tbody></table></div></div>
+<div class="lesson-note note-body" data-source="Angualr 19/angular19-features-examples/src/app/store"><details class="note-sec code-file" id="file-actionsts" open><summary>📄 banking/actions.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/store/banking/actions.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">actions.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { createAction, props } from &#x27;@ngrx/store&#x27;;
+
+export const answerQuestion = createAction(
+  &#x27;[Questionnaire] Answer Question&#x27;,
+  props&lt;{ questionNumber: number; answer: string }&gt;()
+);</code></pre></div></details>
+<details class="note-sec code-file" id="file-reducerts" open><summary>📄 banking/reducer.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/store/banking/reducer.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">reducer.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { createReducer, on } from &#x27;@ngrx/store&#x27;;
+import { answerQuestion } from &#x27;./actions&#x27;;
+
+export interface QuestionnaireState {
+  answers: { [key: number]: string };
+}
+
+const initialState: QuestionnaireState = {
+  answers: {}
+};
+
+export const questionnaireReducer = createReducer(
+  initialState,
+  on(answerQuestion, (state, { questionNumber, answer }) =&gt; ({
+    ...state,
+    answers: {
+      ...state.answers,
+      [questionNumber]: answer
+    }
+  }))
+);</code></pre></div></details>
+<details class="note-sec code-file" id="file-selectorsts" open><summary>📄 banking/selectors.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/store/banking/selectors.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">selectors.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { createSelector, createFeatureSelector } from &#x27;@ngrx/store&#x27;;
+import { QuestionnaireState } from &#x27;./reducer&#x27;;
+
+export const selectQuestionnaireState = createFeatureSelector&lt;QuestionnaireState&gt;(&#x27;questionnaire&#x27;);
+
+export const selectAnswers = createSelector(
+  selectQuestionnaireState,
+  (state) =&gt; state.answers
+);</code></pre></div></details>
+<details class="note-sec code-file" id="file-jobactionts" open><summary>📄 job-screener/job.action.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/store/job-screener/job.action.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">job.action.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { createAction, props } from &#x27;@ngrx/store&#x27;;
+
+export const answerJobQuestion = createAction(
+  &#x27;[Job Screener] Answer Question&#x27;,
+  props&lt;{ questionNumber: number; answer: string }&gt;()
+);
+
+export const goToPreviousJobQuestion = createAction(&#x27;[Job Screener] Go To Previous Question&#x27;);
+export const resetJobScreener = createAction(&#x27;[Job Screener] Reset&#x27;);</code></pre></div></details>
+<details class="note-sec code-file" id="file-jobreducerts" open><summary>📄 job-screener/job.reducer.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/store/job-screener/job.reducer.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">job.reducer.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { createReducer, on } from &#x27;@ngrx/store&#x27;;
+import { answerJobQuestion, goToPreviousJobQuestion, resetJobScreener } from &#x27;./job.action&#x27;;
+
+
+export interface JobState {
+  currentQuestion: number;
+  answers: { [key: number]: string };
+}
+
+export const initialState: JobState = {
+  currentQuestion: 1,
+  answers: {}
+};
+
+export const jobReducer = createReducer(
+  initialState,
+  on(answerJobQuestion, (state, { questionNumber, answer }) =&gt; ({
+    currentQuestion: questionNumber + 1,
+    answers: {
+      ...state.answers,
+      [questionNumber]: answer
+    }
+  })),
+  on(goToPreviousJobQuestion, (state) =&gt; ({
+    ...state,
+    currentQuestion: state.currentQuestion &gt; 1 ? state.currentQuestion - 1 : 1
+  })),
+  on(resetJobScreener, () =&gt; initialState)
+);</code></pre></div></details>
+<details class="note-sec code-file" id="file-jobselectorsts" open><summary>📄 job-screener/job.selectors.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/store/job-screener/job.selectors.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">job.selectors.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { createFeatureSelector, createSelector } from &#x27;@ngrx/store&#x27;;
+import { JobState } from &#x27;./job.reducer&#x27;;
+
+export const selectJobState = createFeatureSelector&lt;JobState&gt;(&#x27;job&#x27;);
+
+export const selectCurrentJobQuestion = createSelector(
+  selectJobState,
+  (state) =&gt; state.currentQuestion
+);
+
+export const selectJobAnswers = createSelector(
+  selectJobState,
+  (state) =&gt; state.answers
+);</code></pre></div></details></div>
+<div class="lesson-explanation prose"><h3 id="what-to-fix-in-the-original-code">What to fix in the original code<a class="anchor" href="#what-to-fix-in-the-original-code" aria-label="Link">#</a></h3>
+<p><strong>Correction (store registered twice):</strong> <code>app.config.ts</code> calls <code>provideStore()</code> <strong>and</strong> <code>importProvidersFrom(StoreModule.forRoot({ questionnaire, job }))</code>. That registers the root store providers twice in the same injector (the last registration wins — which is why it happens to work). Use one standalone API:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">// app.config.ts
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideZoneChangeDetection({ eventCoalescing: true }),
+    provideHttpClient(withInterceptorsFromDi()),
+    provideRouter(routes),
+    provideStore({ questionnaire: questionnaireReducer, [jobFeature.name]: jobFeature.reducer }),
+    provideEffects(screenerEffects),               // functional effects object (see below)
+    provideStoreDevtools({ maxAge: 25, logOnly: !isDevMode() }),
+  ],
+};</code></pre></div>
+<p>For lazy routes, prefer <code>provideState(jobFeature)</code> in the route's <code>providers</code> so the slice is registered only when the route loads.</p>
+<p><strong>Correction (reducer drops fields):</strong> the <code>answerJobQuestion</code> handler returns <code>{ currentQuestion, answers }</code> <strong>without <code>...state</code></strong>. It works today only because the state has exactly two fields; the day someone adds <code>startedAt</code> or <code>role</code>, this handler silently deletes it. Always spread the previous level first.</p>
+<p><strong>Correction (logic in the component):</strong> <code>getRecommendation(answers)</code> and <code>hasAnsweredAll(answers)</code> are called from the template, so they run on <strong>every</strong> change-detection pass and are untestable without a component. They are pure functions of state → make them <strong>selectors</strong>. Also <code>hasAnsweredAll</code> hard-codes <code>3</code> and the job template hard-codes <code>current &lt;= 4</code>; derive both from the questions array.</p>
+<p><strong>Correction (multiple subscriptions):</strong> the questionnaire template has four separate <code>answers$ | async</code> pipes. Read once — <code>store.selectSignal(selectAnswers)</code> or <code>@let answers = answers$ | async;</code> (Angular 18.1+).</p></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1--the-job-screener-rewritten-with-modern-ngrx-19-apis">Real-world example 1 — the job screener, rewritten with modern NgRx 19 APIs<a class="anchor" href="#real-world-example-1--the-job-screener-rewritten-with-modern-ngrx-19-apis" aria-label="Link">#</a></h3>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">// job-screener.state.ts
+export type Answer = &#x27;Yes&#x27; | &#x27;No&#x27;;
+export const QUESTIONS = [ /* { id: 1, text: &#x27;Do you enjoy solving coding problems?&#x27; }, … */ ] as const;
+
+export const JobScreenerActions = createActionGroup({
+  source: &#x27;Job Screener&#x27;,
+  events: {
+    &#x27;Answer Question&#x27;: props&lt;{ questionNumber: number; answer: Answer }&gt;(),
+    &#x27;Go Back&#x27;: emptyProps(),
+    &#x27;Reset&#x27;: emptyProps(),
+  },
+});
+
+interface JobState { currentQuestion: number; answers: Record&lt;number, Answer&gt; }
+const initialState: JobState = { currentQuestion: 1, answers: {} };
+
+export const jobFeature = createFeature({
+  name: &#x27;job&#x27;,
+  reducer: createReducer(
+    initialState,
+    on(JobScreenerActions.answerQuestion, (state, { questionNumber, answer }) =&gt; ({
+      ...state,                                              // keep future fields
+      currentQuestion: questionNumber + 1,
+      answers: { ...state.answers, [questionNumber]: answer },
+    })),
+    on(JobScreenerActions.goBack, state =&gt; ({ ...state, currentQuestion: Math.max(1, state.currentQuestion - 1) })),
+    on(JobScreenerActions.reset, () =&gt; initialState),
+  ),
+  // createFeature already generated selectJobState, selectCurrentQuestion, selectAnswers
+  extraSelectors: ({ selectCurrentQuestion, selectAnswers }) =&gt; ({
+    selectIsComplete: createSelector(selectCurrentQuestion, q =&gt; q &gt; QUESTIONS.length),
+    selectRecommendation: createSelector(selectAnswers, recommendRole),   // pure fn, unit-testable
+  }),
+});</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">// job-screener.component.ts — signals out of the store, no async pipes
+export class JobScreenerComponent {
+  private store = inject(Store);
+  readonly questions = QUESTIONS;
+  current = this.store.selectSignal(jobFeature.selectCurrentQuestion);
+  done = this.store.selectSignal(jobFeature.selectIsComplete);
+  role = this.store.selectSignal(jobFeature.selectRecommendation);
+
+  answer(answer: Answer) {
+    this.store.dispatch(JobScreenerActions.answerQuestion({ questionNumber: this.current(), answer }));
+  }
+  back()  { this.store.dispatch(JobScreenerActions.goBack()); }
+  reset() { this.store.dispatch(JobScreenerActions.reset()); }
+}</code></pre></div>
+<blockquote class="note-quote callout-gotcha"><p><strong>Mutating state is the #1 NgRx bug.</strong> <code>state.answers[q] = a; return state;</code> returns the <em>same</em> reference, so <code>createSelector</code> memoization sees "no change", <code>OnPush</code> views don't refresh, and DevTools time-travel shows the wrong history. In development NgRx's runtime checks (<code>strictStateImmutability</code>, on by default) freeze state and throw <em>"Cannot add property 2, object is not extensible"</em> — the bug often only shows up in production builds where the checks are off.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p>Numeric keys in <code>Record&lt;number, string&gt;</code> are <strong>strings</strong> at runtime (<code>Object.keys(answers)</code> → <code>[&#x27;1&#x27;,&#x27;2&#x27;]</code>). Fine for lookups, but don't compare keys with <code>===</code> against numbers, and prefer an array or <code>Record&lt;QuestionId, Answer&gt;</code> with a string union when the set is fixed.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>NgRx unidirectional data flow</h3>
+  <p class="viz-sub">The main loop is synchronous and pure; effects are the only place where I/O happens.</p>
+  <svg viewBox="0 0 880 380" role="img" aria-label="Component dispatches Action to Reducer, which produces new State in the Store; Selectors read the store and push data back to the Component. Effects listen to actions, call an API, and dispatch new actions.">
+    <defs>
+      <marker id="ng-ngrx-store-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-a"/></marker>
+      <marker id="ng-ngrx-store-arr-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-p"/></marker>
+      <marker id="ng-ngrx-store-arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-g"/></marker>
+    </defs>
+    <rect x="20" y="40" width="170" height="70" rx="10" class="s-box-a"/>
+    <text x="105" y="68" text-anchor="middle" class="s-tb">Component</text>
+    <text x="105" y="90" text-anchor="middle" class="s-tm s-mono">store.dispatch()</text>
+    <rect x="250" y="40" width="180" height="70" rx="10" class="s-box-y"/>
+    <text x="340" y="68" text-anchor="middle" class="s-tb">Action</text>
+    <text x="340" y="90" text-anchor="middle" class="s-tm s-mono">[Job Screener] Answer</text>
+    <rect x="490" y="40" width="170" height="70" rx="10" class="s-box-p"/>
+    <text x="575" y="68" text-anchor="middle" class="s-tb">Reducer</text>
+    <text x="575" y="90" text-anchor="middle" class="s-tm">(state, action) ⇒ new</text>
+    <rect x="690" y="150" width="170" height="80" rx="10" class="s-box-g"/>
+    <text x="775" y="180" text-anchor="middle" class="s-tb">Store</text>
+    <text x="775" y="202" text-anchor="middle" class="s-tm s-mono">{ questionnaire, job }</text>
+    <rect x="370" y="160" width="190" height="64" rx="10" class="s-box-c"/>
+    <text x="465" y="186" text-anchor="middle" class="s-tb">Selector</text>
+    <text x="465" y="208" text-anchor="middle" class="s-tm">memoized projection</text>
+    <rect x="20" y="160" width="170" height="64" rx="10" class="s-box-a"/>
+    <text x="105" y="186" text-anchor="middle" class="s-tb">View</text>
+    <text x="105" y="208" text-anchor="middle" class="s-tm s-mono">selectSignal() / async</text>
+    <line x1="195" y1="75" x2="245" y2="75" class="s-line-a" marker-end="url(#ng-ngrx-store-arr)"/>
+    <line x1="435" y1="75" x2="485" y2="75" class="s-line-a" marker-end="url(#ng-ngrx-store-arr)"/>
+    <path d="M 665 75 Q 775 75 775 145" class="s-line-a" fill="none" marker-end="url(#ng-ngrx-store-arr)"/>
+    <line x1="685" y1="192" x2="565" y2="192" class="s-line-g" marker-end="url(#ng-ngrx-store-arr-g)"/>
+    <line x1="365" y1="192" x2="195" y2="192" class="s-line-g" marker-end="url(#ng-ngrx-store-arr-g)"/>
+    <line x1="105" y1="155" x2="105" y2="115" class="s-line-a s-dash" marker-end="url(#ng-ngrx-store-arr)"/>
+    <text x="118" y="140" class="s-tm">user clicks</text>
+    <text x="625" y="183" text-anchor="middle" class="s-tg">emits</text>
+    <text x="250" y="183" text-anchor="middle" class="s-tg">only if changed</text>
+    <rect x="250" y="285" width="180" height="70" rx="10" class="s-box-r"/>
+    <text x="340" y="313" text-anchor="middle" class="s-tb">Effect</text>
+    <text x="340" y="335" text-anchor="middle" class="s-tm s-mono">ofType → exhaustMap</text>
+    <rect x="520" y="285" width="160" height="70" rx="10" class="s-box"/>
+    <text x="600" y="313" text-anchor="middle" class="s-tb">API / Storage</text>
+    <text x="600" y="335" text-anchor="middle" class="s-tm">HttpClient</text>
+    <path d="M 320 115 L 320 280" class="s-line-p s-dash" fill="none" marker-end="url(#ng-ngrx-store-arr-p)"/>
+    <text x="305" y="262" text-anchor="end" class="s-tp">actions$</text>
+    <line x1="435" y1="310" x2="515" y2="310" class="s-line-p" marker-end="url(#ng-ngrx-store-arr-p)"/>
+    <line x1="515" y1="335" x2="435" y2="335" class="s-line-p" marker-end="url(#ng-ngrx-store-arr-p)"/>
+    <path d="M 380 280 L 380 115" class="s-line-p s-dash" fill="none" marker-end="url(#ng-ngrx-store-arr-p)"/>
+    <text x="395" y="262" class="s-tp">submitSuccess / Failure</text>
+  </svg>
+  <p class="viz-cap">Blue = dispatch path, green = read path, purple = side-effect path. Nothing writes to the store except reducers.</p>
+</div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Immutable update: what the reducer must return</h3>
+  <p class="viz-sub">Dispatch <code>answerQuestion({ questionNumber: 2, answer: 'No' })</code> on the job slice.</p>
+  <div class="tbl-pair">
+    <div class="table-wrap"><table><caption>Before (ref #A)</caption>
+      <thead><tr><th>path</th><th>value</th></tr></thead>
+      <tbody>
+        <tr><td>job.currentQuestion</td><td>2</td></tr>
+        <tr><td>job.answers (ref #B)</td><td><code>{ 1: 'Yes' }</code></td></tr>
+        <tr><td>questionnaire (ref #Q)</td><td><code>{ answers: {…} }</code></td></tr>
+      </tbody></table></div>
+    <div class="op">reducer →</div>
+    <div class="table-wrap"><table><caption>After (ref #A′)</caption>
+      <thead><tr><th>path</th><th>value</th></tr></thead>
+      <tbody>
+        <tr><td>job.currentQuestion</td><td class="hl-g">3</td></tr>
+        <tr><td>job.answers (ref #B′ — new)</td><td class="hl-g"><code>{ 1: 'Yes', 2: 'No' }</code></td></tr>
+        <tr><td>questionnaire (ref #Q — shared)</td><td class="hl"><code>unchanged reference</code></td></tr>
+      </tbody></table></div>
+  </div>
+  <div class="cmp" style="margin-top:12px">
+    <div class="bad"><h4>❌ Mutation (same reference)</h4><pre>on(answerJobQuestion, (state, { questionNumber: q, answer }) =&gt; {
+  state.answers[q] = answer;  // throws in dev
+  state.currentQuestion++;
+  return state;               // same ref: "no change"
+})</pre></div>
+    <div class="good"><h4>✅ Structural sharing</h4><pre>on(answerJobQuestion, (state, { questionNumber: q, answer }) =&gt; ({
+  ...state,                   // copy level 1
+  currentQuestion: q + 1,
+  answers: { ...state.answers, [q]: answer }, // level 2
+}))</pre></div>
+  </div>
+  <p class="viz-cap">Only the objects on the changed path get new references; untouched slices are shared, so their selectors don't recompute.</p>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">Walk me through the NgRx data flow. Why is it unidirectional?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A component dispatches an <strong>action</strong> describing an event. The store passes the current state and the action to the <strong>reducers</strong>, which synchronously return a new immutable state. <strong>Selectors</strong> derive slices from the new state and emit to subscribers only when their result changes, updating the view. <strong>Effects</strong> listen to the same action stream for side effects (HTTP, storage, navigation) and dispatch new actions with the results. Unidirectional means state changes only one way — via actions through reducers — so every change is traceable, replayable and testable.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Draw the loop: <em>Component → Action → Reducer → Store → Selector → Component</em>, then the side path <em>Action → Effect → API → Action</em>. Use a concrete example ("answering question 2 in the job screener dispatches <code>Answer Question</code>, the reducer bumps <code>currentQuestion</code>, the selector re-renders the next card").</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can a component update the store directly?</strong> No — only reducers produce state; components dispatch.</li><li><strong>Are reducers run in order of registration?</strong> Every reducer receives every action; each feature reducer handles its own slice.</li><li><strong>Where does async go?</strong> Effects (or <code>rxMethod</code> in SignalStore), never reducers.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">Why must reducers be pure and immutable? What breaks if you mutate state?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The store and selectors detect change by <strong>reference</strong> (<code>===</code>). If a reducer mutates and returns the same object, memoized selectors think nothing changed, <code>OnPush</code> components don't re-render, and DevTools history becomes wrong because past states were mutated too. Purity (no I/O, no <code>Date.now()</code>, no random) makes reducers deterministic, which is what enables replay, hydration and simple unit tests. NgRx's dev-mode runtime checks freeze state and throw on mutation, but they're off in production.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>State the rule → explain reference equality → give the concrete symptom ("UI doesn't update", "time-travel shows the wrong value") → show the spread-based fix and mention Immer (<code>ngrx-immer</code>) for deep updates.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is spreading expensive?</strong> Only the changed path is copied (structural sharing); untouched branches are reused.</li><li><strong>How do you generate ids/timestamps then?</strong> In the action creator or the effect, pass them in the payload.</li><li><strong>Runtime checks to know?</strong> <code>strictStateImmutability</code>, <code>strictActionImmutability</code>, <code>strictStateSerializability</code>, <code>strictActionWithinNgZone</code>.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">How does selector memoization work, and why move <code>getRecommendation()</code> into a selector?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><code>createSelector(inputs…, projector)</code> caches the last input values; if all inputs are referentially equal to last time, it returns the cached result without calling the projector, and <code>store.select</code> only emits on a new result (<code>distinctUntilChanged</code>). Calling <code>getRecommendation(answers)</code> from a template runs it on every change-detection pass; as a selector it runs only when <code>answers</code> changes, is a pure function testable with <code>selector.projector(...)</code>, and can be reused by effects and other components.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Mechanism → cost of template method calls → benefits (perf, reuse, testability)</em>. Mention <code>createFeature</code> auto-generates base selectors and <code>extraSelectors</code> is where derived ones go.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Memoization size?</strong> One entry (last args); for parameterized selectors create a factory: <code>selectById = (id) =&gt; createSelector(...)</code> and cache it.</li><li><strong>Selectors with props?</strong> Deprecated — use factory selectors.</li><li><strong>How do you test a selector?</strong> <code>selectRecommendation.projector({1:&#x27;Yes&#x27;,2:&#x27;No&#x27;,3:&#x27;No&#x27;,4:&#x27;No&#x27;})</code> → <code>&#x27;Developer&#x27;</code>.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Effects, submission and store boundaries</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Keep side effects outside reducers and choose how new actions interact with active work. Follow the submit effect and decide when global store ownership is justified.</p>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2--an-effect-that-submits-the-finished-screener">Real-world example 2 — an effect that submits the finished screener<a class="anchor" href="#real-world-example-2--an-effect-that-submits-the-finished-screener" aria-label="Link">#</a></h3>
+<p>Effects listen to the action stream, do I/O, and map the result to new actions. The reducer stays pure; the component never touches <code>HttpClient</code>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">// job-screener.effects.ts (functional effects, NgRx 15+)
+export const submitWhenComplete = createEffect(
+  (actions$ = inject(Actions), store = inject(Store), api = inject(ScreenerApi)) =&gt;
+    actions$.pipe(
+      ofType(JobScreenerActions.answerQuestion),
+      concatLatestFrom(() =&gt; store.select(jobFeature.selectAnswers)),   // from @ngrx/operators (v18+; add the package)
+      filter(([, answers]) =&gt; Object.keys(answers).length === QUESTIONS.length),
+      exhaustMap(([, answers]) =&gt;                                       // ignore double submits
+        api.submit(answers).pipe(
+          map(result =&gt; ScreenerApiActions.submitSuccess({ result })),
+          catchError(error =&gt; of(ScreenerApiActions.submitFailure({ error: String(error) }))),  // INSIDE
+        )),
+    ),
+  { functional: true },
+);
+export const screenerEffects = { submitWhenComplete };</code></pre></div>
+<blockquote class="note-quote callout-gotcha"><p>Put <code>catchError</code> <strong>inside</strong> the flattening operator. If it sits on the outer <code>actions$.pipe(...)</code>, the first HTTP error completes the effect stream and the effect silently stops working for the rest of the session.</p></blockquote>
+<blockquote class="note-quote callout-tip"><p>Pick the flattening operator by intent: <code>switchMap</code> = cancel previous (search), <code>concatMap</code> = queue in order (saves), <code>mergeMap</code> = parallel (independent deletes), <code>exhaustMap</code> = ignore while busy (submit/login).</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="when-to-use-ngrx--and-when-not">When to use NgRx — and when not<a class="anchor" href="#when-to-use-ngrx--and-when-not" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Recommendation</th></tr></thead><tbody><tr><td>State shared by many routes, needs audit/undo/time-travel, complex async workflows</td><td><strong>NgRx Store + Effects</strong></td></tr><tr><td>Feature-local state with async loads (a table with paging)</td><td><code>@ngrx/signals</code> <strong>SignalStore</strong> or a service with signals</td></tr><tr><td>Purely ephemeral UI state (open panel, hover, current wizard step that needn't survive reload)</td><td>Component <code>signal()</code> — the original questionnaire's local <code>currentQuestionIndex</code> is a valid choice</td></tr><tr><td>Server cache (lists you fetch and refetch)</td><td>A data-fetching layer / <code>rxResource</code>, not hand-written reducers</td></tr><tr><td>Small app, 2–3 screens</td><td>Services + signals; NgRx is overhead</td></tr></tbody></table></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Action log (what Store DevTools shows) — job screener</h3>
+  <p class="viz-sub">Every state is reproducible by replaying the log from the initial state.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>#</th><th>Action</th><th>currentQuestion</th><th>answers</th><th>selectRecommendation</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td><code>@ngrx/store/init</code></td><td>1</td><td><code>{}</code></td><td>Hybrid Role</td></tr>
+      <tr><td>1</td><td>Answer Question (1, Yes)</td><td>2</td><td><code>{1:Yes}</code></td><td>Hybrid Role</td></tr>
+      <tr><td>2</td><td>Answer Question (2, Yes)</td><td>3</td><td><code>{1:Yes,2:Yes}</code></td><td>Hybrid Role</td></tr>
+      <tr><td>3</td><td class="hl">Go To Previous Question</td><td class="hl">2</td><td><code>{1:Yes,2:Yes}</code></td><td>Hybrid Role (memoized, not recomputed)</td></tr>
+      <tr><td>4</td><td>Answer Question (2, No)</td><td>3</td><td><code>{1:Yes,2:No}</code></td><td>Hybrid Role</td></tr>
+      <tr><td>5</td><td>Answer Question (3, No)</td><td>4</td><td><code>{…,3:No}</code></td><td>Hybrid Role</td></tr>
+      <tr><td>6</td><td>Answer Question (4, No)</td><td class="hl-g">5 → result</td><td><code>{…,4:No}</code></td><td class="hl-g">Developer</td></tr>
+      <tr><td>7</td><td class="hl-r">Reset</td><td>1</td><td><code>{}</code></td><td>Hybrid Role</td></tr>
+    </tbody>
+  </table></div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">In an effect, how do you choose between <code>switchMap</code>, <code>concatMap</code>, <code>mergeMap</code> and <code>exhaustMap</code>, and how do you handle errors?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Choose by what should happen to an in-flight request when a new action arrives: <code>switchMap</code> cancels it (typeahead/search, latest wins), <code>concatMap</code> queues (ordered writes), <code>mergeMap</code> runs in parallel (independent operations like deleting several items), <code>exhaustMap</code> ignores new ones while busy (submit, login, refresh). Errors must be caught <strong>inside</strong> the inner observable with <code>catchError(e =&gt; of(failureAction))</code>; an error reaching the outer stream completes the effect permanently.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Present it as a decision table keyed on "what if the user clicks again?" and give one real example per operator. Then show the inner <code>catchError</code> pattern and mention a failure action that the reducer stores for the UI.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is <code>switchMap</code> safe for POST/PUT?</strong> Risky — cancelling the client side doesn't cancel the server write; use <code>concatMap</code>/<code>exhaustMap</code>.</li><li><strong>Effect that doesn't dispatch?</strong> <code>{ dispatch: false }</code> (e.g., navigation or logging).</li><li><strong>Does NgRx resubscribe after an error?</strong> Effects have a default error handler that resubscribes a limited number of times — don't rely on it.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">When would you <em>not</em> use the global NgRx Store?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>When state is local, ephemeral or simple: a form's draft, a toggle, the current wizard step that doesn't need to survive reload or be shared — a component <code>signal()</code> is clearer. For feature-scoped state with async loading, <code>@ngrx/signals</code> SignalStore or a service with signals gives most of the benefits with less boilerplate. For server-cache data, a request/caching layer is better than hand-written loading/success/failure reducers. NgRx Store shines when many unrelated parts of the app share state, you need auditability/time-travel, or complex event-driven workflows.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Show judgement: "the store is for shared, long-lived, event-driven state". Use the owner's questionnaire as an example: answers in the store (shared with a summary screen) but <code>currentQuestionIndex</code> local — a defensible split, as long as it's intentional.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>SignalStore vs ComponentStore?</strong> SignalStore (<code>@ngrx/signals</code>) is the signal-native option recommended for new code; ComponentStore is the older RxJS-based equivalent.</li><li><strong>Global store cost?</strong> Boilerplate, indirection, and a learning curve — justified for large teams/apps.</li><li><strong>Can you mix?</strong> Yes; components can read <code>selectSignal()</code> from the global store and keep local signals side by side.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/ng-signals.html"><small>← Previous</small><span>Angular Signals</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/ng-copilot-demos.html"><small>Next →</small><span>Copilot Demo Components</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

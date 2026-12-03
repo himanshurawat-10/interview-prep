@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Number of 1 Bits · Knowledge Hub</title>
+<meta name="description" content="Count set bits in a 32-bit integer.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-number-of-1-bits">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Bit Manipulation</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty easy">Easy</span><span class="muted">Bit Manipulation</span></div><h1>Number of 1 Bits</h1><p class="lesson-intro">Count set bits in a 32-bit integer.</p><p class="muted">4 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-number-of-1-bits"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-3">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Count set bits in a 32-bit integer. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/number-of-1-bits/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [11]
+Expected: 3</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Signed right shifts may never reach zero for negative values; use unsigned semantics where required.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>11 in binary</h3><div class="dsa-state"><div class="dsa-cell">1011</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Clear lowest set bit</h3><div class="dsa-state"><div class="dsa-cell">1011 &amp;1010 =1010</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Clear twice more</h3><div class="dsa-state"><div class="dsa-cell">1000 then0000</div><div class="dsa-cell">count3</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>n AND (n-1) removes exactly one set bit from a nonzero integer.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Bit Mask (Optimal). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Bit Mask - I</a><small class="dsa-role">Baseline</small></td><td><code>O(1)</code></td><td><code>O(1)</code></td></tr><tr><td><a href="#approach-2">2. Bit Mask - II</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(1)</code></td><td><code>O(1)</code></td></tr><tr><td><a href="#approach-3">3. Bit Mask (Optimal)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(1)</code></td><td><code>O(1)</code></td></tr><tr><td><a href="#approach-4">4. Built-In Function</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(1)</code></td><td><code>O(1)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Bit Mask - I</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>We are asked to count how many <strong><code>1</code> bits</strong> are present in the binary representation of an integer <code>n</code>.
+This value is also known as the <strong>Hamming Weight</strong> or <strong>population count</strong>.</p>
+<p>A straightforward way to do this is to:</p>
+<ul><li>check each bit position one by one</li><li>see whether that bit is set (<code>1</code>) or not (<code>0</code>)</li></ul>
+<p>Since integers are typically represented using <strong>32 bits</strong>, we can safely check all 32 bit positions.</p>
+<p>At each position:</p>
+<ul><li>create a mask with a single <code>1</code> at that position using <code>1 &lt;&lt; i</code></li><li>use bitwise AND (<code>&amp;</code>) to test whether that bit is set in <code>n</code></li></ul>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize a counter <code>res = 0</code>.</li><li>For each bit position <code>i</code> from <code>0</code> to <code>31</code>:</li><li>Create a mask with only the <code>i</code>-th bit set:
+<ul><li><code>mask = 1 &lt;&lt; i</code></li></ul></li><li>Check if this bit is set in <code>n</code>:
+<ul><li>If <code>(mask &amp; n) != 0</code>, increment <code>res</code></li></ul></li><li>After checking all 32 bits, return <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/number-of-1-bits/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Bit Mask - I · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int hammingWeight(int n) {
+        int res = 0;
+        for (int i = 0; i &lt; 32; i++) {
+            if ((1 &lt;&lt; i &amp; n) != 0) {
+                res++;
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/number-of-1-bits/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Bit Mask - I · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int HammingWeight(uint n) {
+        int res = 0;
+        for (int i = 0; i &lt; 32; i++) {
+            if ((1 &lt;&lt; i &amp; n) != 0) {
+                res++;
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(1)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Bit Mask - II</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>We want to count the number of <code>1</code> bits in the binary representation of an integer <code>n</code>.</p>
+<p>Instead of checking every bit position explicitly, we can:</p>
+<ul><li>look at the <strong>least significant bit</strong> of <code>n</code></li><li>then <strong>shift the number right</strong> to bring the next bit into that position</li></ul>
+<p>At each step:</p>
+<ul><li><code>n &amp; 1</code> tells us whether the current least significant bit is <code>1</code></li><li>shifting <code>n</code> right by one (<code>n &gt;&gt;= 1</code>) moves us to the next bit</li></ul>
+<p>We repeat this until <code>n</code> becomes <code>0</code>.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize a counter <code>res = 0</code>.</li><li>While <code>n &gt; 0</code>:
+<ul><li>If the least significant bit is <code>1</code> (<code>n &amp; 1</code>):
+<ul><li>increment <code>res</code></li></ul></li><li>Shift <code>n</code> one bit to the right (<code>n &gt;&gt;= 1</code>)</li></ul></li><li>When <code>n</code> becomes <code>0</code>, all bits have been processed.</li><li>Return <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/number-of-1-bits/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Bit Mask - II · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int hammingWeight(int n) {
+        int res = 0;
+        while (n != 0) {
+            res += (n &amp; 1) == 1 ? 1 : 0;
+            n &gt;&gt;= 1;
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/number-of-1-bits/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Bit Mask - II · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int HammingWeight(uint n) {
+        int res = 0;
+        while (n != 0) {
+            res += (n &amp; 1) == 1 ? 1 : 0;
+            n &gt;&gt;= 1;
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(1)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution" open><summary><span class="qa-num">3</span><span>Bit Mask (Optimal) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We want to count the number of <code>1</code> bits in the binary representation of an integer <code>n</code> (Hamming Weight).</p>
+<p>A very efficient trick comes from this key observation:</p>
+<ul><li>Subtracting <code>1</code> from a number <strong>flips the rightmost <code>1</code> bit to <code>0</code></strong> and turns all bits to its right into <code>1</code></li><li>Performing <code>n &amp; (n - 1)</code> <strong>removes the rightmost <code>1</code> bit</strong> from <code>n</code></li></ul>
+<p>So every time we do:
+<code>n = n &amp; (n - 1)</code> we eliminate exactly <strong>one <code>1</code> bit</strong>.</p>
+<p>This means:</p>
+<ul><li>the number of iterations equals the number of <code>1</code> bits</li><li>we don’t waste time checking bits that are <code>0</code></li></ul>
+<p>That’s why this approach is considered optimal.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize a counter <code>res = 0</code>.</li><li>While <code>n</code> is not zero:
+<ul><li>Update <code>n = n &amp; (n - 1)</code> to remove the rightmost <code>1</code> bit</li><li>Increment <code>res</code> by <code>1</code></li></ul></li><li>When <code>n</code> becomes <code>0</code>, all <code>1</code> bits have been removed.</li><li>Return <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/number-of-1-bits/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Bit Mask (Optimal) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int hammingWeight(int n) {
+        int res = 0;
+        while (n != 0) {
+            n &amp;= n - 1;
+            res++;
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/number-of-1-bits/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Bit Mask (Optimal) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int HammingWeight(uint n) {
+        int res = 0;
+        while (n != 0) {
+            n = n &amp; (n - 1);
+            res++;
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(1)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution"><summary><span class="qa-num">4</span><span>Built-In Function</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>We want to find the <strong>Hamming Weight</strong> of a number, which means counting how many <code>1</code> bits are present in its binary representation.</p>
+<p>Most programming languages provide:</p>
+<ul><li>a way to convert a number into <strong>binary form</strong>, or</li><li>a built-in utility to <strong>count set bits</strong></li></ul>
+<p>Instead of manually checking each bit using bit manipulation, we can rely on these built-in features. This makes the solution <strong>short, easy to understand, and less error-prone</strong>, especially for beginners.</p>
+<p>This approach focuses on <strong>clarity and simplicity</strong>, not on low-level optimizations.</p>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Convert the given number <code>n</code> into its binary representation
+(using a built-in binary conversion or bit-count utility provided by the language).</li><li>Count the number of <code>1</code> bits in that representation.</li><li>Return the count.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/number-of-1-bits/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Built-In Function · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int hammingWeight(int n) {
+        return Integer.bitCount(n);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/number-of-1-bits/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Built-In Function · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int HammingWeight(uint n) {
+        return System.Numerics.BitOperations.PopCount(n);
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(1)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>n AND (n-1) removes exactly one set bit from a nonzero integer.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Signed right shifts may never reach zero for negative values; use unsigned semantics where required.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Bit Mask (Optimal). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/number-of-one-bits.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-single-number.html"><small>← Previous</small><span>Single Number</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-counting-bits.html"><small>Next →</small><span>Counting Bits</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

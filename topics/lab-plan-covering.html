@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inspect a partial composite covering index · Knowledge Hub</title>
+<meta name="description" content="Retrieve pending orders for customer40 from100000 rows. The index(customer_id,id) INCLUDE(total) covers only pending rows. Inspect the index-only plan after vacuum and verify count and total.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/queries.css">
+</head>
+<body data-root="../" data-page="lab-plan-covering">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../query-practice.html">SQL + LINQ + EF practice</a><span>›</span>Execution plans</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-query">Execution lab</span><span class="muted">Execution plans</span></div><h1>Inspect a partial composite covering index</h1><p class="lesson-intro">Retrieve pending orders for customer40 from100000 rows. The index(customer_id,id) INCLUDE(total) covers only pending rows. Inspect the index-only plan after vacuum and verify count and total.</p><label class="query-practice"><input type="checkbox" data-query-practiced="lab-plan-covering"> I can reproduce and explain this outcome</label></header>
+<nav class="jump"><a href="#problem">Problem</a><a href="#solutions">SQL + C#</a><a href="#answer">Expected outcome</a><a href="#visual">Visual walkthrough</a><a href="#evidence">Executed evidence</a><a href="#interview">Follow-ups</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Problem statement and setup</h2></div><p>Retrieve pending orders for customer40 from100000 rows. The index(customer_id,id) INCLUDE(total) covers only pending rows. Inspect the index-only plan after vacuum and verify count and total.</p><p>Use a fresh disposable PostgreSQL database and the supplied .NET10/Npgsql EF10.0.0 project. The fixture contains five customers, eight orders, ten notes, versioned accounts, two worker jobs, two on-call doctors and private generated plan tables. Local LINQ behavior labs declare their tiny inputs in the method.</p><p><a href="../assets/queries/sql-linq-ef-labs.zip" download>Download the runnable lab project and fixtures</a> · <a href="../assets/queries/live/README.txt">Setup and execution instructions</a></p></section>
+<section class="hub-section " id="solutions"><div class="sec-head"><h2>Solutions and explanation</h2></div><div class="query-language" role="group" aria-label="Choose solution language"><button class="btn-sm" data-query-language="both" aria-pressed="true">SQL + C#</button><button class="btn-sm" data-query-language="sql" aria-pressed="false">SQL</button><button class="btn-sm" data-query-language="linq" aria-pressed="false">C# / LINQ / EF</button></div><div class="query-solution-grid"><div class="query-solution" data-query-code="sql"><h3>Working SQL reference</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><span class="code-title">Inspect a partial composite covering index</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">EXPLAIN (ANALYZE,BUFFERS) SELECT total FROM query_lab.plan_orders WHERE customer_id=40 AND status=&#x27;pending&#x27; ORDER BY id;</code></pre></div><a href="../assets/queries/live/lab-plan-covering.sql" download>Download SQL reference</a></div><div class="query-solution" data-query-code="linq"><h3>Executed C# lab method</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Inspect a partial composite covering index</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">static async Task&lt;object&gt; Covering() {
+    const string q=&quot;SELECT total FROM query_lab.plan_orders WHERE customer_id=40 AND status=&#x27;pending&#x27; ORDER BY id&quot;;
+    var plan=await Explain(q);Plans[&quot;covering&quot;]=plan;
+    await using var c=await Open();decimal total=Convert.ToDecimal(await Scalar(c,&quot;SELECT sum(total) FROM (&quot;+q+&quot;) q&quot;));
+    return new { rows=await Number(&quot;SELECT count(*) FROM (&quot;+q+&quot;) q&quot;),total,index_only=HasNode(plan,&quot;Index Only Scan&quot;) };
+}</code></pre></div><p class="small">This method uses shared helpers/models in the complete runnable project. PostgreSQL-specific operations use SQL/Npgsql explicitly where standard LINQ has no corresponding operator.</p><a href="../assets/queries/live/Program.cs" download>Download complete C# source</a></div></div><div class="query-explanation"><h3>Explanation</h3><ol><li>The leading customer key narrows the index, ID supports ordering, and INCLUDE carries the projected amount.</li><li>The partial predicate excludes paid rows from this index. The query must imply that predicate.</li><li>The fixture is vacuumed to make visibility favorable. In production index-only scans can still need heap fetches and indexes add write/storage costs.</li></ol></div></section>
+<section class="hub-section " id="answer"><div class="sec-head"><h2>Expected outcome</h2></div><div class="table-wrap query-table"><table><caption>Independent expected outcome · matched by the executed C# lab</caption><thead><tr><th scope="col">metric</th><th scope="col">expected value</th></tr></thead><tbody><tr><td>rows</td><td>100</td></tr><tr><td>total</td><td>4100</td></tr><tr><td>index_only</td><td>true</td></tr></tbody></table></div><p class="small muted">Exception flags and command counts are part of the contract for the tested shape. Plan observations are specific to the generated fixture; victim identity and production timings are not fixed.</p></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Visual walkthrough</h2></div><div class="query-trace"><div class="query-trace-controls" hidden><button class="btn-sm" data-query-prev>← Previous</button><output data-query-position aria-live="polite"></output><button class="btn-sm" data-query-next>Next →</button><button class="btn-sm" data-query-reset>Reset</button></div><div class="query-frame" data-query-frame="0"><p class="query-step-label">Step 1 of3</p><h3>Index contract</h3><div class="grid-2"><div class="mini-card a"><p>pending rows only</p></div><div class="mini-card p"><p>keys(customer,id) /include total</p></div></div></div><div class="query-frame" data-query-frame="1"><p class="query-step-label">Step 2 of3</p><h3>Qualifying fixture</h3><div class="grid-2"><div class="mini-card a"><p>100 rows</p></div><div class="mini-card p"><p>each total41</p></div></div></div><div class="query-frame" data-query-frame="2"><p class="query-step-label">Step 3 of3</p><h3>Observed plan</h3><div class="grid-2"><div class="mini-card a"><p>Index Only Scan</p></div><div class="mini-card p"><p>sum4100</p></div></div><div class="table-wrap query-table"><table><caption>Verified observed result</caption><thead><tr><th scope="col">metric</th><th scope="col">observed value</th></tr></thead><tbody><tr><td>rows</td><td>100</td></tr><tr><td>total</td><td>4100</td></tr><tr><td>index_only</td><td>true</td></tr></tbody></table></div></div></div><div class="mini-card p"><h3>Common mistake</h3><p>A parameterized status predicate can alter whether a generic plan can prove a partial-index predicate.</p></div></section>
+<section class="hub-section " id="evidence"><div class="sec-head"><h2>Execution evidence and practical limits</h2></div><p>All31 execution labs were checked against independent expected metrics using .NET10 and native PostgreSQL18.7. Twenty-seven single-session SQL reference scripts also ran independently; four multi-session schedules were reproduced through separate Npgsql connections. No PostgreSQL service was installed, and the private test instance was stopped afterwards.</p><details class="query-input"><summary>Actual captured SQL from this lab</summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><span class="code-title">Captured command templates</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) SELECT total FROM query_lab.plan_orders WHERE customer_id=40 AND status=&#x27;pending&#x27; ORDER BY id
+
+SELECT sum(total) FROM (SELECT total FROM query_lab.plan_orders WHERE customer_id=40 AND status=&#x27;pending&#x27; ORDER BY id) q
+
+SELECT count(*) FROM (SELECT total FROM query_lab.plan_orders WHERE customer_id=40 AND status=&#x27;pending&#x27; ORDER BY id) q</code></pre></div><p>EF parameter placeholders are bound by the driver. Use the runnable C# project to bind them; these captured templates are evidence, not standalone psql scripts.</p></details><details class="query-input"><summary>Observed EXPLAIN ANALYZE: covering</summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><span class="code-title">Actual fixture plan</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">[
+  {
+    &quot;Plan&quot;: {
+      &quot;Node Type&quot;: &quot;Index Only Scan&quot;,
+      &quot;Parallel Aware&quot;: false,
+      &quot;Async Capable&quot;: false,
+      &quot;Scan Direction&quot;: &quot;Forward&quot;,
+      &quot;Index Name&quot;: &quot;ix_plan_pending&quot;,
+      &quot;Relation Name&quot;: &quot;plan_orders&quot;,
+      &quot;Alias&quot;: &quot;plan_orders&quot;,
+      &quot;Startup Cost&quot;: 0.29,
+      &quot;Total Cost&quot;: 4.46,
+      &quot;Plan Rows&quot;: 10,
+      &quot;Plan Width&quot;: 9,
+      &quot;Actual Startup Time&quot;: 0.245,
+      &quot;Actual Total Time&quot;: 0.255,
+      &quot;Actual Rows&quot;: 100.0,
+      &quot;Actual Loops&quot;: 1,
+      &quot;Disabled&quot;: false,
+      &quot;Index Cond&quot;: &quot;(customer_id = 40)&quot;,
+      &quot;Rows Removed by Index Recheck&quot;: 0,
+      &quot;Heap Fetches&quot;: 0,
+      &quot;Index Searches&quot;: 1,
+      &quot;Shared Hit Blocks&quot;: 1,
+      &quot;Shared Read Blocks&quot;: 2,
+      &quot;Shared Dirtied Blocks&quot;: 0,
+      &quot;Shared Written Blocks&quot;: 0,
+      &quot;Local Hit Blocks&quot;: 0,
+      &quot;Local Read Blocks&quot;: 0,
+      &quot;Local Dirtied Blocks&quot;: 0,
+      &quot;Local Written Blocks&quot;: 0,
+      &quot;Temp Read Blocks&quot;: 0,
+      &quot;Temp Written Blocks&quot;: 0
+    },
+    &quot;Planning&quot;: {
+      &quot;Shared Hit Blocks&quot;: 18,
+      &quot;Shared Read Blocks&quot;: 0,
+      &quot;Shared Dirtied Blocks&quot;: 0,
+      &quot;Shared Written Blocks&quot;: 0,
+      &quot;Local Hit Blocks&quot;: 0,
+      &quot;Local Read Blocks&quot;: 0,
+      &quot;Local Dirtied Blocks&quot;: 0,
+      &quot;Local Written Blocks&quot;: 0,
+      &quot;Temp Read Blocks&quot;: 0,
+      &quot;Temp Written Blocks&quot;: 0
+    },
+    &quot;Planning Time&quot;: 0.13,
+    &quot;Triggers&quot;: [],
+    &quot;Execution Time&quot;: 0.269
+  }
+]</code></pre></div></details><p><a href="../assets/queries/live-verification.json">Verification report</a> · <a href="https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying" target="_blank" rel="noopener noreferrer">EF querying reference</a> · <a href="https://www.postgresql.org/docs/18/transaction-iso.html" target="_blank" rel="noopener noreferrer">PostgreSQL isolation reference</a></p></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Interview follow-ups</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>What outcome should you predict before running the lab?</span></summary><div class="qa-body"><p>The leading customer key narrows the index, ID supports ordering, and INCLUDE carries the projected amount.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>What implementation boundary matters?</span></summary><div class="qa-body"><p>The fixture is vacuumed to make visibility favorable. In production index-only scans can still need heap fetches and indexes add write/storage costs.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Which mistake would you watch for in a real project?</span></summary><div class="qa-body"><p>A parameterized status predicate can alter whether a generic plan can prove a partial-index predicate.</p></div></details></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/lab-plan-sargability.html"><small>← Previous</small><span>Compare a function predicate with an indexed range</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/lab-plan-statistics.html"><small>Next →</small><span>Compare stale estimates with refreshed statistics</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/queries.js"></script>
+</body>
+</html>

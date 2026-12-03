@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C# Backpressure, Single Flight &amp; Task Failures · Knowledge Hub</title>
+<meta name="description" content="C# Backpressure, Single Flight &amp; Task Failures through real-project constraints, exact code and checked expected outcomes. Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="csharp-async-scenarios">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧪 Interview Lab: C#</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧪 Interview Lab: C#</span></div><h1>C# Backpressure, Single Flight &amp; Task Failures</h1><div class="tags"><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=scenario">#scenario</a><a class="tag" href="../index.html?tag=verified">#verified</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">A producer outruns a background worker</a><a href="#lesson-2">GetOrAdd executes an expensive factory twice</a><a href="#lesson-3">Parallel calls fail, but only one exception is caught</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>C# Backpressure, Single Flight &amp; Task Failures through real-project constraints, exact code and checked expected outcomes.</li><li>Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. A producer outruns a background worker</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Scenario csharp-channel · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="a-producer-outruns-a-background-worker">A producer outruns a background worker<a class="anchor" href="#a-producer-outruns-a-background-worker" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> Uploads arrive faster than a worker can process them. An unbounded in-memory queue keeps growing. How should the producer behave?</p>
+<p><strong>Interview answer.</strong> Choose an explicit bounded capacity and overflow policy. With FullMode.Wait, WriteAsync waits for room and propagates pressure to the producer. Pass cancellation, complete the writer when producing stops and let consumers drain accepted work.</p>
+<p><strong>Why this works.</strong> Two items fill the queue; the third write is pending until one item is read. Completion permits the remaining values to drain in order. A cancelled read of an empty queue exits promptly. Bound bytes as well as item count when payload sizes vary, and bound the number of concurrent consumers. A channel is process-local and loses buffered work on a crash; durable work needs persistent acceptance and replay.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/CoreCases.cs">dotnet/CoreCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">    static async Task&lt;object&gt; ChannelCase() {
+        var queue=Channel.CreateBounded&lt;int&gt;(new BoundedChannelOptions(2){FullMode=BoundedChannelFullMode.Wait});
+        await queue.Writer.WriteAsync(1);await queue.Writer.WriteAsync(2);
+        var third=queue.Writer.WriteAsync(3).AsTask();bool backpressure=!third.IsCompleted;
+        var consumed=new List&lt;int&gt;{await queue.Reader.ReadAsync()};await third;
+        queue.Writer.Complete();await foreach(int item in queue.Reader.ReadAllAsync())consumed.Add(item);
+        using var cancelled=new CancellationTokenSource();cancelled.Cancel();bool cancellation=false;
+        var empty=Channel.CreateBounded&lt;int&gt;(1);
+        try{await empty.Reader.ReadAsync(cancelled.Token);}catch(OperationCanceledException){cancellation=true;}
+        return new { backpressure,consumed=consumed.ToArray(),completed=queue.Reader.Completion.IsCompletedSuccessfully,cancelled=cancellation };
+    }</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;backpressure&quot;: true,
+  &quot;consumed&quot;: [
+    1,
+    2,
+    3
+  ],
+  &quot;completed&quot;: true,
+  &quot;cancelled&quot;: true
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Executed in-process channel behavior; no durable queue or load test. <a href="../coverage-audit.html#csharp">See the six-track audit and evidence</a>.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz" data-case="csharp-channel"><h3>A producer outruns a background worker</h3><div class="grid-3"><div class="mini-card a"><h4>1. Capacity 2</h4><p>queue [1,2]<br>write 3 waits</p></div><div class="mini-card p"><h4>2. Consume 1</h4><p>space becomes available<br>write 3 completes</p></div><div class="mini-card g"><h4>3. Complete and drain</h4><p>consumed [1,2,3]<br>cancel empty read safely</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">Uploads arrive faster than a worker can process them. An unbounded in-memory queue keeps growing. How should the producer behave?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Choose an explicit bounded capacity and overflow policy. With FullMode.Wait, WriteAsync waits for room and propagates pressure to the producer. Pass cancellation, complete the writer when producing stops and let consumers drain accepted work.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Two items fill the queue; the third write is pending until one item is read. Completion permits the remaining values to drain in order. A cancelled read of an empty queue exits promptly. Bound bytes as well as item count when payload sizes vary, and bound the number of concurrent consumers. A channel is process-local and loses buffered work on a crash; durable work needs persistent acceptance and replay.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>When would you reject with 429/503 instead of waiting? What if each item is 50 MB? How do you resume after a process crash?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. GetOrAdd executes an expensive factory twice</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Scenario csharp-singleflight · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="getoradd-executes-an-expensive-factory-twice">GetOrAdd executes an expensive factory twice<a class="anchor" href="#getoradd-executes-an-expensive-factory-twice" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> A ConcurrentDictionary has one entry, yet two simultaneous misses run the expensive factory. Is the dictionary broken? How do you coalesce work?</p>
+<p><strong>Interview answer.</strong> GetOrAdd protects dictionary updates but can invoke competing factories outside its internal locks. Store a Lazy&lt;Task&lt;T&gt;&gt; and evaluate only the Lazy returned by the dictionary. Remove that exact entry after success or failure to permit future loads.</p>
+<p><strong>Why this works.</strong> A barrier forces two raw factories to race: two executions produce one stored entry. Eight callers then join one lazy asynchronous load and all receive 42. Conditional key/value removal avoids deleting a newer replacement. Give the producer its own bounded lifetime; one waiter cancelling must not accidentally cancel shared work for everyone. Put authentication/tenant scope in the key, bound key growth and define failed-load retry/backoff. Forbid unbounded hot retries on an unavailable dependency.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/CoreCases.cs">dotnet/CoreCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">    static async Task&lt;object&gt; SingleFlightCase() {
+        int competingFactories=0;var raw=new ConcurrentDictionary&lt;string,int&gt;();using var barrier=new Barrier(2);
+        Task&lt;int&gt; Compete()=&gt;Task.Factory.StartNew(()=&gt;raw.GetOrAdd(&quot;key&quot;,_=&gt;{Interlocked.Increment(ref competingFactories);barrier.SignalAndWait();return 1;}),CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
+        await Task.WhenAll(Compete(),Compete());
+        int loads=0;var release=new TaskCompletionSource&lt;int&gt;(TaskCreationOptions.RunContinuationsAsynchronously);
+        var inFlight=new ConcurrentDictionary&lt;string,Lazy&lt;Task&lt;int&gt;&gt;&gt;();
+        async Task&lt;int&gt; Get(){
+            var entry=inFlight.GetOrAdd(&quot;key&quot;,_=&gt;new Lazy&lt;Task&lt;int&gt;&gt;(()=&gt;{Interlocked.Increment(ref loads);return release.Task;},LazyThreadSafetyMode.ExecutionAndPublication));
+            try{return await entry.Value;}
+            finally{((ICollection&lt;KeyValuePair&lt;string,Lazy&lt;Task&lt;int&gt;&gt;&gt;&gt;)inFlight).Remove(new(&quot;key&quot;,entry));}
+        }
+        Task&lt;int&gt;[] calls=Enumerable.Range(0,8).Select(_=&gt;Get()).ToArray();release.SetResult(42);
+        var values=await Task.WhenAll(calls);
+        return new { competing_factories=competingFactories,stored_keys=raw.Count,coalesced_loads=loads,all_42=values.All(v=&gt;v==42),inflight_after=inFlight.Count };
+    }</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;competing_factories&quot;: 2,
+  &quot;stored_keys&quot;: 1,
+  &quot;coalesced_loads&quot;: 1,
+  &quot;all_42&quot;: true,
+  &quot;inflight_after&quot;: 0
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Single-process concurrency fixture; distributed leases and production eviction are separate concerns. <a href="../coverage-audit.html#csharp">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="csharp-singleflight"><h3>GetOrAdd executes an expensive factory twice</h3><div class="grid-3"><div class="mini-card a"><h4>1. Raw GetOrAdd</h4><p>2 competing factories<br>1 stored key</p></div><div class="mini-card p"><h4>2. Lazy task</h4><p>8 waiters; 1 load<br>all receive 42</p></div><div class="mini-card g"><h4>3. Finally cleanup</h4><p>remove exact entry<br>inflight_after = 0</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">A ConcurrentDictionary has one entry, yet two simultaneous misses run the expensive factory. Is the dictionary broken? How do you coalesce work?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>GetOrAdd protects dictionary updates but can invoke competing factories outside its internal locks. Store a Lazy&lt;Task&lt;T&gt;&gt; and evaluate only the Lazy returned by the dictionary. Remove that exact entry after success or failure to permit future loads.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>A barrier forces two raw factories to race: two executions produce one stored entry. Eight callers then join one lazy asynchronous load and all receive 42. Conditional key/value removal avoids deleting a newer replacement. Give the producer its own bounded lifetime; one waiter cancelling must not accidentally cancel shared work for everyone. Put authentication/tenant scope in the key, bound key growth and define failed-load retry/backoff. Forbid unbounded hot retries on an unavailable dependency.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>What if the producer fails or hangs? What changes across ten API replicas? How would stale reads change the contract?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Parallel calls fail, but only one exception is caught</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Scenario csharp-whenall · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="parallel-calls-fail-but-only-one-exception-is-caught">Parallel calls fail, but only one exception is caught<a class="anchor" href="#parallel-calls-fail-but-only-one-exception-is-caught" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> Two parallel dependency tasks fault. await Task.WhenAll throws one exception. How do you inspect every failure and distinguish cancellation?</p>
+<p><strong>Interview answer.</strong> Keep the aggregate task. After observing its failure, inspect its Exception.InnerExceptions or individual faulted tasks. Do not assume the exception thrown by await is the complete failure set. Handle caller cancellation separately from faults.</p>
+<p><strong>Why this works.</strong> The aggregate faults and retains two inner failures; a separate all-cancelled/success group has cancelled state. A group containing faults and cancellation is faulted. WhenAll does not automatically cancel siblings on the first fault. If fail-fast cancellation is desired, link a token and deliberately cancel/observe every started operation. Preserve stack traces with throw; avoid synchronously blocking on Result in request paths.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/CoreCases.cs">dotnet/CoreCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">    static async Task&lt;object&gt; WhenAllCase() {
+        var first=Task.FromException&lt;int&gt;(new InvalidOperationException(&quot;A&quot;));var second=Task.FromException&lt;int&gt;(new ArgumentException(&quot;B&quot;));
+        Task&lt;int[]&gt; all=Task.WhenAll(first,second);bool caught=false;
+        try{await all;}catch(Exception){caught=true;}
+        using var cancel=new CancellationTokenSource();cancel.Cancel();var stopped=Task.WhenAll(Task.FromCanceled&lt;int&gt;(cancel.Token),Task.FromResult(1));
+        try{await stopped;}catch(OperationCanceledException){}
+        return new { caught,faults=all.Exception!.InnerExceptions.Count,all_faulted=all.IsFaulted,cancellation_only=stopped.IsCanceled };
+    }</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;caught&quot;: true,
+  &quot;faults&quot;: 2,
+  &quot;all_faulted&quot;: true,
+  &quot;cancellation_only&quot;: true
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Controlled fault/cancellation tasks; not evidence about a specific network dependency. <a href="../coverage-audit.html#csharp">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="csharp-whenall"><h3>Parallel calls fail, but only one exception is caught</h3><div class="grid-3"><div class="mini-card a"><h4>1. Start together</h4><p>two dependency tasks<br>both can fail</p></div><div class="mini-card p"><h4>2. Await aggregate</h4><p>catch observes failure<br>InnerExceptions count = 2</p></div><div class="mini-card g"><h4>3. Separate cancellation</h4><p>no fault in second group<br>IsCanceled = true</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">Two parallel dependency tasks fault. await Task.WhenAll throws one exception. How do you inspect every failure and distinguish cancellation?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Keep the aggregate task. After observing its failure, inspect its Exception.InnerExceptions or individual faulted tasks. Do not assume the exception thrown by await is the complete failure set. Handle caller cancellation separately from faults.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>The aggregate faults and retains two inner failures; a separate all-cancelled/success group has cancelled state. A group containing faults and cancellation is faulted. WhenAll does not automatically cancel siblings on the first fault. If fail-fast cancellation is desired, link a token and deliberately cancel/observe every started operation. Preserve stack traces with throw; avoid synchronously blocking on Result in request paths.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>How would partial success change the response contract? Who owns the linked CancellationTokenSource? Why does WhenAll not imply parallel CPU execution?</p></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/record" target="_blank" rel="noopener noreferrer">Records and equality</a></li><li><a href="https://learn.microsoft.com/en-us/dotnet/core/extensions/channels" target="_blank" rel="noopener noreferrer">Channels</a></li><li><a href="https://learn.microsoft.com/en-us/dotnet/api/system.collections.concurrent.concurrentdictionary-2.getoradd" target="_blank" rel="noopener noreferrer">ConcurrentDictionary.GetOrAdd</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/csharp-runtime-scenarios.html"><small>← Previous</small><span>C# Equality, Ownership &amp; Memory</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dotnet-http-scenarios.html"><small>Next →</small><span>ASP.NET Core HTTP &amp; Security Contracts</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

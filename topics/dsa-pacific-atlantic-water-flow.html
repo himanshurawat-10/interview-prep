@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pacific Atlantic Water Flow · Knowledge Hub</title>
+<meta name="description" content="Find cells from which water can flow to both ocean boundaries.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-pacific-atlantic-water-flow">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Graphs</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Graphs</span></div><h1>Pacific Atlantic Water Flow</h1><p class="lesson-intro">Find cells from which water can flow to both ocean boundaries.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-pacific-atlantic-water-flow"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-3">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Find cells from which water can flow to both ocean boundaries. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/pacific-atlantic-water-flow/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[[1, 2], [4, 3]]]
+Expected: [[0, 1], [1, 0], [1, 1]]</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Forward search from every cell repeats work; equal heights are traversable.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Heights [[1,2],[4,3]]</h3><div class="dsa-state"><div class="dsa-cell">reverse search uphill from ocean edges</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Pacific reach</h3><div class="dsa-state"><div class="dsa-cell">all4 cells</div><div class="dsa-cell">Atlantic reach excludes(0,0)</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Intersect visited sets</h3><div class="dsa-state"><div class="dsa-cell">(0,1),(1,0),(1,1)</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Reverse traversal moves from an ocean to equal-or-higher cells, reversing valid downhill flow.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Breadth First Search. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force (Backtracking) (Time Limit Exceeded)</a><small class="dsa-role">Baseline</small></td><td><code>O(m * n * 4 ^ (m * n))</code></td><td><code>O(m * n)</code></td></tr><tr><td><a href="#approach-2">2. Depth First Search</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(m * n)</code></td><td><code>O(m * n)</code></td></tr><tr><td><a href="#approach-3">3. Breadth First Search</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(m * n)</code></td><td><code>O(m * n)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force (Backtracking) (Time Limit Exceeded)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>For each cell, we try to see <strong>where water can flow</strong> if it starts there.</p>
+<p>Rule: water can flow from a cell to a neighbor only if the neighbor’s height is <strong>&lt;= current height</strong> (downhill or flat).</p>
+<p>So for every (r, c):</p>
+<ul><li>Run DFS exploring all paths that keep going to <strong>same or lower</strong> heights.</li><li>If during DFS we ever step <strong>out of the grid</strong>:
+<ul><li>Out of <strong>top/left</strong> boundary ⇒ it can reach the <strong>Pacific</strong>.</li><li>Out of <strong>bottom/right</strong> boundary ⇒ it can reach the <strong>Atlantic</strong>.</li></ul></li><li>If both oceans are reachable, include (r, c) in the answer.</li></ul>
+<p>To avoid infinite loops, we temporarily mark the current cell as <strong>visited</strong> (here by setting it to <code>inf</code>) while exploring, then restore it after backtracking.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>For each cell <code>(r, c)</code>:
+<ul><li>Set <code>pacific = false</code>, <code>atlantic = false</code>.</li><li><code>DFS(r, c, prevVal = +∞)</code>.</li></ul></li><li><code>DFS(r, c, prevVal)</code>:
+<ul><li>If <code>r &lt; 0</code> or <code>c &lt; 0</code>: set <code>pacific = true</code>, return.</li><li>If <code>r == ROWS</code> or <code>c == COLS</code>: set <code>atlantic = true</code>, return.</li><li>If <code>heights[r][c] &gt; prevVal</code>: return (can't flow uphill).</li><li>Mark cell as visited (temporary), explore 4 neighbors with <code>prevVal = currentHeight</code>.</li><li>If both oceans found, you can stop early.</li><li>Restore the cell value (backtrack).</li></ul></li><li>If after <code>DFS</code> both flags are <code>true</code>, add <code>(r, c)</code> to result.</li><li>Return result list.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/pacific-atlantic-water-flow/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force (Backtracking) (Time Limit Exceeded) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    int ROWS, COLS;
+    boolean pacific, atlantic;
+    int[][] directions = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+    public List&lt;List&lt;Integer&gt;&gt; pacificAtlantic(int[][] heights) {
+        ROWS = heights.length;
+        COLS = heights[0].length;
+        List&lt;List&lt;Integer&gt;&gt; res = new ArrayList&lt;&gt;();
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                pacific = false;
+                atlantic = false;
+                dfs(heights, r, c, Integer.MAX_VALUE);
+                if (pacific &amp;&amp; atlantic) {
+                    res.add(Arrays.asList(r, c));
+                }
+            }
+        }
+        return res;
+    }
+
+    private void dfs(int[][] heights, int r, int c, int prevVal) {
+        if (r &lt; 0 || c &lt; 0) {
+            pacific = true;
+            return;
+        }
+        if (r &gt;= ROWS || c &gt;= COLS) {
+            atlantic = true;
+            return;
+        }
+        if (heights[r][c] &gt; prevVal) {
+            return;
+        }
+
+        int tmp = heights[r][c];
+        heights[r][c] = Integer.MAX_VALUE;
+        for (int[] dir : directions) {
+            dfs(heights, r + dir[0], c + dir[1], tmp);
+            if (pacific &amp;&amp; atlantic) {
+                break;
+            }
+        }
+        heights[r][c] = tmp;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/pacific-atlantic-water-flow/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force (Backtracking) (Time Limit Exceeded) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    int ROWS, COLS;
+    bool pacific, atlantic;
+    int[][] directions = new int[][] {
+        new int[] {1, 0}, new int[] {-1, 0}, new int[] {0, 1}, new int[] {0, -1}
+    };
+
+    public List&lt;List&lt;int&gt;&gt; PacificAtlantic(int[][] heights) {
+        ROWS = heights.Length;
+        COLS = heights[0].Length;
+        List&lt;List&lt;int&gt;&gt; res = new List&lt;List&lt;int&gt;&gt;();
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                pacific = false;
+                atlantic = false;
+                Dfs(heights, r, c, int.MaxValue);
+                if (pacific &amp;&amp; atlantic) {
+                    res.Add(new List&lt;int&gt;{r, c});
+                }
+            }
+        }
+        return res;
+    }
+
+    private void Dfs(int[][] heights, int r, int c, int prevVal) {
+        if (r &lt; 0 || c &lt; 0) {
+            pacific = true;
+            return;
+        }
+        if (r &gt;= ROWS || c &gt;= COLS) {
+            atlantic = true;
+            return;
+        }
+        if (heights[r][c] &gt; prevVal) {
+            return;
+        }
+
+        int tmp = heights[r][c];
+        heights[r][c] = int.MaxValue;
+        foreach (var dir in directions) {
+            Dfs(heights, r + dir[0], c + dir[1], tmp);
+            if (pacific &amp;&amp; atlantic) {
+                break;
+            }
+        }
+        heights[r][c] = tmp;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n * 4 ^ (m * n))</code></li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows and <code>n</code> is the number of columns.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Depth First Search</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>Instead of starting DFS from every cell (slow), we reverse the thinking:</p>
+<p>A cell can reach an ocean <strong>if water can flow from that cell to the ocean</strong> (downhill/flat).
+Reverse it: start from the <strong>ocean borders</strong> and move <strong>uphill/flat</strong> (to neighbors with height &gt;= current).
+If you can climb from the ocean to a cell, then that cell can flow down to that ocean.</p>
+<p>So we do 2 DFS runs:</p>
+<ul><li>From all <strong>Pacific border</strong> cells (top row + left column) → mark all reachable cells in <code>pac</code></li><li>From all <strong>Atlantic border</strong> cells (bottom row + right column) → mark all reachable cells in <code>atl</code></li></ul>
+<p>Answer = cells that are in <strong>both</strong> sets.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create two visited sets: <code>pac</code>, <code>atl</code>.</li><li><code>DFS</code> rule (reverse flow):
+<ul><li>From cell <code>(r, c)</code>, you may go to a neighbor <code>(nr, nc)</code> only if
+<code>heights[nr][nc] &gt;= heights[r][c]</code> (uphill or same).</li></ul></li><li>Run <code>DFS</code> from every Pacific border cell, fill <code>pac</code>.</li><li>Run <code>DFS</code> from every Atlantic border cell, fill <code>atl</code>.</li><li>For every cell in the grid, if it's in both <code>pac</code> and <code>atl</code>, add it to result.</li><li>Return result.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/pacific-atlantic-water-flow/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Depth First Search · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    private int[][] directions = {{1, 0}, {-1, 0},
+                                  {0, 1}, {0, -1}};
+    public List&lt;List&lt;Integer&gt;&gt; pacificAtlantic(int[][] heights) {
+        int ROWS = heights.length, COLS = heights[0].length;
+        boolean[][] pac = new boolean[ROWS][COLS];
+        boolean[][] atl = new boolean[ROWS][COLS];
+
+        for (int c = 0; c &lt; COLS; c++) {
+            dfs(0, c, pac, heights);
+            dfs(ROWS - 1, c, atl, heights);
+        }
+        for (int r = 0; r &lt; ROWS; r++) {
+            dfs(r, 0, pac, heights);
+            dfs(r, COLS - 1, atl, heights);
+        }
+
+        List&lt;List&lt;Integer&gt;&gt; res = new ArrayList&lt;&gt;();
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (pac[r][c] &amp;&amp; atl[r][c]) {
+                    res.add(Arrays.asList(r, c));
+                }
+            }
+        }
+        return res;
+    }
+
+    private void dfs(int r, int c, boolean[][] ocean, int[][] heights) {
+        ocean[r][c] = true;
+        for (int[] d : directions) {
+            int nr = r + d[0], nc = c + d[1];
+            if (nr &gt;= 0 &amp;&amp; nr &lt; heights.length &amp;&amp;
+                nc &gt;= 0 &amp;&amp; nc &lt; heights[0].length &amp;&amp;
+                !ocean[nr][nc] &amp;&amp; heights[nr][nc] &gt;= heights[r][c]) {
+                dfs(nr, nc, ocean, heights);
+            }
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/pacific-atlantic-water-flow/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Depth First Search · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private int[][] directions = new int[][] {
+        new int[] { 1, 0 }, new int[] { -1, 0 },
+        new int[] { 0, 1 }, new int[] { 0, -1 }
+    };
+    public List&lt;List&lt;int&gt;&gt; PacificAtlantic(int[][] heights) {
+        int ROWS = heights.Length, COLS = heights[0].Length;
+        bool[,] pac = new bool[ROWS, COLS];
+        bool[,] atl = new bool[ROWS, COLS];
+
+        for (int c = 0; c &lt; COLS; c++) {
+            Dfs(0, c, pac, heights);
+            Dfs(ROWS - 1, c, atl, heights);
+        }
+        for (int r = 0; r &lt; ROWS; r++) {
+            Dfs(r, 0, pac, heights);
+            Dfs(r, COLS - 1, atl, heights);
+        }
+
+        List&lt;List&lt;int&gt;&gt; res = new List&lt;List&lt;int&gt;&gt;();
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (pac[r, c] &amp;&amp; atl[r, c]) {
+                    res.Add(new List&lt;int&gt; { r, c });
+                }
+            }
+        }
+        return res;
+    }
+
+    private void Dfs(int r, int c, bool[,] ocean, int[][] heights) {
+        ocean[r, c] = true;
+        foreach (var dir in directions) {
+            int nr = r + dir[0], nc = c + dir[1];
+            if (nr &gt;= 0 &amp;&amp; nr &lt; heights.Length &amp;&amp; nc &gt;= 0 &amp;&amp;
+                nc &lt; heights[0].Length &amp;&amp; !ocean[nr, nc] &amp;&amp;
+                heights[nr][nc] &gt;= heights[r][c]) {
+                Dfs(nr, nc, ocean, heights);
+            }
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows and <code>n</code> is the number of columns.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution" open><summary><span class="qa-num">3</span><span>Breadth First Search · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>Do the same “reverse flow” idea, but with BFS.</p>
+<p>A cell can flow to an ocean if you can start from the ocean border and move <em>backwards</em> into the grid using the rule:</p>
+<ul><li>from (r, c) you can go to neighbor (nr, nc) if <code>heights[nr][nc] &gt;= heights[r][c]</code>
+(because in the real direction water would flow from higher/equal down to (r, c)).</li></ul>
+<p>So:</p>
+<ul><li>Multi-source BFS from all Pacific border cells marks <code>pac[r][c] = True</code></li><li>Multi-source BFS from all Atlantic border cells marks <code>atl[r][c] = True</code>
+Cells that are <code>True</code> in both are the answer.</li></ul>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create two boolean grids <code>pac</code> and <code>atl</code> (same size as <code>heights</code>), all <code>false</code>.</li><li>Build two source lists:
+<ul><li><code>pacificSources</code>: all cells on top row + left column</li><li><code>atlanticSources</code>: all cells on bottom row + right column</li></ul></li><li>Run <code>BFS(sources, oceanGrid)</code>:
+<ul><li>Initialize queue with all sources.</li><li>While queue not empty:
+<ul><li>pop <code>(r, c)</code>, mark <code>oceanGrid[r][c] = true</code></li><li>for each neighbor <code>(nr, nc)</code> in 4 directions:
+<ul><li>if inside grid AND not visited in <code>oceanGrid</code> AND <code>heights[nr][nc] &gt;= heights[r][c]</code>,
+push <code>(nr, nc)</code> into queue.</li></ul></li></ul></li></ul></li><li>Run <code>BFS</code> for Pacific → fill <code>pac</code>.</li><li>Run <code>BFS</code> for Atlantic → fill <code>atl</code>.</li><li>Iterate all cells; if <code>pac[r][c]</code> and <code>atl[r][c]</code> are both <code>true</code>, add <code>[r, c]</code> to result.</li><li>Return result.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/pacific-atlantic-water-flow/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Breadth First Search · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    private int[][] directions = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    public List&lt;List&lt;Integer&gt;&gt; pacificAtlantic(int[][] heights) {
+        int ROWS = heights.length, COLS = heights[0].length;
+        boolean[][] pac = new boolean[ROWS][COLS];
+        boolean[][] atl = new boolean[ROWS][COLS];
+
+        Queue&lt;int[]&gt; pacQueue = new LinkedList&lt;&gt;();
+        Queue&lt;int[]&gt; atlQueue = new LinkedList&lt;&gt;();
+
+        for (int c = 0; c &lt; COLS; c++) {
+            pacQueue.add(new int[]{0, c});
+            atlQueue.add(new int[]{ROWS - 1, c});
+        }
+        for (int r = 0; r &lt; ROWS; r++) {
+            pacQueue.add(new int[]{r, 0});
+            atlQueue.add(new int[]{r, COLS - 1});
+        }
+
+        bfs(pacQueue, pac, heights);
+        bfs(atlQueue, atl, heights);
+
+        List&lt;List&lt;Integer&gt;&gt; res = new ArrayList&lt;&gt;();
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (pac[r][c] &amp;&amp; atl[r][c]) {
+                    res.add(Arrays.asList(r, c));
+                }
+            }
+        }
+        return res;
+    }
+
+    private void bfs(Queue&lt;int[]&gt; q, boolean[][] ocean, int[][] heights) {
+        while (!q.isEmpty()) {
+            int[] cur = q.poll();
+            int r = cur[0], c = cur[1];
+            ocean[r][c] = true;
+            for (int[] d : directions) {
+                int nr = r + d[0], nc = c + d[1];
+                if (nr &gt;= 0 &amp;&amp; nr &lt; heights.length &amp;&amp; nc &gt;= 0 &amp;&amp;
+                    nc &lt; heights[0].length &amp;&amp; !ocean[nr][nc] &amp;&amp;
+                    heights[nr][nc] &gt;= heights[r][c]) {
+                    q.add(new int[]{nr, nc});
+                }
+            }
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/pacific-atlantic-water-flow/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Breadth First Search · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private int[][] directions = new int[][] {
+        new int[] { 1, 0 }, new int[] { -1, 0 },
+        new int[] { 0, 1 }, new int[] { 0, -1 }
+    };
+    public List&lt;List&lt;int&gt;&gt; PacificAtlantic(int[][] heights) {
+        int ROWS = heights.Length, COLS = heights[0].Length;
+        bool[,] pac = new bool[ROWS, COLS];
+        bool[,] atl = new bool[ROWS, COLS];
+
+        Queue&lt;int[]&gt; pacQueue = new Queue&lt;int[]&gt;();
+        Queue&lt;int[]&gt; atlQueue = new Queue&lt;int[]&gt;();
+
+        for (int c = 0; c &lt; COLS; c++) {
+            pacQueue.Enqueue(new int[] { 0, c });
+            atlQueue.Enqueue(new int[] { ROWS - 1, c });
+        }
+        for (int r = 0; r &lt; ROWS; r++) {
+            pacQueue.Enqueue(new int[] { r, 0 });
+            atlQueue.Enqueue(new int[] { r, COLS - 1 });
+        }
+
+        Bfs(pacQueue, pac, heights);
+        Bfs(atlQueue, atl, heights);
+
+        List&lt;List&lt;int&gt;&gt; res = new List&lt;List&lt;int&gt;&gt;();
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (pac[r, c] &amp;&amp; atl[r, c]) {
+                    res.Add(new List&lt;int&gt; { r, c });
+                }
+            }
+        }
+        return res;
+    }
+
+    private void Bfs(Queue&lt;int[]&gt; q, bool[,] ocean, int[][] heights) {
+        while (q.Count &gt; 0) {
+            int[] cur = q.Dequeue();
+            int r = cur[0], c = cur[1];
+            ocean[r, c] = true;
+            foreach (var dir in directions) {
+                int nr = r + dir[0], nc = c + dir[1];
+                if (nr &gt;= 0 &amp;&amp; nr &lt; heights.Length &amp;&amp; nc &gt;= 0 &amp;&amp;
+                    nc &lt; heights[0].Length &amp;&amp; !ocean[nr, nc] &amp;&amp;
+                    heights[nr][nc] &gt;= heights[r][c]) {
+                    q.Enqueue(new int[] { nr, nc });
+                }
+            }
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows and <code>n</code> is the number of columns.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Reverse traversal moves from an ocean to equal-or-higher cells, reversing valid downhill flow.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Forward search from every cell repeats work; equal heights are traversable.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Breadth First Search. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/pacific-atlantic-water-flow.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-max-area-of-island.html"><small>← Previous</small><span>Max Area of Island</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-surrounded-regions.html"><small>Next →</small><span>Surrounded Regions</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

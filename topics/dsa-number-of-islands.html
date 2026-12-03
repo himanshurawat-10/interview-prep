@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Number of Islands · Knowledge Hub</title>
+<meta name="description" content="Count connected groups of land cells using four-direction adjacency.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-number-of-islands">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Graphs</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Graphs</span></div><h1>Number of Islands</h1><p class="lesson-intro">Count connected groups of land cells using four-direction adjacency.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-number-of-islands"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-2">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Count connected groups of land cells using four-direction adjacency. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/number-of-islands/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[&quot;110&quot;, &quot;010&quot;, &quot;001&quot;]]
+Expected: 2</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Diagonal land is not connected; mark a cell before adding more neighbors.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Grid 110/010/001</h3><div class="dsa-state"><div class="dsa-cell">start flood at(0,0)</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Visit (0,1) then (1,1)</h3><div class="dsa-state"><div class="dsa-cell">first island has3 cells</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Visit (2,2)</h3><div class="dsa-state"><div class="dsa-cell">separate second island → count2</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Starting a flood only at unvisited land counts each connected component once.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Breadth First Search. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Depth First Search</a><small class="dsa-role">Baseline</small></td><td><code>O(m * n)</code></td><td><code>O(m * n)</code></td></tr><tr><td><a href="#approach-2">2. Breadth First Search</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(m * n)</code></td><td><code>O(m * n)</code></td></tr><tr><td><a href="#approach-3">3. Disjoint Set Union</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(m * n)</code></td><td><code>O(m * n)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Depth First Search</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>Think of the grid as a map where <code>&#x27;1&#x27;</code> is land and <code>&#x27;0&#x27;</code> is water.
+An <strong>island</strong> is a group of connected land cells (up, down, left, right).
+Whenever we find a land cell that hasn’t been visited, we start a DFS to <strong>sink the entire island</strong> by marking all its connected land as water. Each DFS call corresponds to <strong>one island</strong>.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Iterate through every cell in the grid.</li><li>When a cell with value <code>&#x27;1&#x27;</code> is found:
+<ul><li>Increment the island count.</li><li>Run DFS from that cell.</li></ul></li><li>In DFS:
+<ul><li>If the cell is out of bounds or is <code>&#x27;0&#x27;</code>, return.</li><li>Mark the current cell as <code>&#x27;0&#x27;</code> (visited).</li><li>Recursively explore all 4 directions (up, down, left, right).</li></ul></li><li>Continue until all cells are processed.</li><li>Return the total island count.</li></ol>
+<p><br></p></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/number-of-islands/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Depth First Search · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    private static final int[][] directions = {{1, 0}, {-1, 0},
+                                               {0, 1}, {0, -1}};
+
+    public int numIslands(char[][] grid) {
+        int ROWS = grid.length, COLS = grid[0].length;
+        int islands = 0;
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (grid[r][c] == &#x27;1&#x27;) {
+                    dfs(grid, r, c);
+                    islands++;
+                }
+            }
+        }
+
+        return islands;
+    }
+
+    private void dfs(char[][] grid, int r, int c) {
+        if (r &lt; 0 || c &lt; 0 || r &gt;= grid.length ||
+            c &gt;= grid[0].length || grid[r][c] == &#x27;0&#x27;) {
+            return;
+        }
+
+        grid[r][c] = &#x27;0&#x27;;
+        for (int[] dir : directions) {
+            dfs(grid, r + dir[0], c + dir[1]);
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/number-of-islands/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Depth First Search · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private static readonly int[][] directions = new int[][] {
+        new int[] {1, 0}, new int[] {-1, 0},
+        new int[] {0, 1}, new int[] {0, -1}
+    };
+
+    public int NumIslands(char[][] grid) {
+        int ROWS = grid.Length, COLS = grid[0].Length;
+        int islands = 0;
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (grid[r][c] == &#x27;1&#x27;) {
+                    Dfs(grid, r, c);
+                    islands++;
+                }
+            }
+        }
+
+        return islands;
+    }
+
+    private void Dfs(char[][] grid, int r, int c) {
+        if (r &lt; 0 || c &lt; 0 || r &gt;= grid.Length ||
+            c &gt;= grid[0].Length || grid[r][c] == &#x27;0&#x27;) {
+            return;
+        }
+
+        grid[r][c] = &#x27;0&#x27;;
+        foreach (var dir in directions) {
+            Dfs(grid, r + dir[0], c + dir[1]);
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows and <code>n</code> is the number of columns in the <code>grid</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution" open><summary><span class="qa-num">2</span><span>Breadth First Search · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>Treat the grid like a map where <code>&#x27;1&#x27;</code> represents land and <code>&#x27;0&#x27;</code> represents water.
+Each <strong>island</strong> is a group of connected land cells.
+When we encounter a land cell, we use <strong>BFS</strong> to visit all connected land cells and mark them as water, ensuring the same island is not counted again.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Traverse every cell in the grid.</li><li>When a <code>&#x27;1&#x27;</code> (land) cell is found:
+<ul><li>Increment the island count.</li><li>Start BFS from that cell.</li></ul></li><li>In BFS:
+<ul><li>Push the starting cell into a queue and mark it as <code>&#x27;0&#x27;</code>.</li><li>While the queue is not empty:
+<ul><li>Pop a cell.</li><li>Explore its 4 neighbors (up, down, left, right).</li><li>If a neighbor is land, mark it as <code>&#x27;0&#x27;</code> and add it to the queue.</li></ul></li></ul></li><li>Continue scanning the grid.</li><li>Return the total number of islands.</li></ol>
+<p><br></p></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/number-of-islands/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Breadth First Search · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    private static final int[][] directions = {{1, 0}, {-1, 0},
+                                               {0, 1}, {0, -1}};
+
+    public int numIslands(char[][] grid) {
+        int ROWS = grid.length, COLS = grid[0].length;
+        int islands = 0;
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (grid[r][c] == &#x27;1&#x27;) {
+                    bfs(grid, r, c);
+                    islands++;
+                }
+            }
+        }
+
+        return islands;
+    }
+
+    private void bfs(char[][] grid, int r, int c) {
+        Queue&lt;int[]&gt; q = new LinkedList&lt;&gt;();
+        grid[r][c] = &#x27;0&#x27;;
+        q.add(new int[]{r, c});
+
+        while (!q.isEmpty()) {
+            int[] node = q.poll();
+            int row = node[0], col = node[1];
+
+            for (int[] dir : directions) {
+                int nr = row + dir[0], nc = col + dir[1];
+                if (nr &gt;= 0 &amp;&amp; nc &gt;= 0 &amp;&amp; nr &lt; grid.length &amp;&amp;
+                    nc &lt; grid[0].length &amp;&amp; grid[nr][nc] == &#x27;1&#x27;) {
+                    q.add(new int[]{nr, nc});
+                    grid[nr][nc] = &#x27;0&#x27;;
+                }
+            }
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/number-of-islands/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Breadth First Search · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private static readonly int[][] directions = new int[][] {
+        new int[] {1, 0}, new int[] {-1, 0},
+        new int[] {0, 1}, new int[] {0, -1}
+    };
+
+    public int NumIslands(char[][] grid) {
+        int ROWS = grid.Length, COLS = grid[0].Length;
+        int islands = 0;
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (grid[r][c] == &#x27;1&#x27;) {
+                    Bfs(grid, r, c);
+                    islands++;
+                }
+            }
+        }
+
+        return islands;
+    }
+
+    private void Bfs(char[][] grid, int r, int c) {
+        Queue&lt;int[]&gt; q = new Queue&lt;int[]&gt;();
+        grid[r][c] = &#x27;0&#x27;;
+        q.Enqueue(new int[] { r, c });
+
+        while (q.Count &gt; 0) {
+            var node = q.Dequeue();
+            int row = node[0], col = node[1];
+
+            foreach (var dir in directions) {
+                int nr = row + dir[0], nc = col + dir[1];
+                if (nr &gt;= 0 &amp;&amp; nc &gt;= 0 &amp;&amp; nr &lt; grid.Length &amp;&amp;
+                    nc &lt; grid[0].Length &amp;&amp; grid[nr][nc] == &#x27;1&#x27;) {
+                    q.Enqueue(new int[] { nr, nc });
+                    grid[nr][nc] = &#x27;0&#x27;;
+                }
+            }
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows and <code>n</code> is the number of columns in the <code>grid</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Disjoint Set Union</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>Think of every land cell (<code>&#x27;1&#x27;</code>) as its own separate island initially.
+When two land cells are adjacent (up, down, left, right), they actually belong to the <strong>same island</strong>, so we should <strong>merge</strong> them.</p>
+<p><strong>Disjoint Set Union (Union-Find)</strong> helps us:</p>
+<ul><li>Quickly connect adjacent land cells</li><li>Avoid counting the same island multiple times</li></ul>
+<p>Each successful merge reduces the total island count by 1.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Treat each cell as a node and map <code>(row, col)</code> to a unique index.</li><li>Initialize DSU for all cells.</li><li>Traverse the grid:
+<ul><li>If a cell is land (<code>&#x27;1&#x27;</code>), increment island count.</li><li>Check its 4 neighbors.</li><li>If a neighbor is also land:
+<ul><li>Union the two cells.</li><li>If a union actually happens, decrement island count.</li></ul></li></ul></li><li>After processing all cells, the remaining count is the number of islands.</li><li>Return the island count.</li></ol>
+<p><br></p></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/number-of-islands/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Disjoint Set Union · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">class DSU {
+    private int[] Parent, Size;
+
+    public DSU(int n) {
+        Parent = new int[n + 1];
+        Size = new int[n + 1];
+        for (int i = 0; i &lt;= n; i++) {
+            Parent[i] = i;
+            Size[i] = 1;
+        }
+    }
+
+    public int find(int node) {
+        if (node != Parent[node]) {
+            Parent[node] = find(Parent[node]);
+        }
+        return Parent[node];
+    }
+
+    public boolean union(int u, int v) {
+        int pu = find(u);
+        int pv = find(v);
+        if (pu == pv) return false;
+        if (Size[pu] &gt;= Size[pv]) {
+            Size[pu] += Size[pv];
+            Parent[pv] = pu;
+        } else {
+            Size[pv] += Size[pu];
+            Parent[pu] = pv;
+        }
+        return true;
+    }
+}
+
+public class Solution {
+    public int numIslands(char[][] grid) {
+        int ROWS = grid.length;
+        int COLS = grid[0].length;
+        DSU dsu = new DSU(ROWS * COLS);
+
+        int[][] directions = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        int islands = 0;
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (grid[r][c] == &#x27;1&#x27;) {
+                    islands++;
+                    for (int[] d : directions) {
+                        int nr = r + d[0];
+                        int nc = c + d[1];
+                        if (nr &gt;= 0 &amp;&amp; nc &gt;= 0 &amp;&amp; nr &lt; ROWS &amp;&amp;
+                            nc &lt; COLS &amp;&amp; grid[nr][nc] == &#x27;1&#x27;) {
+                            if (dsu.union(r * COLS + c, nr * COLS + nc)) {
+                                islands--;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return islands;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/number-of-islands/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Disjoint Set Union · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class DSU {
+    private int[] Parent, Size;
+
+    public DSU(int n) {
+        Parent = new int[n + 1];
+        Size = new int[n + 1];
+        for (int i = 0; i &lt;= n; i++) {
+            Parent[i] = i;
+            Size[i] = 1;
+        }
+    }
+
+    public int Find(int node) {
+        if (node != Parent[node]) {
+            Parent[node] = Find(Parent[node]);
+        }
+        return Parent[node];
+    }
+
+    public bool Union(int u, int v) {
+        int pu = Find(u);
+        int pv = Find(v);
+        if (pu == pv) return false;
+        if (Size[pu] &gt;= Size[pv]) {
+            Size[pu] += Size[pv];
+            Parent[pv] = pu;
+        } else {
+            Size[pv] += Size[pu];
+            Parent[pu] = pv;
+        }
+        return true;
+    }
+}
+
+public class Solution {
+    public int NumIslands(char[][] grid) {
+        int ROWS = grid.Length;
+        int COLS = grid[0].Length;
+        DSU dsu = new DSU(ROWS * COLS);
+
+        int[][] directions = new int[][] {
+            new int[] { 1, 0 }, new int[] { -1, 0 },
+            new int[] { 0, 1 }, new int[] { 0, -1 }
+        };
+        int islands = 0;
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (grid[r][c] == &#x27;1&#x27;) {
+                    islands++;
+                    foreach (var d in directions) {
+                        int nr = r + d[0];
+                        int nc = c + d[1];
+                        if (nr &gt;= 0 &amp;&amp; nc &gt;= 0 &amp;&amp; nr &lt; ROWS &amp;&amp;
+                            nc &lt; COLS &amp;&amp; grid[nr][nc] == &#x27;1&#x27;) {
+                            if (dsu.Union(r * COLS + c, nr * COLS + nc)) {
+                                islands--;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return islands;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows and <code>n</code> is the number of columns in the <code>grid</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Starting a flood only at unvisited land counts each connected component once.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Diagonal land is not connected; mark a cell before adding more neighbors.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Breadth First Search. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/count-number-of-islands.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-n-queens.html"><small>← Previous</small><span>N Queens</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-clone-graph.html"><small>Next →</small><span>Clone Graph</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASP.NET Core HTTP &amp; Security Contracts · Knowledge Hub</title>
+<meta name="description" content="ASP.NET Core HTTP &amp; Security Contracts through real-project constraints, exact code and checked expected outcomes. Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="dotnet-http-scenarios">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧪 Interview Lab: .NET</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧪 Interview Lab: .NET</span></div><h1>ASP.NET Core HTTP &amp; Security Contracts</h1><div class="tags"><a class="tag" href="../index.html?tag=dotnet">#dotnet</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=scenario">#scenario</a><a class="tag" href="../index.html?tag=verified">#verified</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">A production error leaks an internal message</a><a href="#lesson-2">A signed-in user reads another tenant’s order</a><a href="#lesson-3">CORS is configured but a cookie mutation needs protection</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>ASP.NET Core HTTP &amp; Security Contracts through real-project constraints, exact code and checked expected outcomes.</li><li>Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. A production error leaks an internal message</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Scenario dotnet-problems · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="a-production-error-leaks-an-internal-message">A production error leaks an internal message<a class="anchor" href="#a-production-error-leaks-an-internal-message" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> Your Angular client needs predictable errors. Validation returns HTML, a stock conflict returns 500, and an unexpected failure reveals internal details. What contract should the API expose?</p>
+<p><strong>Interview answer.</strong> Return structured validation errors for invalid input, a documented domain conflict for a known incompatible state, and a safe ProblemDetails response for unexpected failures. Log the internal cause with correlation under an appropriate data policy.</p>
+<p><strong>Why this works.</strong> Actual HTTP requests exercise invalid input (400), sold-out state (409) and unexpected failure (500, application/problem+json). The generic handler suppresses the fixture secret in the response. Add a stable error code/trace identifier to the production contract, avoid returning stack traces, and document which errors a client may retry. Invalid JSON/model binding and domain validation are related but separate boundaries.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/WebCases.cs">dotnet/WebCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">        app.MapPost(&quot;/orders&quot;,(CreateOrder input)=&gt;{
+            if(string.IsNullOrWhiteSpace(input.Sku)||input.Quantity&lt;=0)
+                return Results.ValidationProblem(new Dictionary&lt;string,string[]&gt;{{&quot;order&quot;,[&quot;SKU and positive quantity are required.&quot;]}});
+            if(input.Sku==&quot;sold-out&quot;)return Results.Problem(statusCode:409,title:&quot;Inventory conflict&quot;);
+            return Results.Created(&quot;/orders/7&quot;,new{id=7,input.Quantity});
+        });
+        app.MapGet(&quot;/failure&quot;,IResult ()=&gt;throw new InvalidOperationException(&quot;INTERNAL_TEST_SECRET&quot;));
+
+    static async Task&lt;object&gt; ProblemsCase() {
+        await using var api=await Api();using var http=api.Client();
+        using var invalid=await http.PostAsJsonAsync(&quot;/orders&quot;,new CreateOrder(&quot;&quot;,0));
+        using var conflict=await http.PostAsJsonAsync(&quot;/orders&quot;,new CreateOrder(&quot;sold-out&quot;,1));
+        using var failure=await http.GetAsync(&quot;/failure&quot;);
+        var text=await failure.Content.ReadAsStringAsync();
+        return new { invalid=(int)invalid.StatusCode,conflict=(int)conflict.StatusCode,failure=(int)failure.StatusCode,problem_json=failure.Content.Headers.ContentType?.MediaType==&quot;application/problem+json&quot;,secret_exposed=text.Contains(&quot;INTERNAL_TEST_SECRET&quot;,StringComparison.Ordinal) };
+    }
+
+public record CreateOrder(string Sku,int Quantity);
+
+public sealed class SafeProblemHandler(IProblemDetailsService problems):IExceptionHandler {
+    public async ValueTask&lt;bool&gt; TryHandleAsync(HttpContext ctx,Exception error,CancellationToken ct){ctx.Response.StatusCode=500;return await problems.TryWriteAsync(new ProblemDetailsContext{HttpContext=ctx,ProblemDetails=new ProblemDetails{Status=500,Title=&quot;Unexpected server error&quot;}});}
+}</code></pre></div>
+<p><strong>Shared host/security setup (inside BuildApi).</strong> The ephemeral key provider and loopback HTTP are fixture choices; use shared protected keys and HTTPS/cookie security appropriate to a real deployment.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">        var builder=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName=&quot;Production&quot;});
+        builder.Logging.ClearProviders();builder.WebHost.UseUrls(fixture?&quot;http://127.0.0.1:0&quot;:&quot;http://0.0.0.0:8080&quot;);
+        builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
+        builder.Services.AddAuthentication(&quot;cookie&quot;).AddCookie(&quot;cookie&quot;,o=&gt;{
+            o.Cookie.Name=&quot;KH_AUTH&quot;;o.Cookie.HttpOnly=true;o.Cookie.SameSite=SameSiteMode.Lax;
+            o.Events.OnRedirectToLogin=c=&gt;{c.Response.StatusCode=401;return Task.CompletedTask;};
+            o.Events.OnRedirectToAccessDenied=c=&gt;{c.Response.StatusCode=403;return Task.CompletedTask;};
+        });
+        builder.Services.AddAuthorization();builder.Services.AddProblemDetails();builder.Services.AddExceptionHandler&lt;SafeProblemHandler&gt;();
+        builder.Services.AddAntiforgery(o=&gt;{o.HeaderName=&quot;X-CSRF&quot;;o.Cookie.Name=&quot;KH_CSRF&quot;;});
+        builder.Services.AddCors(o=&gt;o.AddPolicy(&quot;ui&quot;,p=&gt;p.WithOrigins(&quot;https://ui.example.invalid&quot;).AllowCredentials().AllowAnyHeader().AllowAnyMethod()));
+        builder.Services.AddSingleton&lt;ApiState&gt;();
+        builder.Services.AddSingleton&lt;InflightState&gt;();
+        var app=builder.Build();app.UseExceptionHandler();app.UseRouting();app.UseCors(&quot;ui&quot;);app.UseAuthentication();app.UseAuthorization();app.UseAntiforgery();</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;invalid&quot;: 400,
+  &quot;conflict&quot;: 409,
+  &quot;failure&quot;: 500,
+  &quot;problem_json&quot;: true,
+  &quot;secret_exposed&quot;: false
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Real localhost ASP.NET Core requests; fixture exception handling is intentionally minimal. <a href="../coverage-audit.html#dotnet">See the six-track audit and evidence</a>.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz" data-case="dotnet-problems"><h3>A production error leaks an internal message</h3><div class="grid-3"><div class="mini-card a"><h4>1. Input</h4><p>invalid quantity or SKU<br>400 validation problem</p></div><div class="mini-card p"><h4>2. Domain</h4><p>sold-out order<br>409 conflict</p></div><div class="mini-card g"><h4>3. Unexpected</h4><p>internal failure<br>500 safe problem; no secret</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">Your Angular client needs predictable errors. Validation returns HTML, a stock conflict returns 500, and an unexpected failure reveals internal details. What contract should the API expose?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Return structured validation errors for invalid input, a documented domain conflict for a known incompatible state, and a safe ProblemDetails response for unexpected failures. Log the internal cause with correlation under an appropriate data policy.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Actual HTTP requests exercise invalid input (400), sold-out state (409) and unexpected failure (500, application/problem+json). The generic handler suppresses the fixture secret in the response. Add a stable error code/trace identifier to the production contract, avoid returning stack traces, and document which errors a client may retry. Invalid JSON/model binding and domain validation are related but separate boundaries.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>Should every exception become 400? What should a client display? How do trace IDs help without returning private payloads?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. A signed-in user reads another tenant’s order</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Scenario dotnet-resource-auth · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="a-signed-in-user-reads-another-tenants-order">A signed-in user reads another tenant’s order<a class="anchor" href="#a-signed-in-user-reads-another-tenants-order" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> An endpoint requires authentication, but changing /orders/7 to /orders/8 exposes a different tenant’s record. How do you close the gap?</p>
+<p><strong>Interview answer.</strong> Authenticate the principal, then authorize access to the requested resource using trusted identity/tenant claims and the domain permission model. Apply tenant/resource predicates when retrieving data, not a tenant ID supplied unverified by the browser.</p>
+<p><strong>Why this works.</strong> A real signed cookie yields 200 for an owned order and 404 for the other tenant; an anonymous client gets 401. Returning 404 here avoids confirming another tenant’s record exists; an explicit 403 can suit a different disclosure policy. The fixture login route only manufactures identities inside local tests and is absent in --serve mode. Production needs a real identity provider, claim validation, roles/ownership rules and negative tests for every read/write route.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/WebCases.cs">dotnet/WebCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">        app.MapGet(&quot;/orders/{id:int}&quot;,(int id,ClaimsPrincipal user)=&gt;{
+            int tenant=int.Parse(user.FindFirstValue(&quot;tenant&quot;)!);
+            var found=new[]{new ScopedOrder(7,1),new ScopedOrder(8,2)}.SingleOrDefault(o=&gt;o.Id==id&amp;&amp;o.Tenant==tenant);
+            return found is null?Results.NotFound():Results.Ok(new{id=found.Id});
+        }).RequireAuthorization();
+
+    static async Task&lt;object&gt; ResourceCase() {
+        await using var api=await Api();using var anonymous=api.Client();using var user=api.Client();
+        using var denied=await anonymous.GetAsync(&quot;/orders/7&quot;);await user.PostAsync(&quot;/_fixture/login/1&quot;,null);
+        using var own=await user.GetAsync(&quot;/orders/7&quot;);using var other=await user.GetAsync(&quot;/orders/8&quot;);
+        return new { anonymous=(int)denied.StatusCode,own=(int)own.StatusCode,other_tenant=(int)other.StatusCode };
+    }
+
+public record ScopedOrder(int Id,int Tenant);</code></pre></div>
+<p><strong>Shared host/security setup (inside BuildApi).</strong> The ephemeral key provider and loopback HTTP are fixture choices; use shared protected keys and HTTPS/cookie security appropriate to a real deployment.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">        var builder=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName=&quot;Production&quot;});
+        builder.Logging.ClearProviders();builder.WebHost.UseUrls(fixture?&quot;http://127.0.0.1:0&quot;:&quot;http://0.0.0.0:8080&quot;);
+        builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
+        builder.Services.AddAuthentication(&quot;cookie&quot;).AddCookie(&quot;cookie&quot;,o=&gt;{
+            o.Cookie.Name=&quot;KH_AUTH&quot;;o.Cookie.HttpOnly=true;o.Cookie.SameSite=SameSiteMode.Lax;
+            o.Events.OnRedirectToLogin=c=&gt;{c.Response.StatusCode=401;return Task.CompletedTask;};
+            o.Events.OnRedirectToAccessDenied=c=&gt;{c.Response.StatusCode=403;return Task.CompletedTask;};
+        });
+        builder.Services.AddAuthorization();builder.Services.AddProblemDetails();builder.Services.AddExceptionHandler&lt;SafeProblemHandler&gt;();
+        builder.Services.AddAntiforgery(o=&gt;{o.HeaderName=&quot;X-CSRF&quot;;o.Cookie.Name=&quot;KH_CSRF&quot;;});
+        builder.Services.AddCors(o=&gt;o.AddPolicy(&quot;ui&quot;,p=&gt;p.WithOrigins(&quot;https://ui.example.invalid&quot;).AllowCredentials().AllowAnyHeader().AllowAnyMethod()));
+        builder.Services.AddSingleton&lt;ApiState&gt;();
+        builder.Services.AddSingleton&lt;InflightState&gt;();
+        var app=builder.Build();app.UseExceptionHandler();app.UseRouting();app.UseCors(&quot;ui&quot;);app.UseAuthentication();app.UseAuthorization();app.UseAntiforgery();</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;anonymous&quot;: 401,
+  &quot;own&quot;: 200,
+  &quot;other_tenant&quot;: 404
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Real cookie and endpoint authorization behavior over a synthetic in-memory resource list. <a href="../coverage-audit.html#dotnet">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="dotnet-resource-auth"><h3>A signed-in user reads another tenant’s order</h3><div class="grid-3"><div class="mini-card a"><h4>1. Anonymous</h4><p>no signed identity<br>401</p></div><div class="mini-card p"><h4>2. Tenant 1</h4><p>order 7 owned<br>200</p></div><div class="mini-card g"><h4>3. Tenant 1</h4><p>order 8 belongs elsewhere<br>404; no resource disclosure</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">An endpoint requires authentication, but changing /orders/7 to /orders/8 exposes a different tenant’s record. How do you close the gap?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Authenticate the principal, then authorize access to the requested resource using trusted identity/tenant claims and the domain permission model. Apply tenant/resource predicates when retrieving data, not a tenant ID supplied unverified by the browser.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>A real signed cookie yields 200 for an owned order and 404 for the other tenant; an anonymous client gets 401. Returning 404 here avoids confirming another tenant’s record exists; an explicit 403 can suit a different disclosure policy. The fixture login route only manufactures identities inside local tests and is absent in --serve mode. Production needs a real identity provider, claim validation, roles/ownership rules and negative tests for every read/write route.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>How do admin/support exceptions work? What about cached responses and bulk exports? What if a tenant claim is missing?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. CORS is configured but a cookie mutation needs protection</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Scenario dotnet-csrf-cors · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="cors-is-configured-but-a-cookie-mutation-needs-protection">CORS is configured but a cookie mutation needs protection<a class="anchor" href="#cors-is-configured-but-a-cookie-mutation-needs-protection" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> The browser automatically sends a session cookie. Is allowing only the Angular origin with CORS enough to protect a state-changing endpoint?</p>
+<p><strong>Interview answer.</strong> Treat authentication, browser cross-origin response access and antiforgery as separate boundaries. For ambient cookie credentials, validate an antiforgery token on mutations and configure credentialed CORS for specific trusted origins.</p>
+<p><strong>Why this works.</strong> The signed-in fixture client gets 400 without the request token and 200 with it; only one change occurs. Preflight responses allow the trusted origin and omit permission for an untrusted origin. CORS is enforced by browsers and does not stop a server-to-server caller. Cookie Secure/HttpOnly/SameSite, origin checks, XSS defenses and deployment HTTPS remain part of the real design. A JS-managed bearer token has different CSRF/XSS trade-offs; do not remove defenses by analogy.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/WebCases.cs">dotnet/WebCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">        app.MapPost(&quot;/cookie-change&quot;,async(HttpContext ctx,IAntiforgery anti,ApiState state)=&gt;{
+            try{await anti.ValidateRequestAsync(ctx);}catch(AntiforgeryValidationException){return Results.BadRequest();}
+            state.Changes++;return Results.Ok(new{changes=state.Changes});
+        }).RequireAuthorization();
+
+    static async Task&lt;object&gt; CsrfCase() {
+        await using var api=await Api();using var http=api.Client();await http.PostAsync(&quot;/_fixture/login/1&quot;,null);
+        using var missing=await http.PostAsync(&quot;/cookie-change&quot;,null);
+        var token=await http.GetFromJsonAsync&lt;TokenResponse&gt;(&quot;/_fixture/token&quot;);
+        using var request=new HttpRequestMessage(HttpMethod.Post,&quot;/cookie-change&quot;);request.Headers.Add(&quot;X-CSRF&quot;,token!.Token);
+        using var accepted=await http.SendAsync(request);
+        async Task&lt;bool&gt; Cors(string origin){using var req=new HttpRequestMessage(HttpMethod.Options,&quot;/cookie-change&quot;);req.Headers.Add(&quot;Origin&quot;,origin);req.Headers.Add(&quot;Access-Control-Request-Method&quot;,&quot;POST&quot;);using var response=await http.SendAsync(req);return response.Headers.Contains(&quot;Access-Control-Allow-Origin&quot;);}
+        bool allowed=await Cors(&quot;https://ui.example.invalid&quot;),untrusted=await Cors(&quot;https://untrusted.example.invalid&quot;);
+        return new { without_token=(int)missing.StatusCode,with_token=(int)accepted.StatusCode,allowed_origin=allowed,untrusted_origin=untrusted,changes=api.App.Services.GetRequiredService&lt;ApiState&gt;().Changes };
+    }</code></pre></div>
+<p><strong>Shared host/security setup (inside BuildApi).</strong> The ephemeral key provider and loopback HTTP are fixture choices; use shared protected keys and HTTPS/cookie security appropriate to a real deployment.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">        var builder=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName=&quot;Production&quot;});
+        builder.Logging.ClearProviders();builder.WebHost.UseUrls(fixture?&quot;http://127.0.0.1:0&quot;:&quot;http://0.0.0.0:8080&quot;);
+        builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
+        builder.Services.AddAuthentication(&quot;cookie&quot;).AddCookie(&quot;cookie&quot;,o=&gt;{
+            o.Cookie.Name=&quot;KH_AUTH&quot;;o.Cookie.HttpOnly=true;o.Cookie.SameSite=SameSiteMode.Lax;
+            o.Events.OnRedirectToLogin=c=&gt;{c.Response.StatusCode=401;return Task.CompletedTask;};
+            o.Events.OnRedirectToAccessDenied=c=&gt;{c.Response.StatusCode=403;return Task.CompletedTask;};
+        });
+        builder.Services.AddAuthorization();builder.Services.AddProblemDetails();builder.Services.AddExceptionHandler&lt;SafeProblemHandler&gt;();
+        builder.Services.AddAntiforgery(o=&gt;{o.HeaderName=&quot;X-CSRF&quot;;o.Cookie.Name=&quot;KH_CSRF&quot;;});
+        builder.Services.AddCors(o=&gt;o.AddPolicy(&quot;ui&quot;,p=&gt;p.WithOrigins(&quot;https://ui.example.invalid&quot;).AllowCredentials().AllowAnyHeader().AllowAnyMethod()));
+        builder.Services.AddSingleton&lt;ApiState&gt;();
+        builder.Services.AddSingleton&lt;InflightState&gt;();
+        var app=builder.Build();app.UseExceptionHandler();app.UseRouting();app.UseCors(&quot;ui&quot;);app.UseAuthentication();app.UseAuthorization();app.UseAntiforgery();</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;without_token&quot;: 400,
+  &quot;with_token&quot;: 200,
+  &quot;allowed_origin&quot;: true,
+  &quot;untrusted_origin&quot;: false,
+  &quot;changes&quot;: 1
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Actual HTTP antiforgery/CORS server contracts; these clients do not emulate browser SameSite enforcement. <a href="../coverage-audit.html#dotnet">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="dotnet-csrf-cors"><h3>CORS is configured but a cookie mutation needs protection</h3><div class="grid-3"><div class="mini-card a"><h4>1. Cookie identity</h4><p>browser sends credentials<br>authentication alone insufficient</p></div><div class="mini-card p"><h4>2. Mutation token</h4><p>missing 400; valid 200<br>changes = 1</p></div><div class="mini-card g"><h4>3. Origin policy</h4><p>trusted origin allowed<br>untrusted origin omitted</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">The browser automatically sends a session cookie. Is allowing only the Angular origin with CORS enough to protect a state-changing endpoint?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Treat authentication, browser cross-origin response access and antiforgery as separate boundaries. For ambient cookie credentials, validate an antiforgery token on mutations and configure credentialed CORS for specific trusted origins.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>The signed-in fixture client gets 400 without the request token and 200 with it; only one change occurs. Preflight responses allow the trusted origin and omit permission for an untrusted origin. CORS is enforced by browsers and does not stop a server-to-server caller. Cookie Secure/HttpOnly/SameSite, origin checks, XSS defenses and deployment HTTPS remain part of the real design. A JS-managed bearer token has different CSRF/XSS trade-offs; do not remove defenses by analogy.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>Can a simple cross-origin form submit without a preflight? Why is AllowAnyOrigin plus credentials wrong? Does XSS defeat token-based antiforgery?</p></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://learn.microsoft.com/en-us/aspnet/core/security/authorization/resource-based?view=aspnetcore-10.0" target="_blank" rel="noopener noreferrer">Resource authorization</a></li><li><a href="https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery?view=aspnetcore-10.0" target="_blank" rel="noopener noreferrer">Antiforgery</a></li><li><a href="https://learn.microsoft.com/en-us/dotnet/core/resilience/http-resilience" target="_blank" rel="noopener noreferrer">HTTP resilience</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/csharp-async-scenarios.html"><small>← Previous</small><span>C# Backpressure, Single Flight &amp; Task Failures</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dotnet-host-scenarios.html"><small>Next →</small><span>.NET Worker Lifetimes, Resilience &amp; Configuration</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

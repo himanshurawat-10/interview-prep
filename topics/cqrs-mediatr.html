@@ -1,0 +1,1140 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CQRS &amp; MediatR · Knowledge Hub</title>
+<meta name="description" content="CQRS = **commands** protect invariants and return an id/status; **queries** have no side effects and return DTO projections. A separate read database is optional — start with one DB, two code paths. MediatR pipeline behaviors are nested decorators: **registration order = nesting order** (Logging → V">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="cqrs-mediatr">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🎯 Interview Prep QnA</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🎯 Interview Prep QnA</span></div><h1>CQRS &amp; MediatR</h1><div class="tags"><a class="tag" href="../index.html?tag=dotnet">#dotnet</a><a class="tag" href="../index.html?tag=architecture">#architecture</a><a class="tag" href="../index.html?tag=cqrs">#cqrs</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=design-patterns">#design-patterns</a><a class="tag" href="../index.html?tag=efcore">#efcore</a><a class="tag" href="../index.html?tag=backend">#backend</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Interview Prep QnA/cqrs-mediatr.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Commands, queries and persistence boundaries</a><a href="#lesson-2">Dispatch, behaviors and event delivery</a><a href="#lesson-3">Choosing the smallest useful CQRS design</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>CQRS = <strong>commands</strong> protect invariants and return an id/status; <strong>queries</strong> have no side effects and return DTO projections. A separate read database is optional — start with one DB, two code paths.</li><li>MediatR pipeline behaviors are nested decorators: <strong>registration order = nesting order</strong> (Logging → Validation → Transaction → Handler).</li><li>MediatR <strong>v13+ (2025) is commercially licensed</strong>; 12.x stays Apache-2.0. Know how to hand-roll a dispatcher and when CQRS is overkill.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Commands, queries and persistence boundaries</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Separate changes to business state from shapes needed for reads. Compare both handlers and decide how much architectural separation the product actually needs.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-two-jobs-with-different-shapes">The mental model: two jobs with different shapes<a class="anchor" href="#the-mental-model-two-jobs-with-different-shapes" aria-label="Link">#</a></h3>
+<p>A write is about <strong>protecting invariants</strong>: load an aggregate, check rules, change state atomically, deal with concurrency. A read is about <strong>shaping data for a screen</strong>: joins, projections, paging, caching. One model doing both ends up as a bloated entity graph that is too heavy for reads and too loose for writes. CQRS just admits the two paths have different shapes, scaling profiles and consistency needs — and gives each its own model.</p>
+<p>CQRS is a <em>spectrum</em>, not an all-or-nothing architecture. Say this in interviews — it is the senior answer:</p>
+<div class="table-wrap"><table><thead><tr><th>Level</th><th>What changes</th><th>Consistency</th><th>Typical cost</th></tr></thead><tbody><tr><td>0 — Separate handlers</td><td>Commands/queries are separate classes, same <code>DbContext</code></td><td>Immediate</td><td>Almost free</td></tr><tr><td>1 — Separate read stack</td><td>Queries use Dapper / views / <code>Select</code> projections; commands use the rich domain model</td><td>Immediate (same DB)</td><td>Low — <strong>where most teams should stop</strong></td></tr><tr><td>2 — Separate read store</td><td>Projections update a replica / Redis / Elasticsearch from events (outbox)</td><td><strong>Eventual</strong></td><td>Medium: sync lag, rebuilds, monitoring</td></tr><tr><td>3 — + Event sourcing</td><td>Write side stores events, read side is pure projections</td><td>Eventual</td><td>High: versioning, snapshots, replays</td></tr></tbody></table></div>
+<p><strong>MediatR</strong> is orthogonal: it is an <em>in-process</em> dispatcher plus a decorator chain (pipeline behaviors). It is not a message bus — no persistence, no retries, no cross-process delivery.</p></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/cqrs-mediatr.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="cqrs--mediatr-in-c-net-8">CQRS &amp; MediatR in C# (.NET 8)<a class="anchor" href="#cqrs--mediatr-in-c-net-8" aria-label="Link">#</a></h3>
+<blockquote class="note-quote"><p><strong>Elevator Pitch:</strong> CQRS (Command Query Responsibility Segregation) splits your system into two models — Commands that change state and Queries that read state. MediatR is the .NET library that implements this pattern in-process using a mediator, decoupling senders from handlers and enabling powerful pipeline middleware.</p></blockquote>
+<hr></details><h3 id="1-cqrs-pattern">1. CQRS Pattern</h3><h5 id="overview">Overview<a class="anchor" href="#overview" aria-label="Link">#</a></h5>
+<p>📌 <strong>Concept Map:</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Traditional CRUD               CQRS
+─────────────────              ────────────────────────────────────
+                               ┌─────────────┐   ┌──────────────┐
+Controller → Service           │   Commands  │   │   Queries    │
+    → Repository               │  (Write)    │   │  (Read)      │
+    → Single DB Model          │             │   │              │
+                               │ Write DB    │   │ Read DB/View │
+                               └─────────────┘   └──────────────┘</code></pre></div>
+<p><strong>Command:</strong> Intent to change state. Has side effects. Returns void or a minimal result (ID, status). Does NOT return full domain objects.</p>
+<p><strong>Query:</strong> Reads state. No side effects. Returns a DTO optimized for the consumer.</p>
+<h5 id="fundamentals">Fundamentals<a class="anchor" href="#fundamentals" aria-label="Link">#</a></h5>
+<p>🚀 <strong>Key Points:</strong></p>
+<ul><li>Commands and Queries are first-class objects (not just method parameters)</li><li>Read model can be independently optimized (denormalized views, projections)</li><li>Write model enforces business rules via domain logic</li><li>Single Responsibility: each handler does exactly one thing</li><li>Commands should be idempotent where possible</li></ul>
+<h5 id="internal-working">Internal Working<a class="anchor" href="#internal-working" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">HTTP Request
+     │
+     ▼
+Controller / Minimal API Endpoint
+     │
+     │ new CreateOrderCommand(dto)  OR  new GetOrderByIdQuery(id)
+     ▼
+IMediator.Send(request)
+     │
+     ├──── Command Path ────────────────────────────────────────────┐
+     │                                                              │
+     │  Pipeline: Logging → Validation → Transaction → Handler     │
+     │                                          │                  │
+     │                                   Write DB (SQL)            │
+     │                                          │                  │
+     │                                   Return CommandResult      │
+     │                                                              │
+     └──── Query Path ──────────────────────────────────────────────┘
+                                                │
+          Pipeline: Logging → Caching → Handler │
+                                         │
+                               Read DB / View / Cache
+                                         │
+                               Return QueryDto</code></pre></div>
+<h5 id="read-model-vs-write-model">Read Model vs Write Model<a class="anchor" href="#read-model-vs-write-model" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Concern</th><th>Write Model (Command)</th><th>Read Model (Query)</th></tr></thead><tbody><tr><td>Optimized for</td><td>Business rule enforcement</td><td>Denormalized fast reads</td></tr><tr><td>Returns</td><td>ID, status, void</td><td>DTOs shaped for consumers</td></tr><tr><td>Database</td><td>Normalized relational</td><td>Denormalized views, read replicas</td></tr><tr><td>Validation</td><td>Domain invariants</td><td>Input format only</td></tr><tr><td>Transactions</td><td>Yes (ACID)</td><td>No</td></tr><tr><td>ORM style</td><td>Full entity tracking (EF Core)</td><td>No-tracking Dapper/raw SQL queries</td></tr></tbody></table></div>
+<h5 id="c-code-examples">C# Code Examples<a class="anchor" href="#c-code-examples" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Command — intent to change state
+public record CreateOrderCommand(
+    Guid CustomerId,
+    List&lt;OrderItemDto&gt; Items,
+    string ShippingAddress) : IRequest&lt;CreateOrderResult&gt;;
+
+public record CreateOrderResult(Guid OrderId, string Status);
+
+// Query — read-only intent
+public record GetOrderByIdQuery(Guid OrderId) : IRequest&lt;OrderDto?&gt;;
+
+public record GetOrdersPagedQuery(
+    int Page,
+    int PageSize,
+    string? StatusFilter) : IRequest&lt;PagedResult&lt;OrderSummaryDto&gt;&gt;;</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Command Handler — enforces business rules, writes to DB
+public class CreateOrderCommandHandler
+    : IRequestHandler&lt;CreateOrderCommand, CreateOrderResult&gt;
+{
+    private readonly AppDbContext _db;
+    private readonly IInventoryService _inventory;
+    private readonly IEventBus _eventBus;
+
+    public CreateOrderCommandHandler(
+        AppDbContext db,
+        IInventoryService inventory,
+        IEventBus eventBus)
+    {
+        _db = db;
+        _inventory = inventory;
+        _eventBus = eventBus;
+    }
+
+    public async Task&lt;CreateOrderResult&gt; Handle(
+        CreateOrderCommand command,
+        CancellationToken cancellationToken)
+    {
+        // Domain logic: validate inventory
+        foreach (var item in command.Items)
+        {
+            var available = await _inventory.IsAvailableAsync(
+                item.ProductId, item.Quantity, cancellationToken);
+            if (!available)
+                throw new InsufficientInventoryException(item.ProductId);
+        }
+
+        // Create domain entity
+        var order = Order.Create(command.CustomerId, command.Items, command.ShippingAddress);
+        _db.Orders.Add(order);
+
+        // Outbox pattern: domain event with same transaction
+        _db.OutboxMessages.Add(new OutboxMessage(new OrderCreatedEvent(order.Id)));
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return new CreateOrderResult(order.Id, order.Status.ToString());
+    }
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Query Handler — optimized read, no tracking
+public class GetOrderByIdQueryHandler
+    : IRequestHandler&lt;GetOrderByIdQuery, OrderDto?&gt;
+{
+    private readonly AppDbContext _db;
+
+    public GetOrderByIdQueryHandler(AppDbContext db) =&gt; _db = db;
+
+    public async Task&lt;OrderDto?&gt; Handle(
+        GetOrderByIdQuery query,
+        CancellationToken cancellationToken)
+    {
+        // AsNoTracking for read-only — no change tracker overhead
+        return await _db.Orders
+            .AsNoTracking()
+            .Where(o =&gt; o.Id == query.OrderId)
+            .Select(o =&gt; new OrderDto(
+                o.Id,
+                o.CustomerId,
+                o.Status.ToString(),
+                o.Items.Select(i =&gt; new OrderItemDto(i.ProductId, i.Quantity, i.Price)).ToList(),
+                o.CreatedAt))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+}</code></pre></div>
+<h5 id="interview-qa">Interview Q&amp;A<a class="anchor" href="#interview-qa" aria-label="Link">#</a></h5>
+<p><strong>Q: What problem does CQRS solve?</strong>
+A: In complex domains, read and write requirements diverge. Reads need denormalized, optimized projections. Writes need strict domain validation. A single model serving both becomes a compromise that serves neither well. CQRS gives each its own optimal model.</p>
+<p><strong>Q: Does CQRS require a separate read database?</strong>
+A: No — CQRS is a pattern, not an infrastructure requirement. You can start with the same database and just separate the code paths. A separate read store (read replica, materialized view, Redis) is a scaling optimization layered on top.</p>
+<p><strong>Q: Can Commands return data?</strong>
+A: Purists say no — commands are fire-and-forget. Pragmatically, returning the created entity's ID or a status is widely accepted. Returning the full domain object from a command blurs the separation.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/cqrs-mediatr.md"><h3 id="4-vertical-slice-architecture">4. Vertical Slice Architecture</h3><h5 id="overview-2">Overview<a class="anchor" href="#overview-2" aria-label="Link">#</a></h5>
+<p>📌 <strong>Concept Map:</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Traditional Layers          Vertical Slices (CQRS)
+───────────────────         ───────────────────────────────────────
+Controllers                 Feature: CreateOrder
+Services          vs             ├── CreateOrderCommand.cs
+Repositories                     ├── CreateOrderCommandHandler.cs
+Models                           ├── CreateOrderValidator.cs
+                                 └── CreateOrderEndpoint.cs
+
+                            Feature: GetOrderById
+                                 ├── GetOrderByIdQuery.cs
+                                 ├── GetOrderByIdQueryHandler.cs
+                                 └── GetOrderByIdEndpoint.cs</code></pre></div>
+<p><strong>Vertical Slice:</strong> Everything needed for one feature lives together — no horizontal layers. Changes to "Get Order by ID" touch ONE folder, not 4 layers.</p>
+<h5 id="fundamentals-2">Fundamentals<a class="anchor" href="#fundamentals-2" aria-label="Link">#</a></h5>
+<p>🚀 <strong>Key Points:</strong></p>
+<ul><li>High cohesion per feature (all related code co-located)</li><li>Low coupling between features (no shared service classes)</li><li>Each slice can choose its own data access pattern (ORM for complex, Dapper for reports)</li><li>Tests are feature-scoped — test the slice end-to-end</li></ul>
+<h5 id="folder-structure">Folder Structure<a class="anchor" href="#folder-structure" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">src/
+└── Features/
+    ├── Orders/
+    │   ├── CreateOrder/
+    │   │   ├── CreateOrderCommand.cs
+    │   │   ├── CreateOrderCommandHandler.cs
+    │   │   ├── CreateOrderValidator.cs
+    │   │   ├── CreateOrderEndpoint.cs
+    │   │   └── CreateOrderTests.cs
+    │   ├── GetOrderById/
+    │   │   ├── GetOrderByIdQuery.cs
+    │   │   ├── GetOrderByIdQueryHandler.cs
+    │   │   └── GetOrderByIdEndpoint.cs
+    │   └── GetOrdersPaged/
+    │       ├── GetOrdersPagedQuery.cs
+    │       └── GetOrdersPagedQueryHandler.cs
+    └── Products/
+        ├── CreateProduct/
+        └── GetProduct/</code></pre></div>
+<h5 id="c-code-examples-2">C# Code Examples<a class="anchor" href="#c-code-examples-2" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Self-contained vertical slice — everything in one file (small features)
+public static class CreateOrder
+{
+    // Command
+    public record Command(
+        Guid CustomerId,
+        List&lt;OrderItemDto&gt; Items,
+        string ShippingAddress) : IRequest&lt;Result&gt;;
+
+    public record Result(Guid OrderId);
+
+    // Validator
+    public class Validator : AbstractValidator&lt;Command&gt;
+    {
+        public Validator()
+        {
+            RuleFor(x =&gt; x.CustomerId).NotEmpty();
+            RuleFor(x =&gt; x.Items).NotEmpty();
+            RuleFor(x =&gt; x.ShippingAddress).NotEmpty().MaximumLength(500);
+        }
+    }
+
+    // Handler
+    public class Handler : IRequestHandler&lt;Command, Result&gt;
+    {
+        private readonly AppDbContext _db;
+
+        public Handler(AppDbContext db) =&gt; _db = db;
+
+        public async Task&lt;Result&gt; Handle(Command request, CancellationToken ct)
+        {
+            var order = Order.Create(request.CustomerId, request.Items, request.ShippingAddress);
+            _db.Orders.Add(order);
+            await _db.SaveChangesAsync(ct);
+            return new Result(order.Id);
+        }
+    }
+
+    // Endpoint (Minimal API)
+    public static void MapEndpoint(IEndpointRouteBuilder routes)
+    {
+        routes.MapPost(&quot;/api/orders&quot;, async (
+            Command command,
+            IMediator mediator,
+            CancellationToken ct) =&gt;
+        {
+            var result = await mediator.Send(command, ct);
+            return Results.Created($&quot;/api/orders/{result.OrderId}&quot;, result);
+        })
+        .WithName(&quot;CreateOrder&quot;)
+        .WithTags(&quot;Orders&quot;);
+    }
+}
+
+// Registration in Program.cs
+CreateOrder.MapEndpoint(app);</code></pre></div>
+<h5 id="interview-qa-2">Interview Q&amp;A<a class="anchor" href="#interview-qa-2" aria-label="Link">#</a></h5>
+<p><strong>Q: How does Vertical Slice differ from Clean Architecture?</strong>
+A: Clean Architecture organizes by technical concern (layers: Domain, Application, Infrastructure, Presentation). Vertical Slice organizes by business feature. VSA allows each feature to choose its own implementation pattern — no forced layer boundaries. Both can coexist — VSA inside Application layer of Clean Architecture.</p>
+<p><strong>Q: What's the risk of Vertical Slice Architecture?</strong>
+A: Code duplication across slices (each slice may have similar mapping/query logic). Mitigate with shared infrastructure (behaviors, base classes) while keeping feature logic isolated.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/cqrs-mediatr.md"><h3 id="5-when-to-use-cqrs-vs-simple-crud">5. When to Use CQRS vs Simple CRUD</h3><h5 id="decision-matrix">Decision Matrix<a class="anchor" href="#decision-matrix" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Factor</th><th>Simple CRUD</th><th>CQRS</th></tr></thead><tbody><tr><td>Domain complexity</td><td>Low (CRUD forms)</td><td>High (business rules, workflows)</td></tr><tr><td>Read/write ratio</td><td>Balanced</td><td>Read-heavy OR write-heavy distinctly</td></tr><tr><td>Team size</td><td>1-3 devs</td><td>Multiple teams, multiple devs</td></tr><tr><td>Performance requirements</td><td>Standard</td><td>Reads need separate optimization</td></tr><tr><td>Auditing/event history needed?</td><td>No</td><td>Yes</td></tr><tr><td>Bounded contexts</td><td>Single</td><td>Multiple</td></tr><tr><td>Development speed priority</td><td>Fast MVP</td><td>Long-term maintainability</td></tr></tbody></table></div>
+<h5 id="use-cqrs-when">🚀 Use CQRS When:<a class="anchor" href="#use-cqrs-when" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">✅ Complex domain logic in writes (inventory, pricing, discounts)
+✅ Reports and analytics need denormalized data
+✅ Different scaling needs: 1000 reads/sec vs 10 writes/sec
+✅ Multiple consumers of read data (API + background jobs + reports)
+✅ Event sourcing (CQRS is a prerequisite)
+✅ Multiple bounded contexts need independent read models</code></pre></div>
+<h5 id="dont-use-cqrs-when">❌ Don't Use CQRS When:<a class="anchor" href="#dont-use-cqrs-when" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">❌ Simple CRUD admin panel — adds ceremony for no benefit
+❌ Small team with tight deadline — overhead without payoff
+❌ Domain logic is trivial — handler just calls repository
+❌ Real-time collaboration (CRDT/OT is a better fit)
+❌ When the &quot;query&quot; needs to trigger side effects — blurs the line</code></pre></div>
+<h5 id="interview-qa-3">Interview Q&amp;A<a class="anchor" href="#interview-qa-3" aria-label="Link">#</a></h5>
+<p><strong>Q: Is MediatR required for CQRS?</strong>
+A: No — CQRS is a pattern, MediatR is a tool. You can implement CQRS with plain interfaces and DI without MediatR. MediatR adds pipeline behaviors, notification broadcasting, and decoupling. For small projects, plain handlers can be cleaner.</p>
+<p><strong>Q: What's the overhead of MediatR?</strong>
+A: Reflection-based dispatch adds microseconds per call — negligible vs DB/network. The real cost is cognitive overhead (more classes). MediatR 12+ reduced reflection usage for better performance.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/cqrs-mediatr.md"><h3 id="6-event-sourcing-overview">6. Event Sourcing Overview</h3><h5 id="overview-3">Overview<a class="anchor" href="#overview-3" aria-label="Link">#</a></h5>
+<p>📌 <strong>Concept Map:</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Traditional: Store Current State     Event Sourcing: Store Events
+─────────────────────────────        ──────────────────────────────────────
+Orders table:                        OrderEvents table:
+  id: 1                               1. OrderCreated   (t=0)
+  status: Shipped                     2. ItemAdded      (t=1)
+  total: 150.00                       3. PaymentReceived(t=2)
+                                      4. OrderShipped   (t=3)
+                                      ↓ Replay → current state</code></pre></div>
+<p><strong>Event Sourcing:</strong> Instead of storing the current state, store every event that led to that state. Replay events to reconstruct current state.</p>
+<h5 id="how-cqrs--event-sourcing-pair">How CQRS + Event Sourcing Pair<a class="anchor" href="#how-cqrs--event-sourcing-pair" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Write Side (Command)                 Read Side (Query)
+─────────────────────                ──────────────────────────────
+Command arrives                      EventStore publishes domain events
+     │                                        │
+     ▼                                        ▼
+Load aggregate from EventStore        Event Handlers update Read Models
+     │                                (projections: SQL views, Redis, etc.)
+     ▼                                        │
+Apply business logic                          ▼
+     │                               Queries hit Read Models
+     ▼                               (fast, denormalized)
+Append new events to EventStore</code></pre></div>
+<h5 id="c-code-examples-3">C# Code Examples<a class="anchor" href="#c-code-examples-3" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Domain event store concept
+public interface IEventStore
+{
+    Task AppendEventsAsync(Guid streamId, IEnumerable&lt;IDomainEvent&gt; events, int expectedVersion);
+    Task&lt;IEnumerable&lt;IDomainEvent&gt;&gt; LoadEventsAsync(Guid streamId);
+}
+
+// Aggregate root — rebuilt from events
+public class Order
+{
+    private readonly List&lt;IDomainEvent&gt; _uncommittedEvents = new();
+
+    public Guid Id { get; private set; }
+    public OrderStatus Status { get; private set; }
+    public List&lt;OrderItem&gt; Items { get; private set; } = new();
+    public int Version { get; private set; }
+
+    // Reconstitute from event history
+    public static Order Reconstitute(IEnumerable&lt;IDomainEvent&gt; events)
+    {
+        var order = new Order();
+        foreach (var e in events)
+            order.Apply(e);
+        return order;
+    }
+
+    // Command: ship the order
+    public void Ship(string trackingNumber)
+    {
+        if (Status != OrderStatus.Paid)
+            throw new InvalidOperationException(&quot;Can only ship paid orders&quot;);
+
+        var @event = new OrderShippedEvent(Id, trackingNumber, DateTime.UtcNow);
+        Apply(@event);
+        _uncommittedEvents.Add(@event);
+    }
+
+    // Apply: mutate state from event
+    private void Apply(IDomainEvent @event)
+    {
+        switch (@event)
+        {
+            case OrderCreatedEvent e:
+                Id = e.OrderId;
+                Status = OrderStatus.Pending;
+                break;
+            case OrderShippedEvent e:
+                Status = OrderStatus.Shipped;
+                Version++;
+                break;
+        }
+    }
+
+    public IReadOnlyList&lt;IDomainEvent&gt; UncommittedEvents =&gt; _uncommittedEvents;
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// CQRS Command Handler with Event Sourcing
+public class ShipOrderCommandHandler : IRequestHandler&lt;ShipOrderCommand, Unit&gt;
+{
+    private readonly IEventStore _eventStore;
+    private readonly IEventBus _bus;
+
+    public ShipOrderCommandHandler(IEventStore eventStore, IEventBus bus)
+    {
+        _eventStore = eventStore;
+        _bus = bus;
+    }
+
+    public async Task&lt;Unit&gt; Handle(ShipOrderCommand command, CancellationToken ct)
+    {
+        // Load aggregate by replaying events
+        var events = await _eventStore.LoadEventsAsync(command.OrderId);
+        var order = Order.Reconstitute(events);
+
+        // Execute business logic
+        order.Ship(command.TrackingNumber);
+
+        // Persist new events (optimistic concurrency via expectedVersion)
+        await _eventStore.AppendEventsAsync(
+            order.Id,
+            order.UncommittedEvents,
+            order.Version);
+
+        // Publish to update read models
+        foreach (var @event in order.UncommittedEvents)
+            await _bus.PublishAsync(@event, ct);
+
+        return Unit.Value;
+    }
+}</code></pre></div>
+<h5 id="interview-qa-4">Interview Q&amp;A<a class="anchor" href="#interview-qa-4" aria-label="Link">#</a></h5>
+<p><strong>Q: What are the benefits of Event Sourcing?</strong>
+A: Complete audit log for free, ability to rebuild any read model from history, temporal queries ("what was the state at time T?"), debugging by replaying, and decoupled read model updates via event projections.</p>
+<p><strong>Q: What are the drawbacks?</strong>
+A: Complexity — eventual consistency between write and read models, schema evolution of events is hard (once appended, events are immutable), requires snapshots for aggregates with thousands of events, and steep learning curve.</p>
+<p><strong>Q: Does CQRS require Event Sourcing?</strong>
+A: No — they are independent patterns that complement each other. CQRS separates reads and writes; Event Sourcing changes HOW writes are persisted. You can use either without the other.</p>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1--an-idempotent-transactional-command">Real-world example 1 — an idempotent, transactional command<a class="anchor" href="#real-world-example-1--an-idempotent-transactional-command" aria-label="Link">#</a></h3>
+<p>Mobile clients retry on timeouts; a "Place order" command must not create two orders, must not oversell, and must publish an event exactly when the data commits.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public sealed record PlaceOrderCommand(
+    Guid IdempotencyKey, Guid CustomerId, IReadOnlyList&lt;OrderLine&gt; Lines)
+    : IRequest&lt;Guid&gt;, ITransactionalCommand;
+
+internal sealed class PlaceOrderHandler(AppDbContext db, TimeProvider clock)
+    : IRequestHandler&lt;PlaceOrderCommand, Guid&gt;
+{
+    public async Task&lt;Guid&gt; Handle(PlaceOrderCommand cmd, CancellationToken ct)
+    {
+        // Retry-safe: a repeated key returns the original order (backed by a UNIQUE index on IdempotencyKey)
+        var existing = await db.Orders.Where(o =&gt; o.IdempotencyKey == cmd.IdempotencyKey)
+                                      .Select(o =&gt; (Guid?)o.Id).SingleOrDefaultAsync(ct);
+        if (existing is not null) return existing.Value;
+
+        var skus  = cmd.Lines.Select(l =&gt; l.Sku).ToList();
+        // Reading the WRITE model inside a command is fine — invariants need current state
+        var stock = await db.Stock.Where(s =&gt; skus.Contains(s.Sku)).ToListAsync(ct);
+
+        // Business rules live in the aggregate, not in the handler
+        var order = Order.Place(cmd.IdempotencyKey, cmd.CustomerId, cmd.Lines, stock, clock.GetUtcNow());
+        db.Orders.Add(order);
+        db.Outbox.Add(OutboxMessage.From(new OrderPlaced(order.Id, order.Total))); // same transaction
+
+        // Stock has a rowversion → a concurrent oversell throws DbUpdateConcurrencyException
+        await db.SaveChangesAsync(ct);
+        return order.Id;                // id only — the client GETs the read model
+    }
+}</code></pre></div></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2--a-query-that-skips-the-domain-model-entirely">Real-world example 2 — a query that skips the domain model entirely<a class="anchor" href="#real-world-example-2--a-query-that-skips-the-domain-model-entirely" aria-label="Link">#</a></h3>
+<p>The order-history screen never needs the <code>Order</code> aggregate. It reads a flattened view (or replica) with Dapper:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public sealed record GetCustomerOrdersQuery(Guid CustomerId, int Page, int PageSize)
+    : IRequest&lt;IReadOnlyList&lt;OrderSummaryDto&gt;&gt;;
+
+internal sealed class GetCustomerOrdersHandler(IReadConnectionFactory read)
+    : IRequestHandler&lt;GetCustomerOrdersQuery, IReadOnlyList&lt;OrderSummaryDto&gt;&gt;
+{
+    public async Task&lt;IReadOnlyList&lt;OrderSummaryDto&gt;&gt; Handle(
+        GetCustomerOrdersQuery q, CancellationToken ct)
+    {
+        await using var conn = await read.OpenAsync(ct);   // replica or read-only routing connection
+        const string sql = &quot;&quot;&quot;
+            SELECT OrderId, PlacedAt, Status, ItemCount, Total
+            FROM   read.vw_OrderSummary
+            WHERE  CustomerId = @CustomerId
+            ORDER  BY PlacedAt DESC
+            OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY
+            &quot;&quot;&quot;;
+        var rows = await conn.QueryAsync&lt;OrderSummaryDto&gt;(new CommandDefinition(sql,
+            new { q.CustomerId, Skip = (q.Page - 1) * q.PageSize, Take = q.PageSize }, cancellationToken: ct));
+        return rows.AsList();
+    }
+}</code></pre></div>
+<blockquote class="note-quote callout-gotcha"><p><strong>Read-your-own-writes.</strong> Once queries hit a replica or projection, the user who just placed an order can refresh and <em>not see it</em>. Mitigations: return what the UI needs from the command, route that user's reads to the primary for a few seconds, or return a version/LSN token the query waits for. Interviewers love this one.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>Command path vs query path</h3>
+  <p class="viz-sub">Same endpoint surface, two different models. The arrow between the stores is where consistency is decided.</p>
+  <svg viewBox="0 0 880 430" role="img" aria-label="Client calls endpoints; commands go through a command handler and aggregate to a normalized write database; queries go through a query handler to a read model; an outbox projector syncs write to read">
+    <defs>
+      <marker id="cqrs-mediatr-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head"/></marker>
+      <marker id="cqrs-mediatr-arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-a"/></marker>
+      <marker id="cqrs-mediatr-arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-g"/></marker>
+      <marker id="cqrs-mediatr-arr-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-p"/></marker>
+    </defs>
+    <rect x="320" y="14" width="550" height="146" rx="12" class="s-box"/>
+    <text x="336" y="36" class="s-ta">WRITE SIDE — consistency &amp; invariants</text>
+    <rect x="320" y="270" width="550" height="146" rx="12" class="s-box"/>
+    <text x="336" y="406" class="s-tg">READ SIDE — speed &amp; shape</text>
+
+    <rect x="16" y="180" width="120" height="70" rx="10" class="s-box-c"/>
+    <text x="76" y="210" text-anchor="middle" class="s-tb">Client / UI</text>
+    <text x="76" y="229" text-anchor="middle" class="s-tm">POST · GET</text>
+    <rect x="166" y="180" width="128" height="70" rx="10" class="s-box"/>
+    <text x="230" y="208" text-anchor="middle" class="s-tb">Endpoint</text>
+    <text x="230" y="227" text-anchor="middle" class="s-mono">mediator.Send()</text>
+    <line x1="138" y1="215" x2="162" y2="215" class="s-line" marker-end="url(#cqrs-mediatr-arr)"/>
+
+    <rect x="336" y="56" width="150" height="78" rx="10" class="s-box-a"/>
+    <text x="411" y="84" text-anchor="middle" class="s-tb">Command</text>
+    <text x="411" y="103" text-anchor="middle" class="s-tm">PlaceOrderCommand</text>
+    <text x="411" y="120" text-anchor="middle" class="s-tm">intent + idempotency key</text>
+    <rect x="510" y="56" width="160" height="78" rx="10" class="s-box-a"/>
+    <text x="590" y="84" text-anchor="middle" class="s-tb">Handler + Aggregate</text>
+    <text x="590" y="103" text-anchor="middle" class="s-tm">load · check rules</text>
+    <text x="590" y="120" text-anchor="middle" class="s-tm">tracked EF Core</text>
+    <rect x="694" y="56" width="160" height="78" rx="10" class="s-box-p"/>
+    <text x="774" y="84" text-anchor="middle" class="s-tb">Write DB</text>
+    <text x="774" y="103" text-anchor="middle" class="s-tm">normalized · ACID</text>
+    <text x="774" y="120" text-anchor="middle" class="s-tm">rowversion + Outbox</text>
+    <line x1="488" y1="95" x2="506" y2="95" class="s-line-a" marker-end="url(#cqrs-mediatr-arr-a)"/>
+    <line x1="672" y1="95" x2="690" y2="95" class="s-line-a" marker-end="url(#cqrs-mediatr-arr-a)"/>
+
+    <rect x="336" y="296" width="150" height="78" rx="10" class="s-box-g"/>
+    <text x="411" y="324" text-anchor="middle" class="s-tb">Query</text>
+    <text x="411" y="343" text-anchor="middle" class="s-tm">GetCustomerOrdersQuery</text>
+    <text x="411" y="360" text-anchor="middle" class="s-tm">no side effects</text>
+    <rect x="510" y="296" width="160" height="78" rx="10" class="s-box-g"/>
+    <text x="590" y="324" text-anchor="middle" class="s-tb">Query handler</text>
+    <text x="590" y="343" text-anchor="middle" class="s-tm">Dapper / Select projection</text>
+    <text x="590" y="360" text-anchor="middle" class="s-tm">optional cache</text>
+    <rect x="694" y="296" width="160" height="78" rx="10" class="s-box-g"/>
+    <text x="774" y="324" text-anchor="middle" class="s-tb">Read model</text>
+    <text x="774" y="343" text-anchor="middle" class="s-tm">view · replica · Redis</text>
+    <text x="774" y="360" text-anchor="middle" class="s-tm">denormalized DTO rows</text>
+    <line x1="488" y1="335" x2="506" y2="335" class="s-line-g" marker-end="url(#cqrs-mediatr-arr-g)"/>
+    <line x1="672" y1="335" x2="690" y2="335" class="s-line-g" marker-end="url(#cqrs-mediatr-arr-g)"/>
+
+    <path d="M296,200 C312,200 312,95 332,95" class="s-line-a" marker-end="url(#cqrs-mediatr-arr-a)"/>
+    <path d="M296,230 C312,230 312,335 332,335" class="s-line-g" marker-end="url(#cqrs-mediatr-arr-g)"/>
+    <text x="236" y="150" text-anchor="middle" class="s-ta">POST → returns Id / status</text>
+    <text x="236" y="290" text-anchor="middle" class="s-tg">GET → returns DTO</text>
+
+    <line x1="774" y1="138" x2="774" y2="292" class="s-line-p s-dash" marker-end="url(#cqrs-mediatr-arr-p)"/>
+    <rect x="606" y="190" width="160" height="50" rx="8" class="s-box-y"/>
+    <text x="686" y="211" text-anchor="middle" class="s-ty">sync: same DB view</text>
+    <text x="686" y="229" text-anchor="middle" class="s-ty">async: outbox → projector</text>
+    <text x="786" y="204" class="s-tp">eventual</text>
+    <text x="786" y="222" class="s-tp">consistency</text>
+  </svg>
+  <p class="viz-cap">Level 1 CQRS keeps both boxes in one database; Level 2 moves the read model elsewhere and accepts lag on the dashed arrow.</p>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">What is CQRS, and does it require two databases?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>CQRS separates the operations that <strong>change state</strong> (commands: validate intent, enforce invariants, return an id/status) from the operations that <strong>read state</strong> (queries: no side effects, return DTOs shaped for the consumer). It does <strong>not</strong> require two databases — the most common and cost-effective form is one database with two code paths: a rich domain model for commands and lightweight projections (Dapper, views, <code>Select</code> into DTOs) for queries. A separate read store is a later scaling step that buys read performance at the price of eventual consistency.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Define → why reads and writes diverge → levels 0–3 → where I'd stop.</em> "CQRS recognises that writes are about protecting invariants and reads are about shaping data, so it gives each its own model. In practice I start with one database and separate handlers, and only introduce a projected read store when the read load or query shapes justify eventual consistency."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is CQRS the same as event sourcing?</strong> No — independent patterns; ES almost always needs CQRS for querying, but CQRS rarely needs ES.</li><li><strong>Can a command return data?</strong> Pragmatically an id, status or version; not a full read model.</li><li><strong>When is CQRS a bad idea?</strong> Simple CRUD, small teams, trivial rules — it adds classes and indirection with no payoff.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">How do you keep the read model consistent with the write model?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>With one database there is nothing to sync — queries read the same tables or views, so consistency is immediate. With a separate read store, the command commits the state change <strong>and an outbox row in the same transaction</strong>; a relay publishes the event and a projector updates the read model idempotently (tracking the last processed position/version). That gives at-least-once, eventually consistent updates. You then design for lag: return what the UI needs from the command, read-your-writes from the primary for that user, show "processing" states, and keep projections rebuildable from source.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Same DB vs separate store → dual-write problem → outbox → idempotent projector → UX for lag.</em> "The trap is writing to the DB and then publishing to a broker — if the process dies in between, the read model never learns about the change. The outbox makes the event part of the same transaction."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why not a distributed transaction?</strong> 2PC is slow, poorly supported by brokers, and couples availability of both systems.</li><li><strong>Projector receives a duplicate event?</strong> Make it idempotent — store last applied version per aggregate and ignore older/equal ones.</li><li><strong>How do you rebuild a corrupted projection?</strong> Replay from the event log / outbox history or re-project from the write DB into a new table, then swap.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Dispatch, behaviors and event delivery</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">A dispatcher routes work; behaviors wrap it. Follow their nesting and distinguish in-process notification from reliable delivery of an integration event.</p>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/cqrs-mediatr.md"><h3 id="2-mediatr-library">2. MediatR Library</h3><h5 id="overview-4">Overview<a class="anchor" href="#overview-4" aria-label="Link">#</a></h5>
+<p>📌 <strong>Concept Map:</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Controller/Endpoint
+     │  .Send(command/query)
+     ▼
+IMediator (MediatR)
+     │
+     ├── Finds: IRequestHandler&lt;TRequest, TResponse&gt;
+     │         runs pipeline behaviors
+     └── Finds: INotificationHandler&lt;TNotification&gt; (all of them)</code></pre></div>
+<h5 id="fundamentals-3">Fundamentals<a class="anchor" href="#fundamentals-3" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Concept</th><th>Interface</th><th>Purpose</th></tr></thead><tbody><tr><td>Request (sync result)</td><td><code>IRequest&lt;TResponse&gt;</code></td><td>Commands and Queries</td></tr><tr><td>Request (no result)</td><td><code>IRequest</code> / <code>IRequest&lt;Unit&gt;</code></td><td>Fire-and-forget commands</td></tr><tr><td>Handler</td><td><code>IRequestHandler&lt;TReq, TResp&gt;</code></td><td>Processes one request</td></tr><tr><td>Notification</td><td><code>INotification</code></td><td>Domain events — fan-out to multiple handlers</td></tr><tr><td>Notif. Handler</td><td><code>INotificationHandler&lt;TNotification&gt;</code></td><td>Handles one notification type</td></tr><tr><td>Pipeline Behavior</td><td><code>IPipelineBehavior&lt;TReq, TResp&gt;</code></td><td>Cross-cutting middleware</td></tr><tr><td>Stream Request</td><td><code>IStreamRequest&lt;TResponse&gt;</code></td><td>IAsyncEnumerable streaming responses</td></tr></tbody></table></div>
+<h5 id="c-code-examples-4">C# Code Examples<a class="anchor" href="#c-code-examples-4" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Registration (.NET 8 — MediatR 12+)
+builder.Services.AddMediatR(cfg =&gt;
+{
+    cfg.RegisterServicesFromAssembly(typeof(Program).Assembly);
+    // Or scan multiple assemblies:
+    cfg.RegisterServicesFromAssemblies(
+        typeof(Program).Assembly,
+        typeof(ApplicationLayer.Marker).Assembly);
+});</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// INotification — domain events, multiple handlers
+public record OrderShippedEvent(Guid OrderId, string TrackingNumber) : INotification;
+
+// Handler 1: Send email
+public class SendShippingEmailHandler : INotificationHandler&lt;OrderShippedEvent&gt;
+{
+    private readonly IEmailService _email;
+    public SendShippingEmailHandler(IEmailService email) =&gt; _email = email;
+
+    public async Task Handle(OrderShippedEvent notification, CancellationToken ct)
+        =&gt; await _email.SendShippingConfirmationAsync(notification.OrderId, notification.TrackingNumber, ct);
+}
+
+// Handler 2: Update analytics
+public class TrackShippingAnalyticsHandler : INotificationHandler&lt;OrderShippedEvent&gt;
+{
+    private readonly IAnalyticsService _analytics;
+    public TrackShippingAnalyticsHandler(IAnalyticsService analytics) =&gt; _analytics = analytics;
+
+    public async Task Handle(OrderShippedEvent notification, CancellationToken ct)
+        =&gt; await _analytics.RecordShipmentAsync(notification.OrderId, ct);
+}
+
+// Publishing (all handlers called — parallel or sequential)
+await _mediator.Publish(new OrderShippedEvent(orderId, trackingNumber), cancellationToken);</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// IStreamRequest — streaming large result sets
+public record GetLargeReportQuery(DateTimeOffset From, DateTimeOffset To)
+    : IStreamRequest&lt;ReportRow&gt;;
+
+public class GetLargeReportQueryHandler
+    : IStreamRequestHandler&lt;GetLargeReportQuery, ReportRow&gt;
+{
+    private readonly AppDbContext _db;
+
+    public GetLargeReportQueryHandler(AppDbContext db) =&gt; _db = db;
+
+    public async IAsyncEnumerable&lt;ReportRow&gt; Handle(
+        GetLargeReportQuery query,
+        [EnumeratorCancellation] CancellationToken ct)
+    {
+        await foreach (var row in _db.Reports
+            .Where(r =&gt; r.Date &gt;= query.From &amp;&amp; r.Date &lt;= query.To)
+            .AsAsyncEnumerable()
+            .WithCancellation(ct))
+        {
+            yield return new ReportRow(row.Date, row.Amount, row.Category);
+        }
+    }
+}
+
+// Consuming the stream
+await foreach (var row in _mediator.CreateStream(query, ct))
+{
+    await writer.WriteLineAsync(row.ToCsv());
+}</code></pre></div>
+<h5 id="interview-qa-5">Interview Q&amp;A<a class="anchor" href="#interview-qa-5" aria-label="Link">#</a></h5>
+<p><strong>Q: What's the difference between Send and Publish in MediatR?</strong>
+A: <code>Send</code> → exactly ONE handler responds (request/response pattern). <code>Publish</code> → ALL registered handlers are notified (event fan-out). If you <code>Send</code> a notification, it throws. If zero handlers are registered for a <code>Send</code>, it throws by default.</p>
+<p><strong>Q: How does MediatR find handlers?</strong>
+A: At startup, <code>RegisterServicesFromAssembly</code> scans the assembly for implementations of <code>IRequestHandler&lt;,&gt;</code>, <code>INotificationHandler&lt;&gt;</code>, etc. and registers them in DI. At runtime, MediatR resolves the appropriate handler from <code>IServiceProvider</code>.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/cqrs-mediatr.md"><h3 id="3-pipeline-behaviors">3. Pipeline Behaviors</h3><h5 id="overview-5">Overview<a class="anchor" href="#overview-5" aria-label="Link">#</a></h5>
+<p>🚀 <strong>Key Point:</strong> <code>IPipelineBehavior&lt;TRequest, TResponse&gt;</code> is MediatR's middleware pipeline — like ASP.NET Core middleware but for your business logic layer.</p>
+<h5 id="internal-working-2">Internal Working<a class="anchor" href="#internal-working-2" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">IMediator.Send(request)
+     │
+     ▼
+┌─────────────────────────────────────────────────────────────┐
+│                    Pipeline (ordered)                        │
+│                                                             │
+│  ┌──────────────┐  next()  ┌──────────────┐  next()        │
+│  │   Logging    │ ───────► │  Validation  │ ───────►       │
+│  │  Behavior    │          │  Behavior    │                 │
+│  └──────────────┘          └──────────────┘                 │
+│                                                 next()      │
+│         ┌──────────────────────────────────────────┐       │
+│         │            Caching Behavior               │       │
+│         └──────────────────────────────────────────┘       │
+│                                                 next()      │
+│                   ┌──────────────────┐                     │
+│                   │    Handler       │  ← actual work      │
+│                   └──────────────────┘                     │
+│         ◄────── response flows back through each layer      │
+└─────────────────────────────────────────────────────────────┘</code></pre></div>
+<h5 id="c-code-examples-5">C# Code Examples<a class="anchor" href="#c-code-examples-5" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// 1. Logging Behavior — wraps every request
+public class LoggingBehavior&lt;TRequest, TResponse&gt;
+    : IPipelineBehavior&lt;TRequest, TResponse&gt;
+    where TRequest : notnull
+{
+    private readonly ILogger&lt;LoggingBehavior&lt;TRequest, TResponse&gt;&gt; _logger;
+
+    public LoggingBehavior(ILogger&lt;LoggingBehavior&lt;TRequest, TResponse&gt;&gt; logger)
+        =&gt; _logger = logger;
+
+    public async Task&lt;TResponse&gt; Handle(
+        TRequest request,
+        RequestHandlerDelegate&lt;TResponse&gt; next,
+        CancellationToken cancellationToken)
+    {
+        var requestName = typeof(TRequest).Name;
+        _logger.LogInformation(&quot;Handling {RequestName}: {@Request}&quot;, requestName, request);
+        var sw = Stopwatch.StartNew();
+
+        try
+        {
+            var response = await next(); // Call next behavior / handler
+            sw.Stop();
+            _logger.LogInformation(
+                &quot;Handled {RequestName} in {ElapsedMs}ms&quot;,
+                requestName, sw.ElapsedMilliseconds);
+            return response;
+        }
+        catch (Exception ex)
+        {
+            sw.Stop();
+            _logger.LogError(ex,
+                &quot;Error handling {RequestName} after {ElapsedMs}ms&quot;,
+                requestName, sw.ElapsedMilliseconds);
+            throw;
+        }
+    }
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// 2. Validation Behavior — runs FluentValidation before handler
+public class ValidationBehavior&lt;TRequest, TResponse&gt;
+    : IPipelineBehavior&lt;TRequest, TResponse&gt;
+    where TRequest : notnull
+{
+    private readonly IEnumerable&lt;IValidator&lt;TRequest&gt;&gt; _validators;
+
+    public ValidationBehavior(IEnumerable&lt;IValidator&lt;TRequest&gt;&gt; validators)
+        =&gt; _validators = validators;
+
+    public async Task&lt;TResponse&gt; Handle(
+        TRequest request,
+        RequestHandlerDelegate&lt;TResponse&gt; next,
+        CancellationToken cancellationToken)
+    {
+        if (!_validators.Any())
+            return await next();
+
+        var context = new ValidationContext&lt;TRequest&gt;(request);
+        var results = await Task.WhenAll(
+            _validators.Select(v =&gt; v.ValidateAsync(context, cancellationToken)));
+
+        var failures = results
+            .SelectMany(r =&gt; r.Errors)
+            .Where(f =&gt; f is not null)
+            .ToList();
+
+        if (failures.Count &gt; 0)
+            throw new ValidationException(failures); // Caught by global exception handler
+
+        return await next();
+    }
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// 3. Caching Behavior — only for queries implementing ICacheable
+public interface ICacheableQuery
+{
+    string CacheKey { get; }
+    TimeSpan? CacheDuration { get; }
+}
+
+public class CachingBehavior&lt;TRequest, TResponse&gt;
+    : IPipelineBehavior&lt;TRequest, TResponse&gt;
+    where TRequest : ICacheableQuery
+{
+    private readonly IMemoryCache _cache;
+    private readonly ILogger&lt;CachingBehavior&lt;TRequest, TResponse&gt;&gt; _logger;
+
+    public CachingBehavior(IMemoryCache cache,
+        ILogger&lt;CachingBehavior&lt;TRequest, TResponse&gt;&gt; logger)
+    {
+        _cache = cache;
+        _logger = logger;
+    }
+
+    public async Task&lt;TResponse&gt; Handle(
+        TRequest request,
+        RequestHandlerDelegate&lt;TResponse&gt; next,
+        CancellationToken cancellationToken)
+    {
+        if (_cache.TryGetValue&lt;TResponse&gt;(request.CacheKey, out var cached))
+        {
+            _logger.LogDebug(&quot;Cache hit for {CacheKey}&quot;, request.CacheKey);
+            return cached!;
+        }
+
+        var response = await next();
+        var duration = request.CacheDuration ?? TimeSpan.FromMinutes(5);
+        _cache.Set(request.CacheKey, response, duration);
+        _logger.LogDebug(&quot;Cached {CacheKey} for {Duration}&quot;, request.CacheKey, duration);
+        return response;
+    }
+}
+
+// Query that opts into caching
+public record GetProductByIdQuery(Guid ProductId)
+    : IRequest&lt;ProductDto?&gt;, ICacheableQuery
+{
+    public string CacheKey =&gt; $&quot;product:{ProductId}&quot;;
+    public TimeSpan? CacheDuration =&gt; TimeSpan.FromMinutes(10);
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// 4. Transaction Behavior — wraps commands in a DB transaction
+public class TransactionBehavior&lt;TRequest, TResponse&gt;
+    : IPipelineBehavior&lt;TRequest, TResponse&gt;
+    where TRequest : ITransactionalCommand // Marker interface
+{
+    private readonly AppDbContext _db;
+
+    public TransactionBehavior(AppDbContext db) =&gt; _db = db;
+
+    public async Task&lt;TResponse&gt; Handle(
+        TRequest request,
+        RequestHandlerDelegate&lt;TResponse&gt; next,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await _db.Database
+            .BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var response = await next();
+            await transaction.CommitAsync(cancellationToken);
+            return response;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Registration — ORDER MATTERS (first registered = outermost wrapper)
+builder.Services.AddMediatR(cfg =&gt;
+    cfg.RegisterServicesFromAssembly(typeof(Program).Assembly));
+
+// Pipeline order: Logging → Validation → Caching/Transaction → Handler
+builder.Services.AddTransient(typeof(IPipelineBehavior&lt;,&gt;), typeof(LoggingBehavior&lt;,&gt;));
+builder.Services.AddTransient(typeof(IPipelineBehavior&lt;,&gt;), typeof(ValidationBehavior&lt;,&gt;));
+builder.Services.AddTransient(typeof(IPipelineBehavior&lt;,&gt;), typeof(CachingBehavior&lt;,&gt;));
+
+// Conditional behavior — only for commands
+builder.Services.AddTransient(
+    typeof(IPipelineBehavior&lt;,&gt;),
+    typeof(TransactionBehavior&lt;,&gt;));</code></pre></div>
+<h5 id="interview-qa-6">Interview Q&amp;A<a class="anchor" href="#interview-qa-6" aria-label="Link">#</a></h5>
+<p><strong>Q: How do you control the order of pipeline behaviors?</strong>
+A: Registration order determines execution order — first registered is the outermost (first called). In MediatR 12+, you can also set <code>Order</code> on behaviors via <code>cfg.AddOpenBehavior(typeof(LoggingBehavior&lt;,&gt;), ServiceLifetime.Transient)</code>.</p>
+<p><strong>Q: What's <code>RequestHandlerDelegate&lt;TResponse&gt;</code>?</strong>
+A: It's the "next" delegate in the pipeline — calling it invokes the next behavior or the final handler. Analogous to <code>next()</code> in ASP.NET Core middleware or <code>next.invoke()</code> in filters.</p>
+<p><strong>Q: Can you have behaviors apply only to Commands or only to Queries?</strong>
+A: Yes — use marker interfaces (<code>ICommand</code>, <code>IQuery</code>) and constrain the generic: <code>where TRequest : ICommand</code>. The behavior is only registered for request types implementing that interface.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/cqrs-mediatr.md"><h3 id="7-fluentvalidation--mediatr-pipeline">7. FluentValidation + MediatR Pipeline</h3><h5 id="overview-6">Overview<a class="anchor" href="#overview-6" aria-label="Link">#</a></h5>
+<p>🚀 <strong>Key Point:</strong> FluentValidation integrates cleanly with MediatR's pipeline behavior to enforce validation rules before any handler logic runs.</p>
+<h5 id="internal-working-3">Internal Working<a class="anchor" href="#internal-working-3" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Request arrives at MediatR
+     │
+     ▼
+ValidationBehavior
+     │
+     ├── Find all IValidator&lt;TRequest&gt; from DI
+     ├── Run validators concurrently
+     ├── Collect failures
+     │
+     ├── failures &gt; 0? ──Yes──► throw ValidationException
+     │                           (handled by global middleware)
+     │
+     └── No failures → next() → Handler</code></pre></div>
+<h5 id="c-code-examples-6">C# Code Examples<a class="anchor" href="#c-code-examples-6" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// 1. FluentValidation validator
+public class CreateOrderCommandValidator : AbstractValidator&lt;CreateOrderCommand&gt;
+{
+    private readonly AppDbContext _db;
+
+    public CreateOrderCommandValidator(AppDbContext db)
+    {
+        _db = db;
+
+        RuleFor(x =&gt; x.CustomerId)
+            .NotEmpty()
+            .WithMessage(&quot;Customer ID is required&quot;)
+            .MustAsync(CustomerExistsAsync)
+            .WithMessage(&quot;Customer not found&quot;);
+
+        RuleFor(x =&gt; x.Items)
+            .NotEmpty()
+            .WithMessage(&quot;Order must have at least one item&quot;);
+
+        RuleForEach(x =&gt; x.Items)
+            .ChildRules(item =&gt;
+            {
+                item.RuleFor(i =&gt; i.ProductId).NotEmpty();
+                item.RuleFor(i =&gt; i.Quantity).GreaterThan(0);
+                item.RuleFor(i =&gt; i.Price).GreaterThan(0);
+            });
+
+        RuleFor(x =&gt; x.ShippingAddress)
+            .NotEmpty()
+            .MaximumLength(500);
+    }
+
+    private async Task&lt;bool&gt; CustomerExistsAsync(
+        Guid customerId, CancellationToken ct)
+        =&gt; await _db.Customers.AnyAsync(c =&gt; c.Id == customerId, ct);
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// 2. Full ValidationBehavior with proper error handling
+public class ValidationBehavior&lt;TRequest, TResponse&gt;
+    : IPipelineBehavior&lt;TRequest, TResponse&gt;
+    where TRequest : notnull
+{
+    private readonly IEnumerable&lt;IValidator&lt;TRequest&gt;&gt; _validators;
+
+    public ValidationBehavior(IEnumerable&lt;IValidator&lt;TRequest&gt;&gt; validators)
+        =&gt; _validators = validators;
+
+    public async Task&lt;TResponse&gt; Handle(
+        TRequest request,
+        RequestHandlerDelegate&lt;TResponse&gt; next,
+        CancellationToken cancellationToken)
+    {
+        if (!_validators.Any())
+            return await next();
+
+        var context = new ValidationContext&lt;TRequest&gt;(request);
+
+        // Run all validators in parallel
+        var validationResults = await Task.WhenAll(
+            _validators.Select(v =&gt; v.ValidateAsync(context, cancellationToken)));
+
+        var failures = validationResults
+            .Where(r =&gt; !r.IsValid)
+            .SelectMany(r =&gt; r.Errors)
+            .GroupBy(f =&gt; f.PropertyName)
+            .ToDictionary(
+                g =&gt; g.Key,
+                g =&gt; g.Select(f =&gt; f.ErrorMessage).ToArray());
+
+        if (failures.Count &gt; 0)
+            throw new ValidationException(failures); // Custom exception
+
+        return await next();
+    }
+}
+
+// Custom exception with dictionary of errors
+public class ValidationException : Exception
+{
+    public IDictionary&lt;string, string[]&gt; Errors { get; }
+
+    public ValidationException(IDictionary&lt;string, string[]&gt; errors)
+        : base(&quot;One or more validation failures occurred&quot;)
+    {
+        Errors = errors;
+    }
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// 3. Global exception handler — converts ValidationException to 400
+app.UseExceptionHandler(exceptionHandlerApp =&gt;
+    exceptionHandlerApp.Run(async context =&gt;
+    {
+        var exceptionHandlerFeature = context.Features
+            .Get&lt;IExceptionHandlerFeature&gt;();
+
+        if (exceptionHandlerFeature?.Error is ValidationException validationEx)
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            context.Response.ContentType = &quot;application/json&quot;;
+
+            var problem = new ValidationProblemDetails(validationEx.Errors)
+            {
+                Title = &quot;Validation failed&quot;,
+                Status = StatusCodes.Status400BadRequest
+            };
+
+            await context.Response.WriteAsJsonAsync(problem);
+            return;
+        }
+
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        await context.Response.WriteAsJsonAsync(new { error = &quot;An error occurred&quot; });
+    }));</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// 4. Registration — FluentValidation + MediatR
+builder.Services.AddMediatR(cfg =&gt;
+    cfg.RegisterServicesFromAssembly(typeof(Program).Assembly));
+
+// Register pipeline behaviors in order
+builder.Services.AddTransient(typeof(IPipelineBehavior&lt;,&gt;), typeof(LoggingBehavior&lt;,&gt;));
+builder.Services.AddTransient(typeof(IPipelineBehavior&lt;,&gt;), typeof(ValidationBehavior&lt;,&gt;));
+builder.Services.AddTransient(typeof(IPipelineBehavior&lt;,&gt;), typeof(CachingBehavior&lt;,&gt;));
+
+// Auto-register all validators from assembly
+builder.Services.AddValidatorsFromAssembly(typeof(Program).Assembly);
+// Or FluentValidation.DependencyInjectionExtensions:
+builder.Services.AddValidatorsFromAssemblyContaining&lt;CreateOrderCommandValidator&gt;();</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// 5. Complete end-to-end example — Minimal API
+app.MapPost(&quot;/api/orders&quot;, async (
+    CreateOrderCommand command,
+    IMediator mediator,
+    CancellationToken ct) =&gt;
+{
+    // Validation runs automatically via pipeline behavior
+    // If invalid → ValidationException → global handler → 400 ProblemDetails
+    // If valid → Handler runs → 201 Created
+    var result = await mediator.Send(command, ct);
+    return Results.Created($&quot;/api/orders/{result.OrderId}&quot;, result);
+})
+.WithName(&quot;CreateOrder&quot;)
+.WithOpenApi();</code></pre></div>
+<h5 id="conditional-validation-commands-vs-queries">Conditional Validation (Commands vs Queries)<a class="anchor" href="#conditional-validation-commands-vs-queries" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Only validate commands, not queries (queries are idempotent)
+public class ValidationBehavior&lt;TRequest, TResponse&gt;
+    : IPipelineBehavior&lt;TRequest, TResponse&gt;
+    where TRequest : ICommand // Only applied to commands via generic constraint
+{
+    // Same implementation as above
+}
+
+// Marker interfaces
+public interface ICommand : IRequest&lt;Unit&gt; { }
+public interface ICommand&lt;TResponse&gt; : IRequest&lt;TResponse&gt; { }
+public interface IQuery&lt;TResponse&gt; : IRequest&lt;TResponse&gt; { }</code></pre></div>
+<h5 id="interview-qa-7">Interview Q&amp;A<a class="anchor" href="#interview-qa-7" aria-label="Link">#</a></h5>
+<p><strong>Q: Why run validators in parallel with Task.WhenAll?</strong>
+A: Multiple validators may be registered for a single request (e.g., a basic format validator + a DB-hit existence validator). Running them in parallel reduces total validation latency.</p>
+<p><strong>Q: Should queries be validated?</strong>
+A: Lightly — queries are read-only so validation failures have no side effects. Basic input sanitization (non-negative page size, valid date ranges) is worthwhile. Heavy DB-checking validators are typically not needed.</p>
+<p><strong>Q: How do you test a pipeline behavior?</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">[Test]
+public async Task ValidationBehavior_InvalidCommand_ThrowsValidationException()
+{
+    var validators = new List&lt;IValidator&lt;CreateOrderCommand&gt;&gt;
+    {
+        new CreateOrderCommandValidator(mockDb)
+    };
+    var behavior = new ValidationBehavior&lt;CreateOrderCommand, CreateOrderResult&gt;(validators);
+    var invalidCommand = new CreateOrderCommand(Guid.Empty, [], &quot;&quot;); // All invalid
+
+    await FluentActions
+        .Awaiting(() =&gt; behavior.Handle(invalidCommand, () =&gt; Task.FromResult(default(CreateOrderResult)!), default))
+        .Should().ThrowAsync&lt;ValidationException&gt;();
+}</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="pipeline-behaviors-order-is-the-design">Pipeline behaviors: order is the design<a class="anchor" href="#pipeline-behaviors-order-is-the-design" aria-label="Link">#</a></h3>
+<p>Behaviors wrap each other like ASP.NET Core middleware. The first registered is the <strong>outermost</strong>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">builder.Services.AddMediatR(cfg =&gt;
+{
+    cfg.RegisterServicesFromAssemblyContaining&lt;PlaceOrderCommand&gt;();
+    cfg.AddOpenBehavior(typeof(LoggingBehavior&lt;,&gt;));     // outermost: sees validation failures too
+    cfg.AddOpenBehavior(typeof(ValidationBehavior&lt;,&gt;));  // reject BEFORE a transaction is opened
+    cfg.AddOpenBehavior(typeof(TransactionBehavior&lt;,&gt;)); // innermost: only wraps the handler
+});
+
+public sealed class TransactionBehavior&lt;TRequest, TResponse&gt;(AppDbContext db)
+    : IPipelineBehavior&lt;TRequest, TResponse&gt; where TRequest : ITransactionalCommand
+{
+    public async Task&lt;TResponse&gt; Handle(
+        TRequest request, RequestHandlerDelegate&lt;TResponse&gt; next, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction is not null) return await next(); // nested Send joins
+        var strategy = db.Database.CreateExecutionStrategy(); // required with EnableRetryOnFailure
+        return await strategy.ExecuteAsync(async () =&gt;
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var response = await next();
+            await tx.CommitAsync(ct);   // dispose without commit = rollback
+            return response;
+        });
+    }
+}</code></pre></div>
+<blockquote class="note-quote callout-gotcha"><p><strong>Correction:</strong> the notes' <code>ValidationBehavior</code> runs validators with <code>Task.WhenAll</code>, while <code>CreateOrderCommandValidator</code> injects the <em>scoped</em> <code>AppDbContext</code> for a <code>MustAsync</code> check. Two validators doing async DB checks concurrently on one <code>DbContext</code> throw <em>"A second operation was started on this context instance"</em>. Run validators <strong>sequentially</strong> (<code>foreach</code> + <code>await</code>) — the latency win is negligible anyway.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong>Correction:</strong> <code>cfg.AddOpenBehavior(typeof(X&lt;,&gt;), ServiceLifetime.Transient)</code> does <strong>not</strong> set an "Order" — the second argument is the lifetime. Order is still the registration order, so keep all behavior registrations in one place.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><code>Publish</code> is <strong>in-process and not durable</strong>. The default publisher awaits handlers one by one; the first exception stops the rest and bubbles back into your command (possibly rolling back the transaction after an email was already sent). Use MediatR notifications for <em>in-transaction</em> domain reactions; use the <strong>outbox</strong> + a broker for anything that must happen after commit or in another service.</p></blockquote>
+<blockquote class="note-quote callout-warn"><p><strong>Licensing (2025):</strong> from <strong>MediatR 13</strong> the library is commercially licensed (Lucky Penny Software) and expects a license key; a free Community tier exists for small organisations. <strong>12.x remains Apache-2.0.</strong> Options: pin 12.x, buy a license, or replace it with a ~40-line dispatcher, a source-generated mediator, or plain handler interfaces + Scrutor decorators.</p></blockquote></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>MediatR pipeline: behaviors are nested decorators</h3>
+  <p class="viz-sub">First registered = outermost. The request travels inward through <code>next()</code>; the response (or exception) unwinds outward.</p>
+  <svg viewBox="0 0 820 320" role="img" aria-label="Nested boxes: LoggingBehavior contains ValidationBehavior which contains TransactionBehavior which contains the handler">
+    <rect x="16" y="14" width="788" height="292" rx="14" class="s-box-c"/>
+    <text x="34" y="38" class="s-tb">① LoggingBehavior&lt;,&gt;</text>
+    <text x="230" y="38" class="s-tm">Stopwatch · structured log · catch, log, rethrow — sees every outcome incl. validation errors</text>
+    <rect x="52" y="54" width="716" height="236" rx="12" class="s-box-p"/>
+    <text x="70" y="78" class="s-tb">② ValidationBehavior&lt;,&gt;</text>
+    <text x="268" y="78" class="s-tm">IValidator&lt;T&gt;[] run sequentially · failures → throw ValidationException → 400</text>
+    <rect x="88" y="94" width="644" height="180" rx="12" class="s-box-y"/>
+    <text x="106" y="118" class="s-tb">③ TransactionBehavior&lt;,&gt;</text>
+    <text x="316" y="118" class="s-tm">only where TRequest : ITransactionalCommand</text>
+    <text x="106" y="140" class="s-mono">strategy.ExecuteAsync → BeginTransaction → next() → Commit</text>
+    <rect x="124" y="158" width="572" height="98" rx="12" class="s-box-g"/>
+    <text x="410" y="190" text-anchor="middle" class="s-tb">④ PlaceOrderHandler.Handle()</text>
+    <text x="410" y="212" text-anchor="middle" class="s-tm">aggregate rules · db.Add(order) · db.Outbox.Add(event) · SaveChangesAsync</text>
+    <text x="410" y="236" text-anchor="middle" class="s-tg">returns Guid → unwinds ③ commit → ② → ① log elapsed</text>
+  </svg>
+  <div class="flow" style="margin-top:12px">
+    <div class="node c"><b>Send()</b><small>resolve behaviors + handler from DI</small></div>
+    <div class="arrow">→</div>
+    <div class="node p"><b>Invalid?</b><small>short-circuit: handler &amp; tx never run</small></div>
+    <div class="arrow">→</div>
+    <div class="node y"><b>Tx open</b><small>skipped for queries</small></div>
+    <div class="arrow">→</div>
+    <div class="node g"><b>Handler</b><small>the only business code</small></div>
+    <div class="arrow">→</div>
+    <div class="node a"><b>Response</b><small>Id / DTO back to endpoint</small></div>
+  </div>
+  <p class="viz-cap">A caching behavior for queries sits where ③ is and returns without calling <code>next()</code> on a hit.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">How do MediatR pipeline behaviors work, and how do you decide their order?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><code>IPipelineBehavior&lt;TRequest,TResponse&gt;</code> wraps the handler like ASP.NET Core middleware: each behavior gets the request and a <code>next</code> delegate, can run code before/after, short-circuit (validation failure, cache hit) or catch exceptions. MediatR resolves all registered behaviors from DI and nests them in <strong>registration order — first registered is outermost</strong>. A typical order is Logging/metrics → Validation → (Caching for queries) → Transaction → Handler: you want logging to see validation failures, and you never want to open a transaction for a request that will be rejected.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Describe the onion, then justify each position. Mention generic constraints (<code>where TRequest : ITransactionalCommand</code>) to apply a behavior only to commands, and that behaviors are unit-testable by passing a fake <code>next</code>.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>How do you apply a behavior only to commands?</strong> Marker interface + generic constraint; MS DI skips open generics whose constraints don't match.</li><li><strong>Where does exception → HTTP mapping belong?</strong> Not in a behavior — in <code>IExceptionHandler</code>/ProblemDetails middleware at the web edge.</li><li><strong>Transaction behavior + <code>EnableRetryOnFailure</code>?</strong> Must wrap in <code>CreateExecutionStrategy().ExecuteAsync</code>, or EF throws.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">What is the difference between <code>Send</code> and <code>Publish</code>, and should you use MediatR notifications for domain/integration events?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><code>Send</code> routes a request to <strong>exactly one</strong> handler and returns its response; zero or multiple handlers is a configuration error. <code>Publish</code> fans an <code>INotification</code> out to <strong>all</strong> handlers — by default sequentially (<code>ForeachAwaitPublisher</code>), stopping at the first exception, which propagates to the publisher. Notifications are in-process and in-memory: nothing is persisted, retried or delivered to other services. So they suit <em>domain events inside one transaction</em> (e.g., update a denormalized counter), but integration events and side effects like emails belong in an <strong>outbox + broker</strong>.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Contrast cardinality (one vs many), then durability. Give the failure scenario: "If the email handler runs before <code>SaveChanges</code> fails, the customer gets an email for an order that doesn't exist" — then the outbox fix.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can handlers run in parallel?</strong> Yes — <code>TaskWhenAllPublisher</code> (v12+), but then they must not share a scoped <code>DbContext</code>.</li><li><strong>Order of notification handlers?</strong> Not guaranteed by contract — don't depend on it.</li><li><strong>What about <code>IStreamRequest</code>?</strong> Returns <code>IAsyncEnumerable&lt;T&gt;</code> via <code>CreateStream</code> — good for large exports.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Choosing the smallest useful CQRS design</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Keep the command/query distinction independent of a specific library. Use the comparison to weigh operational and dependency costs, then revise the boundaries you would defend in an interview.</p>
+<div class="lesson-explanation prose"><h4 id="example-a-query-contract-without-a-dispatcher">Example: a query contract without a dispatcher<a class="anchor" href="#example-a-query-contract-without-a-dispatcher" aria-label="Link">#</a></h4>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public sealed record GetOrder(Guid OrderId);
+
+public interface IQueryHandler&lt;TQuery, TResult&gt;
+{
+    Task&lt;TResult&gt; HandleAsync(TQuery query, CancellationToken ct);
+}</code></pre></div>
+<p>A caller can inject a concrete implementation of this interface directly. This keeps the read contract explicit without requiring a mediator, a second database or event sourcing.</p></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/cqrs-mediatr.md"><h3 id="2-minute-revision-sheet">2-Minute Revision Sheet</h3><h5 id="cqrs-core">CQRS Core<a class="anchor" href="#cqrs-core" aria-label="Link">#</a></h5>
+<ul><li><strong>Command</strong> = changes state, has side effects, returns minimal result (ID/status)</li><li><strong>Query</strong> = reads state, no side effects, returns optimized DTO</li><li><strong>Separation</strong> = different models, different DB optimizations, different validation rules</li><li><strong>Commands</strong> → Write DB (tracked EF Core), <strong>Queries</strong> → Read DB (AsNoTracking/Dapper)</li></ul>
+<h5 id="mediatr-key-interfaces">MediatR Key Interfaces<a class="anchor" href="#mediatr-key-interfaces" aria-label="Link">#</a></h5>
+<ul><li><code>IRequest&lt;T&gt;</code> → request with response (one handler)</li><li><code>IRequest</code> / <code>IRequest&lt;Unit&gt;</code> → void command</li><li><code>IRequestHandler&lt;TReq, TResp&gt;</code> → handles one request</li><li><code>INotification</code> → domain event (fan-out)</li><li><code>INotificationHandler&lt;T&gt;</code> → handles one notification type</li><li><code>IPipelineBehavior&lt;TReq, TResp&gt;</code> → middleware around handlers</li><li><code>IStreamRequest&lt;T&gt;</code> → streaming / <code>IAsyncEnumerable</code></li></ul>
+<h5 id="pipeline-behaviors-execution-order--registration-order">Pipeline Behaviors (Execution Order = Registration Order)<a class="anchor" href="#pipeline-behaviors-execution-order--registration-order" aria-label="Link">#</a></h5>
+<ol><li><strong>LoggingBehavior</strong> → always outermost (sees all requests + exceptions)</li><li><strong>ValidationBehavior</strong> → before handler, throws <code>ValidationException</code> on failure</li><li><strong>CachingBehavior</strong> → short-circuits on cache hit (only for queries)</li><li><strong>TransactionBehavior</strong> → wraps commands in DB transaction</li></ol>
+<h5 id="vertical-slice-architecture">Vertical Slice Architecture<a class="anchor" href="#vertical-slice-architecture" aria-label="Link">#</a></h5>
+<ul><li>Organize by <strong>feature</strong> not by <strong>layer</strong></li><li>Each feature = Command/Query + Handler + Validator + Endpoint in same folder</li><li>High cohesion, low coupling — change one feature, touch one folder</li><li>Each slice chooses its own data access strategy</li></ul>
+<h5 id="cqrs-vs-crud-decision">CQRS vs CRUD Decision<a class="anchor" href="#cqrs-vs-crud-decision" aria-label="Link">#</a></h5>
+<ul><li>✅ CQRS: complex domain, high read/write ratio difference, audit needs, multiple teams</li><li>❌ CQRS: simple CRUD forms, small team, tight deadline, trivial business logic</li></ul>
+<h5 id="event-sourcing-pairs-with-cqrs">Event Sourcing (pairs with CQRS)<a class="anchor" href="#event-sourcing-pairs-with-cqrs" aria-label="Link">#</a></h5>
+<ul><li>Store <strong>events</strong> not current state → replay to reconstruct</li><li>Write side: Load aggregate (replay) → Apply business logic → Append new events</li><li>Read side: Event handlers update projections/read models</li><li>Benefits: Audit log, time travel, decoupled reads</li><li>Costs: Complexity, eventual consistency, schema migration hard</li></ul>
+<h5 id="fluentvalidation--mediatr">FluentValidation + MediatR<a class="anchor" href="#fluentvalidation--mediatr" aria-label="Link">#</a></h5>
+<ul><li><code>AbstractValidator&lt;TRequest&gt;</code> → validator class per request</li><li><code>AddValidatorsFromAssembly()</code> → auto-register all validators</li><li><code>ValidationBehavior</code> → resolves <code>IEnumerable&lt;IValidator&lt;T&gt;&gt;</code> → runs all → throws on failure</li><li>Global exception handler converts <code>ValidationException</code> → <code>400 ValidationProblemDetails</code></li><li>Run validators with <code>Task.WhenAll</code> for parallel execution</li></ul>
+<h5 id="pitfalls">Pitfalls<a class="anchor" href="#pitfalls" aria-label="Link">#</a></h5>
+<ul><li>⚠️ Command handler doing reads (blurs separation)</li><li>⚠️ Query handler having side effects</li><li>⚠️ Returning full domain object from command</li><li>⚠️ Not ordering pipeline behaviors correctly (logging must be outermost)</li><li>⚠️ IOptionsSnapshot injected into Singleton pipeline behavior</li><li>✅ Use <code>AsNoTracking()</code> in ALL query handlers</li><li>✅ Use <code>records</code> for Commands and Queries (immutable, value equality)</li><li>✅ One handler per request — resist the urge to share handlers</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="more-corrections-to-the-notes">More corrections to the notes<a class="anchor" href="#more-corrections-to-the-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> "Command handler doing reads blurs separation" is wrong. Commands <em>must</em> read the write model to enforce invariants (stock, credit limit). The rule is: queries never change state, and commands don't return <em>read models</em>.</li><li><strong>Correction:</strong> in the event-sourcing handler, <code>AppendEventsAsync(order.Id, order.UncommittedEvents, order.Version)</code> passes the version <strong>after</strong> applying the new events. The optimistic-concurrency check needs the version the aggregate was <strong>loaded</strong> at (capture it before calling <code>Ship</code>), and <code>Apply</code> should bump <code>Version</code> for <em>every</em> event, not just <code>OrderShippedEvent</code>. Publishing to the bus after appending is also a dual write — use the store's subscriptions or an outbox.</li><li><strong>Correction:</strong> "<code>AsNoTracking()</code> in ALL query handlers" — a <code>Select(...)</code> projection into a DTO is never tracked, so it changes nothing there. It matters when you materialise <em>entities</em>.</li><li><code>CachingBehavior</code> with <code>IMemoryCache</code> caches per pod and never invalidates on writes; include tenant/user in the key and evict from the command side (or use <code>HybridCache</code> / Redis).</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="when-to-use--when-not">When to use / when not<a class="anchor" href="#when-to-use--when-not" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Recommendation</th></tr></thead><tbody><tr><td>Admin CRUD screens, small team</td><td>Plain endpoints + EF Core. Level 0 at most.</td></tr><tr><td>Rich rules on writes, many differently-shaped screens</td><td>Level 1: domain model for commands, projections/Dapper for queries</td></tr><tr><td>Reads 100× writes, search/reporting needs</td><td>Level 2: projections into replica/Elasticsearch/Redis via outbox</td></tr><tr><td>Audit/temporal queries are a business requirement</td><td>Level 3: event sourcing (rarely justified)</td></tr><tr><td>Cross-cutting concerns repeated in every handler</td><td>Pipeline behaviors (MediatR or decorators)</td></tr><tr><td>Need durable, cross-service messaging</td><td>A broker (MassTransit/Wolverine/Azure Service Bus) — not <code>IMediator.Publish</code></td></tr></tbody></table></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>How far to take CQRS</h3>
+  <p class="viz-sub">Each level adds capability and operational cost — stop at the first one that solves your problem.</p>
+  <div class="grid-2" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+    <div class="mini-card g"><h4>Level 0 — separate handlers <span class="pill g">cheap</span></h4>One <code>DbContext</code>, a class per use case. Better cohesion, no infra change.</div>
+    <div class="mini-card a"><h4>Level 1 — separate read stack <span class="pill a">sweet spot</span></h4>Rich aggregates for writes; Dapper/views/projections for reads. Still one DB, still immediately consistent.</div>
+    <div class="mini-card y"><h4>Level 2 — separate read store <span class="pill y">eventual</span></h4>Outbox → broker → projector into replica / Redis / Elasticsearch. Plan for lag, rebuilds and read-your-writes.</div>
+    <div class="mini-card r"><h4>Level 3 — event sourcing <span class="pill r">expensive</span></h4>Events are the source of truth; snapshots, upcasting and replay tooling become your problem.</div>
+  </div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">MediatR changed its license in 2025. Would you still use it, and how would you implement CQRS without it?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>From v13 MediatR requires a commercial license (free Community tier for small organisations); 12.x stays Apache-2.0, so existing apps can pin it. For new work I'd decide on value: MediatR mostly buys handler discovery and a behavior pipeline. Both are easy without it — define <code>ICommandHandler&lt;TCommand,TResult&gt;</code> / <code>IQueryHandler&lt;TQuery,TResult&gt;</code>, register them by assembly scan, inject the handler directly into the endpoint, and add cross-cutting concerns with decorators (Scrutor <code>Decorate</code>) or endpoint filters. You also gain compile-time navigation ("go to implementation" lands on the handler) and less reflection.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public interface ICommandHandler&lt;in TCommand, TResult&gt;
+{
+    Task&lt;TResult&gt; Handle(TCommand command, CancellationToken ct);
+}
+
+// Program.cs — scan + decorate (Scrutor)
+builder.Services.Scan(s =&gt; s.FromAssemblyOf&lt;PlaceOrderHandler&gt;()
+    .AddClasses(c =&gt; c.AssignableTo(typeof(ICommandHandler&lt;,&gt;)))
+    .AsImplementedInterfaces().WithScopedLifetime());
+builder.Services.Decorate(typeof(ICommandHandler&lt;,&gt;), typeof(TransactionalCommandHandler&lt;,&gt;));
+// Scrutor: the LAST Decorate call becomes the outermost wrapper
+builder.Services.Decorate(typeof(ICommandHandler&lt;,&gt;), typeof(LoggingCommandHandler&lt;,&gt;));
+
+app.MapPost(&quot;/orders&quot;, (PlaceOrderCommand cmd,
+                         ICommandHandler&lt;PlaceOrderCommand, Guid&gt; h,
+                         CancellationToken ct) =&gt; h.Handle(cmd, ct));</code></pre></div></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Show you know the fact, then make it an engineering decision: <em>license/cost → what the library actually gives → equivalent without it → trade-offs.</em> "CQRS is the pattern; MediatR is an implementation detail I can swap."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Downside of the hand-rolled version?</strong> You own the decorator wiring and conventions; no <code>Publish</code> fan-out out of the box.</li><li><strong>Alternatives?</strong> Pin MediatR 12.x, source-generated mediators, Wolverine (also adds durable messaging).</li><li><strong>Does MediatR's indirection hurt performance?</strong> Negligible vs I/O; the real cost is navigability and "magic".</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/python-for-dotnet-devs.html"><small>← Previous</small><span>Python for .NET Developers</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dependency-injection.html"><small>Next →</small><span>Dependency Injection</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

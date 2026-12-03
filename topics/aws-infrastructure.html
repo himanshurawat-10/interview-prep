@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AWS Architecture, IAM, Networking &amp; IaC · Knowledge Hub</title>
+<meta name="description" content="Trace browser traffic, compute, data and background work through explicit AWS network and identity boundaries. Separate task execution permissions, application permissions and user authorization; avoid embedded credentials. Review infrastructure changes, recovery, connection budgets and cost before ">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="aws-infrastructure">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🏗️ Architecture &amp; Delivery</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🏗️ Architecture &amp; Delivery</span></div><h1>AWS Architecture, IAM, Networking &amp; IaC</h1><div class="tags"><a class="tag" href="../index.html?tag=aws">#aws</a><a class="tag" href="../index.html?tag=devops">#devops</a><a class="tag" href="../index.html?tag=iac">#iac</a><a class="tag" href="../index.html?tag=cloud">#cloud</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">A full-stack network and deployment path</a><a href="#lesson-2">IAM, task identities and secret handling</a><a href="#lesson-3">Infrastructure as code and queue failure policy</a><a href="#lesson-4">Scaling, recovery and cost as one operating model</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Trace browser traffic, compute, data and background work through explicit AWS network and identity boundaries.</li><li>Separate task execution permissions, application permissions and user authorization; avoid embedded credentials.</li><li>Review infrastructure changes, recovery, connection budgets and cost before increasing scale.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. A full-stack network and deployment path</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Explain why traffic can reach each component and which component owns TLS, application routing and the database connection.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="a-full-stack-network-and-deployment-path">A full-stack network and deployment path<a class="anchor" href="#a-full-stack-network-and-deployment-path" aria-label="Link">#</a></h3>
+<p>One interview architecture serves Angular static assets through CloudFront backed by a restricted S3 origin, routes API traffic through an appropriate public entry point to .NET on ECS/Fargate, and keeps PostgreSQL on RDS in private database subnets. Background workers consume SQS. This is an example to justify, not a mandatory service list.</p>
+<p>The security-group rule below is a CloudFormation excerpt assuming both groups are defined in the same template:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-yaml">YAML</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-yaml">DatabaseFromApi:
+  Type: AWS::EC2::SecurityGroupIngress
+  Properties:
+    GroupId: !Ref DatabaseSecurityGroup
+    IpProtocol: tcp
+    FromPort: 5432
+    ToPort: 5432
+    SourceSecurityGroupId: !Ref ApiSecurityGroup</code></pre></div>
+<p>It expresses which source group can connect to the database port. It does not supply application credentials, authorization or all required routing and outbound rules. Trace DNS, TLS, load-balancer listeners/targets, health checks, security groups, subnet routes and any required service endpoints or NAT egress. A private subnet still needs deliberate connectivity for its dependencies.</p>
+<p>Know VPC, subnets, availability zones, routing tables, gateways, stateful security groups and stateless network ACLs. Distinguish a load-balancing boundary from an application authentication boundary. Never assume a backend is safe to expose simply because the frontend requires login.</p>
+<p>Choose Lambda for suitable event/request workloads with its concurrency and execution constraints; choose managed containers for a compatible service lifecycle; choose Kubernetes only with a justified orchestration need and operational budget. A managed service removes some infrastructure tasks while leaving configuration, permissions, application resilience and cost decisions.</p>
+<blockquote class="note-quote callout-gotcha"><p>CORS cannot make a public database or an overpermitted API safe. It is a browser response-sharing policy.</p></blockquote>
+<p><strong>Drill:</strong> follow an Angular request to PostgreSQL and a confirmation event to its worker. At each hop, name the network permission, service identity and user/resource permission separately.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>A request and its authoritative data</h3><div class="flow"><div class="node a"><b>Angular delivery</b><small>CloudFront and controlled S3 origin</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>.NET service</b><small>API entry point and ECS/Fargate tasks</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>PostgreSQL</b><small>Private RDS endpoint and scoped access</small></div></div><p class="viz-cap">This example requires explicit routing and permission at each boundary.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">What would you check if an ECS task cannot connect to RDS?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Separate DNS and network reachability from database authentication and application behavior. Inspect endpoint, routes, security groups, task network configuration and port access, then credentials and TLS settings. Check pool saturation and timeouts if connectivity is intermittent rather than assuming every failure is a security-group issue.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Resolve → reach → authenticate → query → pool. State the observation that separates each stage.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does being in the same VPC allow all traffic?</strong> Not by itself; routing and security rules still apply.</li><li><strong>Does a private subnet remove every egress requirement?</strong> No; dependency access must be designed.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. IAM, task identities and secret handling</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Distinguish the identity used to start a container from the identity its application uses to call AWS services.</p>
+<div class="lesson-explanation prose"><h3 id="iam-task-identities-and-secret-handling">IAM, task identities and secret handling<a class="anchor" href="#iam-task-identities-and-secret-handling" aria-label="Link">#</a></h3>
+<p>For ECS, the execution role supports platform tasks such as retrieving configured artifacts or logs under its required permissions; the task role supplies application permissions. Keep those scopes visible and separate from an authenticated human user's permission to access a business resource.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// AWSSDK.S3 package. Runtime credentials come from the configured AWS provider chain.
+using var s3 = new AmazonS3Client();
+using var response = await s3.GetObjectAsync(new GetObjectRequest
+{
+    BucketName = approvedBucket,
+    Key = authorizedObjectKey
+}, cancellationToken);
+// Consume the response stream within its owned lifetime.</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;Version&quot;: &quot;2012-10-17&quot;,
+  &quot;Statement&quot;: [{
+    &quot;Effect&quot;: &quot;Allow&quot;,
+    &quot;Action&quot;: &quot;s3:GetObject&quot;,
+    &quot;Resource&quot;: &quot;arn:aws:s3:::example-interview-uploads/approved-prefix/*&quot;
+  }]
+}</code></pre></div>
+<p>The bucket and prefix are illustrative, and the policy is not a complete workload identity configuration. The application must derive authorizedObjectKey through its resource policy; knowing an object key is not permission. Review any additional KMS and resource-policy requirements for the chosen encryption and access path.</p>
+<p>Use runtime roles and managed secret storage instead of committing access keys or connection passwords. Define secret rotation, restart/reload behavior and audit needs. Keep logs and infrastructure outputs free of secret values. A presigned URL delegates a specific operation for a limited lifetime; design object ownership, size/type verification, expiration and post-upload validation.</p>
+<blockquote class="note-quote callout-gotcha"><p>A broadly privileged application role can turn an authorization bug into access to every tenant's objects. IAM scope and application resource checks complement one another.</p></blockquote>
+<p><strong>Scenario:</strong> a worker can pull its image but gets AccessDenied reading one object. Compare execution role, task role, bucket policy and encryption-key access, then inspect the application ownership decision.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Three permission questions</h3><div class="grid-3"><div class="mini-card a"><b>Execution identity</b><small>Can the platform start and operate the task?</small></div><div class="mini-card p"><b>Application role</b><small>Which AWS actions/resources may code use?</small></div><div class="mini-card g"><b>User/resource policy</b><small>Which data may this business caller access?</small></div></div><p class="viz-cap">A container starting successfully proves only part of the access path.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">How do the ECS task role and execution role differ?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The task role gives the running application its AWS service permissions. The execution role supports the platform operations needed to launch and operate the task under its configuration. Keep both least-privileged and still enforce business user/resource authorization in the application.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Platform action → application action → user decision. Use image retrieval versus S3 object access as concrete examples.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Should AWS keys be compiled into the API?</strong> Use runtime identity and controlled secret delivery instead.</li><li><strong>Does a valid S3 key authorize a tenant?</strong> The application must verify access to that resource.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Infrastructure as code and queue failure policy</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Review infrastructure like application code, including replacement behavior, retained data, access policy and recovery configuration.</p>
+<div class="lesson-explanation prose"><h3 id="infrastructure-as-code-and-queue-failure-policy">Infrastructure as code and queue failure policy<a class="anchor" href="#infrastructure-as-code-and-queue-failure-policy" aria-label="Link">#</a></h3>
+<p>IaC makes desired configuration reviewable and repeatable. It does not eliminate environmental drift, permissions, replacements or data loss. Use one deliberate toolchain, such as CloudFormation or Terraform, and understand its state, planning and ownership model. Keep remote state and outputs controlled because they can contain sensitive infrastructure data.</p>
+<p>This study CloudFormation template declares a standard SQS queue and a dead-letter queue; deploying resources requires a separate real environment and review:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-yaml">YAML</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-yaml">AWSTemplateFormatVersion: &#x27;2010-09-09&#x27;
+Resources:
+  DeadLetters:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+  WorkQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 60
+      ReceiveMessageWaitTimeSeconds: 20
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt DeadLetters.Arn
+        maxReceiveCount: 5</code></pre></div>
+<p>The numbers are laboratory policy choices. Set visibility from actual processing behavior, extend it appropriately for long work, and design monitoring and redrive rather than treating the DLQ as a silent archive. Delete a message after the required effect is committed. A failure between commit and deletion can produce a duplicate; the consumer must tolerate it.</p>
+<p>Separate development and production accounts/environments and role scopes. Review a change set or plan before apply, inspect resource replacement and deletion consequences, and choose retention/backup policies for durable stores. Version modules and provider/tooling inputs. A state lock prevents conflicting tool writes; it does not authorize every infrastructure change.</p>
+<blockquote class="note-quote callout-gotcha"><p>Reapplying a template can reconcile configuration while still replacing a resource whose identity or data matters. Read the proposed change, not only whether validation succeeds.</p></blockquote>
+<p><strong>Exercise:</strong> increase worker processing time beyond visibility, then reason about duplicate delivery, visibility extension, poison messages and controlled DLQ redrive. Do not claim FIFO or a DLQ independently makes the business effect exactly once.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Queue processing has a recovery loop</h3><div class="flow"><div class="node a"><b>Receive and hide</b><small>Temporary visibility lease</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Process and commit</b><small>Stable operation identity and durable result</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Delete or recover</b><small>Acknowledge, retry or inspect the DLQ</small></div></div><p class="viz-cap">Commit the effect before acknowledgement, and make an interrupted acknowledgement safe to repeat.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">What should you review in an infrastructure plan besides syntax validity?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Inspect permissions, network exposure, replacements/deletions, data retention, secret/state handling, capacity and operational recovery. Confirm the target account and environment. For a queue, include visibility, duplicate handling, redrive and monitoring; template creation alone does not establish a reliable worker.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Proposed change → failure or replacement effect → protection → validation. Use a database replacement and a queue visibility change as distinct examples.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does a DLQ recover messages automatically into correct business state?</strong> No; it needs diagnosis and a deliberate recovery process.</li><li><strong>Does a visibility timeout prove exclusive execution?</strong> It is a delivery mechanism; idempotent effects remain necessary.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-4"><div class="sec-head"><h2>4. Scaling, recovery and cost as one operating model</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-4">Expand all</button><button class="btn-sm" data-collapse="#lesson-4">Collapse all</button></div></div><p class="lesson-intro">Set limits from the workload and shared dependencies, then verify system behavior during bursts and failures.</p>
+<div class="lesson-explanation prose"><h3 id="scaling-recovery-and-cost-as-one-operating-model">Scaling, recovery and cost as one operating model<a class="anchor" href="#scaling-recovery-and-cost-as-one-operating-model" aria-label="Link">#</a></h3>
+<p>Scaling is a control loop with lag and limits. Requests, queue backlog, worker duration and database capacity interact. Scaling API or worker tasks blindly can move the bottleneck into PostgreSQL or an external service and increase failures and cost.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Illustrative connection budget, not an AWS quota or recommended production setting.
+const int databaseBudget = 200;
+const int reservedHeadroom = 40;
+const int maximumPoolPerTask = 20;
+int poolLimitedTaskCount = (databaseBudget - reservedHeadroom) / maximumPoolPerTask;
+Console.WriteLine(poolLimitedTaskCount); // 8, before accounting for other consumers</code></pre></div>
+<p>This is a worst-case pool budget calculation, not a complete throughput model. Include workers, administrative tasks, deployments with overlapping replicas, migrations and failure conditions. Measure active connections and useful work. Evaluate pooling or a database proxy from actual compatibility and workload behavior.</p>
+<p>Choose scaling signals that reflect the work: queue age and processing rate can matter more than CPU for workers. Define maximum concurrency and downstream budgets. Reserve headroom for recovery rather than consuming every theoretical connection during normal operation. Test retries under failure and ensure alarm signals distinguish dependency saturation from a need for more workers.</p>
+<p>Account for compute, database capacity, storage retention, data transfer, request charges and egress paths. Avoid quoting a fixed price without the region, configuration and date. Use budgets and lifecycle policies with a clear retention contract. Multi-AZ availability and historical recovery answer different questions; rehearse RDS restoration and verify application cutover.</p>
+<blockquote class="note-quote callout-gotcha"><p>More replicas can increase latency when all replicas contend for a saturated database. A successful autoscaling action does not prove user capacity improved.</p></blockquote>
+<p><strong>Scenario:</strong> a burst of uploads produces a growing SQS backlog. Explain admission, storage limits, worker scaling, database protection, failure retries and the cost guardrail before increasing the maximum worker count.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Scale against the tightest relevant budget</h3><div class="flow"><div class="node a"><b>Demand</b><small>Arrival rate, payload and work duration</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Shared capacity</b><small>Connections, partner limits and queue bounds</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Control and observe</b><small>Scale, cap, recover and monitor cost</small></div></div><p class="viz-cap">A complete budget includes overlapping deployments and non-API consumers.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">How would you scale an SQS worker without overwhelming RDS?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Estimate and measure per-worker database use and processing rate, reserve headroom, and cap total concurrency across overlapping instances. Observe queue age and downstream saturation, then test burst and failure behavior. Increase capacity only where the current bottleneck and cost justify it.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Workload → per-worker budget → global cap → feedback signal → failure test. Include deployment overlap in the calculation.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is the example value eight an AWS service limit?</strong> No; it follows from the illustrative local budget.</li><li><strong>Does more CPU always reduce queue age?</strong> Not when another dependency determines processing throughput.</li></ul></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/framework.html" target="_blank" rel="noopener noreferrer">AWS Well-Architected Framework</a></li><li><a href="https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html" target="_blank" rel="noopener noreferrer">VPC security groups</a></li><li><a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html" target="_blank" rel="noopener noreferrer">ECS task IAM roles</a></li><li><a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-sqs-queue.html" target="_blank" rel="noopener noreferrer">SQS CloudFormation resource</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/devops-delivery.html"><small>← Previous</small><span>Git, CI/CD &amp; Safe Application Delivery</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/coding-interview-labs.html"><small>Next →</small><span>Timed Coding &amp; Full-Stack Interview Practice</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test tenant scope and parameterized user input · Knowledge Hub</title>
+<meta name="description" content="Query tenant records using a tenant plus soft-delete filter. Separately search customer names using the literal input Ada&#x27; OR1=1--. Verify tenant separation, hidden rows and parameter binding.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/queries.css">
+</head>
+<body data-root="../" data-page="lab-ef-tenant-parameters">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../query-practice.html">SQL + LINQ + EF practice</a><span>›</span>EF Core and PostgreSQL</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-query">Execution lab</span><span class="muted">EF Core and PostgreSQL</span></div><h1>Test tenant scope and parameterized user input</h1><p class="lesson-intro">Query tenant records using a tenant plus soft-delete filter. Separately search customer names using the literal input Ada&#x27; OR1=1--. Verify tenant separation, hidden rows and parameter binding.</p><label class="query-practice"><input type="checkbox" data-query-practiced="lab-ef-tenant-parameters"> I can reproduce and explain this outcome</label></header>
+<nav class="jump"><a href="#problem">Problem</a><a href="#solutions">SQL + C#</a><a href="#answer">Expected outcome</a><a href="#visual">Visual walkthrough</a><a href="#evidence">Executed evidence</a><a href="#interview">Follow-ups</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Problem statement and setup</h2></div><p>Query tenant records using a tenant plus soft-delete filter. Separately search customer names using the literal input Ada&#x27; OR1=1--. Verify tenant separation, hidden rows and parameter binding.</p><p>Use a fresh disposable PostgreSQL database and the supplied .NET10/Npgsql EF10.0.0 project. The fixture contains five customers, eight orders, ten notes, versioned accounts, two worker jobs, two on-call doctors and private generated plan tables. Local LINQ behavior labs declare their tiny inputs in the method.</p><p><a href="../assets/queries/sql-linq-ef-labs.zip" download>Download the runnable lab project and fixtures</a> · <a href="../assets/queries/live/README.txt">Setup and execution instructions</a></p></section>
+<section class="hub-section " id="solutions"><div class="sec-head"><h2>Solutions and explanation</h2></div><div class="query-language" role="group" aria-label="Choose solution language"><button class="btn-sm" data-query-language="both" aria-pressed="true">SQL + C#</button><button class="btn-sm" data-query-language="sql" aria-pressed="false">SQL</button><button class="btn-sm" data-query-language="linq" aria-pressed="false">C# / LINQ / EF</button></div><div class="query-solution-grid"><div class="query-solution" data-query-code="sql"><h3>Working SQL reference</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><span class="code-title">Test tenant scope and parameterized user input</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT id FROM query_lab.tenant_records WHERE tenant_id=1 AND NOT is_deleted ORDER BY id;
+SELECT id FROM query_lab.tenant_records WHERE tenant_id=2 AND NOT is_deleted ORDER BY id;</code></pre></div><a href="../assets/queries/live/lab-ef-tenant-parameters.sql" download>Download SQL reference</a></div><div class="query-solution" data-query-code="linq"><h3>Executed C# lab method</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Test tenant scope and parameterized user input</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">static async Task&lt;object&gt; TenantParameters() {
+    await using var first=Db(1);await using var second=Db(2);
+    var a=await first.TenantRecords.OrderBy(x=&gt;x.Id).Select(x=&gt;x.Id).ToArrayAsync();
+    var b=await second.TenantRecords.OrderBy(x=&gt;x.Id).Select(x=&gt;x.Id).ToArrayAsync();
+    string input=&quot;Ada&#x27; OR 1=1 --&quot;;
+    int matches=await first.Customers.Where(c=&gt;c.Name==input).CountAsync();
+    return new { tenant_one=a,tenant_two=b,injection_matches=matches,all_rows=await first.TenantRecords.IgnoreQueryFilters().CountAsync() };
+}</code></pre></div><p class="small">This method uses shared helpers/models in the complete runnable project. PostgreSQL-specific operations use SQL/Npgsql explicitly where standard LINQ has no corresponding operator.</p><a href="../assets/queries/live/Program.cs" download>Download complete C# source</a></div></div><div class="query-explanation"><h3>Explanation</h3><ol><li>The context filter combines the trusted tenant scope with soft-delete status.</li><li>EF binds the supplied name as data rather than concatenating it into SQL syntax.</li><li>IgnoreQueryFilters bypasses the application filter; access to it and database permissions still require deliberate design.</li></ol></div></section>
+<section class="hub-section " id="answer"><div class="sec-head"><h2>Expected outcome</h2></div><div class="table-wrap query-table"><table><caption>Independent expected outcome · matched by the executed C# lab</caption><thead><tr><th scope="col">metric</th><th scope="col">expected value</th></tr></thead><tbody><tr><td>tenant_one</td><td>[1]</td></tr><tr><td>tenant_two</td><td>[3]</td></tr><tr><td>injection_matches</td><td>0</td></tr><tr><td>all_rows</td><td>3</td></tr></tbody></table></div><p class="small muted">Exception flags and command counts are part of the contract for the tested shape. Plan observations are specific to the generated fixture; victim identity and production timings are not fixed.</p></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Visual walkthrough</h2></div><div class="query-trace"><div class="query-trace-controls" hidden><button class="btn-sm" data-query-prev>← Previous</button><output data-query-position aria-live="polite"></output><button class="btn-sm" data-query-next>Next →</button><button class="btn-sm" data-query-reset>Reset</button></div><div class="query-frame" data-query-frame="0"><p class="query-step-label">Step 1 of3</p><h3>Three stored rows</h3><div class="grid-2"><div class="mini-card a"><p>tenant1 visible1 /deleted2</p></div><div class="mini-card p"><p>tenant2 visible3</p></div></div></div><div class="query-frame" data-query-frame="1"><p class="query-step-label">Step 2 of3</p><h3>Scoped queries</h3><div class="grid-2"><div class="mini-card a"><p>tenant1→[1]</p></div><div class="mini-card p"><p>tenant2→[3]</p></div></div></div><div class="query-frame" data-query-frame="2"><p class="query-step-label">Step 3 of3</p><h3>Literal name input</h3><div class="grid-2"><div class="mini-card a"><p>0 matches</p></div><div class="mini-card p"><p>no SQL predicate injection</p></div></div><div class="table-wrap query-table"><table><caption>Verified observed result</caption><thead><tr><th scope="col">metric</th><th scope="col">observed value</th></tr></thead><tbody><tr><td>tenant_one</td><td>[1]</td></tr><tr><td>tenant_two</td><td>[3]</td></tr><tr><td>injection_matches</td><td>0</td></tr><tr><td>all_rows</td><td>3</td></tr></tbody></table></div></div></div><div class="mini-card p"><h3>Common mistake</h3><p>A global filter is not database row-level security; never derive trusted tenancy solely from an unvalidated request field.</p></div></section>
+<section class="hub-section " id="evidence"><div class="sec-head"><h2>Execution evidence and practical limits</h2></div><p>All31 execution labs were checked against independent expected metrics using .NET10 and native PostgreSQL18.7. Twenty-seven single-session SQL reference scripts also ran independently; four multi-session schedules were reproduced through separate Npgsql connections. No PostgreSQL service was installed, and the private test instance was stopped afterwards.</p><details class="query-input"><summary>Actual captured SQL from this lab</summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><span class="code-title">Captured command templates</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT t.id
+FROM query_lab.tenant_records AS t
+WHERE t.tenant_id = @ef_filter__TenantId AND NOT (t.is_deleted)
+ORDER BY t.id
+
+SELECT t.id
+FROM query_lab.tenant_records AS t
+WHERE t.tenant_id = @ef_filter__TenantId AND NOT (t.is_deleted)
+ORDER BY t.id
+
+SELECT count(*)::int
+FROM query_lab.customers AS c
+WHERE c.name = @input
+
+SELECT count(*)::int
+FROM query_lab.tenant_records AS t</code></pre></div><p>EF parameter placeholders are bound by the driver. Use the runnable C# project to bind them; these captured templates are evidence, not standalone psql scripts.</p></details><p><a href="../assets/queries/live-verification.json">Verification report</a> · <a href="https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying" target="_blank" rel="noopener noreferrer">EF querying reference</a> · <a href="https://www.postgresql.org/docs/18/transaction-iso.html" target="_blank" rel="noopener noreferrer">PostgreSQL isolation reference</a></p></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Interview follow-ups</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>What outcome should you predict before running the lab?</span></summary><div class="qa-body"><p>The context filter combines the trusted tenant scope with soft-delete status.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>What implementation boundary matters?</span></summary><div class="qa-body"><p>IgnoreQueryFilters bypasses the application filter; access to it and database permissions still require deliberate design.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Which mistake would you watch for in a real project?</span></summary><div class="qa-body"><p>A global filter is not database row-level security; never derive trusted tenancy solely from an unvalidated request field.</p></div></details></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/lab-ef-client-helper.html"><small>← Previous</small><span>Diagnose an untranslatable predicate</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/lab-ef-compiled.html"><small>Next →</small><span>Compare parameterized compiled and ordinary queries</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/queries.js"></script>
+</body>
+</html>

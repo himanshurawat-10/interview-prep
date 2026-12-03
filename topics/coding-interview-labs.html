@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timed Coding &amp; Full-Stack Interview Practice · Knowledge Hub</title>
+<meta name="description" content="Practice under a time limit, state assumptions and verify edge cases before optimizing. Explain complexity, correctness and failure behavior for C#, SQL and Angular tasks. Use a small reservation vertical slice to connect implementation, tests, design and delivery decisions.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="coding-interview-labs">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>💻 Interview Practice</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">💻 Interview Practice</span></div><h1>Timed Coding &amp; Full-Stack Interview Practice</h1><div class="tags"><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=angular">#angular</a><a class="tag" href="../index.html?tag=postgres">#postgres</a><a class="tag" href="../index.html?tag=practice">#practice</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">C# coding screen: contracts and complexity</a><a href="#lesson-2">SQL and Angular debugging screen</a><a href="#lesson-3">Full-stack capstone and mock-interview rubric</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Practice under a time limit, state assumptions and verify edge cases before optimizing.</li><li>Explain complexity, correctness and failure behavior for C#, SQL and Angular tasks.</li><li>Use a small reservation vertical slice to connect implementation, tests, design and delivery decisions.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. C# coding screen: contracts and complexity</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Write a small correct solution, then explain its memory and runtime behavior with concrete counterexamples.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="c-coding-screen-contracts-and-complexity">C# coding screen: contracts and complexity<a class="anchor" href="#c-coding-screen-contracts-and-complexity" aria-label="Link">#</a></h3>
+<p><strong>Task, 20 minutes:</strong> implement TwoSum over a list of integers. Return indices of two different elements whose mathematical sum is the target, or null if no pair exists. Define how duplicates and overflow behave. The expected examples include <code>[2,7,11,15], 9 → (0,1)</code> and <code>[3,3], 6 → (0,1)</code>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">static (int Left, int Right)? TwoSum(IReadOnlyList&lt;int&gt; values, long target)
+{
+    var firstIndex = new Dictionary&lt;long, int&gt;();
+    for (int i = 0; i &lt; values.Count; i++)
+    {
+        long value = values[i];
+        // Only int-valued complements can exist in the input.
+        if (target &gt;= (long)int.MinValue + value &amp;&amp;
+            target &lt;= (long)int.MaxValue + value &amp;&amp;
+            firstIndex.TryGetValue(target - value, out int left))
+            return (left, i);
+        firstIndex.TryAdd(value, i);
+    }
+    return null;
+}</code></pre></div>
+<p>Checking before adding prevents reusing the same element. Keeping the first index defines a deterministic policy for this traversal. The complement range check avoids overflowing long subtraction for an extreme target and avoids searching a complement impossible for int input. State the non-null input contract or add an explicit null guard.</p>
+<p>Expected average work is O(n) with O(n) extra storage under ordinary dictionary behavior; discuss the distinction from a worst-case guarantee. Compare the O(n²) pair scan and a sorted two-pointer approach whose index tracking and mutation contract must be handled.</p>
+<blockquote class="note-quote callout-gotcha"><p>Returning the right values with the same index twice violates the stated task even when their arithmetic sum is correct.</p></blockquote>
+<p>Extend practice to frequency maps, two pointers, sliding windows, stacks, binary search, sorting and Big-O. Add LINQ drills for grouping, joins, distinctness, deferred execution and multiple enumeration. Explain when a LINQ expression runs locally versus through an IQueryable provider.</p>
+<p><strong>Rubric:</strong> clarify, produce examples, implement, test edge cases, state complexity and discuss trade-offs. Aim to narrate decisions without replacing progress with a lecture.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>A timed coding answer</h3><div class="flow"><div class="node a"><b>Clarify</b><small>Input, output, duplicates and failure</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Implement</b><small>State the invariant that makes it correct</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Verify and explain</b><small>Boundary cases and complexity</small></div></div><p class="viz-cap">Optimize after establishing the contract and a verifiable baseline.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">What should you explain while solving a dictionary-based coding problem?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>State what each entry means, when it is inserted, and which invariant prevents an invalid answer. Test duplicates, no solution and boundary values. Explain expected complexity and memory use, including trade-offs compared with simpler or sorted alternatives.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Contract → invariant → counterexample → complexity. Use the check-before-insert order to explain why one element is not reused.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can duplicates be a valid pair?</strong> Yes, if they occur at two distinct indices.</li><li><strong>Is amortized or expected O(1) lookup a universal worst-case guarantee?</strong> No; explain the relevant assumptions.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. SQL and Angular debugging screen</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Demonstrate a defect with a small input or interaction, then prove the correction with an expected result.</p>
+<div class="lesson-explanation prose"><h3 id="sql-and-angular-debugging-screen">SQL and Angular debugging screen<a class="anchor" href="#sql-and-angular-debugging-screen" aria-label="Link">#</a></h3>
+<p><strong>SQL task, 15 minutes:</strong> list every customer and the count of their orders, including customers with none. Explain why the following result for customer 2 is zero:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">WITH customers(id) AS (VALUES (1),(2)),
+orders(id, customer_id) AS (VALUES (10,1),(11,1))
+SELECT c.id, count(o.id) AS order_count
+FROM customers c LEFT JOIN orders o ON o.customer_id = c.id
+GROUP BY c.id ORDER BY c.id;
+-- Expected: (1,2), (2,0)</code></pre></div>
+<p>Then add a date predicate while preserving every customer, and explain the ON versus WHERE choice. Extend to latest row per customer, top-N with ties and keyset pagination using the PostgreSQL labs.</p>
+<p><strong>Angular task, 20 minutes:</strong> fix a search that lets an old response overwrite a newer query and stops forever after one HTTP failure. A service-boundary sketch using RxJS 7 is:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">readonly results$ = this.query$.pipe(
+  debounceTime(300),
+  distinctUntilChanged(),
+  switchMap(query =&gt; query.trim().length &lt; 2
+    ? of([] as SearchResult[])
+    : this.search.find(query.trim()).pipe(catchError(() =&gt; of([] as SearchResult[]))))
+);</code></pre></div>
+<p>The component supplies query$; search.find returns an Observable of results, and imports come from RxJS. The empty-array fallback is a simplified behavior choice. A real UI should distinguish an empty success from a failed request, expose loading and recovery, and avoid duplicate subscriptions. If whitespace-only changes should be equivalent, normalize before distinctUntilChanged; make that behavior explicit.</p>
+<blockquote class="note-quote callout-gotcha"><p>Correcting the operator does not prove the workflow works. Simulate a slow old request, a fast new request and a later recovery after failure.</p></blockquote>
+<p><strong>Rubric:</strong> show the defect, state the expected timeline or rows, make a focused correction and add a meaningful test. Include accessibility and teardown if the task includes a component template and subscriptions.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Debug from a counterexample</h3><div class="flow"><div class="node a"><b>Reproduce</b><small>Explicit rows or response ordering</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Correct</b><small>Fix the contract at the responsible layer</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Verify</b><small>Expected output and regression case</small></div></div><p class="viz-cap">A small failing case is stronger evidence than renaming APIs until the screen looks right.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">How do you demonstrate a debugging fix convincingly during an interview?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Construct a small input or interaction that exposes the defect, state the expected result, and explain the causal mechanism. Apply a focused change and verify the original failure and an important edge case. Separate a simplified demonstration from the additional states required for production.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Failure example → cause → correction → regression test. Use either the unmatched customer or reversed search-response timeline.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does catchError outside switchMap always preserve future searches?</strong> A completed replacement at the outer level can end that workflow; choose the intended boundary.</li><li><strong>Can COUNT(*) return one for an unmatched LEFT JOIN parent?</strong> It counts the preserved row; count a matched child key when that is the requirement.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Full-stack capstone and mock-interview rubric</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Connect a small implemented workflow to the database invariant, frontend behavior, deployment and recovery story.</p>
+<div class="lesson-explanation prose"><h3 id="full-stack-capstone-and-mock-interview-rubric">Full-stack capstone and mock-interview rubric<a class="anchor" href="#full-stack-capstone-and-mock-interview-rubric" aria-label="Link">#</a></h3>
+<p><strong>Capstone:</strong> a reservation application using Angular, a .NET API, PostgreSQL and an SQS-style confirmation workflow. Implement it locally in stages; do not claim AWS production deployment merely from drawing the design. Start with authenticated resource access and one inventory invariant, then expand only as the behavior is verified.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">POST /api/reservations HTTP/1.1
+Content-Type: application/json
+Idempotency-Key: lab-reservation-1
+
+{&quot;eventId&quot;:42,&quot;quantity&quot;:1}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- Parameterized reservation step against a defined inventory table.
+UPDATE inventory SET available = available - $1
+WHERE event_id = $2 AND available &gt;= $1
+RETURNING available;</code></pre></div>
+<p>Validate a positive quantity and authorization before the update. A complete transaction also creates the reservation and records the operation identity and any outbox intent consistently. The snippet alone is not an idempotent endpoint. Define the result for a repeated key with the same body and for a conflicting body.</p>
+<p>Acceptance checks: one of two callers gets the final unit; a duplicate logical request does not reserve twice; a stale or forbidden caller gets a safe response; a worker repeat does not duplicate its intended effect; the UI shows pending, rejected and successful states; telemetry explains the operation without leaking credentials or payloads.</p>
+<p>Add unit tests for domain rules, API tests for boundaries, PostgreSQL tests for the race, Angular tests for user interaction and a small full workflow. Build a versioned artifact, describe a compatible migration and rehearse a rollback or recovery limit. For AWS, explain IAM, routing, RDS access, SQS recovery and connection budgets before provisioning anything.</p>
+<blockquote class="note-quote callout-gotcha"><p>A diagram, a copied snippet and a passing happy path are different evidence from independently implementing and explaining the workflow.</p></blockquote>
+<p><strong>Mock interview, 60 minutes:</strong> 10 minutes C#, 10 Angular/TypeScript, 10 SQL, 20 design/debugging and 10 project trade-offs. Score each answer from 0 to 3: cannot explain; explains with help; solves independently; handles edge cases and trade-offs. Revisit weak areas instead of counting pages read as mastery.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>The capstone connects the seven study areas</h3><div class="flow"><div class="node a"><b>Angular interaction</b><small>Validation, pending state and safe retries</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>.NET and PostgreSQL</b><small>Authorization, invariant and atomic commit</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Delivery and operations</b><small>Worker recovery, telemetry and deploy compatibility</small></div></div><p class="viz-cap">Each boundary has a coding task, a test and a failure case to explain.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">What evidence would show that you are ready to discuss a full-stack project deeply?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>You can implement and explain its main request, data model, concurrent write, retry and failure behavior, then demonstrate relevant tests. You can justify the frontend state, API contract, database and deployment choices and state the limits of what you actually built. Project claims and measurements must match real evidence.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>One user goal → cross-layer trace → concurrent/failure case → tests → trade-off. Use your own code and clearly label laboratory results.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does reading every lesson establish mastery?</strong> Practice independent retrieval, coding and explanation.</li><li><strong>Must the capstone run on a real AWS account to teach the design?</strong> Local implementation can establish many behaviors; describe cloud deployment separately and accurately.</li></ul></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/" target="_blank" rel="noopener noreferrer">C# language reference</a></li><li><a href="https://www.postgresql.org/docs/current/tutorial-sql.html" target="_blank" rel="noopener noreferrer">PostgreSQL query tutorial</a></li><li><a href="https://v19.angular.dev/guide/testing" target="_blank" rel="noopener noreferrer">Angular testing</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/aws-infrastructure.html"><small>← Previous</small><span>AWS Architecture, IAM, Networking &amp; IaC</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><span></span></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

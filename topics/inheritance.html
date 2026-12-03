@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inheritance · Knowledge Hub</title>
+<meta name="description" content="Inheritance promises substitutability: a derived object must honor the base contract, not merely reuse its implementation. Keep base invariants controlled, constructors free of virtual callbacks, and extension points narrow and documented. Composition expresses replaceable collaborators and ownershi">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="inheritance">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧬 OOPS</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧬 OOPS</span></div><h1>Inheritance</h1><div class="tags"><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=oop">#oop</a><a class="tag" href="../index.html?tag=design-patterns">#design-patterns</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>OOPS/Inheritance.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Substitution and a controlled template</a><a href="#lesson-2">Composition, interfaces and ownership</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Inheritance promises substitutability: a derived object must honor the base contract, not merely reuse its implementation.</li><li>Keep base invariants controlled, constructors free of virtual callbacks, and extension points narrow and documented.</li><li>Composition expresses replaceable collaborators and ownership; C# does not automatically dispose child objects because a parent references them.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Substitution and a controlled template</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">A subtype must honor the behavior promised by its base contract. Follow the import template and constructor rules before selecting inheritance merely to reuse code.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="inherit-a-behavioral-promise">Inherit a behavioral promise<a class="anchor" href="#inherit-a-behavioral-promise" aria-label="Link">#</a></h3>
+<p>A derived object can be supplied wherever its base contract is expected. That is a stronger promise than sharing fields or avoiding duplicate methods. Callers depend on permitted inputs, observable results, failures, and state transitions. If a subtype rejects an input the base accepts or removes a guarantee the base makes, the hierarchy is difficult to use correctly even if every override compiles.</p>
+<p>C# permits one direct class base and multiple implemented interfaces. A base class can supply state and implementation; an interface is often the cleaner boundary for interchangeable capabilities. Neither language mechanism proves substitutability. Write the behavioral contract, then decide whether shared implementation and a stable family of types justify a base class.</p></div>
+<div class="lesson-note note-body" data-source="OOPS/Inheritance.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="c-inheritance--class-relationships---complete-interview-guide">C# Inheritance &amp; Class Relationships - Complete Interview Guide<a class="anchor" href="#c-inheritance--class-relationships---complete-interview-guide" aria-label="Link">#</a></h3>
+<hr></details><h3 id="topic-overview">📌 Topic Overview</h3><p><strong>Inheritance</strong> is an Object-Oriented Programming (OOP) mechanism where a child (derived) class acquires properties and behaviors from a parent (base) class.</p>
+<p>Inheritance promotes <strong>code reuse</strong>, establishes <strong>hierarchical relationships</strong> ("IS-A"), and serves as the foundation for <strong>runtime polymorphism</strong>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Parent
+{
+    // Base properties and methods
+}
+
+public class Child : Parent
+{
+    // Reuses Parent features + extends with new functionality
+}</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="OOPS/Inheritance.md"><h3 id="core-concepts--definitions">⚙️ Core Concepts &amp; Definitions</h3><ol><li><strong>Base Class (Parent / Superclass)</strong>: The class whose members are inherited by another class.</li><li><strong>Derived Class (Child / Subclass)</strong>: The class that inherits members from the base class. It can add new members or override virtual members.</li><li><strong>Inheritance Chain (Hierarchy)</strong>: A class can inherit from another class which in turn inherits from another class (e.g., <code>Object</code> ➔ <code>Vehicle</code> ➔ <code>Car</code> ➔ <code>ElectricCar</code>).</li><li><strong>Access Modifiers</strong>:
+<ul><li><code>public</code> &amp; <code>protected</code> &amp; <code>internal</code>: Accessible in derived classes.</li><li><code>private</code>: <strong>NOT accessible</strong> in derived classes.</li></ul></li><li><strong>The <code>base</code> Keyword</strong>: Used inside a derived class to explicitly invoke base class constructors or base class method implementations (<code>base.Accelerate()</code>).</li><li><strong>Sealed Classes (<code>sealed</code>)</strong>: Prevents a class from being inherited (<code>public sealed class FinalClass</code>).</li></ol>
+<hr></div>
+<div class="lesson-note note-body" data-source="OOPS/Inheritance.md"><h3 id="types-of-inheritance-in-c">🚦 Types of Inheritance in C</h3><div class="table-wrap"><table><thead><tr><th>Inheritance Type</th><th>Supported in C#?</th><th>Description</th></tr></thead><tbody><tr><td><strong>Single Inheritance</strong></td><td>✅ Yes</td><td>A class inherits from one base class.</td></tr><tr><td><strong>Multilevel Inheritance</strong></td><td>✅ Yes</td><td>A class inherits from a derived class (<code>A</code> ➔ <code>B</code> ➔ <code>C</code>).</td></tr><tr><td><strong>Hierarchical Inheritance</strong></td><td>✅ Yes</td><td>Multiple derived classes inherit from a single base class (<code>Car</code> &amp; <code>Bike</code> inherit from <code>Vehicle</code>).</td></tr><tr><td><strong>Multiple Inheritance</strong></td><td>❌ No (via Classes) / ✅ Yes (via Interfaces)</td><td>A class <strong>cannot</strong> inherit from multiple base classes, but can implement <strong>multiple interfaces</strong>.</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="OOPS/Inheritance.md"><h3 id="code-example-inheritance-hierarchy">💻 Code Example: Inheritance Hierarchy</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+
+namespace InheritanceDemo
+{
+    // Base Class (Parent Class)
+    public class Vehicle
+    {
+        public int Speed { get; protected set; }
+
+        public void Start() =&gt; Console.WriteLine(&quot;Vehicle started.&quot;);
+        public void Stop() =&gt; Console.WriteLine(&quot;Vehicle stopped.&quot;);
+
+        public virtual void Accelerate()
+        {
+            Speed += 5;
+            Console.WriteLine($&quot;Vehicle accelerates. Speed: {Speed} km/h.&quot;);
+        }
+    }
+
+    // Derived Class - Car
+    public class Car : Vehicle
+    {
+        public int Doors { get; set; }
+
+        public override void Accelerate()
+        {
+            Speed += 10;
+            Console.WriteLine($&quot;Car accelerates. Speed: {Speed} km/h.&quot;);
+        }
+
+        public void OpenSunroof() =&gt; Console.WriteLine(&quot;Sunroof opened.&quot;);
+    }
+
+    // Derived Class - Motorcycle
+    public class Motorcycle : Vehicle
+    {
+        public bool HasSideCar { get; set; }
+
+        public override void Accelerate()
+        {
+            Speed += 7;
+            Console.WriteLine($&quot;Motorcycle accelerates. Speed: {Speed} km/h.&quot;);
+        }
+
+        public void UseKickstand() =&gt; Console.WriteLine(&quot;Kickstand placed.&quot;);
+    }
+
+    public class Program
+    {
+        public static void Main()
+        {
+            Car myCar = new Car { Doors = 4 };
+            myCar.Start();
+            myCar.Accelerate();
+            myCar.OpenSunroof();
+            myCar.Stop();
+
+            Console.WriteLine();
+
+            Motorcycle myBike = new Motorcycle { HasSideCar = false };
+            myBike.Start();
+            myBike.Accelerate();
+            myBike.UseKickstand();
+            myBike.Stop();
+        }
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-1-a-narrow-import-job-template">Example 1: a narrow import-job template<a class="anchor" href="#example-1-a-narrow-import-job-template" aria-label="Link">#</a></h3>
+<p>This base class keeps validation and result checks in a nonvirtual entry point, while a concrete importer supplies the variable processing step. The input stream is borrowed, not owned. No constructor invokes an overridable method, and no mutable protected field lets a derived class bypass the outer workflow.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public abstract class ImportJob
+{
+    public async Task&lt;int&gt; ExecuteAsync(Stream input, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        if (!input.CanRead)
+            throw new ArgumentException(&quot;Input must be readable.&quot;, nameof(input));
+        ct.ThrowIfCancellationRequested();
+        int processed = await ProcessAsync(input, ct);
+        if (processed &lt; 0)
+            throw new InvalidOperationException(&quot;An importer returned a negative count.&quot;);
+        return processed;
+    }
+
+    protected abstract Task&lt;int&gt; ProcessAsync(Stream input, CancellationToken ct);
+}
+
+public sealed class NonEmptyLineImport : ImportJob
+{
+    protected override async Task&lt;int&gt; ProcessAsync(Stream input, CancellationToken ct)
+    {
+        using var reader = new StreamReader(input, leaveOpen: true);
+        int count = 0;
+        while (await reader.ReadLineAsync(ct) is { } line)
+            if (!string.IsNullOrWhiteSpace(line)) count = checked(count + 1);
+        return count;
+    }
+}</code></pre></div>
+<p>The template specifies a readable stream but makes no seekability promise, so a derived importer must not silently require <code>Position = 0</code> or <code>Length</code>. If a format needs seekability, buffer under a defined size limit or expose a more specific contract. Likewise, this implementation counts lines; it is not a general CSV parser, and one excessively long line can still allocate substantial memory. A production importer adds format and record-size limits.</p>
+<blockquote class="note-quote callout-gotcha"><p>A virtual method called from a base constructor can dispatch to the derived implementation before construction is complete. Derived field initializers and constructor bodies have distinct ordering rules; “base constructor first” does not mean every derived field is always at its default. Avoid the callback rather than relying on initialization details.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>A template controls the invariant boundary</h3><p class="viz-sub">The nonvirtual entry point owns validation and postconditions.</p><div class="flow"><div class="node a"><b>ExecuteAsync</b><small>Validate readable input</small></div><div class="arrow">→</div><div class="node p"><b>ProcessAsync</b><small>Derived format-specific work</small></div><div class="arrow">→</div><div class="node g"><b>Postcondition</b><small>Nonnegative processed count</small></div></div><p class="viz-cap">The subtype must preserve stream ownership, cancellation, and permitted-input assumptions.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">What makes inheritance appropriate beyond sharing code?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A derived object must honor the behavioral contract expected by base-type callers. That includes valid inputs, result guarantees, failure semantics, and state invariants. Inheritance can then share a stable workflow through narrow extension points. If two types merely share implementation, composition may reuse it without claiming substitutability.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Promise → counterexample → design choice.</em> "I ask whether every base caller can use the subtype correctly. A read-only object should not inherit a contract promising writes simply to reuse query code." Describe a suitable template afterward.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does implementing an interface prove LSP?</strong> No; behavior can still violate its contract.</li><li><strong>Can a derived type add members?</strong> Yes, but base callers cannot depend on those added capabilities.</li><li><strong>Should every reusable class be extensible?</strong> No; seal types without an intended extension contract.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">Why avoid virtual calls from constructors?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>They can dispatch into derived code before construction is complete. That code may observe incomplete invariants or fields whose intended setup has not finished. Constructor and field-initializer order is more nuanced than a simple base-first slogan. Use constructor parameters and nonvirtual initialization instead.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Dispatch → incomplete state → alternative.</em> "A base constructor should establish its own valid state without calling unknown derived behavior. I pass required configuration explicitly and invoke optional workflow steps after construction." Explain why a null check is only a symptom fix.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can the compiler prevent every such bug?</strong> No.</li><li><strong>Does readonly make early virtual callbacks safe?</strong> No; initialization and invariant timing still matter.</li><li><strong>Can constructors be overridden?</strong> No; derived constructors invoke an appropriate base constructor.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Composition, interfaces and ownership</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Vary behavior through a collaborator when a growing class hierarchy would multiply combinations. Connect the delivery example to interface collisions, relationships and explicit lifetime ownership.</p>
+<div class="lesson-note note-body" data-source="OOPS/Inheritance.md"><h3 id="interface-method-name-collisions-explicit-implementation">🔀 Interface Method Name Collisions (Explicit Implementation)</h3><h5 id="scenario-what-happens-if-two-interfaces-declare-methods-with-the-exact-same-name">Scenario: What happens if two interfaces declare methods with the exact same name?<a class="anchor" href="#scenario-what-happens-if-two-interfaces-declare-methods-with-the-exact-same-name" aria-label="Link">#</a></h5>
+<p>If two interfaces (<code>IPrinter</code> and <code>IScanner</code>) both contain a <code>void Print()</code> signature:</p>
+<h6 id="case-1-single-common-implementation">Case 1: Single Common Implementation<a class="anchor" href="#case-1-single-common-implementation" aria-label="Link">#</a></h6>
+<p>If both interface methods do the exact same thing, one public method satisfies both contracts:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">interface IPrinter { void Print(); }
+interface IScanner { void Print(); }
+
+public class MultiFunctionDevice : IPrinter, IScanner
+{
+    public void Print() =&gt; Console.WriteLine(&quot;Printing...&quot;);
+}</code></pre></div>
+<h6 id="case-2-explicit-interface-implementation-different-logic">Case 2: Explicit Interface Implementation (Different Logic)<a class="anchor" href="#case-2-explicit-interface-implementation-different-logic" aria-label="Link">#</a></h6>
+<p>If the two methods require separate implementations, use <strong>Explicit Interface Implementation</strong>:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class MultiFunctionDevice : IPrinter, IScanner
+{
+    // Explicit implementation (No access modifier allowed!)
+    void IPrinter.Print() =&gt; Console.WriteLine(&quot;Printing document...&quot;);
+    void IScanner.Print() =&gt; Console.WriteLine(&quot;Scanning document...&quot;);
+}
+
+// Usage:
+MultiFunctionDevice mfd = new MultiFunctionDevice();
+// mfd.Print(); ❌ Compile Error! Not directly accessible on class reference
+
+IPrinter printer = mfd;
+printer.Print(); // Output: Printing document...
+
+IScanner scanner = mfd;
+scanner.Print(); // Output: Scanning document...</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="OOPS/Inheritance.md"><h3 id="class-relationships-is-a-vs-has-a">🔗 Class Relationships: IS-A vs. HAS-A</h3><ul><li><strong>"IS-A" Relationship (Inheritance)</strong>: Represents class hierarchy. A <code>Car</code> <strong>IS-A</strong> <code>Vehicle</code>.</li><li><strong>"HAS-A" Relationship (Composition / Aggregation / Association)</strong>: Represents object inclusion. A <code>Car</code> <strong>HAS-AN</strong> <code>Engine</code>.</li></ul>
+<blockquote class="note-quote"><p>💡 <strong>Design Principle</strong>: <strong>Prefer Composition over Inheritance.</strong> Composition provides looser coupling, higher flexibility, and avoids brittle base-class problems.</p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="OOPS/Inheritance.md"><h3 id="association-vs-aggregation-vs-composition">🤝 Association vs. Aggregation vs. Composition</h3><p>All three represent "HAS-A" relationships, but differ in <strong>ownership</strong> and <strong>lifecycle dependency</strong>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  [ 1. ASSOCIATION ]                    [ 2. AGGREGATION ]                    [ 3. COMPOSITION ]
+&quot;Uses&quot; Relationship                  &quot;Has (Weak)&quot; Relationship             &quot;Owns (Strong)&quot; Relationship
+No ownership, independent lifecycles  Weak ownership, independent lifecycles Strong ownership, tied lifecycles
+Example: Doctor ↔ Patient            Example: Department ➔ Employees       Example: House ➔ Rooms / Car ➔ Engine</code></pre></div>
+<h5 id="1-association-uses">1. Association ("Uses")<a class="anchor" href="#1-association-uses" aria-label="Link">#</a></h5>
+<ul><li>General relationship where two objects interact.</li><li><strong>No ownership</strong> and <strong>no lifecycle dependency</strong>.</li><li>Example: <code>Doctor</code> treats <code>Patient</code>, <code>Teacher</code> teaches <code>Student</code>.</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Student { public string Name { get; set; } }
+
+public class Teacher
+{
+    public void Teach(Student student)
+    {
+        Console.WriteLine($&quot;Teaching {student.Name}&quot;);
+    }
+}</code></pre></div>
+<h5 id="2-aggregation-has-a-weak">2. Aggregation ("Has-A Weak")<a class="anchor" href="#2-aggregation-has-a-weak" aria-label="Link">#</a></h5>
+<ul><li>Parent container has child objects, but children <strong>can exist independently</strong> outside the container.</li><li>Example: <code>Department</code> has <code>Employees</code>. If <code>Department</code> is deleted, <code>Employees</code> still exist in the company.</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Employee { public string Name { get; set; } }
+
+public class Department
+{
+    public List&lt;Employee&gt; Employees { get; set; }
+
+    // Employees are passed in from outside (Parent does not control creation/deletion)
+    public Department(List&lt;Employee&gt; employees)
+    {
+        Employees = employees;
+    }
+}</code></pre></div>
+<h5 id="3-composition-owns-a-strong">3. Composition ("Owns-A Strong")<a class="anchor" href="#3-composition-owns-a-strong" aria-label="Link">#</a></h5>
+<ul><li>Parent owns the child object completely.</li><li>Child <strong>cannot exist independently</strong>. Destroying the parent destroys the child.</li><li>Example: <code>Car</code> owns an <code>Engine</code>. <code>House</code> owns <code>Rooms</code>.</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Engine
+{
+    public void Start() =&gt; Console.WriteLine(&quot;Engine started.&quot;);
+}
+
+public class Car
+{
+    private readonly Engine _engine;
+
+    public Car()
+    {
+        // Engine is created INSIDE Car constructor (Lifecycle is tied to Car)
+        _engine = new Engine(); 
+    }
+
+    public void StartCar() =&gt; _engine.Start();
+}</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="OOPS/Inheritance.md"><h3 id="summary-comparison-table">📊 Summary Comparison Table</h3><div class="table-wrap"><table><thead><tr><th>Feature</th><th>Association</th><th>Aggregation</th><th>Composition</th></tr></thead><tbody><tr><td><strong>Relationship</strong></td><td>Uses</td><td>Has-A (Weak)</td><td>Owns-A (Strong)</td></tr><tr><td><strong>Ownership</strong></td><td>❌ None</td><td>⚠️ Weak / Shared</td><td>✅ Full / Exclusive</td></tr><tr><td><strong>Lifecycle Dependency</strong></td><td>❌ Independent</td><td>❌ Independent</td><td>✅ Dependent (Tied to parent)</td></tr><tr><td><strong>Object Creation</strong></td><td>External</td><td>External</td><td>Internal</td></tr><tr><td><strong>Coupling</strong></td><td>Loose</td><td>Medium</td><td>Strong</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="OOPS/Inheritance.md"><h3 id="real-world-enterprise-example-e-commerce">🛒 Real-World Enterprise Example (E-Commerce)</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Product
+{
+    public string Name { get; set; }
+}
+
+public class OrderItem
+{
+    // Association: OrderItem references a Product
+    public Product Product { get; set; } 
+    public int Quantity { get; set; }
+}
+
+public class Order
+{
+    // Aggregation: Order contains OrderItems passed in
+    public List&lt;OrderItem&gt; Items { get; set; } 
+}</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="OOPS/Inheritance.md"><h3 id="notes--best-practices-summary">📝 Notes &amp; Best Practices Summary</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">===================================================================================
+                     INHERITANCE &amp; RELATIONSHIPS CHEAT SHEET
+===================================================================================
+
+• Single Inheritance   ➜ C# classes support single base class inheritance.
+• Multiple Interfaces  ➜ C# classes can implement multiple interfaces.
+• Explicit Interface   ➜ Solves interface method name collision ambiguities.
+• Association (&quot;Uses&quot;)  ➜ Objects interact with no lifecycle ownership.
+• Aggregation (&quot;Has&quot;)  ➜ Container holds objects that exist independently.
+• Composition (&quot;Owns&quot;) ➜ Container owns child object lifetime (Prefer over inheritance).
+===================================================================================</code></pre></div></div>
+<div class="lesson-explanation prose"><h3 id="example-2-compose-variable-delivery-behavior">Example 2: compose variable delivery behavior<a class="anchor" href="#example-2-compose-variable-delivery-behavior" aria-label="Link">#</a></h3>
+<p>A report service needs a renderer and a delivery mechanism. Encoding every combination as subclasses creates names such as PdfEmailMonthlyReport and CsvBlobMonthlyReport. Represent the changing responsibilities as collaborators instead. The host/container owns the injected services; this class does not assume it owns their disposal.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public interface IReportRenderer
+{
+    Task&lt;byte[]&gt; RenderAsync(Guid reportId, CancellationToken ct);
+}
+
+public interface IReportDelivery
+{
+    Task SendAsync(Guid reportId, ReadOnlyMemory&lt;byte&gt; document, CancellationToken ct);
+}
+
+public sealed class ReportPublisher(
+    IReportRenderer renderer, IReportDelivery delivery)
+{
+    public async Task PublishAsync(Guid reportId, CancellationToken ct)
+    {
+        byte[] document = await renderer.RenderAsync(reportId, ct);
+        await delivery.SendAsync(reportId, document, ct);
+    }
+}</code></pre></div>
+<p>This supports replacing rendering without changing delivery. A real report workflow also decides whether byte-array materialization is bounded, whether repeated sends are idempotent, and how delivery status is stored. Composition improves dependency structure; it does not automatically solve retries, memory usage, or transaction boundaries.</p>
+<blockquote class="note-quote callout-gotcha"><p>Protected mutable state becomes a coupling point for every subclass. Changing a field's meaning or introducing a new invariant can break derived types without a compiler error. Prefer private state and narrow protected operations. Publicly extensible bases require compatibility planning, documentation, and contract-level verification.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="corrections-to-relationships-in-the-original-notes">Corrections to relationships in the original notes<a class="anchor" href="#corrections-to-relationships-in-the-original-notes" aria-label="Link">#</a></h3>
+<p><strong>Correction:</strong> Internal members are accessible to derived code only under normal assembly/friend-assembly rules, not simply because the type inherits. Protected access also has receiver restrictions. Private base state remains part of the complete object but cannot be directly accessed by derived source code; a base method can still manipulate it.</p>
+<p><strong>Correction:</strong> Composition is a modeling decision about ownership and lifecycle, not a rule that dependencies must be constructed with <code>new</code> inside the parent. A factory or DI container can supply an exclusively owned child. Conversely, constructing an object internally does not prevent another reference from escaping and retaining it.</p>
+<p><strong>Correction:</strong> Destroying or losing a reference to a parent does not invoke child destruction in C#. The GC follows reachability, and IDisposable ownership is explicit. A parent that owns a disposable child must implement suitable disposal; a borrower should not dispose a shared container-owned service. Database cascade deletion is another separate policy.</p>
+<p><strong>Correction:</strong> Order and OrderItem are commonly modeled as aggregate ownership even when items arrive through a constructor. The source example's mutable public List and external construction do not prove “aggregation” rather than “composition.” Decide who enforces item invariants, who may share/reparent them, and how persistence treats their lifecycle.</p>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Prefer</th><th>Reason</th></tr></thead><tbody><tr><td>Stable common workflow with documented hooks</td><td>Small abstract base/template</td><td>Shared invariant enforcement and narrow variation</td></tr><tr><td>Multiple independently varying concerns</td><td>Composition</td><td>Avoids a subclass for each combination</td></tr><tr><td>Capability without shared state</td><td>Interface</td><td>Keeps implementation freedom</td></tr><tr><td>Concrete type with no intended extension contract</td><td>Sealed class</td><td>Makes unsupported inheritance explicit</td></tr><tr><td>Need implementation reuse but incompatible contracts</td><td>Extract collaborator</td><td>Reuse alone is insufficient justification for IS-A</td></tr></tbody></table></div>
+<p>In an interview, give a counterexample to a weak hierarchy: a writable repository subtype that throws for every write is not a useful substitute for a base promising writes. A read-only capability should have its own contract. Judge the design at call sites rather than by the resemblance of class names.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Composition avoids combination subclasses</h3><p class="viz-sub">Rendering and delivery vary independently.</p><div class="grid-3"><div class="mini-card a"><h4>Renderer</h4>CSV or PDF implementation behind IReportRenderer.</div><div class="mini-card p"><h4>Publisher</h4>Coordinates the workflow through two contracts.</div><div class="mini-card g"><h4>Delivery</h4>Email or storage implementation behind IReportDelivery.</div></div><p class="viz-cap">Ownership is explicit: the coordinator borrows injected collaborators from its host.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">How do association, aggregation, and composition affect ownership in C#?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>They describe relationship and ownership models, not automatic runtime destruction rules. Composition usually means a whole owns a part's lifecycle, while aggregation allows more independent/shared lifetimes. Construction location alone does not settle the relationship. Disposal, reachability, and database deletion policies must be implemented separately.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Model → owner → actual mechanism.</em> "For an owned stream, the owner disposes it; for an injected shared collaborator, the borrower leaves disposal to the host. Neither follows just from a field reference." Use Order/OrderItem to explain domain ownership.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can DI supply a composed child?</strong> Yes.</li><li><strong>Does GC call Dispose automatically?</strong> No.</li><li><strong>Does deleting a database parent always delete children?</strong> Only under the configured persistence policy.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">What problems do deep inheritance hierarchies create?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Derived classes depend on base state, hook timing, and undocumented assumptions, making changes risky. Multiple variation axes create many combination subclasses. Narrow bases and private state reduce that coupling; composed strategies can separate unrelated concerns. Explicit interface implementation can resolve interface member collisions without adding another class layer.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Coupling → change scenario → smaller boundary.</em> "If a report changes renderer and delivery independently, I compose those concerns rather than encoding their cross-product as subtypes. I keep inheritance for a stable workflow with a small documented hook surface." Tie the decision to a concrete change.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Are protected fields harmless reuse?</strong> No; they expose mutable implementation assumptions.</li><li><strong>Can a class inherit two concrete bases?</strong> No; it can implement multiple interfaces.</li><li><strong>Are internal members always accessible to subclasses?</strong> No; assembly access rules still apply.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/extension-methods.html"><small>← Previous</small><span>Extension Methods</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/polymorphism.html"><small>Next →</small><span>Polymorphism</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

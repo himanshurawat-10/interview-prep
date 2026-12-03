@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Valid Parenthesis String · Knowledge Hub</title>
+<meta name="description" content="Validate parentheses when a star may represent an opening, closing or empty string.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-valid-parenthesis-string">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Greedy</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Greedy</span></div><h1>Valid Parenthesis String</h1><p class="lesson-intro">Validate parentheses when a star may represent an opening, closing or empty string.</p><p class="muted">6 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-valid-parenthesis-string"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-6">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Validate parentheses when a star may represent an opening, closing or empty string. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/valid-parenthesis-string/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [&quot;(*)&quot;]
+Expected: true</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Clamp the lower bound at zero; a negative upper bound means too many unavoidable closing brackets.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>String (*)</h3><div class="dsa-state"><div class="dsa-cell">after (</div><div class="dsa-cell">open range [1,1]</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>After star</h3><div class="dsa-state"><div class="dsa-cell">possible open range [0,2]</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>After )</h3><div class="dsa-state"><div class="dsa-cell">range [0,1] includes0 → valid</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>The lower and upper feasible counts summarize all possible unmatched openings of the prefix.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Greedy. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Recursion</a><small class="dsa-role">Baseline</small></td><td><code>O(3 ^ n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-2">2. Dynamic Programming (Top-Down)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n ^ 2)</code></td><td><code>O(n ^ 2)</code></td></tr><tr><td><a href="#approach-3">3. Dynamic Programming (Bottom-Up)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n ^ 2)</code></td><td><code>O(n ^ 2)</code></td></tr><tr><td><a href="#approach-4">4. Dynamic Programming (Space Optimized)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n ^ 2)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-5">5. Stack</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-6">6. Greedy</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n)</code></td><td><code>O(1)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Recursion</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>This problem asks whether a string containing <code>&#x27;(&#x27;</code>, <code>&#x27;)&#x27;</code>, and <code>&#x27;*&#x27;</code> can be interpreted as a <strong>valid parentheses string</strong>.</p>
+<p>The tricky part is <code>&#x27;*&#x27;</code>, because it can represent:</p>
+<ul><li><code>&#x27;(&#x27;</code></li><li><code>&#x27;)&#x27;</code></li><li>an empty string <code>&#x27;&#x27;</code></li></ul>
+<p>Using recursion, we try <strong>all valid interpretations</strong> of the string while keeping track of how many opening parentheses are currently unmatched.</p>
+<p>The recursive function answers:
+<strong>"Is it possible to make the substring starting at index <code>i</code> valid, given that we currently have <code>open</code> unmatched <code>&#x27;(&#x27;</code>?"</strong></p>
+<p>Important rules:</p>
+<ul><li>The number of open parentheses (<code>open</code>) should <strong>never be negative</strong></li><li>At the end of the string, all open parentheses must be closed (<code>open == 0</code>)</li></ul>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Define a recursive function <code>dfs(i, open)</code>:
+<ul><li><code>i</code> is the current index in the string</li><li><code>open</code> is the number of unmatched <code>&#x27;(&#x27;</code> seen so far</li></ul></li><li>If <code>open &lt; 0</code>:
+<ul><li>Too many closing parentheses, return <code>false</code></li></ul></li><li>If <code>i</code> reaches the end of the string:
+<ul><li>Return <code>true</code> only if <code>open == 0</code></li></ul></li><li>If <code>s[i] == &#x27;(&#x27;</code>:
+<ul><li>Recurse with <code>dfs(i + 1, open + 1)</code></li></ul></li><li>If <code>s[i] == &#x27;)&#x27;</code>:
+<ul><li>Recurse with <code>dfs(i + 1, open - 1)</code></li></ul></li><li>If <code>s[i] == &#x27;*&#x27;</code>:
+<ul><li>Try all three possibilities:
+<ul><li>treat <code>&#x27;*&#x27;</code> as empty → <code>dfs(i + 1, open)</code></li><li>treat <code>&#x27;*&#x27;</code> as <code>&#x27;(&#x27;</code> → <code>dfs(i + 1, open + 1)</code></li><li>treat <code>&#x27;*&#x27;</code> as <code>&#x27;)&#x27;</code> → <code>dfs(i + 1, open - 1)</code></li></ul></li><li>If any option returns <code>true</code>, return <code>true</code></li></ul></li><li>Start the recursion with <code>dfs(0, 0)</code></li><li>Return the final result</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/valid-parenthesis-string/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Recursion · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean checkValidString(String s) {
+
+        return dfs(0, 0, s);
+    }
+
+    private boolean dfs(int i, int open, String s) {
+        if (open &lt; 0) return false;
+        if (i == s.length()) return open == 0;
+
+        if (s.charAt(i) == &#x27;(&#x27;) {
+            return dfs(i + 1, open + 1, s);
+        } else if (s.charAt(i) == &#x27;)&#x27;) {
+            return dfs(i + 1, open - 1, s);
+        } else {
+            return dfs(i + 1, open, s) ||
+                   dfs(i + 1, open + 1, s) ||
+                   dfs(i + 1, open - 1, s);
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/valid-parenthesis-string/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Recursion · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool CheckValidString(string s) {
+        return Dfs(0, 0, s);
+    }
+
+    private bool Dfs(int i, int open, string s) {
+        if (open &lt; 0) return false;
+        if (i == s.Length) return open == 0;
+
+        if (s[i] == &#x27;(&#x27;) {
+            return Dfs(i + 1, open + 1, s);
+        } else if (s[i] == &#x27;)&#x27;) {
+            return Dfs(i + 1, open - 1, s);
+        } else {
+            return Dfs(i + 1, open, s) ||
+                   Dfs(i + 1, open + 1, s) ||
+                   Dfs(i + 1, open - 1, s);
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(3 ^ n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Dynamic Programming (Top-Down)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>We need to decide if a string containing <code>&#x27;(&#x27;</code>, <code>&#x27;)&#x27;</code>, and <code>&#x27;*&#x27;</code> can be turned into a <strong>valid parentheses string</strong>.</p>
+<p>The character <code>&#x27;*&#x27;</code> is flexible and can act as:</p>
+<ul><li><code>&#x27;(&#x27;</code></li><li><code>&#x27;)&#x27;</code></li><li>empty <code>&#x27;&#x27;</code></li></ul>
+<p>A brute-force recursion tries all possibilities, but it repeats the same work for the same positions and open counts.
+To avoid that, we use <strong>top-down dynamic programming (memoization)</strong>.</p>
+<p>We track two things:</p>
+<ul><li><code>i</code>: where we are in the string</li><li><code>open</code>: how many <code>&#x27;(&#x27;</code> are currently unmatched</li></ul>
+<p>The function <code>dfs(i, open)</code> answers:
+<strong>"Can the substring <code>s[i:]</code> be made valid if we currently have <code>open</code> unmatched opening parentheses?"</strong></p>
+<p>Rules:</p>
+<ul><li><code>open</code> must never go below <code>0</code></li><li>when we reach the end, we need <code>open == 0</code></li></ul>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Let <code>n = len(s)</code>.</li><li>Create a 2D memo table <code>memo</code> where:
+<ul><li><code>memo[i][open]</code> stores whether <code>dfs(i, open)</code> is <code>true</code> or <code>false</code></li></ul></li><li>Define a recursive function <code>dfs(i, open)</code>:
+<ul><li>If <code>open &lt; 0</code>, return <code>false</code> (too many <code>&#x27;)&#x27;</code>)</li><li>If <code>i == n</code>, return <code>true</code> only if <code>open == 0</code></li><li>If <code>memo[i][open]</code> is already computed, return it</li></ul></li><li>Transition based on <code>s[i]</code>:
+<ul><li>If <code>&#x27;(&#x27;</code>: move forward with <code>open + 1</code></li><li>If <code>&#x27;)&#x27;</code>: move forward with <code>open - 1</code></li><li>If <code>&#x27;*&#x27;</code>: try all three options:
+<ul><li>treat as empty → <code>dfs(i + 1, open)</code></li><li>treat as <code>&#x27;(&#x27;</code> → <code>dfs(i + 1, open + 1)</code></li><li>treat as <code>&#x27;)&#x27;</code> → <code>dfs(i + 1, open - 1)</code></li><li>if any option works, the result is <code>true</code></li></ul></li></ul></li><li>Store the result in <code>memo[i][open]</code> and return it</li><li>Start with <code>dfs(0, 0)</code> and return the final answer</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/valid-parenthesis-string/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Top-Down) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean checkValidString(String s) {
+        int n = s.length();
+        Boolean[][] memo = new Boolean[n + 1][n + 1];
+        return dfs(0, 0, s, memo);
+    }
+
+    private boolean dfs(int i, int open, String s, Boolean[][] memo) {
+        if (open &lt; 0) return false;
+        if (i == s.length()) return open == 0;
+
+        if (memo[i][open] != null) return memo[i][open];
+
+        boolean result;
+        if (s.charAt(i) == &#x27;(&#x27;) {
+            result = dfs(i + 1, open + 1, s, memo);
+        } else if (s.charAt(i) == &#x27;)&#x27;) {
+            result = dfs(i + 1, open - 1, s, memo);
+        } else {
+            result = (dfs(i + 1, open, s, memo) ||
+                      dfs(i + 1, open + 1, s, memo) ||
+                      dfs(i + 1, open - 1, s, memo));
+        }
+
+        memo[i][open] = result;
+        return result;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/valid-parenthesis-string/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Top-Down) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool CheckValidString(string s) {
+        int n = s.Length;
+        bool?[,] memo = new bool?[n + 1, n + 1];
+        return Dfs(0, 0, s, memo);
+    }
+
+    private bool Dfs(int i, int open, string s, bool?[,] memo) {
+        if (open &lt; 0) return false;
+        if (i == s.Length) return open == 0;
+
+        if (memo[i, open].HasValue) return memo[i, open].Value;
+
+        bool result;
+        if (s[i] == &#x27;(&#x27;) {
+            result = Dfs(i + 1, open + 1, s, memo);
+        } else if (s[i] == &#x27;)&#x27;) {
+            result = Dfs(i + 1, open - 1, s, memo);
+        } else {
+            result = Dfs(i + 1, open, s, memo) ||
+                     Dfs(i + 1, open + 1, s, memo) ||
+                     Dfs(i + 1, open - 1, s, memo);
+        }
+
+        memo[i, open] = result;
+        return result;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2)</code></li><li>Space complexity: <code>O(n ^ 2)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Dynamic Programming (Bottom-Up)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We need to check if a string containing <code>&#x27;(&#x27;</code>, <code>&#x27;)&#x27;</code>, and <code>&#x27;*&#x27;</code> can be interpreted as a <strong>valid parentheses string</strong>.</p>
+<p>A helpful way to solve this is to track how many opening parentheses are currently unmatched:</p>
+<ul><li><code>open</code> = number of <code>&#x27;(&#x27;</code> we still need to close</li></ul>
+<p>The tricky character is <code>&#x27;*&#x27;</code>, because it can act as:</p>
+<ul><li><code>&#x27;(&#x27;</code> (increase <code>open</code>)</li><li><code>&#x27;)&#x27;</code> (decrease <code>open</code>)</li><li>empty (keep <code>open</code> the same)</li></ul>
+<p>In bottom-up DP, we build answers for smaller suffixes first.</p>
+<p>We define:</p>
+<ul><li><code>dp[i][open]</code> = whether it is possible to make <code>s[i:]</code> valid if we currently have <code>open</code> unmatched <code>&#x27;(&#x27;</code></li></ul>
+<p>We fill this table from the end of the string back to the start.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Let <code>n = len(s)</code>.</li><li>Create a 2D table <code>dp</code> of size <code>(n + 1) × (n + 1)</code> initialized to <code>false</code>.</li><li>Base case:
+<ul><li><code>dp[n][0] = true</code>
+(when we are past the end of the string, it is valid only if there are no unmatched <code>&#x27;(&#x27;</code>)</li></ul></li><li>Fill the table backwards:
+<ul><li>iterate <code>i</code> from <code>n - 1</code> down to <code>0</code></li><li>iterate <code>open</code> from <code>0</code> up to <code>n - 1</code></li></ul></li><li>For each state <code>(i, open)</code>, compute whether we can match <code>s[i]</code>:
+<ul><li>If <code>s[i] == &#x27;*&#x27;</code>:
+<ul><li>treat as <code>&#x27;(&#x27;</code> → check <code>dp[i + 1][open + 1]</code></li><li>treat as <code>&#x27;)&#x27;</code> → check <code>dp[i + 1][open - 1]</code> (only if <code>open &gt; 0</code>)</li><li>treat as empty → check <code>dp[i + 1][open]</code></li><li>if any is <code>true</code>, set <code>dp[i][open] = true</code></li></ul></li><li>If <code>s[i] == &#x27;(&#x27;</code>:
+<ul><li>must increase open → check <code>dp[i + 1][open + 1]</code></li></ul></li><li>If <code>s[i] == &#x27;)&#x27;</code>:
+<ul><li>must decrease open → only possible if <code>open &gt; 0</code>, check <code>dp[i + 1][open - 1]</code></li></ul></li></ul></li><li>The final answer is <code>dp[0][0]</code>:
+<ul><li>starting from the beginning with <code>0</code> unmatched <code>&#x27;(&#x27;</code></li></ul></li><li>Return <code>dp[0][0]</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/valid-parenthesis-string/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Bottom-Up) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean checkValidString(String s) {
+        int n = s.length();
+        boolean[][] dp = new boolean[n + 1][n + 1];
+        dp[n][0] = true;
+
+        for (int i = n - 1; i &gt;= 0; i--) {
+            for (int open = 0; open &lt; n; open++) {
+                boolean res = false;
+                if (s.charAt(i) == &#x27;*&#x27;) {
+                    res |= dp[i + 1][open + 1];
+                    if (open &gt; 0) res |= dp[i + 1][open - 1];
+                    res |= dp[i + 1][open];
+                } else {
+                    if (s.charAt(i) == &#x27;(&#x27;) {
+                        res |= dp[i + 1][open + 1];
+                    } else if (open &gt; 0) {
+                        res |= dp[i + 1][open - 1];
+                    }
+                }
+                dp[i][open] = res;
+            }
+        }
+        return dp[0][0];
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/valid-parenthesis-string/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Bottom-Up) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool CheckValidString(string s) {
+        int n = s.Length;
+        bool[,] dp = new bool[n + 1, n + 1];
+        dp[n, 0] = true;
+
+        for (int i = n - 1; i &gt;= 0; i--) {
+            for (int open = 0; open &lt; n; open++) {
+                bool res = false;
+                if (s[i] == &#x27;*&#x27;) {
+                    res |= dp[i + 1, open + 1];
+                    if (open &gt; 0) res |= dp[i + 1, open - 1];
+                    res |= dp[i + 1, open];
+                } else {
+                    if (s[i] == &#x27;(&#x27;) {
+                        res |= dp[i + 1, open + 1];
+                    } else if (open &gt; 0) {
+                        res |= dp[i + 1, open - 1];
+                    }
+                }
+                dp[i, open] = res;
+            }
+        }
+        return dp[0, 0];
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2)</code></li><li>Space complexity: <code>O(n ^ 2)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution"><summary><span class="qa-num">4</span><span>Dynamic Programming (Space Optimized)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>We need to check if a string containing <code>&#x27;(&#x27;</code>, <code>&#x27;)&#x27;</code>, and <code>&#x27;*&#x27;</code> can be interpreted as a <strong>valid parentheses string</strong>.</p>
+<p>A common DP idea is to track how many opening parentheses are currently unmatched:</p>
+<ul><li><code>open</code> = number of <code>&#x27;(&#x27;</code> that still need to be closed</li></ul>
+<p>In the 2D bottom-up DP version:</p>
+<ul><li><code>dp[i][open]</code> told us whether <code>s[i:]</code> can be valid with <code>open</code> unmatched <code>&#x27;(&#x27;</code></li></ul>
+<p>But notice something important:</p>
+<ul><li>to compute values for position <code>i</code>, we only need values from position <code>i + 1</code></li></ul>
+<p>So we don’t need the full 2D table. We can keep just one 1D array for the “next row” and build a new one for the “current row”.</p>
+<p>Here:</p>
+<ul><li><code>dp[open]</code> represents the answer for the suffix starting at <code>i + 1</code></li><li><code>new_dp[open]</code> represents the answer for the suffix starting at <code>i</code></li></ul>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Let <code>n = len(s)</code>.</li><li>Create a boolean array <code>dp</code> of size <code>n + 1</code>:
+<ul><li><code>dp[open]</code> represents whether <code>s[i+1:]</code> can be valid with <code>open</code> unmatched <code>&#x27;(&#x27;</code></li></ul></li><li>Initialize the base case (when we are past the end of the string):
+<ul><li><code>dp[0] = true</code> (empty string is valid if <code>open == 0</code>)</li><li>all other <code>dp[open]</code> are <code>false</code></li></ul></li><li>Iterate <code>i</code> from <code>n - 1</code> down to <code>0</code>:
+<ul><li>Create a fresh array <code>new_dp</code> of size <code>n + 1</code> initialized to <code>false</code></li></ul></li><li>For each possible <code>open</code> from <code>0</code> to <code>n - 1</code>, update based on <code>s[i]</code>:
+<ul><li>If <code>s[i] == &#x27;*&#x27;</code>, we try all three options:
+<ul><li>treat as <code>&#x27;(&#x27;</code> → check <code>dp[open + 1]</code></li><li>treat as <code>&#x27;)&#x27;</code> → check <code>dp[open - 1]</code> (only if <code>open &gt; 0</code>)</li><li>treat as empty → check <code>dp[open]</code></li><li>set <code>new_dp[open]</code> to <code>true</code> if any option works</li></ul></li><li>If <code>s[i] == &#x27;(&#x27;</code>:
+<ul><li>it increases the unmatched count → check <code>dp[open + 1]</code></li></ul></li><li>If <code>s[i] == &#x27;)&#x27;</code>:
+<ul><li>it decreases the unmatched count → only possible if <code>open &gt; 0</code>, check <code>dp[open - 1]</code></li></ul></li></ul></li><li>After filling <code>new_dp</code>, assign <code>dp = new_dp</code></li><li>The final answer is <code>dp[0]</code> (start from the beginning with zero unmatched <code>&#x27;(&#x27;</code>)</li><li>Return <code>dp[0]</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/valid-parenthesis-string/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Space Optimized) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean checkValidString(String s) {
+        int n = s.length();
+        boolean[] dp = new boolean[n + 1];
+        dp[0] = true;
+
+        for (int i = n - 1; i &gt;= 0; i--) {
+            boolean[] newDp = new boolean[n + 1];
+            for (int open = 0; open &lt; n; open++) {
+                if (s.charAt(i) == &#x27;*&#x27;) {
+                    newDp[open] = dp[open + 1] ||
+                                  (open &gt; 0 &amp;&amp; dp[open - 1]) || dp[open];
+                } else if (s.charAt(i) == &#x27;(&#x27;) {
+                    newDp[open] = dp[open + 1];
+                } else if (open &gt; 0) {
+                    newDp[open] = dp[open - 1];
+                }
+            }
+            dp = newDp;
+        }
+        return dp[0];
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/valid-parenthesis-string/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Space Optimized) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool CheckValidString(string s) {
+        int n = s.Length;
+        bool[] dp = new bool[n + 1];
+        dp[0] = true;
+
+        for (int i = n - 1; i &gt;= 0; i--) {
+            bool[] newDp = new bool[n + 1];
+            for (int open = 0; open &lt; n; open++) {
+                if (s[i] == &#x27;*&#x27;) {
+                    newDp[open] = dp[open + 1] ||
+                                  (open &gt; 0 &amp;&amp; dp[open - 1]) || dp[open];
+                } else if (s[i] == &#x27;(&#x27;) {
+                    newDp[open] = dp[open + 1];
+                } else if (open &gt; 0) {
+                    newDp[open] = dp[open - 1];
+                }
+            }
+            dp = newDp;
+        }
+        return dp[0];
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-5"><details class="dsa-solution"><summary><span class="qa-num">5</span><span>Stack</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a4-intuition">Intuition<a class="anchor" href="#a4-intuition" aria-label="Link">#</a></h3>
+<p>We want to check whether a string containing <code>&#x27;(&#x27;</code>, <code>&#x27;)&#x27;</code>, and <code>&#x27;*&#x27;</code> can be interpreted as a <strong>valid parentheses string</strong>.</p>
+<p>The character <code>&#x27;*&#x27;</code> is flexible and can act as:</p>
+<ul><li><code>&#x27;(&#x27;</code></li><li><code>&#x27;)&#x27;</code></li><li>or an empty string</li></ul>
+<p>A stack-based approach works well because:</p>
+<ul><li>parentheses validity depends on <strong>order</strong></li><li><code>&#x27;*&#x27;</code> can be used later to fix mismatches if needed</li></ul>
+<p>The key idea is to:</p>
+<ul><li>keep track of indices of unmatched <code>&#x27;(&#x27;</code></li><li>keep track of indices of <code>&#x27;*&#x27;</code></li><li>use <code>&#x27;*&#x27;</code> as a backup when we encounter an unmatched <code>&#x27;)&#x27;</code></li></ul>
+<p>At the end, we must also ensure that any remaining <code>&#x27;(&#x27;</code> can be matched with a <code>&#x27;*&#x27;</code> <strong>that appears after it</strong>.</p>
+<h3 id="a4-algorithm">Algorithm<a class="anchor" href="#a4-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize two stacks:
+<ul><li><code>left</code> → stores indices of <code>&#x27;(&#x27;</code></li><li><code>star</code> → stores indices of <code>&#x27;*&#x27;</code></li></ul></li><li>Traverse the string from left to right:</li><li>For each character:
+<ul><li>If <code>&#x27;(&#x27;</code>:
+<ul><li>push its index into <code>left</code></li></ul></li><li>If <code>&#x27;*&#x27;</code>:
+<ul><li>push its index into <code>star</code></li></ul></li><li>If <code>&#x27;)&#x27;</code>:
+<ul><li>If <code>left</code> is not empty:
+<ul><li>pop one <code>&#x27;(&#x27;</code> from <code>left</code> to match this <code>&#x27;)&#x27;</code></li></ul></li><li>Else if <code>star</code> is not empty:
+<ul><li>pop one <code>&#x27;*&#x27;</code> and treat it as <code>&#x27;(&#x27;</code></li></ul></li><li>Else:
+<ul><li>no way to match this <code>&#x27;)&#x27;</code>, return <code>false</code></li></ul></li></ul></li></ul></li><li>After processing all characters:
+<ul><li>Some <code>&#x27;(&#x27;</code> may still be unmatched</li></ul></li><li>Try to match remaining <code>&#x27;(&#x27;</code> with <code>&#x27;*&#x27;</code>:
+<ul><li>While both stacks are non-empty:
+<ul><li>pop one index from <code>left</code> and one from <code>star</code></li><li>if the <code>&#x27;(&#x27;</code> index is <strong>greater</strong> than the <code>&#x27;*&#x27;</code> index:
+<ul><li><code>&#x27;*&#x27;</code> appears before <code>&#x27;(&#x27;</code> and cannot act as <code>&#x27;)&#x27;</code></li><li>return <code>false</code></li></ul></li></ul></li></ul></li><li>If there are still unmatched <code>&#x27;(&#x27;</code> left:
+<ul><li>return <code>false</code></li></ul></li><li>Otherwise:
+<ul><li>return <code>true</code></li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/valid-parenthesis-string/4/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Stack · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+        public boolean checkValidString(String s) {
+        Stack&lt;Integer&gt; left = new Stack&lt;&gt;();
+        Stack&lt;Integer&gt; star = new Stack&lt;&gt;();
+        for (int i = 0; i &lt; s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch == &#x27;(&#x27;) {
+                left.push(i);
+            } else if (ch == &#x27;*&#x27;) {
+                star.push(i);
+            } else {
+                if (left.isEmpty() &amp;&amp; star.isEmpty()) return false;
+                if (!left.isEmpty()) {
+                    left.pop();
+                } else{
+                    star.pop();
+                }
+            }
+        }
+        while (!left.isEmpty() &amp;&amp; !star.isEmpty()) {
+            if (left.pop() &gt; star.pop())
+                return false;
+        }
+        return left.isEmpty();
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/valid-parenthesis-string/4/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Stack · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool CheckValidString(string s) {
+        Stack&lt;int&gt; left = new Stack&lt;int&gt;();
+        Stack&lt;int&gt; star = new Stack&lt;int&gt;();
+        for (int i = 0; i &lt; s.Length; i++) {
+            char ch = s[i];
+            if (ch == &#x27;(&#x27;) {
+                left.Push(i);
+            } else if (ch == &#x27;*&#x27;) {
+                star.Push(i);
+            } else {
+                if (left.Count == 0 &amp;&amp; star.Count == 0) return false;
+                if (left.Count &gt; 0) {
+                    left.Pop();
+                } else {
+                    star.Pop();
+                }
+            }
+        }
+
+        while (left.Count &gt; 0 &amp;&amp; star.Count &gt; 0) {
+            if (left.Pop() &gt; star.Pop()) return false;
+        }
+        return left.Count == 0;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-6"><details class="dsa-solution" open><summary><span class="qa-num">6</span><span>Greedy · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a5-intuition">Intuition<a class="anchor" href="#a5-intuition" aria-label="Link">#</a></h3>
+<p>We want to check whether a string containing <code>&#x27;(&#x27;</code>, <code>&#x27;)&#x27;</code>, and <code>&#x27;*&#x27;</code> can be interpreted as a <strong>valid parentheses string</strong>.</p>
+<p>Instead of trying all possibilities or using stacks, we can solve this greedily by tracking a <strong>range</strong> of possible unmatched <code>&#x27;(&#x27;</code> counts.</p>
+<p>Think of it this way:</p>
+<ul><li>At any point, we don’t need the exact number of open parentheses</li><li>We only need to know the <strong>minimum</strong> and <strong>maximum</strong> number of <code>&#x27;(&#x27;</code> that <em>could</em> be open</li></ul>
+<p>Why this works:</p>
+<ul><li><code>&#x27;(&#x27;</code> always increases the number of open parentheses</li><li><code>&#x27;)&#x27;</code> always decreases it</li><li><code>&#x27;*&#x27;</code> is flexible and can:
+<ul><li>decrease open count (act as <code>&#x27;)&#x27;</code>)</li><li>increase open count (act as <code>&#x27;(&#x27;</code>)</li><li>keep it unchanged (act as empty)</li></ul></li></ul>
+<p>So we maintain:</p>
+<ul><li><code>leftMin</code> → the <strong>minimum possible</strong> number of unmatched <code>&#x27;(&#x27;</code></li><li><code>leftMax</code> → the <strong>maximum possible</strong> number of unmatched <code>&#x27;(&#x27;</code></li></ul>
+<p>If at any point the maximum possible opens becomes negative, the string is invalid.
+At the end, if the minimum possible opens is zero, the string can be valid.</p>
+<h3 id="a5-algorithm">Algorithm<a class="anchor" href="#a5-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize two counters:
+<ul><li><code>leftMin = 0</code></li><li><code>leftMax = 0</code></li></ul></li><li>Traverse the string character by character:</li><li>For each character <code>c</code>:
+<ul><li>If <code>c == &#x27;(&#x27;</code>:
+<ul><li>increment both <code>leftMin</code> and <code>leftMax</code></li></ul></li><li>If <code>c == &#x27;)&#x27;</code>:
+<ul><li>decrement both <code>leftMin</code> and <code>leftMax</code></li></ul></li><li>If <code>c == &#x27;*&#x27;</code>:
+<ul><li>treat it flexibly:
+<ul><li><code>leftMin -= 1</code> (as <code>&#x27;)&#x27;</code>)</li><li><code>leftMax += 1</code> (as <code>&#x27;(&#x27;</code>)</li></ul></li></ul></li></ul></li><li>If <code>leftMax &lt; 0</code> at any point:
+<ul><li>return <code>false</code> (too many closing parentheses)</li></ul></li><li>If <code>leftMin &lt; 0</code>:
+<ul><li>reset <code>leftMin = 0</code> (we can treat extra closings as empty)</li></ul></li><li>After processing the entire string:
+<ul><li>return <code>true</code> if <code>leftMin == 0</code>, else <code>false</code></li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/valid-parenthesis-string/5/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Greedy · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean checkValidString(String s) {
+        int leftMin = 0, leftMax = 0;
+
+        for (char c : s.toCharArray()) {
+            if (c == &#x27;(&#x27;) {
+                leftMin++;
+                leftMax++;
+            } else if (c == &#x27;)&#x27;) {
+                leftMin--;
+                leftMax--;
+            } else {
+                leftMin--;
+                leftMax++;
+            }
+            if (leftMax &lt; 0) {
+                return false;
+            }
+            if (leftMin &lt; 0) {
+                leftMin = 0;
+            }
+        }
+        return leftMin == 0;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/valid-parenthesis-string/5/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Greedy · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool CheckValidString(string s) {
+        int leftMin = 0, leftMax = 0;
+
+        foreach (char c in s) {
+            if (c == &#x27;(&#x27;) {
+                leftMin++;
+                leftMax++;
+            } else if (c == &#x27;)&#x27;) {
+                leftMin--;
+                leftMax--;
+            } else {
+                leftMin--;
+                leftMax++;
+            }
+            if (leftMax &lt; 0) {
+                return false;
+            }
+            if (leftMin &lt; 0) {
+                leftMin = 0;
+            }
+        }
+        return leftMin == 0;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>The lower and upper feasible counts summarize all possible unmatched openings of the prefix.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Clamp the lower bound at zero; a negative upper bound means too many unavoidable closing brackets.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Greedy. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/valid-parenthesis-string.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-partition-labels.html"><small>← Previous</small><span>Partition Labels</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-insert-interval.html"><small>Next →</small><span>Insert Interval</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

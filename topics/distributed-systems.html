@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design Patterns &amp; Distributed-System Contracts · Knowledge Hub</title>
+<meta name="description" content="Choose boundaries and patterns to protect specific contracts; a modular monolith is a valid starting architecture. Combine durable state and message intent, then handle duplicate delivery explicitly. Design capacity, deadlines, consistency and recovery before promising scalability or exactly-once ef">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="distributed-systems">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🏗️ Architecture &amp; Delivery</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🏗️ Architecture &amp; Delivery</span></div><h1>Design Patterns &amp; Distributed-System Contracts</h1><div class="tags"><a class="tag" href="../index.html?tag=system-design">#system-design</a><a class="tag" href="../index.html?tag=architecture">#architecture</a><a class="tag" href="../index.html?tag=aws">#aws</a><a class="tag" href="../index.html?tag=messaging">#messaging</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">SOLID, patterns and architectural boundaries</a><a href="#lesson-2">Outbox, inbox and at-least-once delivery</a><a href="#lesson-3">Deadlines, bulkheads and bounded capacity</a><a href="#lesson-4">System-design answer and consistency trade-offs</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Choose boundaries and patterns to protect specific contracts; a modular monolith is a valid starting architecture.</li><li>Combine durable state and message intent, then handle duplicate delivery explicitly.</li><li>Design capacity, deadlines, consistency and recovery before promising scalability or exactly-once effects.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. SOLID, patterns and architectural boundaries</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Choose a pattern because a behavior varies or a dependency needs isolation, rather than adding layers by name.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="solid-patterns-and-architectural-boundaries">SOLID, patterns and architectural boundaries<a class="anchor" href="#solid-patterns-and-architectural-boundaries" aria-label="Link">#</a></h3>
+<p>A cohesive module owns a business capability and its invariants. Separate its domain rules from delivery and persistence details. A modular monolith can enforce those boundaries without independent network deployments; microservices introduce additional delivery, consistency and operational contracts.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public interface IShippingQuote { decimal Calculate(decimal weightKg); }
+
+public sealed class GroundQuote : IShippingQuote
+{
+    public decimal Calculate(decimal weightKg)
+    {
+        if (weightKg &lt;= 0) throw new ArgumentOutOfRangeException(nameof(weightKg));
+        return 4m + weightKg * 0.50m;
+    }
+}
+
+public sealed class InsuredQuote(IShippingQuote inner, decimal premium)
+    : IShippingQuote
+{
+    public decimal Calculate(decimal weightKg) =&gt; inner.Calculate(weightKg) + premium;
+}
+// Composition root validates a nonnegative premium and chooses the implementation.
+IShippingQuote quote = new InsuredQuote(new GroundQuote(), premium: 2m);</code></pre></div>
+<p>The strategy varies pricing behavior; the decorator adds behavior through the same contract. An adapter can translate an external shipping SDK into an application-owned port. A factory can select a configured strategy without making every business method resolve services itself. Explain how these choices affect testing and substitution.</p>
+<p>Connect SOLID to concrete changes: a focused responsibility, extension at a real variation point, compatible subtype behavior, narrow client-facing interfaces and dependency direction toward useful abstractions. An interface per class is not automatically better design. Use transactions around the aggregate invariants that must commit together, and define cross-module workflows separately.</p>
+<blockquote class="note-quote callout-gotcha"><p>Splitting one business transaction across services adds a failure boundary. Code reuse alone is not a reason to introduce a network service.</p></blockquote>
+<p><strong>Exercise:</strong> add a pickup quote and a remote-carrier adapter. Explain where each is selected, how invalid configuration is rejected, and which tests remain independent of networking.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>Runtime call through an application contract</h3><div class="flow"><div class="node a"><b>Application use case</b><small>Requests a shipping quote</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Application contract</b><small>IShippingQuote behavior</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Chosen implementation</b><small>Local strategy, decorator or adapter</small></div></div><p class="viz-cap">Composition selects the implementation. Application source depends on the contract rather than provider-specific types.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">How do you choose a design pattern without overengineering?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Name the variation or dependency that causes a real change. Choose the smallest structure that keeps that change local and preserves the client contract. Show the resulting test seam and its cost. Prefer straightforward composition when additional abstraction would not isolate meaningful behavior.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Concrete change → contract → smallest pattern → trade-off. Use a new shipping provider as the example.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does SOLID require microservices?</strong> No; dependency and responsibility decisions apply within a process.</li><li><strong>What is a useful Liskov check?</strong> A client relying on the interface contract should still behave correctly after substitution.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Outbox, inbox and at-least-once delivery</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Persist the fact that work must be published in the same transaction as the business change, and make a repeated delivery safe.</p>
+<div class="lesson-explanation prose"><h3 id="outbox-inbox-and-at-least-once-delivery">Outbox, inbox and at-least-once delivery<a class="anchor" href="#outbox-inbox-and-at-least-once-delivery" aria-label="Link">#</a></h3>
+<p>A database commit and a remote queue publication are different failure boundaries. Publishing after committing can lose the event if the process stops between them. Publishing before committing can announce work that never became true. An outbox stores publication intent with the business state.</p>
+<p>This parameterized PostgreSQL statement uses the orders table from the schema-design lesson; the caller supplies an existing authorized customer. Create the event table in the study database first:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">CREATE TABLE order_outbox (
+  id uuid PRIMARY KEY,
+  aggregate_id bigint NOT NULL,
+  event_type text NOT NULL,
+  payload jsonb NOT NULL,
+  published_at timestamptz
+);
+WITH placed AS (
+  INSERT INTO orders(customer_id) VALUES ($1) RETURNING id
+)
+INSERT INTO order_outbox(id, aggregate_id, event_type, payload)
+SELECT gen_random_uuid(), id, &#x27;OrderPlaced&#x27;, jsonb_build_object(&#x27;orderId&#x27;, id)
+FROM placed;</code></pre></div>
+<p>The single statement is atomic. A dispatcher claims pending rows with a deliberate lease or locking protocol, publishes to SQS, and records progress. If it publishes and stops before recording success, the same message may be sent again. SQS standard queues can also redeliver or reorder messages. Preserve a stable event ID across retries.</p>
+<p>Consumers can use an inbox or a unique business operation key. Claiming the message and committing its database effects must be consistent in one transaction. An external payment or email needs a corresponding idempotency and recovery contract; a local inbox does not roll back a remote effect.</p>
+<blockquote class="note-quote callout-gotcha"><p>Exactly-once queue wording does not automatically establish exactly-once business effects across independent systems.</p></blockquote>
+<p><strong>Failure drill:</strong> stop the dispatcher after publication but before published_at changes. Explain the duplicate, the consumer decision and the evidence you would expose for operators. Avoid holding a database transaction open across an unbounded remote request.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Durable hand-off with duplicate tolerance</h3><div class="flow"><div class="node a"><b>Business transaction</b><small>Write order and outbox intent</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Dispatcher</b><small>Publish the same event identity</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Consumer transaction</b><small>Deduplicate and commit its own effect</small></div></div><p class="viz-cap">The commit records intent; publication and consumption are retried under stable identities.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">Which failure does an outbox solve, and which failures remain?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>It closes the gap between committing business state and durably recording that publication is required. Publication can still be repeated or delayed, and consumers can fail after performing work. Stable identities, consumer idempotency, bounded recovery and observable backlog are still required.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Commit/publication timeline → lost-event gap → repeated-event path → consumer contract. Explain both crash locations.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is an in-process event sufficient for durable integration?</strong> No; process lifetime and durable delivery are different contracts.</li><li><strong>Can an inbox alone guarantee a remote payment occurs once?</strong> The payment boundary needs its own idempotency and recovery behavior.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Deadlines, bulkheads and bounded capacity</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Treat downstream capacity and remaining time as budgets shared by all attempts for a logical operation.</p>
+<div class="lesson-explanation prose"><h3 id="deadlines-bulkheads-and-bounded-capacity">Deadlines, bulkheads and bounded capacity<a class="anchor" href="#deadlines-bulkheads-and-bounded-capacity" aria-label="Link">#</a></h3>
+<p>Retries multiply work during the very failure that may already be saturating a dependency. Bound concurrency, queued work and total time, then retry only failures and operations whose semantics justify another attempt. Include cancellation and jitter in the policy rather than using an unlimited loop.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">static async Task&lt;string&gt; ReadWithinBudgetAsync(
+    HttpClient client, Uri uri, SemaphoreSlim slots, CancellationToken caller)
+{
+    using var deadline = CancellationTokenSource.CreateLinkedTokenSource(caller);
+    deadline.CancelAfter(TimeSpan.FromSeconds(2));
+    await slots.WaitAsync(deadline.Token); // queue time consumes this budget
+    try
+    {
+        return await client.GetStringAsync(uri, deadline.Token);
+    }
+    finally { slots.Release(); }
+}</code></pre></div>
+<p>The caller owns and reuses HttpClient and the semaphore. Acquire before entering the release-protected region so a cancelled acquisition does not manufacture a permit. This bounds concurrent calls, not every waiting task or requests per minute; bound the producer or queue separately. A real policy must also map timeout and caller cancellation to the intended application outcome.</p>
+<p>Use a circuit breaker to reduce calls to a persistently failing dependency under defined thresholds and recovery probes. A timeout bounds waiting; a bulkhead limits damage to shared capacity; a retry makes another attempt. None substitutes for the others. Avoid stacking independent retries at multiple layers without understanding the maximum resulting attempts.</p>
+<blockquote class="note-quote callout-gotcha"><p>A timed-out mutation can already have committed remotely. Retrying it safely depends on the operation's idempotency contract, not just its HTTP status.</p></blockquote>
+<p><strong>Capacity drill:</strong> estimate arrival rate, service duration, work in flight and downstream connection use. Validate under load instead of deriving a production limit solely from CPU core count.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>One logical operation has one time budget</h3><div class="flow"><div class="node a"><b>Admission</b><small>Bound active calls and queued work</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Attempt</b><small>Pass the remaining cancellation budget</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Outcome</b><small>Return, fail or retry within policy</small></div></div><p class="viz-cap">Waiting for admission and waiting for I/O both consume useful time.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">How do timeout, retry, circuit breaker and bulkhead differ?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>They respectively limit waiting, repeat a justified attempt, reduce calls during sustained failure, and isolate capacity. Combine them around a logical operation with an overall deadline and cancellation contract. Check idempotency and avoid multiplying retries across layers.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Failure mode → relevant control → interaction with other controls. Use a slow payment dependency as the counterexample to blind retries.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does a semaphore enforce a per-minute rate?</strong> No; it limits simultaneous admission.</li><li><strong>Does timeout prove a mutation failed?</strong> No; the response may be lost after commit.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-4"><div class="sec-head"><h2>4. System-design answer and consistency trade-offs</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-4">Expand all</button><button class="btn-sm" data-collapse="#lesson-4">Collapse all</button></div></div><p class="lesson-intro">Drive the diagram from requirements, load, invariants and failure behavior, then demonstrate a concrete request contract.</p>
+<div class="lesson-explanation prose"><h3 id="system-design-answer-and-consistency-trade-offs">System-design answer and consistency trade-offs<a class="anchor" href="#system-design-answer-and-consistency-trade-offs" aria-label="Link">#</a></h3>
+<p>Use this 35-minute design drill: design reservations for a limited event inventory, with an Angular client, .NET API, PostgreSQL and an SQS-driven confirmation worker. State whether payment is in scope, how long reservations live, expected peak load and acceptable availability during dependency failure.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">POST /api/reservations HTTP/1.1
+Content-Type: application/json
+Idempotency-Key: interview-operation-1
+
+{&quot;eventId&quot;:42,&quot;quantity&quot;:1}</code></pre></div>
+<p>The authenticated principal determines resource access; no arbitrary tenant header becomes proof of permission. Define validation, concurrency protection, operation-key scope, duplicate-body mismatch, reservation expiry, response replay and an order/event identity. Decide between a created resource response and an accepted asynchronous workflow from the actual commit point.</p>
+<p>Estimate peak requests per second from explicit activity assumptions. Budget database connections and partner calls, and calculate payload and retention costs. Introduce caches and read replicas only with a freshness and read-your-writes policy. During a network partition, explain which operations prioritize a consistent reservation decision over accepting potentially conflicting writes; CAP is not an instruction to casually choose any two properties at all times.</p>
+<p>Consider sagas when a workflow spans independently committed operations. State compensation behavior, progress persistence and a stuck-work recovery path. Compensation may be a new business action rather than a perfect reversal. Partition/shard only after identifying the bottleneck, partition key, cross-partition queries and migration cost.</p>
+<blockquote class="note-quote callout-gotcha"><p>Drawing many boxes without a precise write invariant leaves the central correctness problem unanswered.</p></blockquote>
+<p><strong>Scoring rubric:</strong> requirements and estimates, data model, normal request, concurrent request, retry/crash, operational signals and trade-offs. Finish by revisiting an initial assumption that would materially change the design.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>An interview design earns its boxes</h3><div class="flow"><div class="node a"><b>Contract and load</b><small>Users, SLO, constraints and estimates</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Correct write path</b><small>Identity, invariant and commit boundary</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Failure and operations</b><small>Retries, recovery, signals and cost</small></div></div><p class="viz-cap">For each added component, identify the requirement or failure mode it addresses.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">How do you keep a system-design answer concrete rather than listing technologies?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Start with a bounded workload and the invariant that must remain true. Trace one request, then a concurrent request and a failure through a data model and explicit commit points. Add components to address measured scale or stated requirements and explain the resulting consistency, recovery and operational cost.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Requirements → numbers → invariant → request → failure → trade-off. Use the reservation request to anchor each step.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Must every design use microservices?</strong> No; justify boundaries and deployment needs.</li><li><strong>Is compensation always an undo?</strong> It can be a new business action with its own failure and recovery path.</li></ul></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/framework.html" target="_blank" rel="noopener noreferrer">AWS Well-Architected Framework</a></li><li><a href="https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html" target="_blank" rel="noopener noreferrer">SQS standard delivery</a></li><li><a href="https://learn.microsoft.com/en-us/dotnet/architecture/modern-web-apps-azure/common-web-application-architectures" target="_blank" rel="noopener noreferrer">Microsoft architecture guidance</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/database-operations.html"><small>← Previous</small><span>Database Reliability, Migrations &amp; Recovery</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/observability-debugging.html"><small>Next →</small><span>Production Observability &amp; .NET Debugging</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LRU Cache · Knowledge Hub</title>
+<meta name="description" content="Design a bounded least-recently-used cache.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-lru-cache">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Linked List</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Linked List</span></div><h1>LRU Cache</h1><p class="lesson-intro">Design a bounded least-recently-used cache.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-lru-cache"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-2">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Design a bounded least-recently-used cache. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/lru-cache/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">constructor: [2]
+put(1, 10) → null
+put(2, 20) → null
+get(1) → 10
+put(3, 30) → null
+get(2) → -1
+get(3) → 30</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Updating an existing key must also move it to most recent.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Capacity2 / put1,put2</h3><div class="dsa-state"><div class="dsa-cell">order oldest→newest [1,2]</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Get1 then put3</h3><div class="dsa-state"><div class="dsa-cell">touch1 → [2,1]</div><div class="dsa-cell">evict2 → [1,3]</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Read2</h3><div class="dsa-state"><div class="dsa-cell">absent → -1</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>The map and doubly linked list represent the same keys; list order tracks recency.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Doubly Linked List. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O(n)</code> for each <code>put()</code> and <code>get()</code> operation.</td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-2">2. Doubly Linked List</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(1)</code> for each <code>put()</code> and <code>get()</code> operation.</td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-3">3. Built-In Data Structure</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(1)</code> for each <code>put()</code> and <code>get()</code> operation.</td><td><code>O(n)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>We store all <code>(key, value)</code> pairs in a list.
+To follow <strong>LRU (Least Recently Used)</strong> behavior:</p>
+<ul><li>Whenever we <strong>access</strong> a key, we move it to the <strong>end</strong> of the list (most recently used).</li><li>When inserting a new key:
+<ul><li>If the key already exists → update its value and move it to the end.</li><li>If the cache is full → remove the <strong>first</strong> element (least recently used).</li><li>Then add the new key at the end.</li></ul></li></ul>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li><strong>Initialization</strong>
+<ul><li>Store the cache as a list.</li><li>Store the capacity.</li></ul></li><li><strong><code>get(key)</code></strong>
+<ul><li>Loop through the list to find the key.</li><li>If found:
+<ul><li>Remove it from its current position.</li><li>Append it to the end (mark as recently used).</li><li>Return its value.</li></ul></li><li>If not found, return <code>-1</code>.</li></ul></li><li><strong><code>put(key, value)</code></strong>
+<ul><li>Look for the key in the list.
+<ul><li>If found:
+<ul><li>Remove it.</li><li>Update the value.</li><li>Append it to the end.</li><li>Return.</li></ul></li></ul></li><li>If not found:
+<ul><li>If the cache is full, remove the <strong>first</strong> element.</li><li>Append <code>[key, value]</code> to the end.</li></ul></li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/lru-cache/0/LRUCache.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class LRUCache {
+
+    private ArrayList&lt;int[]&gt; cache;
+    private int capacity;
+
+    public LRUCache(int capacity) {
+        this.cache = new ArrayList&lt;&gt;();
+        this.capacity = capacity;
+    }
+
+    public int get(int key) {
+        for (int i = 0; i &lt; cache.size(); i++) {
+            if (cache.get(i)[0] == key) {
+                int[] tmp = cache.remove(i);
+                cache.add(tmp);
+                return tmp[1];
+            }
+        }
+        return -1;
+    }
+
+    public void put(int key, int value) {
+        for (int i = 0; i &lt; cache.size(); i++) {
+            if (cache.get(i)[0] == key) {
+                int[] tmp = cache.remove(i);
+                tmp[1] = value;
+                cache.add(tmp);
+                return;
+            }
+        }
+
+        if (capacity == cache.size()) {
+            cache.remove(0);
+        }
+
+        cache.add(new int[]{key, value});
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/lru-cache/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class LRUCache {
+    private List&lt;KeyValuePair&lt;int, int&gt;&gt; cache;
+    private int capacity;
+
+    public LRUCache(int capacity) {
+        this.cache = new List&lt;KeyValuePair&lt;int, int&gt;&gt;();
+        this.capacity = capacity;
+    }
+
+    public int Get(int key) {
+        for (int i = 0; i &lt; cache.Count; i++) {
+            if (cache[i].Key == key) {
+                var tmp = cache[i];
+                cache.RemoveAt(i);
+                cache.Add(tmp);
+                return tmp.Value;
+            }
+        }
+        return -1;
+    }
+
+    public void Put(int key, int value) {
+        for (int i = 0; i &lt; cache.Count; i++) {
+            if (cache[i].Key == key) {
+                cache.RemoveAt(i);
+                cache.Add(new KeyValuePair&lt;int, int&gt;(key, value));
+                return;
+            }
+        }
+
+        if (cache.Count == capacity) {
+            cache.RemoveAt(0);
+        }
+
+        cache.Add(new KeyValuePair&lt;int, int&gt;(key, value));
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code> for each <code>put()</code> and <code>get()</code> operation.</li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution" open><summary><span class="qa-num">2</span><span>Doubly Linked List · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>We want all operations to be <strong>O(1)</strong> while still following <strong>LRU (Least Recently Used)</strong> rules.</p>
+<p>To do that, we combine:</p>
+<ol><li><strong>Hash Map</strong> -&gt; quickly find a node by its key in O(1).</li><li><strong>Doubly Linked List</strong> -&gt; quickly move nodes to the <strong>most recently used</strong> position and remove the <strong>least recently used</strong> node from the other end in O(1).</li></ol>
+<p>We keep:</p>
+<ul><li>The <strong>most recently used</strong> node near the <strong><code>right</code></strong> side.</li><li>The <strong>least recently used</strong> node near the <strong><code>left</code></strong> side.</li></ul>
+<p>Whenever we:</p>
+<ul><li><strong>Get</strong> a key: move that node to the <code>right</code> (most recently used).</li><li><strong>Put</strong> a key:
+<ul><li>If it exists: update value and move it to the <code>right</code>.</li><li>If it's new:
+<ul><li>If at capacity: remove the leftmost real node (LRU).</li><li>Insert the new node at the <code>right</code>.</li></ul></li></ul></li></ul>
+<p>Dummy <code>left</code> and <code>right</code> nodes make insert/remove logic cleaner.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li><strong>Data Structures</strong>
+<ul><li>A hash map <code>cache</code> that maps <code>key -&gt; node</code>.</li><li>A doubly linked list with:
+<ul><li><code>left</code> dummy: before the least recently used node.</li><li><code>right</code> dummy: after the most recently used node.</li></ul></li></ul></li><li><strong>Helper: <code>remove(node)</code></strong>
+<ul><li>Unlink <code>node</code> from the list by connecting its <code>prev</code> and <code>next</code> nodes.</li></ul></li><li><strong>Helper: <code>insert(node)</code></strong>
+<ul><li>Insert <code>node</code> just before <code>right</code> (mark as most recently used).</li></ul></li><li><strong><code>get(key)</code></strong>
+<ul><li>If <code>key</code> not in <code>cache</code>, return <code>-1</code>.</li><li>Otherwise:
+<ul><li>Remove its node from the list.</li><li>Insert it again near <code>right</code> (mark as recently used).</li><li>Return the node's value.</li></ul></li></ul></li><li><strong><code>put(key, value)</code></strong>
+<ul><li>If <code>key</code> already exists:
+<ul><li>Remove its old node from the list.</li></ul></li><li>Create or update the node and store it in <code>cache[key]</code>.</li><li>Insert the node near <code>right</code>.</li><li>If <code>len(cache) &gt; capacity</code>:
+<ul><li>Take the node right after <code>left</code> (this is LRU).</li><li>Remove it from the list.</li><li>Delete its key from the hash map.</li></ul></li></ul></li></ol>
+<p>This way, both <code>get</code> and <code>put</code> run in <strong>O(1)</strong> time, and the LRU policy is always maintained.</p></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/lru-cache/1/LRUCache.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Doubly Linked List · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">class Node {
+    int key;
+    int val;
+    Node prev;
+    Node next;
+
+    public Node(int key, int val) {
+        this.key = key;
+        this.val = val;
+        this.prev = null;
+        this.next = null;
+    }
+}
+
+public class LRUCache {
+
+    private int cap;
+    private HashMap&lt;Integer, Node&gt; cache;
+    private Node left;
+    private Node right;
+
+    public LRUCache(int capacity) {
+        this.cap = capacity;
+        this.cache = new HashMap&lt;&gt;();
+        this.left = new Node(0, 0);
+        this.right = new Node(0, 0);
+        this.left.next = this.right;
+        this.right.prev = this.left;
+    }
+
+    private void remove(Node node) {
+        Node prev = node.prev;
+        Node nxt = node.next;
+        prev.next = nxt;
+        nxt.prev = prev;
+    }
+
+    private void insert(Node node) {
+        Node prev = this.right.prev;
+        prev.next = node;
+        node.prev = prev;
+        node.next = this.right;
+        this.right.prev = node;
+    }
+
+    public int get(int key) {
+        if (cache.containsKey(key)) {
+            Node node = cache.get(key);
+            remove(node);
+            insert(node);
+            return node.val;
+        }
+        return -1;
+    }
+
+    public void put(int key, int value) {
+        if (cache.containsKey(key)) {
+            remove(cache.get(key));
+        }
+        Node newNode = new Node(key, value);
+        cache.put(key, newNode);
+        insert(newNode);
+
+        if (cache.size() &gt; cap) {
+            Node lru = this.left.next;
+            remove(lru);
+            cache.remove(lru.key);
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/lru-cache/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Doubly Linked List · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Node {
+    public int Key { get; set; }
+    public int Val { get; set; }
+    public Node Prev { get; set; }
+    public Node Next { get; set; }
+
+    public Node(int key, int val) {
+        Key = key;
+        Val = val;
+        Prev = null;
+        Next = null;
+    }
+}
+
+public class LRUCache {
+
+    private int cap;
+    private Dictionary&lt;int, Node&gt; cache;
+    private Node left;
+    private Node right;
+
+    public LRUCache(int capacity) {
+        cap = capacity;
+        cache = new Dictionary&lt;int, Node&gt;();
+        left = new Node(0, 0);
+        right = new Node(0, 0);
+        left.Next = right;
+        right.Prev = left;
+    }
+
+    private void Remove(Node node) {
+        Node prev = node.Prev;
+        Node nxt = node.Next;
+        prev.Next = nxt;
+        nxt.Prev = prev;
+    }
+
+    private void Insert(Node node) {
+        Node prev = right.Prev;
+        prev.Next = node;
+        node.Prev = prev;
+        node.Next = right;
+        right.Prev = node;
+    }
+
+    public int Get(int key) {
+        if (cache.ContainsKey(key)) {
+            Node node = cache[key];
+            Remove(node);
+            Insert(node);
+            return node.Val;
+        }
+        return -1;
+    }
+
+    public void Put(int key, int value) {
+        if (cache.ContainsKey(key)) {
+            Remove(cache[key]);
+        }
+        Node newNode = new Node(key, value);
+        cache[key] = newNode;
+        Insert(newNode);
+
+        if (cache.Count &gt; cap) {
+            Node lru = left.Next;
+            Remove(lru);
+            cache.Remove(lru.Key);
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(1)</code> for each <code>put()</code> and <code>get()</code> operation.</li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Built-In Data Structure</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>Many languages provide a <strong>built-in ordered map / dictionary</strong> that:</p>
+<ul><li>Stores key–value pairs</li><li>Keeps track of the <strong>order</strong> in which keys were inserted or recently updated</li></ul>
+<p>This is perfect for an LRU cache:</p>
+<ul><li>When we <strong>access</strong> a key (<code>get</code> or <code>put</code>), we mark it as <strong>most recently used</strong> by moving it to the "end" of the order.</li><li>When the cache exceeds capacity, we remove the key that is at the <strong>front</strong> of the order (the least recently used).</li></ul>
+<p>So the ordered map itself handles:</p>
+<ul><li>Fast lookups (like a normal hash map)</li><li>Fast updates of usage order (moving keys to the end)</li><li>Fast removal of the least recently used key (from the front)</li></ul>
+<p>This gives a clean and concise LRU implementation using library support.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li><strong>Initialization</strong>
+<ul><li>Create an ordered map <code>cache</code>.</li><li>Store the maximum capacity <code>cap</code>.</li></ul></li><li><strong><code>get(key)</code></strong>
+<ul><li>If <code>key</code> is not in <code>cache</code>, return <code>-1</code>.</li><li>Otherwise:
+<ul><li>Move <code>key</code> to the "most recent" position in the ordered map.</li><li>Return the associated value.</li></ul></li></ul></li><li><strong><code>put(key, value)</code></strong>
+<ul><li>If <code>key</code> is already in <code>cache</code>:
+<ul><li>Update its value.</li><li>Move <code>key</code> to the "most recent" position.</li></ul></li><li>If <code>key</code> is not in <code>cache</code>:
+<ul><li>Insert <code>(key, value)</code> into <code>cache</code> at the "most recent" position.</li></ul></li><li>If the size of <code>cache</code> is now greater than <code>cap</code>:
+<ul><li>Remove the <strong>least recently used</strong> key (the one at the "oldest" position in the ordered map).</li></ul></li></ul></li></ol>
+<p>This uses the built-in ordered map to achieve LRU behavior with <strong>O(1)</strong> average time for both <code>get</code> and <code>put</code>.</p></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/lru-cache/2/LRUCache.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Built-In Data Structure · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class LRUCache {
+    private final Map&lt;Integer, Integer&gt; cache;
+    private final int capacity;
+
+    public LRUCache(int capacity) {
+        this.capacity = capacity;
+        this.cache = new LinkedHashMap&lt;&gt;(capacity, 0.75f, true) {
+            protected boolean removeEldestEntry(Map.Entry&lt;Integer, Integer&gt; eldest) {
+                return size() &gt; LRUCache.this.capacity;
+            }
+        };
+    }
+
+    public int get(int key) {
+        return cache.getOrDefault(key, -1);
+    }
+
+    public void put(int key, int value) {
+        cache.put(key, value);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/lru-cache/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Built-In Data Structure · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class LRUCache {
+    private Dictionary&lt;int, LinkedListNode&lt;(int key, int value)&gt;&gt; cache;
+    private LinkedList&lt;(int key, int value)&gt; order;
+    private int capacity;
+
+    public LRUCache(int capacity) {
+        this.capacity = capacity;
+        this.cache = new Dictionary&lt;int, LinkedListNode&lt;(int key, int value)&gt;&gt;();
+        this.order = new LinkedList&lt;(int key, int value)&gt;();
+    }
+
+    public int Get(int key) {
+        if (!cache.ContainsKey(key)) return -1;
+        var node = cache[key];
+        order.Remove(node);
+        order.AddLast(node);
+        return node.Value.value;
+    }
+
+    public void Put(int key, int value) {
+        if (cache.ContainsKey(key)) {
+            var node = cache[key];
+            order.Remove(node);
+            node.Value = (key, value);
+            order.AddLast(node);
+        } else {
+            if (cache.Count == capacity) {
+                var lru = order.First.Value;
+                order.RemoveFirst();
+                cache.Remove(lru.key);
+            }
+            var newNode = new LinkedListNode&lt;(int key, int value)&gt;((key, value));
+            order.AddLast(newNode);
+            cache[key] = newNode;
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(1)</code> for each <code>put()</code> and <code>get()</code> operation.</li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>The map and doubly linked list represent the same keys; list order tracks recency.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Updating an existing key must also move it to most recent.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Doubly Linked List. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/lru-cache.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-find-the-duplicate-number.html"><small>← Previous</small><span>Find The Duplicate Number</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-merge-k-sorted-lists.html"><small>Next →</small><span>Merge K Sorted Lists</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

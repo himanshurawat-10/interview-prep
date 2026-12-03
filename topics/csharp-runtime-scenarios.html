@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C# Equality, Ownership &amp; Memory · Knowledge Hub</title>
+<meta name="description" content="C# Equality, Ownership &amp; Memory through real-project constraints, exact code and checked expected outcomes. Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="csharp-runtime-scenarios">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧪 Interview Lab: C#</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧪 Interview Lab: C#</span></div><h1>C# Equality, Ownership &amp; Memory</h1><div class="tags"><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=scenario">#scenario</a><a class="tag" href="../index.html?tag=verified">#verified</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">A record clone changes the original order</a><a href="#lesson-2">A failed import must still release its resource</a><a href="#lesson-3">An uploaded buffer is corrupted after an await</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>C# Equality, Ownership &amp; Memory through real-project constraints, exact code and checked expected outcomes.</li><li>Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. A record clone changes the original order</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Scenario csharp-equality · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="a-record-clone-changes-the-original-order">A record clone changes the original order<a class="anchor" href="#a-record-clone-changes-the-original-order" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> A record is used as a cache key and an order snapshot. Two equal-looking arrays compare differently, and changing a cloned snapshot also changes the original. Why?</p>
+<p><strong>Interview answer.</strong> Record equality uses the equality of each member; an array member normally compares by reference. A with-expression copies members shallowly. Use immutable value components for keys and explicitly copy or use an immutable representation for nested state.</p>
+<p><strong>Why this works.</strong> The two Basket objects own different arrays, so equality is false. The clone shares the first array and changes its first element to 9. Mutating a dictionary key changes the hash used to locate its bucket; the lookup then fails in this fixture. The readonly ProductKey contains only immutable integers, so a freshly constructed equal key works. A readonly struct containing a mutable reference would still need ownership rules.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/CoreCases.cs">dotnet/CoreCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">    static Task&lt;object&gt; EqualityCase() {
+        var a=new Basket(&quot;A&quot;,[1,2]);var b=new Basket(&quot;A&quot;,[1,2]);
+        var shallow=a with { };shallow.Items[0]=9;
+        var immutableKey=new ProductKey(7,42);var cache=new Dictionary&lt;ProductKey,string&gt;{{immutableKey,&quot;safe&quot;}};
+        var mutable=new MutableKey{Id=1};var broken=new Dictionary&lt;MutableKey,string&gt;{{mutable,&quot;value&quot;}};
+        mutable.Id=2;
+        return Task.FromResult&lt;object&gt;(new { record_equal=a==b,shared_array=ReferenceEquals(a.Items,shallow.Items),original_first=a.Items[0],stable_lookup=cache[new ProductKey(7,42)],mutated_key_found=broken.ContainsKey(mutable) });
+    }
+
+public record Basket(string Id,int[] Items);
+
+public readonly record struct ProductKey(int Tenant,int Id);
+
+public sealed class MutableKey { public int Id{get;set;}public override bool Equals(object? o)=&gt;o is MutableKey k&amp;&amp;k.Id==Id;public override int GetHashCode()=&gt;Id; }</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;record_equal&quot;: false,
+  &quot;shared_array&quot;: true,
+  &quot;original_first&quot;: 9,
+  &quot;stable_lookup&quot;: &quot;safe&quot;,
+  &quot;mutated_key_found&quot;: false
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Executed CLR equality/hash fixture, not a claim that all record members have reference equality. <a href="../coverage-audit.html#csharp">See the six-track audit and evidence</a>.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz" data-case="csharp-equality"><h3>A record clone changes the original order</h3><div class="grid-3"><div class="mini-card a"><h4>1. Compare</h4><p>same numbers; different arrays<br>record_equal = false</p></div><div class="mini-card p"><h4>2. Clone</h4><p>shared array changed to 9<br>original_first = 9</p></div><div class="mini-card g"><h4>3. Key safely</h4><p>(tenant 7, product 42)<br>stable_lookup = safe</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">A record is used as a cache key and an order snapshot. Two equal-looking arrays compare differently, and changing a cloned snapshot also changes the original. Why?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Record equality uses the equality of each member; an array member normally compares by reference. A with-expression copies members shallowly. Use immutable value components for keys and explicitly copy or use an immutable representation for nested state.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>The two Basket objects own different arrays, so equality is false. The clone shares the first array and changes its first element to 9. Mutating a dictionary key changes the hash used to locate its bucket; the lookup then fails in this fixture. The readonly ProductKey contains only immutable integers, so a freshly constructed equal key works. A readonly struct containing a mutable reference would still need ownership rules.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>When is a record appropriate for a domain entity? Does readonly recursively freeze an object? How would you compare sequences by value?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. A failed import must still release its resource</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Scenario csharp-disposal · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="a-failed-import-must-still-release-its-resource">A failed import must still release its resource<a class="anchor" href="#a-failed-import-must-still-release-its-resource" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> An asynchronous import throws after opening a lease. Who disposes the lease, and what happens if cleanup is requested twice?</p>
+<p><strong>Interview answer.</strong> The creator owns disposal unless ownership is explicitly transferred. await using awaits DisposeAsync on scope exit, including exceptions. Make a custom owner guard its release operation against repeated disposal.</p>
+<p><strong>Why this works.</strong> The first lease is released while unwinding the failure. The second explicitly disposed owner is released once despite two calls, giving two releases total. The Interlocked guard protects a single release; it does not make concurrent consumers of the resource safe. Preserve the primary operation error and observe cleanup failures through a deliberate policy. Cancellation should still unwind the owner scope.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/CoreCases.cs">dotnet/CoreCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">    static async Task&lt;object&gt; DisposalCase() {
+        int disposed=0;bool faultObserved=false;
+        try { await using var lease=new AsyncLease(()=&gt;disposed++);await Task.Yield();throw new InvalidOperationException(&quot;work failed&quot;); }
+        catch(InvalidOperationException){faultObserved=true;}
+        var owner=new AsyncLease(()=&gt;disposed++);await owner.DisposeAsync();await owner.DisposeAsync();
+        return new { fault_observed=faultObserved,dispose_calls=disposed };
+    }
+
+public sealed class AsyncLease(Action dispose):IAsyncDisposable { int disposed;public async ValueTask DisposeAsync(){if(Interlocked.Exchange(ref disposed,1)==0){await Task.Yield();dispose();}} }</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;fault_observed&quot;: true,
+  &quot;dispose_calls&quot;: 2
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> A custom asynchronous lease is exercised; no real file or database connection is opened. <a href="../coverage-audit.html#csharp">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="csharp-disposal"><h3>A failed import must still release its resource</h3><div class="grid-3"><div class="mini-card a"><h4>1. Acquire</h4><p>two separate owners<br>ownership is explicit</p></div><div class="mini-card p"><h4>2. Fail or finish</h4><p>await using unwinds<br>failure is observed</p></div><div class="mini-card g"><h4>3. Release once</h4><p>double dispose is harmless here<br>dispose_calls = 2</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">An asynchronous import throws after opening a lease. Who disposes the lease, and what happens if cleanup is requested twice?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The creator owns disposal unless ownership is explicitly transferred. await using awaits DisposeAsync on scope exit, including exceptions. Make a custom owner guard its release operation against repeated disposal.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>The first lease is released while unwinding the failure. The second explicitly disposed owner is released once despite two calls, giving two releases total. The Interlocked guard protects a single release; it does not make concurrent consumers of the resource safe. Preserve the primary operation error and observe cleanup failures through a deliberate policy. Cancellation should still unwind the owner scope.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>Can DisposeAsync throw? How do you handle a partially constructed owner? When should a caller keep ownership of an injected stream?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. An uploaded buffer is corrupted after an await</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Scenario csharp-pool · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="an-uploaded-buffer-is-corrupted-after-an-await">An uploaded buffer is corrupted after an await<a class="anchor" href="#an-uploaded-buffer-is-corrupted-after-an-await" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> A pooled byte buffer is returned while another component still reads it. Why can Memory&lt;byte&gt; be valid across await yet still contain the wrong data?</p>
+<p><strong>Interview answer.</strong> Memory describes a region; it does not own its backing storage. Keep the rental alive until every consumer completes, or copy the required slice into independently owned memory before returning it. Return in finally.</p>
+<p><strong>Why this works.</strong> The fixture rents 16 bytes, writes four useful bytes, crosses an asynchronous boundary, copies exactly those four bytes and returns with clearing requested. A Span cannot be kept live across the suspension; modern C# can still allow span use in portions of async methods that do not cross an await. Avoid copying an entire oversized rental or exposing unused bytes. Pooling trades allocation for stricter lifetime management; measure before adding it.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/CoreCases.cs">dotnet/CoreCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">    static async Task&lt;object&gt; PoolCase() {
+        var pool=new TrackingPool();byte[] rented=pool.Rent(16);byte[] owned;
+        try {
+            Encoding.UTF8.GetBytes(&quot;safe&quot;).CopyTo(rented,0);
+            await Task.Yield(); // Memory&lt;T&gt; can cross this boundary; a Span&lt;T&gt; cannot be retained here.
+            owned=rented.AsMemory(0,4).ToArray();
+        }
+        finally { pool.Return(rented,clearArray:true); }
+        return new { copied=Encoding.UTF8.GetString(owned),returned=pool.Returns,cleared=pool.WasCleared };
+    }
+
+public sealed class TrackingPool:ArrayPool&lt;byte&gt; { public int Returns;public bool WasCleared;public override byte[] Rent(int size)=&gt;new byte[size];public override void Return(byte[] array,bool clearArray=false){if(clearArray)Array.Clear(array);WasCleared=array.All(b=&gt;b==0);Returns++;} }</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;copied&quot;: &quot;safe&quot;,
+  &quot;returned&quot;: 1,
+  &quot;cleared&quot;: true
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> TrackingPool checks ownership and clearing requests; this is not an ArrayPool throughput or GC benchmark. <a href="../coverage-audit.html#csharp">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="csharp-pool"><h3>An uploaded buffer is corrupted after an await</h3><div class="grid-3"><div class="mini-card a"><h4>1. Rent</h4><p>capacity 16; useful length 4<br>write safe</p></div><div class="mini-card p"><h4>2. Await and own</h4><p>copy slice [0..4)<br>owned bytes survive rental</p></div><div class="mini-card g"><h4>3. Return</h4><p>finally; request clearing<br>safe / returned 1</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">A pooled byte buffer is returned while another component still reads it. Why can Memory&lt;byte&gt; be valid across await yet still contain the wrong data?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Memory describes a region; it does not own its backing storage. Keep the rental alive until every consumer completes, or copy the required slice into independently owned memory before returning it. Return in finally.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>The fixture rents 16 bytes, writes four useful bytes, crosses an asynchronous boundary, copies exactly those four bytes and returns with clearing requested. A Span cannot be kept live across the suspension; modern C# can still allow span use in portions of async methods that do not cross an await. Avoid copying an entire oversized rental or exposing unused bytes. Pooling trades allocation for stricter lifetime management; measure before adding it.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>When is copying preferable to an ownership-transfer object? What if a downstream method retains Memory? Is clearing a pool equivalent to erasing every copy?</p></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/record" target="_blank" rel="noopener noreferrer">Records and equality</a></li><li><a href="https://learn.microsoft.com/en-us/dotnet/core/extensions/channels" target="_blank" rel="noopener noreferrer">Channels</a></li><li><a href="https://learn.microsoft.com/en-us/dotnet/api/system.collections.concurrent.concurrentdictionary-2.getoradd" target="_blank" rel="noopener noreferrer">ConcurrentDictionary.GetOrAdd</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/production-failure-scenarios.html"><small>← Previous</small><span>Cache, Messaging &amp; Deployment Failures</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/csharp-async-scenarios.html"><small>Next →</small><span>C# Backpressure, Single Flight &amp; Task Failures</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

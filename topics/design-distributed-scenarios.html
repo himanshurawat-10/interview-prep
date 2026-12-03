@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tenant Isolation, Partitioning &amp; Sagas · Knowledge Hub</title>
+<meta name="description" content="Tenant Isolation, Partitioning &amp; Sagas through real-project constraints, exact code and checked expected outcomes. Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="design-distributed-scenarios">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧪 Interview Lab: System design</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧪 Interview Lab: System design</span></div><h1>Tenant Isolation, Partitioning &amp; Sagas</h1><div class="tags"><a class="tag" href="../index.html?tag=design">#design</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=scenario">#scenario</a><a class="tag" href="../index.html?tag=verified">#verified</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">A cache leaks another tenant’s response</a><a href="#lesson-2">Adding a shard should not relocate every key</a><a href="#lesson-3">Payment fails after inventory was reserved</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Tenant Isolation, Partitioning &amp; Sagas through real-project constraints, exact code and checked expected outcomes.</li><li>Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. A cache leaks another tenant’s response</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Scenario design-tenant-cache · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="a-cache-leaks-another-tenants-response">A cache leaks another tenant’s response<a class="anchor" href="#a-cache-leaks-another-tenants-response" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> Two tenants both have product 42. The database query is tenant-filtered, but the cache is keyed only by product ID. What goes wrong?</p>
+<p><strong>Interview answer.</strong> The cache key must include every dimension that changes the result or authorization contract, beginning with tenant and resource identity. Scope invalidation and refresh coordination the same way.</p>
+<p><strong>Why this works.</strong> The unscoped dictionary overwrites tenant A with tenant B. A compound immutable (tenant, ID) key retains two separate values. Production may also need locale, representation version, permission scope or user identity. Do not put raw secrets in cache keys or trust tenant input without identity validation. A correct key still needs freshness/version handling and authenticated access before returning cached content.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/CoreCases.cs">dotnet/CoreCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">    static Task&lt;object&gt; TenantCacheCase() {
+        var wrong=new Dictionary&lt;int,string&gt;();wrong[42]=&quot;tenant-A&quot;;wrong[42]=&quot;tenant-B&quot;;
+        var scoped=new Dictionary&lt;ProductKey,string&gt;{{new(1,42),&quot;tenant-A&quot;},{new(2,42),&quot;tenant-B&quot;}};
+        return Task.FromResult&lt;object&gt;(new { wrong_a=wrong[42],correct_a=scoped[new(1,42)],correct_b=scoped[new(2,42)],entries=scoped.Count });
+    }
+
+public readonly record struct ProductKey(int Tenant,int Id);</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;wrong_a&quot;: &quot;tenant-B&quot;,
+  &quot;correct_a&quot;: &quot;tenant-A&quot;,
+  &quot;correct_b&quot;: &quot;tenant-B&quot;,
+  &quot;entries&quot;: 2
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Executed in-memory isolation model; no distributed cache or CDN deployed. <a href="../coverage-audit.html#design">See the six-track audit and evidence</a>.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz" data-case="design-tenant-cache"><h3>A cache leaks another tenant’s response</h3><div class="grid-3"><div class="mini-card a"><h4>1. Wrong key</h4><p>42 → tenant B<br>tenant A reads B</p></div><div class="mini-card p"><h4>2. Compound key</h4><p>(A,42) / (B,42)<br>separate identities</p></div><div class="mini-card g"><h4>3. Invalidate safely</h4><p>same tenant/resource scope<br>entries = 2</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">Two tenants both have product 42. The database query is tenant-filtered, but the cache is keyed only by product ID. What goes wrong?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The cache key must include every dimension that changes the result or authorization contract, beginning with tenant and resource identity. Scope invalidation and refresh coordination the same way.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>The unscoped dictionary overwrites tenant A with tenant B. A compound immutable (tenant, ID) key retains two separate values. Production may also need locale, representation version, permission scope or user identity. Do not put raw secrets in cache keys or trust tenant input without identity validation. A correct key still needs freshness/version handling and authenticated access before returning cached content.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>Would a CDN cache key have the same risk? How do role changes invalidate personalized caches? Can a shared single-flight key reintroduce the leak?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Adding a shard should not relocate every key</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Scenario design-sharding · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="adding-a-shard-should-not-relocate-every-key">Adding a shard should not relocate every key<a class="anchor" href="#adding-a-shard-should-not-relocate-every-key" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> Your service maps keys to three nodes. Adding a fourth node should move a bounded subset. How can you demonstrate the routing property?</p>
+<p><strong>Interview answer.</strong> Rendezvous hashing scores each key/node pair and picks the highest score. Adding a node preserves the relative order of old nodes, so a changed owner must be the newly added node.</p>
+<p><strong>Why this works.</strong> The fixture uses stable SHA256 scoring and examines 100 keys before/after adding D. Some stay and some move; every moved key selects D. This proves the selected mapping property for the fixture, not balanced load at scale. Routing is only one piece: migrate/copy data, version the routing map, handle old/new readers, preserve write ownership and plan retries. A hot tenant can overwhelm a shard despite an even key count.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/CoreCases.cs">dotnet/CoreCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">    static Task&lt;object&gt; ShardingCase() {
+        string Owner(string key,string[] nodes)=&gt;nodes.OrderByDescending(n=&gt;System.Buffers.Binary.BinaryPrimitives.ReadUInt64BigEndian(SHA256.HashData(Encoding.UTF8.GetBytes(key+&quot;|&quot;+n)))).ThenBy(n=&gt;n,StringComparer.Ordinal).First();
+        string[] oldNodes=[&quot;A&quot;,&quot;B&quot;,&quot;C&quot;],newNodes=[&quot;A&quot;,&quot;B&quot;,&quot;C&quot;,&quot;D&quot;];
+        var routing=Enumerable.Range(0,100).Select(i=&gt;new { before=Owner(&quot;key&quot;+i,oldNodes),after=Owner(&quot;key&quot;+i,newNodes) }).ToArray();
+        var moved=routing.Where(x=&gt;x.before!=x.after).ToArray();
+        return Task.FromResult&lt;object&gt;(new { examined=routing.Length,moved_only_to_new=moved.All(x=&gt;x.after==&quot;D&quot;),some_moved=moved.Length&gt;0,some_stable=moved.Length&lt;100 });
+    }</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;examined&quot;: 100,
+  &quot;moved_only_to_new&quot;: true,
+  &quot;some_moved&quot;: true,
+  &quot;some_stable&quot;: true
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Deterministic routing model, not a distributed storage or migration implementation. <a href="../coverage-audit.html#design">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="design-sharding"><h3>Adding a shard should not relocate every key</h3><div class="grid-3"><div class="mini-card a"><h4>1. Before</h4><p>owners among A/B/C<br>stable scoring</p></div><div class="mini-card p"><h4>2. Add D</h4><p>compare 4 scores<br>old ranking unchanged</p></div><div class="mini-card g"><h4>3. Changed owner</h4><p>must be D<br>some keys stay; some move</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">Your service maps keys to three nodes. Adding a fourth node should move a bounded subset. How can you demonstrate the routing property?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Rendezvous hashing scores each key/node pair and picks the highest score. Adding a node preserves the relative order of old nodes, so a changed owner must be the newly added node.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>The fixture uses stable SHA256 scoring and examines 100 keys before/after adding D. Some stay and some move; every moved key selects D. This proves the selected mapping property for the fixture, not balanced load at scale. Routing is only one piece: migrate/copy data, version the routing map, handle old/new readers, preserve write ownership and plan retries. A hot tenant can overwhelm a shard despite an even key count.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>How do weights or unequal node capacities work? What happens during migration? Does adding replicas solve a hot write key?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Payment fails after inventory was reserved</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Scenario design-saga · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="payment-fails-after-inventory-was-reserved">Payment fails after inventory was reserved<a class="anchor" href="#payment-fails-after-inventory-was-reserved" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> Inventory is reserved, payment declines, and a release message is delivered twice. How should a multi-service workflow recover?</p>
+<p><strong>Interview answer.</strong> Model explicit durable workflow states and compensating actions. Deduplicate stable event IDs and make each local state transition/effect atomic. A compensation is a new business action with its own failure and retry behavior.</p>
+<p><strong>Why this works.</strong> The small saga transitions created → reserved → compensating → cancelled. A repeated release event does not release twice; reservations end at zero. Production requires persisted state, inbox/outbox delivery, version checks and a recovery/reconciliation owner. Compensation cannot erase an email or guarantee that a released item remains available. Define what to do when compensation itself fails or a callback arrives out of order.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/CoreCases.cs">dotnet/CoreCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">    static Task&lt;object&gt; SagaCase() {
+        var saga=new BookingSaga();saga.Apply(&quot;reserve-1&quot;,&quot;reserved&quot;);saga.Apply(&quot;decline-1&quot;,&quot;declined&quot;);
+        saga.Apply(&quot;release-1&quot;,&quot;released&quot;);saga.Apply(&quot;release-1&quot;,&quot;released&quot;);
+        return Task.FromResult&lt;object&gt;(new { state=saga.State,reservations=saga.Reservations,release_effects=saga.Releases,accepted_events=saga.Seen.Count });
+    }
+
+public sealed class BookingSaga {
+    public string State=&quot;created&quot;;public int Reservations,Releases;public HashSet&lt;string&gt; Seen=[];
+    public void Apply(string id,string kind){if(!Seen.Add(id))return;switch((State,kind)){case(&quot;created&quot;,&quot;reserved&quot;):Reservations++;State=&quot;reserved&quot;;break;case(&quot;reserved&quot;,&quot;declined&quot;):State=&quot;compensating&quot;;break;case(&quot;compensating&quot;,&quot;released&quot;):Reservations--;Releases++;State=&quot;cancelled&quot;;break;default:throw new InvalidOperationException(&quot;Unexpected transition&quot;);}}
+}</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;state&quot;: &quot;cancelled&quot;,
+  &quot;reservations&quot;: 0,
+  &quot;release_effects&quot;: 1,
+  &quot;accepted_events&quot;: 3
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Executed local state-machine model; no claim of distributed atomicity or durable saga storage. <a href="../coverage-audit.html#design">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="design-saga"><h3>Payment fails after inventory was reserved</h3><div class="grid-3"><div class="mini-card a"><h4>1. Reserve</h4><p>inventory -1 available<br>state reserved</p></div><div class="mini-card p"><h4>2. Payment declines</h4><p>start compensation<br>state compensating</p></div><div class="mini-card g"><h4>3. Release + duplicate</h4><p>one release effect<br>cancelled; balance 0</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">Inventory is reserved, payment declines, and a release message is delivered twice. How should a multi-service workflow recover?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Model explicit durable workflow states and compensating actions. Deduplicate stable event IDs and make each local state transition/effect atomic. A compensation is a new business action with its own failure and retry behavior.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>The small saga transitions created → reserved → compensating → cancelled. A repeated release event does not release twice; reservations end at zero. Production requires persisted state, inbox/outbox delivery, version checks and a recovery/reconciliation owner. Compensation cannot erase an email or guarantee that a released item remains available. Define what to do when compensation itself fails or a callback arrives out of order.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>Who retries a failed compensation? How do you avoid losing a state transition before sending its event? What if payment succeeds after your deadline?</p></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/welcome.html" target="_blank" rel="noopener noreferrer">AWS Well-Architected reliability</a></li><li><a href="https://www.postgresql.org/docs/18/app-pgdump.html" target="_blank" rel="noopener noreferrer">PostgreSQL pg_dump</a></li><li><a href="https://www.postgresql.org/docs/18/app-pgrestore.html" target="_blank" rel="noopener noreferrer">PostgreSQL pg_restore</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dotnet-host-scenarios.html"><small>← Previous</small><span>.NET Worker Lifetimes, Resilience &amp; Configuration</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/design-capacity-recovery.html"><small>Next →</small><span>Capacity, Consistency &amp; Verified Recovery</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

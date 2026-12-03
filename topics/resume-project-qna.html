@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resume Project Deep-Dive · Knowledge Hub</title>
+<meta name="description" content="Tell the project as **decisions + trade-offs + numbers**, not a tech list: B2C for identity, a guarded state machine for approvals, CQRS + Redis for reads. Every impact claim needs **metric, baseline → result, conditions, tool** — and the same numbers every time you tell it. Expect deep probes on: v">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="resume-project-qna">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🎯 Interview Prep QnA</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🎯 Interview Prep QnA</span></div><h1>Resume Project Deep-Dive</h1><div class="tags"><a class="tag" href="../index.html?tag=dotnet">#dotnet</a><a class="tag" href="../index.html?tag=architecture">#architecture</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=security">#security</a><a class="tag" href="../index.html?tag=caching">#caching</a><a class="tag" href="../index.html?tag=efcore">#efcore</a><a class="tag" href="../index.html?tag=design-patterns">#design-patterns</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Interview Prep QnA/resume-project-qna.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Tell the project story with evidence</a><a href="#lesson-2">Workflow invariants and handler tests</a><a href="#lesson-3">Identity, cached reads and architectural boundaries</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Tell the project as <strong>decisions + trade-offs + numbers</strong>, not a tech list: B2C for identity, a guarded state machine for approvals, CQRS + Redis for reads.</li><li>Every impact claim needs <strong>metric, baseline → result, conditions, tool</strong> — and the same numbers every time you tell it.</li><li>Expect deep probes on: vendor data isolation (IDOR), concurrent approvals (rowversion + four-eyes), and Redis invalidation (no <code>KEYS *</code>).</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Tell the project story with evidence</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Connect the problem, your contribution and a measured outcome. Use the story structure and performance notes while keeping claimed figures tied to evidence you can explain.</p>
+<div class="lesson-explanation prose"><h4 id="example-record-an-operation-duration-observation">Example: record an operation-duration observation<a class="anchor" href="#example-record-an-operation-duration-observation" aria-label="Link">#</a></h4>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System.Diagnostics;
+using System.Diagnostics.Metrics;
+
+static async Task ObserveAsync(
+    Func&lt;Task&gt; operation, Histogram&lt;double&gt; durationMs)
+{
+    long started = Stopwatch.GetTimestamp();
+    try { await operation(); }
+    finally
+    {
+        durationMs.Record(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+    }
+}</code></pre></div>
+<p>A duration observation is one input to an aggregate. To defend a p95 improvement, compare equivalent workloads and windows; one stopwatch measurement cannot establish a percentile.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>A defensible improvement story</h3><div class="flow"><div class="node a"><b>Baseline</b><small>Metric, workload and measurement window</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Change</b><small>Your decision and trade-off</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Validation</b><small>Comparable result and regression evidence</small></div></div><p class="viz-cap">Separate the measurement method from the outcome, and distinguish a single endpoint result from a platform-wide claim.</p></div></div>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-a-project-deep-dive-is-a-design-review-of-you">The mental model: a project deep-dive is a design review of <em>you</em><a class="anchor" href="#the-mental-model-a-project-deep-dive-is-a-design-review-of-you" aria-label="Link">#</a></h3>
+<p>The interviewer has your resume line ("B2C, role-gated workflow, Redis + CQRS, 20 % faster, xUnit/Moq") and will drill until they hit the edge of what you really did. They score three things: <strong>ownership</strong> (what <em>you</em> decided), <strong>judgement</strong> (why that option, what you gave up), and <strong>evidence</strong> (numbers you can defend). The notes have strong technical scripts; this section turns them into stories with a repeatable shape, fixes a few technical claims that a sharp interviewer will poke at, and gives you the production details that make the answers sound lived-in.</p></div>
+<div class="lesson-explanation prose"><h3 id="star-skeletons-you-can-reuse">STAR skeletons you can reuse<a class="anchor" href="#star-skeletons-you-can-reuse" aria-label="Link">#</a></h3>
+<p>Keep each story to ~90 seconds: <strong>S</strong> and <strong>T</strong> in one sentence each, <strong>A</strong> is 60 % of the time, <strong>R</strong> ends with a number <em>and</em> a lasting change.</p>
+<div class="table-wrap"><table><thead><tr><th>Story</th><th>Situation / Task (1–2 sentences)</th><th>Actions (what <em>I</em> did)</th><th>Result (numbers + guardrail)</th></tr></thead><tbody><tr><td><strong>Approval workflow</strong></td><td>Onboarding approvals lived in emails/spreadsheets; auditors couldn't prove who approved what. I owned the workflow backend.</td><td>Modelled a finite state machine in the aggregate; role gate in a MediatR behavior; four-eyes rule; rowversion against double approval; domain events → immutable audit log.</td><td>Zero invalid transitions reached the DB; audit evidence produced from one query instead of manual collation.</td></tr><tr><td><strong>Performance (+20 %)</strong></td><td>Compliance dashboard p95 degraded to ~1.8 s in the pre-release load test. Task: get it under the 500 ms SLO.</td><td>Profiled with App Insights + EF logging; removed N+1 and tracking; projected to DTOs; moved the 7-table summary to a tuned stored procedure with targeted indexes.</td><td>Dashboard 1.8 s → ~0.4 s; platform-wide p95 ~20 % lower; added a perf test to the pipeline.</td></tr><tr><td><strong>Vendor data isolation</strong></td><td>External vendors share one API; a missed check would leak another vendor's compliance documents.</td><td><code>vendor_id</code> claim from B2C; resource-based authorization handler; integration tests that call every endpoint with the <em>wrong</em> vendor's token.</td><td>No cross-vendor access found in pen test; new endpoints fail CI if they skip the policy.</td></tr></tbody></table></div>
+<blockquote class="note-quote callout-tip"><p>Rehearse each story with the question "<strong>and what did <em>you</em> personally do?</strong>" — say "I designed / I proposed / I paired with X on…" instead of "we". Use "we" only for team outcomes.</p></blockquote></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/resume-project-qna.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="resume-project-deep-dive-vendor-onboarding--compliance-platform">Resume Project Deep-Dive: Vendor Onboarding &amp; Compliance Platform<a class="anchor" href="#resume-project-deep-dive-vendor-onboarding--compliance-platform" aria-label="Link">#</a></h3></details><h3 id="senior-net-architect--lead-developer-interview-guide">Senior .NET Architect / Lead Developer Interview Guide</h3><hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/resume-project-qna.md"><h3 id="executive-summary--project-context">Executive Summary &amp; Project Context</h3><blockquote class="note-quote"><p><strong>Project Pitch (Spoken Intro for Interviewers):</strong>
+*"In my recent project, I built the backend API layer for an Enterprise Vendor Onboarding and Compliance Platform serving both internal procurement staff and external contractors/suppliers. The system was architected using <strong>Clean Architecture</strong>, <strong>CQRS</strong>, and <strong>MediatR</strong>, powered by <strong>EF Core</strong> for standard operations, <strong>SQL Stored Procedures</strong> for complex reporting/bulk queries, and <strong>Redis</strong> for high-performance caching.</p>
+<p>I designed a <strong>multi-step approval workflow</strong> with role-gated state transitions, secured by <strong>Azure AD B2C</strong> handling multi-tenant authentication for internal employees and external vendors. I optimized LINQ queries and database execution plans to achieve a <strong>20% improvement in API response times</strong>, and ensured 85%+ code coverage by writing unit test suites using <strong>xUnit</strong> and <strong>Moq</strong> across all MediatR Command and Query handlers."*</p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/resume-project-qna.md"><h3 id="4-performance-tuning-20-api-response-time-optimization">4. Performance Tuning: 20% API Response Time Optimization</h3><h5 id="spoken-interview-answer-quantifying-the-20-speedup">Spoken Interview Answer: Quantifying the 20% Speedup<a class="anchor" href="#spoken-interview-answer-quantifying-the-20-speedup" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"You mentioned improving API response times by 20% through LINQ and Stored Procedure optimization. Walk me through the exact bottlenecks you identified and how you fixed them."</em></p>
+<p><strong>Senior Developer Answer (Spoken Script):</strong>
+*"During high-concurrency performance testing on our Vendor Compliance dashboard APIs, we noticed our p95 latency spiked from 350ms to 1.8 seconds. Using <strong>Azure Application Insights</strong> and <strong>EF Core Logging/MiniProfiler</strong>, we identified three primary bottlenecks:</p>
+<ol><li><strong>N+1 Query Problem &amp; Excessive Tracking</strong>:
+Query handlers were reading compliance records without <code>.AsNoTracking()</code>, forcing EF Core's Change Tracker to track thousands of entities in memory. Additionally, child collections (documents, audit logs) were lazily loaded in loops, causing hundreds of SQL queries per API call.
+<ul><li><strong>Fix</strong>: Rewrote LINQ queries using <code>.AsNoTracking()</code>, explicitly projected data directly into DTOs using <code>.Select()</code>, and used <code>.AsSplitQuery()</code> for multi-collection includes. This cut memory allocation by 40% and query execution time by 15%.</li></ul></li><li><strong>Complex Aggregation Bottleneck (EF Core to Stored Procedure Migration)</strong>:
+The main vendor compliance summary screen required joining 7 tables (Vendors, Insurance, Certifications, Tax Forms, Audit Trail) with complex filtering. EF Core generated massive, un-optimized SQL queries with deep subqueries that caused table scans.
+<ul><li><strong>Fix</strong>: Converted this complex report into a tuned <strong>SQL Server Stored Procedure</strong> (<code>sp_GetVendorComplianceSummary</code>). We created targeted non-clustered indexes on foreign keys (<code>VendorId</code>, <code>ComplianceStatus</code>, <code>CreatedDate</code>), added <code>OPTION (RECOMPILE)</code> to prevent parameter sniffing, and called the procedure via Dapper / <code>FromSqlInterpolated</code>. Execution time dropped from 1.2s to 180ms.</li></ul></li><li><strong>Compiled Queries for High-Frequency Lookups</strong>:
+For high-frequency ID lookups, we used <code>EF.CompileAsyncQuery()</code>, eliminating LINQ query parsing overhead on every request.</li></ol>
+<p><strong>Result</strong>: Overall API p95 response time improved across the platform by <strong>22%</strong>, bringing response times back under 250ms."*</p></blockquote>
+<hr>
+<h5 id="linq-optimization-rules-cheat-sheet">LINQ Optimization Rules Cheat Sheet<a class="anchor" href="#linq-optimization-rules-cheat-sheet" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Unoptimized Pattern (Bad)</th><th>Optimized Pattern (Good)</th><th>Why It's Faster</th></tr></thead><tbody><tr><td><code>dbContext.Vendors.ToList().Where(v =&gt; v.IsActive)</code></td><td><code>dbContext.Vendors.Where(v =&gt; v.IsActive).ToListAsync()</code></td><td>Filters on SQL Server; avoids fetching entire DB table into RAM (Client vs Server evaluation).</td></tr><tr><td><code>dbContext.Vendors.Include(v =&gt; v.Docs).First(v =&gt; v.Id == id)</code></td><td><code>dbContext.Vendors.AsNoTracking().Where(v =&gt; v.Id == id).Select(v =&gt; new VendorDto { ... }).FirstOrDefaultAsync()</code></td><td>Disables Change Tracker; pulls ONLY requested fields; zero SQL join payload overhead.</td></tr><tr><td><code>dbContext.Vendors.Include(v =&gt; v.Docs).Include(v =&gt; v.Audits)</code></td><td><code>dbContext.Vendors.Include(v =&gt; v.Docs).Include(v =&gt; v.Audits).AsSplitQuery()</code></td><td>Prevents Cartesian Explosion (multiplication of result rows across multiple <code>1-to-N</code> includes).</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="how-to-quantify-impact-and-keep-it-consistent">How to quantify impact (and keep it consistent)<a class="anchor" href="#how-to-quantify-impact-and-keep-it-consistent" aria-label="Link">#</a></h3>
+<p>Use the formula <strong>"Under ⟨conditions⟩, ⟨metric⟩ of ⟨scope⟩ went from ⟨A⟩ to ⟨B⟩ (⟨Δ %⟩), measured with ⟨tool⟩ over ⟨period⟩."</strong> Example: <em>"Under the 200-user load test, p95 of the compliance dashboard went from 1.8 s to 0.4 s, and platform-wide p95 dropped about 20 %, measured in Application Insights over a week before and after release."</em></p>
+<blockquote class="note-quote callout-warn"><p><strong>Correction:</strong> the notes' performance script mixes numbers: p95 "spiked from 350 ms to 1.8 s", then improved "22 %", "bringing response times back under 250 ms". 22 % off 1.8 s is ~1.4 s, and 22 % off 350 ms is ~273 ms — neither is under 250 ms. An interviewer who does the arithmetic will doubt the whole story. Separate the <strong>endpoint win</strong> (big %, one screen) from the <strong>platform-wide win</strong> (the resume's ~20 %), and say "about 20 %" everywhere so resume and story match.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="which-story-for-which-question">Which story for which question<a class="anchor" href="#which-story-for-which-question" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Interviewer asks…</th><th>Lead with</th><th>Don't forget</th></tr></thead><tbody><tr><td>"Walk me through your project"</td><td>60-second pitch: users → problem → architecture → your part</td><td>One number, one trade-off</td></tr><tr><td>"Hardest technical problem"</td><td>Performance story</td><td>Baseline, tool, root cause, guardrail</td></tr><tr><td>"A design decision you'd defend"</td><td>EF Core vs stored procedure for the summary</td><td>When you would <em>not</em> use an SP</td></tr><tr><td>"Security / multi-tenancy"</td><td>Vendor isolation story</td><td>IDOR, cache-key scoping, tests</td></tr><tr><td>"Conflict / disagreement"</td><td>Pattern-delete vs versioned keys debate</td><td>How you persuaded with data</td></tr><tr><td>"What would you improve?"</td><td>Outbox for audit/events, Entra External ID, Testcontainers</td><td>Show you know the weak spots</td></tr></tbody></table></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">Give me the two-minute walkthrough of your vendor onboarding platform.</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>It's an onboarding and compliance platform used by internal procurement staff and external vendors. Vendors self-register through <strong>Azure AD B2C</strong>; staff sign in through the same B2C tenant federated to corporate Entra ID, so one API sees one token format with <code>user_type</code>, <code>vendor_id</code> and roles. The backend is <strong>Clean Architecture</strong> with <strong>CQRS via MediatR</strong>: commands go through a guarded approval state machine in the domain, queries are projected DTOs, cached in <strong>Redis</strong> through a pipeline behavior. EF Core handles CRUD; the heavy compliance summary is a tuned stored procedure. I owned the workflow and the read-performance work — p95 on the dashboard went from about 1.8 s to 0.4 s and platform-wide p95 dropped roughly 20 % — and handlers are covered with xUnit/Moq tests.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Users → problem → architecture in one breath → my part → one number → one trade-off.</em> End with a hook you're happy to be drilled on ("happy to go deeper on the approval workflow or how we kept vendors isolated").</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why CQRS here?</strong> Reads (dashboards) vastly outnumber writes and need different shapes; separate models let us cache and tune reads without touching the write rules.</li><li><strong>Was CQRS overkill?</strong> We used one database — "CQRS-lite" — so the cost was mostly code organisation, not eventual consistency.</li><li><strong>What was your role vs the team's?</strong> Name what you designed and what you reviewed or paired on.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">Your resume says you improved API response time by 20 %. How exactly did you measure that?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>We compared Application Insights p95 for the same endpoints over a week before and after the release, and confirmed it with the same load-test profile in staging. The biggest single win was the compliance dashboard — 1.8 s to about 0.4 s — from removing N+1 queries and change tracking, projecting straight to DTOs, using split queries for multi-collection loads, and moving a 7-table aggregation to a tuned stored procedure with targeted indexes. Across all endpoints that worked out to roughly 20 % lower p95. We then added a performance test to the pipeline so a regression fails the build.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Use the quantification formula: conditions → metric → scope → before/after → tool → period. Separate the headline endpoint win from the platform average, and keep the numbers identical to your resume.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why p95 and not average?</strong> Averages hide the slow tail users actually feel; p95/p99 expose it.</li><li><strong>Could it be traffic changes, not your fix?</strong> We compared equal load windows and the load test isolates the code change.</li><li><strong>Why a stored procedure instead of better LINQ?</strong> The query needed hints and a plan we could control; we kept it as the exception, with an integration test.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Workflow invariants and handler tests</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Explain an approval as a guarded transition rather than a set of screens. Connect role gates and concurrency checks to tests that exercise allowed and rejected transitions.</p>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/resume-project-qna.md"><h3 id="2-multi-step-role-gated-approval-workflow--state-machine">2. Multi-Step Role-Gated Approval Workflow &amp; State Machine</h3><h5 id="overview--workflow-architecture">Overview &amp; Workflow Architecture<a class="anchor" href="#overview--workflow-architecture" aria-label="Link">#</a></h5>
+<p>The vendor onboarding workflow follows a strict, audited <strong>Finite State Machine (FSM)</strong>. Transitions between states can only be triggered by specific user roles executing MediatR Commands.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-mermaid">Mermaid</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-mermaid">stateDiagram-v2
+    [*] --&gt; Draft: Vendor Created
+    Draft --&gt; PendingDocumentVerification: SubmitForReviewCommand (VendorAdmin)
+    
+    PendingDocumentVerification --&gt; ComplianceVerified: VerifyComplianceCommand (ComplianceOfficer)
+    PendingDocumentVerification --&gt; Rejected: RejectVendorCommand (ComplianceOfficer)
+    
+    ComplianceVerified --&gt; Level1Approved: ApproveLevel1Command (Approver_L1)
+    ComplianceVerified --&gt; Rejected: RejectVendorCommand (Approver_L1)
+    
+    Level1Approved --&gt; FullyApproved: ApproveLevel2Command (Approver_L2)
+    Level1Approved --&gt; Rejected: RejectVendorCommand (Approver_L2)
+    
+    FullyApproved --&gt; ActiveVendor: ActivateVendorCommand (System / ProcAdmin)
+    Rejected --&gt; Draft: RequestResubmissionCommand (VendorAdmin)</code></pre></div>
+<h5 id="spoken-interview-answer-building-the-workflow-in-cqrs--mediatr">Spoken Interview Answer: Building the Workflow in CQRS &amp; MediatR<a class="anchor" href="#spoken-interview-answer-building-the-workflow-in-cqrs--mediatr" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"How did you build and enforce the multi-step role-gated approval workflow in Clean Architecture?"</em></p>
+<p><strong>Senior Developer Answer (Spoken Script):</strong>
+*"We implemented the workflow using domain-driven state machine principles inside CQRS and MediatR:</p>
+<ol><li><strong>Domain Entity State Encapsulation</strong>: The <code>VendorOnboarding</code> aggregate root owns its state (<code>OnboardingStatus enum</code>). State transition methods (e.g., <code>vendor.ApproveLevel1(userId, notes)</code>) contain explicit guards. If an invalid transition is requested (e.g., approving an unverified vendor), the domain model throws a <code>DomainException(&quot;Invalid state transition&quot;)</code>.</li><li><strong>Role-Gated MediatR Pipeline Behavior</strong>: We created a custom MediatR pipeline behavior <code>AuthorizationBehavior&lt;TRequest, TResponse&gt;</code>. Before executing any Command (e.g., <code>ApproveLevel1Command</code>), the pipeline checks if the current user context holds the exact required role (<code>[AuthorizeRole(&quot;Approver_L1&quot;)]</code>).</li><li><strong>Audit Trail &amp; Domain Events</strong>: Whenever a state changes, the domain entity raises a domain event (e.g., <code>VendorApprovedLevel1Event</code>). A MediatR NotificationHandler logs an immutable audit record (<code>OnboardingAuditLog</code>) in SQL with timestamp, action, actor ID, and previous/new status."*</li></ol></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/resume-project-qna.md"><h3 id="5-unit-testing-with-xunit--moq-across-command--query-handlers">5. Unit Testing with xUnit &amp; Moq across Command &amp; Query Handlers</h3><h5 id="overview--testing-strategy">Overview &amp; Testing Strategy<a class="anchor" href="#overview--testing-strategy" aria-label="Link">#</a></h5>
+<p>In a CQRS/Clean Architecture application:</p>
+<ul><li><strong>Command Handlers</strong> are tested for state changes, domain validation, error handling, and DB commits (<code>IUnitOfWork.SaveChangesAsync()</code>).</li><li><strong>Query Handlers</strong> are tested for correct projection, filter logic, and DTO mappings.</li><li><strong>Dependencies</strong> (<code>DbContext</code>, <code>IMediator</code>, <code>IDistributedCache</code>, <code>ICurrentUserService</code>) are mocked using <strong>Moq</strong> or built with EF Core In-Memory / SQLite In-Memory.</li></ul>
+<hr>
+<h5 id="spoken-interview-answer-testing-mediatr-handlers">Spoken Interview Answer: Testing MediatR Handlers<a class="anchor" href="#spoken-interview-answer-testing-mediatr-handlers" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"How do you test your MediatR Command and Query handlers using xUnit and Moq?"</em></p>
+<p><strong>Senior Developer Answer (Spoken Script):</strong>
+*"We follow a strict AAA (Arrange-Act-Assert) pattern for handler unit testing:</p>
+<ol><li><strong>Testing Command Handlers</strong>:
+We mock interface dependencies (<code>IVendorRepository</code>, <code>ICurrentUserService</code>, <code>IDistributedCache</code>) using <strong>Moq</strong>. For domain state machine testing, we verify that when an invalid state transition command is dispatched (e.g., <code>ApproveLevel1Command</code> on a <code>Draft</code> vendor), the handler throws our expected custom exception (<code>DomainException</code>). For valid commands, we use <code>Mock.Verify()</code> to ensure <code>repository.UpdateAsync()</code> and <code>unitOfWork.SaveChangesAsync()</code> were called exactly once.</li><li><strong>Testing Query Handlers</strong>:
+For LINQ query handlers, we use <strong>EF Core SQLite In-Memory Database</strong> to ensure actual SQL translation behavior is tested without needing a real SQL Server instance.</li><li><strong>Behavior &amp; Validation Testing</strong>:
+We test FluentValidation validators independently using <code>TestValidate()</code>, ensuring invalid DTOs never enter the handler."*</li></ol></blockquote>
+<hr>
+<h5 id="xunit--moq-unit-test-code-example">xUnit + Moq Unit Test Code Example<a class="anchor" href="#xunit--moq-unit-test-code-example" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class ApproveLevel1CommandHandlerTests
+{
+    private readonly Mock&lt;IVendorRepository&gt; _vendorRepoMock;
+    private readonly Mock&lt;IUnitOfWork&gt; _unitOfWorkMock;
+    private readonly Mock&lt;ICurrentUserService&gt; _currentUserServiceMock;
+    private readonly ApproveLevel1CommandHandler _handler;
+
+    public ApproveLevel1CommandHandlerTests()
+    {
+        _vendorRepoMock = new Mock&lt;IVendorRepository&gt;();
+        _unitOfWorkMock = new Mock&lt;IUnitOfWork&gt;();
+        _currentUserServiceMock = new Mock&lt;ICurrentUserService&gt;();
+
+        _handler = new ApproveLevel1CommandHandler(
+            _vendorRepoMock.Object,
+            _unitOfWorkMock.Object,
+            _currentUserServiceMock.Object);
+    }
+
+    [Fact]
+    public async Task Handle_ValidCommand_ShouldApproveVendorAndCommitTransaction()
+    {
+        // Arrange
+        var vendorId = Guid.NewGuid();
+        var approverId = &quot;usr-staff-789&quot;;
+        var vendor = Vendor.CreateTestInstance(vendorId, OnboardingStatus.ComplianceVerified);
+
+        _currentUserServiceMock.Setup(s =&gt; s.UserId).Returns(approverId);
+        _currentUserServiceMock.Setup(s =&gt; s.IsInRole(&quot;Approver_L1&quot;)).Returns(true);
+        _vendorRepoMock.Setup(r =&gt; r.GetByIdAsync(vendorId, It.IsAny&lt;CancellationToken&gt;()))
+                       .ReturnsAsync(vendor);
+
+        var command = new ApproveLevel1Command(vendorId, &quot;Compliance verified successfully&quot;);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal(OnboardingStatus.Level1Approved, vendor.Status);
+        
+        _vendorRepoMock.Verify(r =&gt; r.Update(It.Is&lt;Vendor&gt;(v =&gt; v.Id == vendorId)), Times.Once);
+        _unitOfWorkMock.Verify(u =&gt; u.SaveChangesAsync(It.IsAny&lt;CancellationToken&gt;()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_VendorInDraftState_ShouldThrowDomainException()
+    {
+        // Arrange
+        var vendorId = Guid.NewGuid();
+        var vendor = Vendor.CreateTestInstance(vendorId, OnboardingStatus.Draft); // Invalid status for L1 approval
+
+        _vendorRepoMock.Setup(r =&gt; r.GetByIdAsync(vendorId, It.IsAny&lt;CancellationToken&gt;()))
+                       .ReturnsAsync(vendor);
+
+        var command = new ApproveLevel1Command(vendorId, &quot;Premature approval attempt&quot;);
+
+        // Act &amp; Assert
+        await Assert.ThrowsAsync&lt;DomainException&gt;(() =&gt; 
+            _handler.Handle(command, CancellationToken.None));
+
+        _unitOfWorkMock.Verify(u =&gt; u.SaveChangesAsync(It.IsAny&lt;CancellationToken&gt;()), Times.Never);
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1--the-approval-state-machine-interview-proof">Real-world example 1 — the approval state machine, interview-proof<a class="anchor" href="#real-world-example-1--the-approval-state-machine-interview-proof" aria-label="Link">#</a></h3>
+<p>The notes describe guards in methods like <code>ApproveLevel1()</code>. A transition <strong>table</strong> is easier to audit, test (one theory test per row) and extend, and it is where the four-eyes rule lives:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public sealed class VendorOnboarding : AggregateRoot
+{
+    private static readonly Dictionary&lt;(OnboardingStatus From, WorkflowAction Action), (OnboardingStatus To, string Role)&gt; Rules = new()
+    {
+        [(OnboardingStatus.Draft, WorkflowAction.Submit)]                            = (OnboardingStatus.PendingDocumentVerification, Roles.VendorAdmin),
+        [(OnboardingStatus.PendingDocumentVerification, WorkflowAction.Verify)]      = (OnboardingStatus.ComplianceVerified, Roles.ComplianceOfficer),
+        [(OnboardingStatus.PendingDocumentVerification, WorkflowAction.Reject)]      = (OnboardingStatus.Rejected, Roles.ComplianceOfficer),
+        [(OnboardingStatus.ComplianceVerified, WorkflowAction.ApproveL1)]            = (OnboardingStatus.Level1Approved, Roles.ApproverL1),
+        [(OnboardingStatus.ComplianceVerified, WorkflowAction.Reject)]               = (OnboardingStatus.Rejected, Roles.ApproverL1),
+        [(OnboardingStatus.Level1Approved, WorkflowAction.ApproveL2)]                = (OnboardingStatus.FullyApproved, Roles.ApproverL2),
+        [(OnboardingStatus.Level1Approved, WorkflowAction.Reject)]                   = (OnboardingStatus.Rejected, Roles.ApproverL2),
+        [(OnboardingStatus.FullyApproved, WorkflowAction.Activate)]                  = (OnboardingStatus.ActiveVendor, Roles.ProcurementAdmin),
+        [(OnboardingStatus.Rejected, WorkflowAction.RequestResubmission)]            = (OnboardingStatus.Draft, Roles.VendorAdmin),
+    };
+
+    public OnboardingStatus Status { get; private set; }
+    public string? Level1ApproverId { get; private set; }
+    public byte[] RowVersion { get; private set; } = [];          // [Timestamp] → optimistic concurrency
+
+    public void Apply(WorkflowAction action, Actor actor, string? notes)
+    {
+        if (!Rules.TryGetValue((Status, action), out var rule))
+            throw new DomainException($&quot;&#x27;{action}&#x27; is not allowed from &#x27;{Status}&#x27;.&quot;);
+        if (!actor.Roles.Contains(rule.Role))
+            throw new ForbiddenTransitionException(action, rule.Role);
+        if (action == WorkflowAction.ApproveL2 &amp;&amp; actor.UserId == Level1ApproverId)
+            throw new DomainException(&quot;Four-eyes rule: the L2 approver must differ from the L1 approver.&quot;);
+
+        if (action == WorkflowAction.ApproveL1) Level1ApproverId = actor.UserId;
+        var from = Status;
+        Status = rule.To;
+        Raise(new OnboardingStatusChanged(Id, from, rule.To, action, actor.UserId, notes, DateTimeOffset.UtcNow));
+    }
+}</code></pre></div>
+<p>The MediatR <code>AuthorizationBehavior</code> stays as the <em>outer</em> gate (fast 403 before loading anything); the aggregate re-checks because the domain must be correct even when called from a background job.</p>
+<blockquote class="note-quote callout-gotcha"><p><strong>Two approvers click "Approve" at the same second.</strong> Both load <code>ComplianceVerified</code>, both pass the guard, both save — you get two audit rows and possibly two notifications. The <code>RowVersion</code> column makes the second <code>SaveChangesAsync</code> throw <code>DbUpdateConcurrencyException</code>; map it to <strong>409 Conflict</strong> ("already actioned by someone else, refresh"). Also write the audit row in the <em>same</em> transaction as the status change (or via an outbox), never in a fire-and-forget handler after commit.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>Approval workflow as a guarded state machine</h3>
+  <p class="viz-sub">Numbered arrows are transitions; each is allowed only for one role. Red arrows are rejections from any review stage.</p>
+  <svg viewBox="0 0 900 400" role="img" aria-label="State machine: Draft to Pending Document Verification to Compliance Verified to Level1 Approved to Fully Approved to Active Vendor, with rejections back to Rejected and resubmission to Draft">
+    <defs>
+      <marker id="resume-project-qna-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-a"/></marker>
+      <marker id="resume-project-qna-arr-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-r"/></marker>
+      <marker id="resume-project-qna-arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-g"/></marker>
+    </defs>
+    <circle cx="80" cy="20" r="7" class="s-box-a"/>
+    <text x="94" y="24" class="s-tm">vendor created</text>
+    <line x1="80" y1="27" x2="80" y2="48" class="s-line-a" marker-end="url(#resume-project-qna-arr)"/>
+
+    <rect x="20" y="50" width="120" height="60" rx="12" class="s-box"/>
+    <text x="80" y="85" text-anchor="middle" class="s-tb">Draft</text>
+    <rect x="220" y="50" width="190" height="60" rx="12" class="s-box-y"/>
+    <text x="315" y="76" text-anchor="middle" class="s-tb">Pending Document</text>
+    <text x="315" y="95" text-anchor="middle" class="s-tb">Verification</text>
+    <rect x="490" y="50" width="160" height="60" rx="12" class="s-box-a"/>
+    <text x="570" y="76" text-anchor="middle" class="s-tb">Compliance</text>
+    <text x="570" y="95" text-anchor="middle" class="s-tb">Verified</text>
+    <rect x="730" y="50" width="150" height="60" rx="12" class="s-box-p"/>
+    <text x="805" y="76" text-anchor="middle" class="s-tb">Level 1</text>
+    <text x="805" y="95" text-anchor="middle" class="s-tb">Approved</text>
+    <rect x="730" y="190" width="150" height="60" rx="12" class="s-box-p"/>
+    <text x="805" y="216" text-anchor="middle" class="s-tb">Fully</text>
+    <text x="805" y="235" text-anchor="middle" class="s-tb">Approved</text>
+    <rect x="730" y="320" width="150" height="60" rx="12" class="s-box-g"/>
+    <text x="805" y="346" text-anchor="middle" class="s-tb">Active</text>
+    <text x="805" y="365" text-anchor="middle" class="s-tb">Vendor</text>
+    <rect x="300" y="230" width="220" height="60" rx="12" class="s-box-r"/>
+    <text x="410" y="256" text-anchor="middle" class="s-tb">Rejected</text>
+    <text x="410" y="275" text-anchor="middle" class="s-tm">reason + reviewer recorded</text>
+
+    <line x1="140" y1="80" x2="218" y2="80" class="s-line-a" marker-end="url(#resume-project-qna-arr)"/>
+    <line x1="410" y1="80" x2="488" y2="80" class="s-line-a" marker-end="url(#resume-project-qna-arr)"/>
+    <line x1="650" y1="80" x2="728" y2="80" class="s-line-a" marker-end="url(#resume-project-qna-arr)"/>
+    <line x1="805" y1="110" x2="805" y2="188" class="s-line-a" marker-end="url(#resume-project-qna-arr)"/>
+    <line x1="805" y1="250" x2="805" y2="318" class="s-line-g" marker-end="url(#resume-project-qna-arr-g)"/>
+    <line x1="315" y1="110" x2="355" y2="228" class="s-line-r s-dash" marker-end="url(#resume-project-qna-arr-r)"/>
+    <line x1="570" y1="110" x2="470" y2="228" class="s-line-r s-dash" marker-end="url(#resume-project-qna-arr-r)"/>
+    <line x1="745" y1="110" x2="523" y2="248" class="s-line-r s-dash" marker-end="url(#resume-project-qna-arr-r)"/>
+    <polyline points="300,262 80,262 80,113" class="s-line-a" marker-end="url(#resume-project-qna-arr)"/>
+
+    <circle cx="179" cy="80" r="11" class="s-box"/><circle cx="179" cy="80" r="11" class="s-box-a"/><text x="179" y="84" text-anchor="middle" class="s-ta">1</text>
+    <circle cx="449" cy="80" r="11" class="s-box"/><circle cx="449" cy="80" r="11" class="s-box-a"/><text x="449" y="84" text-anchor="middle" class="s-ta">2</text>
+    <circle cx="689" cy="80" r="11" class="s-box"/><circle cx="689" cy="80" r="11" class="s-box-a"/><text x="689" y="84" text-anchor="middle" class="s-ta">3</text>
+    <circle cx="805" cy="149" r="11" class="s-box"/><circle cx="805" cy="149" r="11" class="s-box-a"/><text x="805" y="153" text-anchor="middle" class="s-ta">4</text>
+    <circle cx="805" cy="284" r="11" class="s-box"/><circle cx="805" cy="284" r="11" class="s-box-g"/><text x="805" y="288" text-anchor="middle" class="s-tg">5</text>
+    <circle cx="335" cy="169" r="11" class="s-box"/><circle cx="335" cy="169" r="11" class="s-box-r"/><text x="335" y="173" text-anchor="middle" class="s-tr">R</text>
+    <circle cx="520" cy="169" r="11" class="s-box"/><circle cx="520" cy="169" r="11" class="s-box-r"/><text x="520" y="173" text-anchor="middle" class="s-tr">R</text>
+    <circle cx="634" cy="179" r="11" class="s-box"/><circle cx="634" cy="179" r="11" class="s-box-r"/><text x="634" y="183" text-anchor="middle" class="s-tr">R</text>
+    <circle cx="190" cy="262" r="11" class="s-box"/><circle cx="190" cy="262" r="11" class="s-box-a"/><text x="190" y="266" text-anchor="middle" class="s-ta">6</text>
+
+    <rect x="20" y="320" width="660" height="60" rx="10" class="s-box-c"/>
+    <text x="350" y="345" text-anchor="middle" class="s-tb">Every arrow: role gate (pipeline) → domain guard → rowversion save</text>
+    <text x="350" y="366" text-anchor="middle" class="s-tm">→ OnboardingStatusChanged event → immutable audit row (same transaction / outbox)</text>
+  </svg>
+  <div class="table-wrap" style="margin-top:12px"><table>
+    <thead><tr><th>#</th><th>Transition</th><th>Command</th><th>Allowed role</th><th>Extra guard</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Draft → PendingDocumentVerification</td><td><code>SubmitForReviewCommand</code></td><td>VendorAdmin</td><td>Mandatory documents uploaded</td></tr>
+      <tr><td>2</td><td>Pending… → ComplianceVerified</td><td><code>VerifyComplianceCommand</code></td><td>ComplianceOfficer</td><td>Insurance / tax forms not expired</td></tr>
+      <tr><td>3</td><td>ComplianceVerified → Level1Approved</td><td><code>ApproveLevel1Command</code></td><td>Approver_L1</td><td>Records <code>Level1ApproverId</code></td></tr>
+      <tr><td>4</td><td>Level1Approved → FullyApproved</td><td><code>ApproveLevel2Command</code></td><td>Approver_L2</td><td class="hl">Four-eyes: approver ≠ L1 approver</td></tr>
+      <tr><td>5</td><td>FullyApproved → ActiveVendor</td><td><code>ActivateVendorCommand</code></td><td>System / ProcAdmin</td><td>ERP vendor record created</td></tr>
+      <tr><td>R</td><td>Any review stage → Rejected</td><td><code>RejectVendorCommand</code></td><td>Reviewer of that stage</td><td class="hl-r">Reason required</td></tr>
+      <tr><td>6</td><td>Rejected → Draft</td><td><code>RequestResubmissionCommand</code></td><td>VendorAdmin</td><td>Previous review kept in history</td></tr>
+    </tbody>
+  </table></div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">How did you enforce the multi-step approval, and what happens if two approvers act at the same time?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The <code>VendorOnboarding</code> aggregate owns a transition table of <em>(from state, action) → (to state, required role)</em>; anything not in the table throws a <code>DomainException</code>. A MediatR <code>AuthorizationBehavior</code> rejects unauthorized commands early, and the aggregate re-checks so background jobs can't bypass it. The L2 approver must differ from the L1 approver (four-eyes). For concurrency the entity has a <code>rowversion</code>: if two approvers load the same version, the second <code>SaveChangesAsync</code> throws <code>DbUpdateConcurrencyException</code>, which we map to 409 so the UI can refresh. Each transition raises a domain event that writes an audit row in the same transaction.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Lead with "the domain owns the rules", then layer: role gate → domain guard → concurrency token → audit. Drawing the state diagram on the whiteboard earns points.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why not a workflow engine (Elsa, Durable Functions)?</strong> Seven states and fixed rules — a table in the aggregate is simpler, testable and versioned with the code; an engine pays off for long-running, user-configurable flows.</li><li><strong>How do you test it?</strong> One xUnit <code>[Theory]</code> row per allowed and per forbidden transition.</li><li><strong>How do you notify approvers?</strong> Domain event → outbox → Service Bus → notification worker, so a failed email never rolls back an approval.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Identity, cached reads and architectural boundaries</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Trace one authorized request through the application and infrastructure layers. Connect role mapping and cache invalidation to the resource boundary and the actual persistence workflow.</p>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/resume-project-qna.md"><h3 id="1-authentication--azure-ad-b2c-how-do-you-decide-who-can-login">1. Authentication &amp; Azure AD B2C: "How Do You Decide Who Can Login?"</h3><h5 id="overview--spoken-interview-answer">Overview &amp; Spoken Interview Answer<a class="anchor" href="#overview--spoken-interview-answer" aria-label="Link">#</a></h5>
+<p><strong>Interviewer Question:</strong> <em>"In your vendor platform, you used Azure AD B2C for both internal staff and external contractors. How do you decide who can log in, how do you segregate user types, and how is authentication enforced in your ASP.NET Core Web API?"</em></p>
+<blockquote class="note-quote"><p><strong>Senior Developer Answer (Spoken Script):</strong>
+*"We separated authentication and access control into a two-tier decision process: <strong>Pre-Token Issuance in Azure AD B2C</strong> and <strong>Post-Token Authorization in ASP.NET Core Web API</strong>.</p>
+<p>First, for <strong>Identity Federation</strong>:</p>
+<ul><li><strong>External Contractors/Suppliers</strong> sign in through Azure AD B2C User Flows / Custom Policies using local accounts (email/password with MFA) or federated social/business IdPs.</li><li><strong>Internal Staff</strong> sign in through the same B2C tenant, but the custom policy federates directly with our enterprise <strong>Azure AD (Entra ID)</strong> via OpenID Connect (Single Sign-On using corporate credentials).</li></ul>
+<p>Second, <strong>Deciding Who Can Login (B2C Custom Policy Level)</strong>:
+In Azure AD B2C Identity Experience Framework (IEF), we configured custom orchestration steps:</p>
+<ol><li>When a user authenticates, B2C checks their directory attributes: <code>accountEnabled == true</code> and custom extension attribute <code>extension_VendorStatus</code>.</li><li>If an external vendor account is flagged as <code>Suspended</code>, <code>Offboarded</code>, or <code>Pending Email Verification</code>, the B2C journey halts immediately with a clear error screen before issuing any JWT token.</li><li>Once validated, B2C injects critical domain claims into the JWT: <code>user_type</code> (<code>&quot;InternalStaff&quot;</code> vs <code>&quot;ExternalContractor&quot;</code>), <code>vendor_id</code> (for contractors), and <code>roles</code> (<code>&quot;VendorAdmin&quot;</code>, <code>&quot;ComplianceOfficer&quot;</code>, <code>&quot;Approver_L1&quot;</code>, <code>&quot;Approver_L2&quot;</code>).</li></ol>
+<p>Third, <strong>API-Level Authorization Enforcement</strong>:
+In ASP.NET Core, we configure standard JWT Bearer authentication to validate token signature, issuer, and audience. We then enforce granular access using <strong>Policy-Based Authorization</strong> (<code>[Authorize(Policy = &quot;RequireContractorAccess&quot;)]</code>) and a custom <code>IAuthorizationHandler</code> (<code>VendorAccessHandler</code>) that verifies the user's <code>vendor_id</code> claim matches the route parameter <code>{vendorId}</code> to prevent cross-tenant data access."*</p></blockquote>
+<hr>
+<h5 id="azure-ad-b2c-authentication-architecture">Azure AD B2C Authentication Architecture<a class="anchor" href="#azure-ad-b2c-authentication-architecture" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-mermaid">Mermaid</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-mermaid">sequenceDiagram
+    autonumber
+    actor ExternalVendor as External Contractor
+    actor InternalStaff as Internal Staff
+    participant B2C as Azure AD B2C Tenant
+    participant CorporateAD as Enterprise Entra ID
+    participant API as ASP.NET Core Web API (Clean Arch)
+    
+    ExternalVendor-&gt;&gt;B2C: 1. Sign In (Local Account / OTP)
+    B2C-&gt;&gt;B2C: 2. Execute Custom Policy (Check accountEnabled &amp; extension_VendorStatus)
+    alt Account Disabled / Pending
+        B2C--&gt;&gt;ExternalVendor: 3a. Return &quot;Access Denied / Pending Approval&quot; Screen
+    else Valid Vendor Account
+        B2C--&gt;&gt;ExternalVendor: 3b. Issue Signed JWT Token (Claims: user_type=Contractor, vendor_id=1042)
+    end
+
+    InternalStaff-&gt;&gt;B2C: 4. Sign In (Corporate Login)
+    B2C-&gt;&gt;CorporateAD: 5. Federated OIDC SSO Redirect
+    CorporateAD--&gt;&gt;B2C: 6. Authenticated Employee Identity + Azure AD Groups
+    B2C--&gt;&gt;InternalStaff: 7. Issue Signed JWT Token (Claims: user_type=InternalStaff, roles=[Approver_L2, ComplianceOfficer])
+
+    ExternalVendor-&gt;&gt;API: 8. HTTP GET /api/v1/vendors/1042/compliance (Bearer JWT)
+    API-&gt;&gt;API: 9. Validate JWT Signature &amp; Run Policy: VendorAccessHandler (vendor_id == 1042)
+    API--&gt;&gt;ExternalVendor: 10. Return 200 OK + Compliance Data</code></pre></div>
+<hr>
+<h5 id="key-interview-questions--spoken-answers-on-azure-ad-b2c">Key Interview Questions &amp; Spoken Answers on Azure AD B2C<a class="anchor" href="#key-interview-questions--spoken-answers-on-azure-ad-b2c" aria-label="Link">#</a></h5>
+<h6 id="q1-why-use-azure-ad-b2c-instead-of-standard-azure-ad-entra-id-for-this-project">Q1: Why use Azure AD B2C instead of standard Azure AD (Entra ID) for this project?<a class="anchor" href="#q1-why-use-azure-ad-b2c-instead-of-standard-azure-ad-entra-id-for-this-project" aria-label="Link">#</a></h6>
+<ul><li><strong>Spoken Answer:</strong>
+<blockquote class="note-quote"><p><em>"Standard Azure AD is built for internal enterprise employees inside a single organizational boundary. Azure AD B2C (Business-to-Consumer/Partner) is specifically designed for external user identity management at scale. It allowed external contractors to self-register, manage their passwords, and enable MFA without polluting our internal corporate Active Directory directory. At the same time, B2C's custom policies allowed us to seamlessly federate back to our corporate Entra ID for internal employees, giving us single sign-on for staff while completely isolating vendor accounts."</em></p></blockquote></li></ul>
+<h6 id="q2-how-do-you-prevent-vendor-a-from-accessing-vendor-bs-compliance-documents-even-if-both-have-valid-jwt-tokens">Q2: How do you prevent Vendor A from accessing Vendor B’s compliance documents even if both have valid JWT tokens?<a class="anchor" href="#q2-how-do-you-prevent-vendor-a-from-accessing-vendor-bs-compliance-documents-even-if-both-have-valid-jwt-tokens" aria-label="Link">#</a></h6>
+<ul><li><strong>Spoken Answer:</strong>
+<blockquote class="note-quote"><p>*"Authentication only verifies identity; authorization enforces data boundary security. We implemented a custom ASP.NET Core <code>AuthorizationHandler&lt;VendorAccessRequirement&gt;</code>:</p>
+<ol><li>The handler extracts <code>vendor_id</code> from the authenticated user's JWT claims (<code>ClaimsPrincipal</code>).</li><li>It compares it against the requested <code>vendorId</code> in the route or request body.</li><li>If <code>user_type</code> is <code>ExternalContractor</code> and <code>claim.vendor_id != route.vendorId</code>, the handler calls <code>context.Fail()</code>, returning <code>403 Forbidden</code>. If <code>user_type</code> is <code>InternalStaff</code> with the required <code>ComplianceOfficer</code> role, access is granted regardless of vendor ID."*</li></ol></blockquote></li></ul>
+<hr>
+<h5 id="aspnet-core-implementation-custom-policy--claims-authorization">ASP.NET Core Implementation: Custom Policy &amp; Claims Authorization<a class="anchor" href="#aspnet-core-implementation-custom-policy--claims-authorization" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// 1. JWT Claims Constants
+public static class CustomClaimTypes
+{
+    public const string UserType = &quot;user_type&quot;;
+    public const string VendorId = &quot;vendor_id&quot;;
+    public const string Roles = &quot;extension_Roles&quot;;
+}
+
+public static class UserTypes
+{
+    public const string ExternalContractor = &quot;ExternalContractor&quot;;
+    public const string InternalStaff = &quot;InternalStaff&quot;;
+}
+
+// 2. Custom Authorization Requirement
+public class VendorAccessRequirement : IAuthorizationRequirement { }
+
+// 3. Custom Authorization Handler
+public class VendorAccessHandler : AuthorizationHandler&lt;VendorAccessRequirement&gt;
+{
+    private readonly IHttpContextAccessor _httpContextAccessor;
+
+    public VendorAccessHandler(IHttpContextAccessor httpContextAccessor)
+    {
+        _httpContextAccessor = httpContextAccessor;
+    }
+
+    protected override Task HandleRequirementAsync(
+        AuthorizationHandlerContext context,
+        VendorAccessRequirement requirement)
+    {
+        var user = context.User;
+        if (!user.Identity?.IsAuthenticated ?? true)
+            return Task.CompletedTask;
+
+        var userType = user.FindFirst(CustomClaimTypes.UserType)?.Value;
+
+        // Internal staff with appropriate roles bypass vendor isolation
+        if (userType == UserTypes.InternalStaff &amp;&amp; 
+           (user.IsInRole(&quot;ComplianceOfficer&quot;) || user.IsInRole(&quot;VendorAdmin&quot;)))
+        {
+            context.Succeed(requirement);
+            return Task.CompletedTask;
+        }
+
+        // External contractors must match their assigned Vendor ID
+        if (userType == UserTypes.ExternalContractor)
+        {
+            var userVendorId = user.FindFirst(CustomClaimTypes.VendorId)?.Value;
+            var httpContext = _httpContextAccessor.HttpContext;
+            var routeVendorId = httpContext?.GetRouteValue(&quot;vendorId&quot;)?.ToString();
+
+            if (!string.IsNullOrEmpty(userVendorId) &amp;&amp; userVendorId == routeVendorId)
+            {
+                context.Succeed(requirement);
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+}
+
+// 4. Program.cs Registration
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddMicrosoftIdentityWebApi(builder.Configuration.GetSection(&quot;AzureAdB2C&quot;));
+
+builder.Services.AddAuthorization(options =&gt;
+{
+    options.AddPolicy(&quot;ContractorVendorMatch&quot;, policy =&gt;
+        policy.Requirements.Add(new VendorAccessRequirement()));
+        
+    options.AddPolicy(&quot;RequireInternalApprover&quot;, policy =&gt;
+        policy.RequireClaim(CustomClaimTypes.UserType, UserTypes.InternalStaff)
+              .RequireRole(&quot;Approver_L1&quot;, &quot;Approver_L2&quot;));
+});
+
+builder.Services.AddSingleton&lt;IAuthorizationHandler, VendorAccessHandler&gt;();</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/resume-project-qna.md"><h3 id="3-redis-caching-in-cqrs--clean-architecture">3. Redis Caching in CQRS &amp; Clean Architecture</h3><h5 id="overview-where-does-redis-sit-in-cqrs">Overview: Where Does Redis Sit in CQRS?<a class="anchor" href="#overview-where-does-redis-sit-in-cqrs" aria-label="Link">#</a></h5>
+<p>In CQRS, <strong>Commands</strong> modify state (writes), while <strong>Queries</strong> read state. Redis is integrated exclusively into the <strong>Query Path</strong> (Cache-Aside pattern) and invalidated during <strong>Command execution</strong>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">[ HTTP Request ]
+       │
+       ▼
+ [ MediatR Dispatcher ]
+       │
+ ┌─────┴──────────────────────────┐
+ │ (Query Path)                   │ (Command Path)
+ ▼                                ▼
+[ CachingPipelineBehavior ]      [ Command Handler ]
+ │                                │
+ ├─► Check Redis Cache            ├─► Execute Domain Logic
+ │   (Hit? Return Cached Data)    ├─► Save to SQL Database via EF Core
+ │                                └─► Invalidate Redis Cache Key(s)
+ └─► Miss? Read DB -&gt; Write Redis</code></pre></div>
+<hr>
+<h5 id="spoken-interview-answer-redis-caching-implementation">Spoken Interview Answer: Redis Caching Implementation<a class="anchor" href="#spoken-interview-answer-redis-caching-implementation" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"How and where did you implement Redis caching in your Clean Architecture application? How did you handle cache invalidation?"</em></p>
+<p><strong>Senior Developer Answer (Spoken Script):</strong>
+*"We implemented Redis caching cleanly without cluttering our application handlers by leveraging a <strong>MediatR Pipeline Behavior</strong> (<code>CachingBehavior</code>):</p>
+<ol><li><strong>Query Caching via Marker Interface</strong>: Any Query that should be cached implements an <code>ICacheableQuery</code> interface, specifying a <code>CacheKey</code> (e.g., <code>vendor-compliance-1042</code>) and <code>SlidingExpiration</code> time.</li><li><strong>Generic Caching Pipeline</strong>: When a Query passes through MediatR, <code>CachingBehavior</code> checks Redis via <code>IDistributedCache</code> (using <code>StackExchange.Redis</code> with MessagePack serialization for speed). If found, it returns the cached DTO instantly (bypassing EF Core and DB calls). If not found, it lets the Query Handler execute against SQL Server, stores the result in Redis, and returns it.</li><li><strong>Cache Invalidation on Commands</strong>: When a Command modifies vendor data (e.g., <code>UpdateVendorComplianceCommand</code>), the Command Handler uses an <code>ICacheInvalidator</code> service to purge key patterns (<code>vendor-compliance-1042*</code> and <code>vendor-summary-1042</code>). This guarantees no stale compliance data is served."*</li></ol></blockquote>
+<hr>
+<h5 id="c-code-example-mediatr-caching-pipeline-behavior">C# Code Example: MediatR Caching Pipeline Behavior<a class="anchor" href="#c-code-example-mediatr-caching-pipeline-behavior" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// 1. Marker Interface for Query Caching
+public interface ICacheableQuery&lt;TResponse&gt; : IRequest&lt;TResponse&gt;
+{
+    string CacheKey { get; }
+    TimeSpan? SlidingExpiration { get; }
+}
+
+// 2. MediatR Caching Behavior
+public class CachingBehavior&lt;TRequest, TResponse&gt; : IPipelineBehavior&lt;TRequest, TResponse&gt;
+    where TRequest : ICacheableQuery&lt;TResponse&gt;
+{
+    private readonly IDistributedCache _cache;
+    private readonly ILogger&lt;CachingBehavior&lt;TRequest, TResponse&gt;&gt; _logger;
+
+    public CachingBehavior(IDistributedCache cache, ILogger&lt;CachingBehavior&lt;TRequest, TResponse&gt;&gt; logger)
+    {
+        _cache = cache;
+        _logger = logger;
+    }
+
+    public async Task&lt;TResponse&gt; Handle(
+        TRequest request, 
+        RequestHandlerDelegate&lt;TResponse&gt; next, 
+        CancellationToken cancellationToken)
+    {
+        var cacheKey = request.CacheKey;
+        var cachedData = await _cache.GetStringAsync(cacheKey, cancellationToken);
+
+        if (!string.IsNullOrEmpty(cachedData))
+        {
+            _logger.LogInformation(&quot;Cache HIT for key: {CacheKey}&quot;, cacheKey);
+            return JsonSerializer.Deserialize&lt;TResponse&gt;(cachedData)!;
+        }
+
+        _logger.LogInformation(&quot;Cache MISS for key: {CacheKey}. Fetching from DB...&quot;, cacheKey);
+        var response = await next();
+
+        if (response != null)
+        {
+            var options = new DistributedCacheEntryOptions
+            {
+                SlidingExpiration = request.SlidingExpiration ?? TimeSpan.FromMinutes(10)
+            };
+            await _cache.SetStringAsync(cacheKey, JsonSerializer.Serialize(response), options, cancellationToken);
+        }
+
+        return response;
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/resume-project-qna.md"><h3 id="6-comprehensive-interview-quick-reference--checklist">6. Comprehensive Interview Quick Reference &amp; Checklist</h3><h5 id="rapid-fire-questions--answers-for-interview-prep">Rapid-Fire Questions &amp; Answers for Interview Prep<a class="anchor" href="#rapid-fire-questions--answers-for-interview-prep" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Question</th><th>Key Spoken Answer Strategy</th></tr></thead><tbody><tr><td><strong>How do you handle background jobs when vendor documents are uploaded?</strong></td><td><em>"We offload virus scanning and OCR parsing asynchronously using Azure Service Bus queues and Background Services (<code>IHostedService</code>), keeping the HTTP response time under 100ms."</em></td></tr><tr><td><strong>How do you ensure audit compliance for approval steps?</strong></td><td><em>"Every state transition publishes a MediatR Domain Event (<code>VendorApprovedEvent</code>). An event handler writes an immutable record into an <code>OnboardingAuditLogs</code> table capturing User ID, IP, Old Status, New Status, and Timestamp."</em></td></tr><tr><td><strong>What happens if Redis goes down?</strong></td><td><em>"We wrap Redis calls in a try-catch block inside <code>CachingBehavior</code>. On exception, it logs a warning and gracefully falls back to querying SQL Server directly (Fail-Open resilience)."</em></td></tr><tr><td><strong>How do you handle database migrations in CI/CD?</strong></td><td><em>"We generate SQL migration scripts during build pipeline using <code>dotnet ef migrations script</code> and execute them against target DBs using Azure DevOps deployment gates before deploying new API binaries."</em></td></tr></tbody></table></div></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2--redis-invalidation-without-key-patterns">Real-world example 2 — Redis invalidation without key patterns<a class="anchor" href="#real-world-example-2--redis-invalidation-without-key-patterns" aria-label="Link">#</a></h3>
+<p>The notes say the command handler "purges key patterns (<code>vendor-compliance-1042*</code>)". <code>IDistributedCache</code> has <strong>no</strong> pattern delete, and doing it with Redis <code>KEYS</code> blocks the single-threaded server (O(N) over the whole keyspace). Use <strong>versioned keys</strong>: one <code>INCR</code> logically invalidates every cached view of a vendor.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public sealed class VendorCacheKeys(IConnectionMultiplexer mux)
+{
+    private readonly IDatabase _db = mux.GetDatabase();
+
+    // Readers always build keys from the current version: vendor:1042:v7:compliance
+    public async Task&lt;string&gt; KeyAsync(int vendorId, string view)
+    {
+        var version = (long?)await _db.StringGetAsync($&quot;vendor:{vendorId}:ver&quot;) ?? 0;
+        return $&quot;vendor:{vendorId}:v{version}:{view}&quot;;
+    }
+
+    // O(1) invalidation of every view; orphaned old-version keys simply age out via TTL
+    public Task InvalidateAsync(int vendorId) =&gt; _db.StringIncrementAsync($&quot;vendor:{vendorId}:ver&quot;);
+}</code></pre></div>
+<p>On .NET 9+ the same idea is built in: <code>HybridCache</code> entries can carry <strong>tags</strong> (<code>&quot;vendor:1042&quot;</code>) and <code>RemoveByTagAsync</code> invalidates them all.</p>
+<blockquote class="note-quote callout-gotcha"><p><strong>The cache key is part of your security boundary.</strong> If a cached query's key omits the vendor id (or tenant/user scope), the second vendor to ask gets the first vendor's DTO straight from Redis — the authorization handler never runs a second time for the data. Build keys from the <em>authorized</em> scope, and test it.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong>"Fail open when Redis is down" can still take you down.</strong> With default StackExchange.Redis settings each call can wait seconds for connect/sync timeouts, so every request gets slower instead of falling back. Set <code>AbortOnConnectFail=false</code>, short <code>ConnectTimeout</code>/<code>SyncTimeout</code>, and wrap cache calls in a circuit breaker so the fallback to SQL is instant.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-3--making-b2c-roles-actually-work-in-authorize">Real-world example 3 — making B2C roles actually work in <code>[Authorize]</code><a class="anchor" href="#real-world-example-3--making-b2c-roles-actually-work-in-authorize" aria-label="Link">#</a></h3>
+<p>The notes define <code>Roles = &quot;extension_Roles&quot;</code> but then call <code>user.IsInRole(&quot;ComplianceOfficer&quot;)</code> and <code>RequireRole(...)</code>. Those only work if the token's role claim type is mapped:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddMicrosoftIdentityWebApi(builder.Configuration.GetSection(&quot;AzureAdB2C&quot;));
+
+builder.Services.Configure&lt;JwtBearerOptions&gt;(JwtBearerDefaults.AuthenticationScheme, o =&gt;
+    o.TokenValidationParameters.RoleClaimType = &quot;extension_Roles&quot;);      // otherwise IsInRole() never matches
+
+// B2C custom attributes are usually a single delimited string: &quot;Approver_L1,ComplianceOfficer&quot;
+public sealed class B2CRolesTransformation : IClaimsTransformation
+{
+    public Task&lt;ClaimsPrincipal&gt; TransformAsync(ClaimsPrincipal principal)
+    {
+        var claim = principal.FindFirst(&quot;extension_Roles&quot;);
+        if (claim is null || !claim.Value.Contains(&#x27;,&#x27;) || principal.Identity is not ClaimsIdentity id)
+            return Task.FromResult(principal);                            // idempotent: may run more than once
+        id.RemoveClaim(claim);
+        foreach (var role in claim.Value.Split(&#x27;,&#x27;, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            id.AddClaim(new Claim(&quot;extension_Roles&quot;, role));
+        return Task.FromResult(principal);
+    }
+}</code></pre></div></div>
+<div class="lesson-explanation prose"><h3 id="corrections-to-the-notes">Corrections to the notes<a class="anchor" href="#corrections-to-the-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> the role check depends on claim mapping (above) — without <code>RoleClaimType = &quot;extension_Roles&quot;</code> the <code>RequireInternalApprover</code> policy rejects everyone.</li><li><strong>Correction:</strong> don't name procedures <code>sp_GetVendorComplianceSummary</code>. The <code>sp_</code> prefix makes SQL Server look in <code>master</code> first (small cost, and a name clash risk with system procs); use <code>usp_</code> or a schema such as <code>reporting.GetVendorComplianceSummary</code>.</li><li><strong>Correction:</strong> the EF Core <strong>InMemory</strong> provider doesn't translate to SQL at all, and SQLite in-memory translates to <em>SQLite's</em> dialect — neither proves your SQL Server queries (stored procs, <code>OPENJSON</code>-based <code>Contains</code>, collation). Keep fast handler unit tests with mocks, and run query/repository tests against real SQL Server via <strong>Testcontainers</strong>.</li><li><strong>Correction:</strong> the <code>VendorAccessHandler</code> only compares the <strong>route</strong> <code>vendorId</code>. Commands that carry <code>VendorId</code> in the body, or endpoints addressed by document id (<code>/documents/{docId}</code>), bypass it — a classic IDOR. Load the resource, find its owning vendor, and call <code>IAuthorizationService.AuthorizeAsync(User, resource, requirement)</code> (resource-based authorization).</li><li><strong>Correction / nuance:</strong> the spoken script says MessagePack serialization, but the code uses <code>System.Text.Json</code> — pick the one you actually used and say it consistently.</li></ul>
+<blockquote class="note-quote callout-warn"><p><strong>Version note:</strong> Azure AD B2C stopped being sold to <em>new</em> customers on 1 May 2025; <strong>Microsoft Entra External ID</strong> is its successor. Existing B2C tenants remain supported, so your project is still valid — but say "today I'd evaluate Entra External ID" when asked what you'd choose now.</p></blockquote></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Clean Architecture layers + CQRS flow with Redis cache-aside</h3>
+  <p class="viz-sub">Dependencies point inwards; queries go through the caching behavior, commands bump a version key to invalidate.</p>
+  <div class="layers">
+    <div class="layer a"><b>API (Presentation)</b><span class="chip">Controllers</span><span class="chip">[Authorize] policies</span><span class="chip">ProblemDetails</span><span class="chip">JWT bearer (B2C)</span></div>
+    <div class="layer p"><b>Application</b><span class="chip">Commands / Queries</span><span class="chip">MediatR behaviors</span><span class="chip">FluentValidation</span><span class="chip">IVendorRepository, ICacheKeys</span></div>
+    <div class="layer g"><b>Domain</b><span class="chip">VendorOnboarding aggregate</span><span class="chip">OnboardingStatus</span><span class="chip">Domain events</span><span class="chip">DomainException</span></div>
+    <div class="layer y"><b>Infrastructure</b><span class="chip">EF Core DbContext</span><span class="chip">Dapper + procs</span><span class="chip">StackExchange.Redis</span><span class="chip">Service Bus</span></div>
+  </div>
+  <svg viewBox="0 0 900 350" role="img" aria-label="CQRS flow: request through MediatR pipeline; queries pass the caching behavior which reads Redis and falls back to the query handler and SQL; commands save to SQL and invalidate Redis" style="margin-top:14px">
+    <defs>
+      <marker id="resume-project-qna-c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head"/></marker>
+      <marker id="resume-project-qna-c-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-r"/></marker>
+      <marker id="resume-project-qna-c-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-g"/></marker>
+    </defs>
+    <rect x="15" y="150" width="105" height="56" rx="10" class="s-box-a"/>
+    <text x="67" y="174" text-anchor="middle" class="s-tb">HTTP</text>
+    <text x="67" y="193" text-anchor="middle" class="s-tm">mediator.Send()</text>
+    <line x1="120" y1="178" x2="146" y2="178" class="s-line" marker-end="url(#resume-project-qna-c)"/>
+    <rect x="150" y="100" width="190" height="156" rx="10" class="s-box-p"/>
+    <text x="245" y="126" text-anchor="middle" class="s-tb">MediatR pipeline</text>
+    <text x="245" y="152" text-anchor="middle" class="s-t">1  Logging</text>
+    <text x="245" y="175" text-anchor="middle" class="s-t">2  Validation</text>
+    <text x="245" y="198" text-anchor="middle" class="s-t">3  Authorization (role)</text>
+    <text x="245" y="232" text-anchor="middle" class="s-tm">behaviors run in order</text>
+
+    <line x1="340" y1="140" x2="378" y2="70" class="s-line" marker-end="url(#resume-project-qna-c)"/>
+    <text x="358" y="124" class="s-ta">Query</text>
+    <line x1="340" y1="220" x2="378" y2="295" class="s-line" marker-end="url(#resume-project-qna-c)"/>
+    <text x="360" y="250" class="s-tp">Cmd</text>
+
+    <rect x="380" y="30" width="170" height="64" rx="10" class="s-box-c"/>
+    <text x="465" y="56" text-anchor="middle" class="s-tb">CachingBehavior</text>
+    <text x="465" y="78" text-anchor="middle" class="s-tm">vendor:{id}:v{ver}:view</text>
+    <rect x="640" y="30" width="130" height="64" rx="10" class="s-box-c"/>
+    <text x="705" y="56" text-anchor="middle" class="s-tb">Redis</text>
+    <text x="705" y="78" text-anchor="middle" class="s-tm">TTL + sliding</text>
+    <line x1="550" y1="50" x2="638" y2="50" class="s-line" marker-end="url(#resume-project-qna-c)"/>
+    <text x="595" y="44" text-anchor="middle" class="s-tm">① GET  ③ SET</text>
+    <line x1="640" y1="76" x2="552" y2="76" class="s-line-g" marker-end="url(#resume-project-qna-c-g)"/>
+    <text x="595" y="90" text-anchor="middle" class="s-tg">hit → DTO</text>
+
+    <line x1="465" y1="94" x2="465" y2="128" class="s-line" marker-end="url(#resume-project-qna-c)"/>
+    <text x="473" y="116" class="s-tm">② miss → next()</text>
+    <rect x="380" y="130" width="170" height="56" rx="10" class="s-box-a"/>
+    <text x="465" y="153" text-anchor="middle" class="s-tb">QueryHandler</text>
+    <text x="465" y="172" text-anchor="middle" class="s-tm">AsNoTracking + Select</text>
+    <rect x="640" y="140" width="130" height="122" rx="10" class="s-box-y"/>
+    <text x="705" y="185" text-anchor="middle" class="s-tb">SQL Server</text>
+    <text x="705" y="206" text-anchor="middle" class="s-tm">EF Core + procs</text>
+    <text x="705" y="225" text-anchor="middle" class="s-tm">rowversion</text>
+    <line x1="550" y1="158" x2="638" y2="158" class="s-line" marker-end="url(#resume-project-qna-c)"/>
+    <text x="595" y="152" text-anchor="middle" class="s-tm">SELECT</text>
+
+    <rect x="380" y="270" width="170" height="64" rx="10" class="s-box-p"/>
+    <text x="465" y="296" text-anchor="middle" class="s-tb">CommandHandler</text>
+    <text x="465" y="317" text-anchor="middle" class="s-tm">aggregate.Apply()</text>
+    <polyline points="550,290 705,290 705,264" class="s-line" marker-end="url(#resume-project-qna-c)"/>
+    <text x="612" y="284" text-anchor="middle" class="s-tm">SaveChanges</text>
+    <polyline points="550,318 830,318 830,62 772,62" class="s-line-r s-dash" marker-end="url(#resume-project-qna-c-r)"/>
+    <text x="690" y="336" text-anchor="middle" class="s-tr">④ invalidate: INCR vendor:{id}:ver</text>
+  </svg>
+  <p class="viz-cap">Cache only queries (<code>ICacheableQuery</code>); commands never read from cache. Invalidate after the commit succeeds, not before.</p>
+</div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Azure AD B2C sign-in → API authorization</h3>
+  <p class="viz-sub">Two gates: B2C decides <i>who may get a token</i>; the API decides <i>what this token may touch</i>.</p>
+  <svg viewBox="0 0 900 560" role="img" aria-label="Sequence: SPA redirects to B2C; staff are federated to corporate Entra ID; the custom policy checks account status; blocked vendors get no token; valid users get claims; API validates token and vendor id">
+    <defs>
+      <marker id="resume-project-qna-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-a"/></marker>
+      <marker id="resume-project-qna-s-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-g"/></marker>
+      <marker id="resume-project-qna-s-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-r"/></marker>
+      <marker id="resume-project-qna-s-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-p"/></marker>
+    </defs>
+    <rect x="25" y="10" width="170" height="44" rx="8" class="s-box-a"/>
+    <text x="110" y="37" text-anchor="middle" class="s-tb">User + Angular SPA</text>
+    <rect x="255" y="10" width="170" height="44" rx="8" class="s-box-p"/>
+    <text x="340" y="37" text-anchor="middle" class="s-tb">Azure AD B2C (IEF)</text>
+    <rect x="485" y="10" width="170" height="44" rx="8" class="s-box-c"/>
+    <text x="570" y="37" text-anchor="middle" class="s-tb">Corporate Entra ID</text>
+    <rect x="715" y="10" width="170" height="44" rx="8" class="s-box-g"/>
+    <text x="800" y="37" text-anchor="middle" class="s-tb">Vendor API</text>
+    <line x1="110" y1="54" x2="110" y2="548" class="s-line s-dash"/>
+    <line x1="340" y1="54" x2="340" y2="548" class="s-line s-dash"/>
+    <line x1="570" y1="54" x2="570" y2="548" class="s-line s-dash"/>
+    <line x1="800" y1="54" x2="800" y2="548" class="s-line s-dash"/>
+
+    <line x1="110" y1="88" x2="336" y2="88" class="s-line-a" marker-end="url(#resume-project-qna-s)"/>
+    <text x="225" y="81" text-anchor="middle" class="s-t">1  /authorize (code + PKCE)</text>
+    <line x1="340" y1="124" x2="566" y2="124" class="s-line-p" marker-end="url(#resume-project-qna-s-p)"/>
+    <text x="455" y="117" text-anchor="middle" class="s-tp">2  staff only: OIDC federation</text>
+    <line x1="570" y1="156" x2="344" y2="156" class="s-line-p" marker-end="url(#resume-project-qna-s-p)"/>
+    <text x="455" y="149" text-anchor="middle" class="s-tp">3  employee identity + groups</text>
+    <rect x="250" y="172" width="180" height="66" rx="8" class="s-box"/><rect x="250" y="172" width="180" height="66" rx="8" class="s-box-p"/>
+    <text x="340" y="193" text-anchor="middle" class="s-tb">4  policy checks</text>
+    <text x="340" y="211" text-anchor="middle" class="s-tm">accountEnabled</text>
+    <text x="340" y="228" text-anchor="middle" class="s-tm">extension_VendorStatus</text>
+
+    <rect x="20" y="252" width="865" height="72" rx="8" class="s-box-r"/>
+    <text x="30" y="270" class="s-tr">alt  Suspended / Offboarded / Pending</text>
+    <line x1="340" y1="300" x2="114" y2="300" class="s-line-r" marker-end="url(#resume-project-qna-s-r)"/>
+    <text x="225" y="293" text-anchor="middle" class="s-tr">4a  error page — NO token</text>
+
+    <line x1="340" y1="356" x2="114" y2="356" class="s-line-g" marker-end="url(#resume-project-qna-s-g)"/>
+    <text x="225" y="349" text-anchor="middle" class="s-tg">5  code → tokens</text>
+    <rect x="117" y="366" width="216" height="64" rx="8" class="s-box-g"/>
+    <text x="127" y="386" class="s-mono">user_type=ExternalContractor</text>
+    <text x="127" y="403" class="s-mono">vendor_id=1042</text>
+    <text x="127" y="420" class="s-mono">extension_Roles=VendorAdmin</text>
+
+    <line x1="110" y1="452" x2="796" y2="452" class="s-line-a" marker-end="url(#resume-project-qna-s)"/>
+    <text x="455" y="445" text-anchor="middle" class="s-t">6  GET /api/v1/vendors/1042/compliance   (Authorization: Bearer …)</text>
+    <rect x="625" y="462" width="260" height="52" rx="8" class="s-box"/><rect x="625" y="462" width="260" height="52" rx="8" class="s-box-g"/>
+    <text x="755" y="483" text-anchor="middle" class="s-tb">7  validate sig / iss / aud / exp</text>
+    <text x="755" y="502" text-anchor="middle" class="s-tm">VendorAccessHandler: vendor_id == 1042?</text>
+    <line x1="800" y1="534" x2="114" y2="534" class="s-line-g" marker-end="url(#resume-project-qna-s-g)"/>
+    <text x="455" y="527" text-anchor="middle" class="s-tg">8  200 OK  —  or 403 Forbidden when the vendor ids differ</text>
+  </svg>
+  <p class="viz-cap">Internal staff skip the vendor-id match only when they hold <code>ComplianceOfficer</code> / <code>VendorAdmin</code> — and that bypass should be audited.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">How did you invalidate Redis entries when a vendor's data changed?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Queries implement <code>ICacheableQuery</code> and a MediatR <code>CachingBehavior</code> does cache-aside. Rather than deleting key patterns — <code>IDistributedCache</code> can't, and Redis <code>KEYS</code> blocks the server — each vendor has a version counter. Cache keys embed it (<code>vendor:1042:v7:compliance</code>), and a successful command does <code>INCR vendor:1042:ver</code>, which instantly makes every old key unreachable; the orphans expire by TTL. Keys always include the vendor scope so one vendor can never be served another vendor's cached DTO.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Show you spotted the trap (pattern delete) and chose an O(1) design; mention the trade-off (one extra GET per read, some memory held until TTL) and the .NET 9 alternative (<code>HybridCache</code> tags).</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>What if Redis is down?</strong> Fail open to SQL with short timeouts and a circuit breaker so requests don't hang on Redis.</li><li><strong>Race between invalidate and a concurrent read?</strong> A read that started before the INCR may write an old-version key — harmless, since nobody reads that version again.</li><li><strong>Why not invalidate inside the transaction?</strong> If the commit fails you've evicted for nothing; invalidate after commit (or via outbox).</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">Why Azure AD B2C, and would you choose it again today?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>We needed self-service sign-up, MFA and password reset for thousands of external vendor users without putting them in the corporate directory, plus SSO for staff — B2C custom policies gave both in one tenant and let us block suspended vendors before a token was ever issued. Today I'd evaluate <strong>Microsoft Entra External ID</strong> first, because B2C is no longer sold to new customers (since May 2025), though existing tenants remain supported. Whatever the IdP, the API side stays the same: validate the JWT, map the role claim type correctly, and enforce resource-based authorization on every vendor-owned resource.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Answer the <em>need</em> first (external identities, self-service, federation), then the product, then show currency with the External ID note — interviewers like candidates who know the landscape changed.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>How did <code>[Authorize(Roles=…)]</code> work with B2C?</strong> B2C has no app roles; we emitted a custom <code>extension_Roles</code> claim and set <code>RoleClaimType</code> to it, splitting delimited values in an <code>IClaimsTransformation</code>.</li><li><strong>How do you revoke a suspended vendor who already has a token?</strong> Short access-token lifetime plus a status check (cached) in the authorization handler for sensitive operations.</li><li><strong>Where does <code>vendor_id</code> come from?</strong> A custom attribute set during onboarding, injected by the custom policy — never from the request.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/tech-scenarios.html"><small>← Previous</small><span>Senior Technical Scenarios</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/lld-parking-lot.html"><small>Next →</small><span>LLD: Parking Lot</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

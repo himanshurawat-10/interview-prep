@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Min Cost to Connect All Points · Knowledge Hub</title>
+<meta name="description" content="Connect all points with minimum total Manhattan edge cost.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-min-cost-to-connect-all-points">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Advanced Graphs</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Advanced Graphs</span></div><h1>Min Cost to Connect All Points</h1><p class="lesson-intro">Connect all points with minimum total Manhattan edge cost.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-min-cost-to-connect-all-points"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-3">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Connect all points with minimum total Manhattan edge cost. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/min-cost-to-connect-all-points/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[[0, 0], [2, 0], [2, 2]]]
+Expected: 4</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>The objective is total connecting cost, not shortest distances from one chosen point.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Points (0,0),(2,0),(2,2)</h3><div class="dsa-state"><div class="dsa-cell">edge weights2,2,4</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Take first weight2</h3><div class="dsa-state"><div class="dsa-cell">connect first pair</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Take second weight2</h3><div class="dsa-state"><div class="dsa-cell">span all points</div><div class="dsa-cell">total4</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>A minimum spanning tree adds a cheapest safe connection without creating a cycle.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Prim&#x27;s Algorithm (Optimal). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Kruskal&#x27;s Algorithm</a><small class="dsa-role">Baseline</small></td><td><code>O(n ^ 2 log n)</code></td><td><code>O(n ^ 2)</code></td></tr><tr><td><a href="#approach-2">2. Prim&#x27;s Algorithm</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n ^ 2 log n)</code></td><td><code>O(n ^ 2)</code></td></tr><tr><td><a href="#approach-3">3. Prim&#x27;s Algorithm (Optimal)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n ^ 2)</code></td><td><code>O(n)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Kruskal&#x27;s Algorithm</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>We want to connect <strong>all points</strong> such that the <strong>total cost is minimum</strong>, where the cost to connect two points is their <strong>Manhattan distance</strong>.
+This is exactly the definition of a <strong>Minimum Spanning Tree (MST)</strong>.</p>
+<p><strong>Kruskal's Algorithm</strong> fits naturally:</p>
+<ul><li>Treat each point as a node.</li><li>Treat the distance between every pair of points as an edge weight.</li><li>Always choose the <strong>cheapest edge</strong> that connects two <strong>different components</strong>.</li><li>Avoid cycles while connecting all nodes.</li></ul>
+<p>To efficiently check whether two points are already connected, we use <strong>Disjoint Set Union (Union-Find)</strong>.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Consider each point as a node.</li><li>Generate all possible edges between pairs of points with their Manhattan distances.</li><li>Sort all edges in increasing order of distance.</li><li>Initialize a Disjoint Set Union (DSU) structure.</li><li>Iterate through the sorted edges:
+<ul><li>If the two points are in different sets:
+<ul><li>Union them.</li><li>Add the edge cost to the total answer.</li></ul></li></ul></li><li>Continue until all points are connected.</li><li>Return the total cost.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/min-cost-to-connect-all-points/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Kruskal&#x27;s Algorithm · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">class DSU {
+    int[] Parent, Size;
+
+    public DSU(int n) {
+        Parent = new int[n + 1];
+        Size = new int[n + 1];
+        for (int i = 0; i &lt;= n; i++) Parent[i] = i;
+        Arrays.fill(Size, 1);
+    }
+
+    public int find(int node) {
+        if (Parent[node] != node) {
+            Parent[node] = find(Parent[node]);
+        }
+        return Parent[node];
+    }
+
+    public boolean union(int u, int v) {
+        int pu = find(u), pv = find(v);
+        if (pu == pv) return false;
+        if (Size[pu] &lt; Size[pv]) {
+            int temp = pu;
+            pu = pv;
+            pv = temp;
+        }
+        Size[pu] += Size[pv];
+        Parent[pv] = pu;
+        return true;
+    }
+}
+
+public class Solution {
+    public int minCostConnectPoints(int[][] points) {
+        int n = points.length;
+        DSU dsu = new DSU(n);
+        List&lt;int[]&gt; edges = new ArrayList&lt;&gt;();
+
+        for (int i = 0; i &lt; n; i++) {
+            for (int j = i + 1; j &lt; n; j++) {
+                int dist = Math.abs(points[i][0] - points[j][0]) +
+                           Math.abs(points[i][1] - points[j][1]);
+                edges.add(new int[] {dist, i, j});
+            }
+        }
+
+        edges.sort((a, b) -&gt; Integer.compare(a[0], b[0]));
+        int res = 0;
+
+        for (int[] edge : edges) {
+            if (dsu.union(edge[1], edge[2])) {
+                res += edge[0];
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/min-cost-to-connect-all-points/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Kruskal&#x27;s Algorithm · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class DSU {
+    public int[] Parent, Size;
+
+    public DSU(int n) {
+        Parent = new int[n + 1];
+        Size = new int[n + 1];
+        for (int i = 0; i &lt;= n; i++) Parent[i] = i;
+        Array.Fill(Size, 1);
+    }
+
+    public int Find(int node) {
+        if (Parent[node] != node) {
+            Parent[node] = Find(Parent[node]);
+        }
+        return Parent[node];
+    }
+
+    public bool Union(int u, int v) {
+        int pu = Find(u), pv = Find(v);
+        if (pu == pv) return false;
+        if (Size[pu] &lt; Size[pv]) {
+            int temp = pu;
+            pu = pv;
+            pv = temp;
+        }
+        Size[pu] += Size[pv];
+        Parent[pv] = pu;
+        return true;
+    }
+}
+
+public class Solution {
+    public int MinCostConnectPoints(int[][] points) {
+        int n = points.Length;
+        DSU dsu = new DSU(n);
+        List&lt;(int, int, int)&gt; edges = new List&lt;(int, int, int)&gt;();
+
+        for (int i = 0; i &lt; n; i++) {
+            for (int j = i + 1; j &lt; n; j++) {
+                int dist = Math.Abs(points[i][0] - points[j][0]) +
+                           Math.Abs(points[i][1] - points[j][1]);
+                edges.Add((dist, i, j));
+            }
+        }
+
+        edges.Sort((a, b) =&gt; a.Item1.CompareTo(b.Item1));
+        int res = 0;
+
+        foreach (var edge in edges) {
+            if (dsu.Union(edge.Item2, edge.Item3)) {
+                res += edge.Item1;
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2 log n)</code></li><li>Space complexity: <code>O(n ^ 2)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Prim&#x27;s Algorithm</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>We still want a <strong>Minimum Spanning Tree (MST)</strong>: connect all points with minimum total Manhattan distance.</p>
+<p><strong>Prim's Algorithm</strong> grows the MST <strong>one node at a time</strong>:</p>
+<ul><li>Start from any point (say point <code>0</code>).</li><li>At every step, pick the <strong>cheapest edge</strong> that connects:
+<ul><li>a point already in the MST</li><li>to a point not yet in the MST</li></ul></li><li>Keep doing this until all points are included.</li></ul>
+<p>A <strong>min-heap (priority queue)</strong> is used to always get the next cheapest edge quickly.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Build a graph where each pair of points has an edge with weight = Manhattan distance.</li><li>Start MST from node <code>0</code>.</li><li>Push <code>(0, 0)</code> into a min-heap (cost to add starting node is 0).</li><li>Maintain a <code>visited</code> set for nodes already in the MST.</li><li>While <code>visited</code> size &lt; <code>N</code>:
+<ul><li>Pop the smallest <code>(cost, node)</code> from heap.</li><li>If <code>node</code> is already visited, skip it.</li><li>Otherwise:
+<ul><li>Add <code>cost</code> to answer.</li><li>Mark <code>node</code> as visited.</li><li>Push all edges <code>(edgeCost, neighbor)</code> to heap for unvisited neighbors.</li></ul></li></ul></li><li>The accumulated cost is the minimum cost to connect all points.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/min-cost-to-connect-all-points/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Prim&#x27;s Algorithm · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int minCostConnectPoints(int[][] points) {
+        int N = points.length;
+        Map&lt;Integer, List&lt;int[]&gt;&gt; adj = new HashMap&lt;&gt;();
+        for (int i = 0; i &lt; N; i++) {
+            int x1 = points[i][0];
+            int y1 = points[i][1];
+            for (int j = i + 1; j &lt; N; j++) {
+                int x2 = points[j][0];
+                int y2 = points[j][1];
+                int dist = Math.abs(x1 - x2) + Math.abs(y1 - y2);
+                adj.computeIfAbsent(i, k -&gt; new ArrayList&lt;&gt;()).add(new int[]{dist, j});
+                adj.computeIfAbsent(j, k -&gt; new ArrayList&lt;&gt;()).add(new int[]{dist, i});
+            }
+        }
+
+        int res = 0;
+        Set&lt;Integer&gt; visit = new HashSet&lt;&gt;();
+        PriorityQueue&lt;int[]&gt; minH = new PriorityQueue&lt;&gt;(Comparator.comparingInt(a -&gt; a[0]));
+        minH.offer(new int[]{0, 0});
+        while (visit.size() &lt; N) {
+            int[] curr = minH.poll();
+            int cost = curr[0];
+            int i = curr[1];
+            if (visit.contains(i)) {
+                continue;
+            }
+            res += cost;
+            visit.add(i);
+            for (int[] nei : adj.getOrDefault(i, Collections.emptyList())) {
+                int neiCost = nei[0];
+                int neiIndex = nei[1];
+                if (!visit.contains(neiIndex)) {
+                    minH.offer(new int[]{neiCost, neiIndex});
+                }
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/min-cost-to-connect-all-points/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Prim&#x27;s Algorithm · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int MinCostConnectPoints(int[][] points) {
+        int N = points.Length;
+        var adj = new Dictionary&lt;int, List&lt;int[]&gt;&gt;();
+        for (int i = 0; i &lt; N; i++) {
+            int x1 = points[i][0];
+            int y1 = points[i][1];
+            for (int j = i + 1; j &lt; N; j++) {
+                int x2 = points[j][0];
+                int y2 = points[j][1];
+                int dist = Math.Abs(x1 - x2) + Math.Abs(y1 - y2);
+                if (!adj.ContainsKey(i))
+                    adj[i] = new List&lt;int[]&gt;();
+                adj[i].Add(new int[] { j, dist });
+
+                if (!adj.ContainsKey(j))
+                    adj[j] = new List&lt;int[]&gt;();
+                adj[j].Add(new int[] { i, dist });
+            }
+        }
+
+        int res = 0;
+        var visit = new HashSet&lt;int&gt;();
+        var pq = new PriorityQueue&lt;int, int&gt;();
+        pq.Enqueue(0, 0);
+
+        while (visit.Count &lt; N &amp;&amp; pq.Count &gt; 0) {
+            if (pq.TryPeek(out int i, out int cost)) {
+                pq.Dequeue();
+
+                if (visit.Contains(i)) {
+                    continue;
+                }
+
+                res += cost;
+                visit.Add(i);
+
+                if (adj.ContainsKey(i)) {
+                    foreach (var edge in adj[i]) {
+                        var nei = edge[0];
+                        var neiCost = edge[1];
+                        if (!visit.Contains(nei)) {
+                            pq.Enqueue(nei, neiCost);
+                        }
+                    }
+                }
+            }
+        }
+        return visit.Count == N ? res : -1;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2 log n)</code></li><li>Space complexity: <code>O(n ^ 2)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution" open><summary><span class="qa-num">3</span><span>Prim&#x27;s Algorithm (Optimal) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We want to connect all points so that the <strong>total cost is minimum</strong>, where the cost to connect two points is their <strong>Manhattan distance</strong>.
+This is exactly a <strong>Minimum Spanning Tree (MST)</strong> problem:</p>
+<ul><li>Think of each point as a node in a graph.</li><li>Every pair of points has an edge with weight = Manhattan distance.</li><li>We need the cheapest way to connect all nodes without forming unnecessary cycles → that’s an MST.</li></ul>
+<p>This solution uses <strong>Prim’s Algorithm</strong> (greedy MST building):</p>
+<ul><li>Start from any node (here, node <code>0</code>).</li><li>Repeatedly add the <strong>closest unvisited node</strong> to the growing connected set.</li><li>Keep track of the best (minimum) known distance from the current MST to every unvisited node.</li></ul>
+<p>Instead of building all edges (which would be too many), we compute distances <strong>on the fly</strong> and update the best known connection cost for each node.</p>
+<hr>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Let <code>n</code> be the number of points.</li><li>Create:
+<ul><li><code>visit[i]</code> → whether point <code>i</code> is already included in the MST</li><li><code>dist[i]</code> → the minimum cost to connect point <code>i</code> to the current MST
+(initialize all as infinity)</li></ul></li><li>Start from <code>node = 0</code> with total cost <code>res = 0</code> and connected edges <code>edges = 0</code>.</li><li>While we have added fewer than <code>n - 1</code> edges:
+<ol><li>Mark the current <code>node</code> as visited (added to MST).</li><li>For every unvisited point <code>i</code>:
+<ul><li>Compute cost to connect <code>i</code> from the current <code>node</code></li><li>Update <code>dist[i] = min(dist[i], cost)</code></li></ul></li><li>Choose <code>nextNode</code> as the unvisited point with the smallest <code>dist[i]</code>.</li><li>Add <code>dist[nextNode]</code> to <code>res</code> (we are connecting <code>nextNode</code> to the MST).</li><li>Move <code>node = nextNode</code> and increment <code>edges</code>.</li></ol></li><li>Return <code>res</code> as the total minimum cost.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/min-cost-to-connect-all-points/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Prim&#x27;s Algorithm (Optimal) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int minCostConnectPoints(int[][] points) {
+        int n = points.length, node = 0;
+        int[] dist = new int[n];
+        boolean[] visit = new boolean[n];
+        Arrays.fill(dist, 100000000);
+        int edges = 0, res = 0;
+
+        while (edges &lt; n - 1) {
+            visit[node] = true;
+            int nextNode = -1;
+            for (int i = 0; i &lt; n; i++) {
+                if (visit[i]) continue;
+                int curDist = Math.abs(points[i][0] - points[node][0]) +
+                              Math.abs(points[i][1] - points[node][1]);
+                dist[i] = Math.min(dist[i], curDist);
+                if (nextNode == -1 || dist[i] &lt; dist[nextNode]) {
+                    nextNode = i;
+                }
+            }
+            res += dist[nextNode];
+            node = nextNode;
+            edges++;
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/min-cost-to-connect-all-points/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Prim&#x27;s Algorithm (Optimal) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int MinCostConnectPoints(int[][] points) {
+        int n = points.Length, node = 0;
+        int[] dist = new int[n];
+        bool[] visit = new bool[n];
+        Array.Fill(dist, 100000000);
+        int edges = 0, res = 0;
+
+        while (edges &lt; n - 1) {
+            visit[node] = true;
+            int nextNode = -1;
+            for (int i = 0; i &lt; n; i++) {
+                if (visit[i]) continue;
+                int curDist = Math.Abs(points[i][0] - points[node][0]) +
+                               Math.Abs(points[i][1] - points[node][1]);
+                dist[i] = Math.Min(dist[i], curDist);
+                if (nextNode == -1 || dist[i] &lt; dist[nextNode]) {
+                    nextNode = i;
+                }
+            }
+            res += dist[nextNode];
+            node = nextNode;
+            edges++;
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>A minimum spanning tree adds a cheapest safe connection without creating a cycle.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>The objective is total connecting cost, not shortest distances from one chosen point.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Prim&#x27;s Algorithm (Optimal). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/min-cost-to-connect-points.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-reconstruct-itinerary.html"><small>← Previous</small><span>Reconstruct Itinerary</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-network-delay-time.html"><small>Next →</small><span>Network Delay Time</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

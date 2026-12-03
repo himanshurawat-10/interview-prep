@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLD: Real-time Chat · Knowledge Hub</title>
+<meta name="description" content="SignalR routes live notifications; durable messages, authorized membership, idempotent sends, and replay belong to application/storage contracts. Use a stable client message ID and authoritative conversation ordering; timestamps alone do not guarantee strict order or gap-free replay. Treat delivery/">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="lld-realtime-chat">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>📐 Low-Level Design</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">📐 Low-Level Design</span></div><h1>LLD: Real-time Chat</h1><div class="tags"><a class="tag" href="../index.html?tag=lld">#lld</a><a class="tag" href="../index.html?tag=system-design">#system-design</a><a class="tag" href="../index.html?tag=signalr">#signalr</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=security">#security</a><a class="tag" href="../index.html?tag=concurrency">#concurrency</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Interview Prep QnA/LLD/realtime-chat.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Durable acceptance and authorized live delivery</a><a href="#lesson-2">Replay, deduplication and presence</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>SignalR routes live notifications; durable messages, authorized membership, idempotent sends, and replay belong to application/storage contracts.</li><li>Use a stable client message ID and authoritative conversation ordering; timestamps alone do not guarantee strict order or gap-free replay.</li><li>Treat delivery/read receipts per recipient, presence as expiring observations, and groups as routing state rather than permission enforcement.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Durable acceptance and authorized live delivery</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">A real-time transport is one part of a message contract. Follow the thin hub into durable application work and check conversation membership for every operation.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="separate-acceptance-live-delivery-and-recovery">Separate acceptance, live delivery, and recovery<a class="anchor" href="#separate-acceptance-live-delivery-and-recovery" aria-label="Link">#</a></h3>
+<p>A chat message can be durably accepted while the recipient is offline. It can be sent to a connection without the recipient application acknowledging it, or displayed without the user reading it. Use distinct states and name their evidence. SignalR provides a useful transport abstraction with user/group routing, but the message store, authorization rules, retry identity, and replay protocol determine durability.</p>
+<p>Model a conversation, membership, messages, and per-recipient progress. A message has a durable server ID, a client-supplied operation ID, sender identity from authentication, and a conversation order key. Membership describes who may send, read, invite, and receive historical content. In a group chat, one global MessageStatus cannot represent different recipients being at different delivery/read positions.</p></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/realtime-chat.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="low-level-design-lld-real-time-chat-system-in-c">Low-Level Design (LLD): Real-Time Chat System in C<a class="anchor" href="#low-level-design-lld-real-time-chat-system-in-c" aria-label="Link">#</a></h3>
+<hr></details><h3 id="1-requirements">1. Requirements</h3><h5 id="what-are-we-building">📌 What Are We Building?<a class="anchor" href="#what-are-we-building" aria-label="Link">#</a></h5>
+<p>A real-time chat system supporting 1-on-1 messaging, group chats, online presence, and message history — built with ASP.NET Core and SignalR.</p>
+<hr>
+<h5 id="functional-requirements">Functional Requirements<a class="anchor" href="#functional-requirements" aria-label="Link">#</a></h5>
+<ul><li>1-on-1 private messaging between users</li><li>Group chats (create group, add/remove members, send messages)</li><li>Online/offline presence tracking</li><li>Message history — load past messages with pagination</li><li>Message delivery status: Sent → Delivered → Read</li><li>Typing indicators</li><li>File/image sharing (optional extension)</li></ul>
+<h5 id="non-functional-requirements">Non-Functional Requirements<a class="anchor" href="#non-functional-requirements" aria-label="Link">#</a></h5>
+<ul><li>Low latency: messages delivered &lt; 100ms under normal conditions</li><li>High availability: no single point of failure</li><li>Scale to 1M+ concurrent connections</li><li>Message durability: no message loss even if server restarts</li><li>Eventual consistency acceptable for presence; strong consistency for message ordering within a conversation</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/realtime-chat.md"><h3 id="2-architecture-options">2. Architecture Options</h3><h5 id="transport-protocol-comparison">📐 Transport Protocol Comparison<a class="anchor" href="#transport-protocol-comparison" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">┌─────────────────┬──────────────┬──────────────┬──────────────────────────────┐
+│ Transport       │ Direction    │ Latency      │ Best For                     │
+├─────────────────┼──────────────┼──────────────┼──────────────────────────────┤
+│ HTTP Polling    │ Client→Svr   │ High (~1s)   │ Legacy, no WebSocket support │
+│ Long Polling    │ Client→Svr   │ Medium       │ Firewall-restricted envs     │
+│ Server-Sent Evnt│ Svr→Client   │ Low          │ One-way: notifications, feeds│
+│ WebSockets      │ Bidirectional│ Very Low     │ Chat, gaming, collaboration  │
+└─────────────────┴──────────────┴──────────────┴──────────────────────────────┘</code></pre></div>
+<h5 id="long-polling-flow">Long Polling Flow<a class="anchor" href="#long-polling-flow" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Client                  Server
+  │──── GET /poll ──────&gt;│  (holds connection open)
+  │                      │  (waits for message or timeout)
+  │&lt;─── 200 {message} ───│
+  │──── GET /poll ──────&gt;│  (immediately reconnects)</code></pre></div>
+<h5 id="websocket-flow-preferred">WebSocket Flow (preferred)<a class="anchor" href="#websocket-flow-preferred" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Client                  Server
+  │── HTTP Upgrade ─────&gt;│
+  │&lt;── 101 Switching ────│  (persistent bidirectional channel)
+  │&lt;════ message ════════│
+  │═════ message ════════&gt;
+  │&lt;════ message ════════│</code></pre></div>
+<h5 id="server-sent-events-sse">Server-Sent Events (SSE)<a class="anchor" href="#server-sent-events-sse" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Client                  Server
+  │── GET /events ──────&gt;│
+  │&lt;── text/event-stream ┤
+  │&lt;── data: msg1 ───────│  (server pushes only)
+  │&lt;── data: msg2 ───────│
+  │  (client can&#x27;t send back via same channel)</code></pre></div>
+<p><strong>Decision: Use WebSockets via SignalR.</strong> SignalR auto-negotiates (WebSocket → SSE → Long Polling fallback), handles reconnections, and provides Hub abstraction for clean server-side code.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/realtime-chat.md"><h3 id="3-signalr-in-aspnet-core">3. SignalR in ASP.NET Core</h3><h5 id="key-concepts">📌 Key Concepts<a class="anchor" href="#key-concepts" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">┌──────────────────────────────────────────────────────────┐
+│                    SignalR Architecture                   │
+│                                                          │
+│  Client (JS/Mobile/C#)                                   │
+│       │                                                  │
+│       │  WebSocket / SSE / Long Poll                     │
+│       ▼                                                  │
+│  ┌────────────────────────────────┐                      │
+│  │         SignalR Hub            │                      │
+│  │  - ChatHub : Hub               │                      │
+│  │  - Manages connection lifecycle│                      │
+│  │  - Routes messages to groups   │                      │
+│  └────────────────────────────────┘                      │
+│       │                                                  │
+│       ├── Groups (conversation rooms)                    │
+│       ├── Users (by userId mapping)                      │
+│       └── Connections (connectionId)                     │
+│                                                          │
+│  ┌──────────────┐    ┌─────────────────┐                 │
+│  │  Redis        │    │  Message Store  │                 │
+│  │  Backplane    │    │  (SQL/Cosmos)   │                 │
+│  └──────────────┘    └─────────────────┘                 │
+└──────────────────────────────────────────────────────────┘</code></pre></div>
+<h5 id="hub-implementation">Hub Implementation<a class="anchor" href="#hub-implementation" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ChatHub.cs
+[Authorize]
+public class ChatHub : Hub
+{
+    private readonly IMessageRepository _messageRepo;
+    private readonly IPresenceTracker _presenceTracker;
+    private readonly ILogger&lt;ChatHub&gt; _logger;
+
+    public ChatHub(IMessageRepository messageRepo,
+        IPresenceTracker presenceTracker,
+        ILogger&lt;ChatHub&gt; logger)
+    {
+        _messageRepo = messageRepo;
+        _presenceTracker = presenceTracker;
+        _logger = logger;
+    }
+
+    // Called when a client connects
+    public override async Task OnConnectedAsync()
+    {
+        var userId = Context.UserIdentifier!; // from JWT claim
+        await _presenceTracker.UserConnected(userId, Context.ConnectionId);
+
+        // Join all user&#x27;s conversation groups
+        var conversations = await _messageRepo.GetUserConversationsAsync(userId);
+        foreach (var conv in conversations)
+            await Groups.AddToGroupAsync(Context.ConnectionId, $&quot;conv:{conv.Id}&quot;);
+
+        // Notify user&#x27;s contacts they came online
+        var contacts = await _messageRepo.GetContactIdsAsync(userId);
+        await Clients.Users(contacts).SendAsync(&quot;UserOnline&quot;, userId);
+
+        await base.OnConnectedAsync();
+    }
+
+    // Called when client disconnects
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        var userId = Context.UserIdentifier!;
+        var isStillOnline = await _presenceTracker.UserDisconnected(userId, Context.ConnectionId);
+
+        if (!isStillOnline) // user has no other active connections
+        {
+            var contacts = await _messageRepo.GetContactIdsAsync(userId);
+            await Clients.Users(contacts).SendAsync(&quot;UserOffline&quot;, userId,
+                DateTimeOffset.UtcNow);
+        }
+
+        await base.OnDisconnectedAsync(exception);
+    }
+
+    // Send message in a conversation
+    public async Task SendMessage(SendMessageRequest request)
+    {
+        var senderId = Context.UserIdentifier!;
+
+        // Validate sender is member of conversation
+        if (!await _messageRepo.IsConversationMemberAsync(request.ConversationId, senderId))
+        {
+            throw new HubException(&quot;Not a member of this conversation.&quot;);
+        }
+
+        var message = new ChatMessage
+        {
+            Id = Guid.NewGuid(),
+            ConversationId = request.ConversationId,
+            SenderId = senderId,
+            Content = request.Content,
+            SentAt = DateTimeOffset.UtcNow,
+            Status = MessageStatus.Sent
+        };
+
+        await _messageRepo.SaveMessageAsync(message);
+
+        // Broadcast to all conversation members
+        await Clients.Group($&quot;conv:{request.ConversationId}&quot;)
+            .SendAsync(&quot;ReceiveMessage&quot;, new MessageDto(message));
+    }
+
+    // Create or get 1-on-1 conversation
+    public async Task&lt;ConversationDto&gt; StartDirectMessage(string targetUserId)
+    {
+        var senderId = Context.UserIdentifier!;
+        var conversation = await _messageRepo
+            .GetOrCreateDirectConversationAsync(senderId, targetUserId);
+
+        // Add both users to the SignalR group for this conversation
+        await Groups.AddToGroupAsync(Context.ConnectionId, $&quot;conv:{conversation.Id}&quot;);
+        await Clients.User(targetUserId).SendAsync(&quot;JoinConversation&quot;, conversation.Id);
+
+        return new ConversationDto(conversation);
+    }
+
+    // Create group conversation
+    public async Task CreateGroupChat(CreateGroupRequest request)
+    {
+        var creatorId = Context.UserIdentifier!;
+        var conversation = await _messageRepo.CreateGroupConversationAsync(
+            request.Name, creatorId, request.MemberIds);
+
+        // Add all online members to the SignalR group
+        await Clients.Users(request.MemberIds)
+            .SendAsync(&quot;AddedToGroup&quot;, new ConversationDto(conversation));
+    }
+
+    // Typing indicator
+    public async Task SendTypingIndicator(string conversationId, bool isTyping)
+    {
+        var userId = Context.UserIdentifier!;
+        // Notify others in conversation, excluding sender
+        await Clients.GroupExcept($&quot;conv:{conversationId}&quot;, Context.ConnectionId)
+            .SendAsync(&quot;TypingIndicator&quot;, userId, isTyping);
+    }
+
+    // Mark messages as read
+    public async Task MarkAsRead(string conversationId, Guid lastReadMessageId)
+    {
+        var userId = Context.UserIdentifier!;
+        await _messageRepo.UpdateReadStatusAsync(conversationId, userId, lastReadMessageId);
+        await Clients.Group($&quot;conv:{conversationId}&quot;)
+            .SendAsync(&quot;MessageRead&quot;, userId, lastReadMessageId);
+    }
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Models
+public record SendMessageRequest(string ConversationId, string Content);
+public record CreateGroupRequest(string Name, List&lt;string&gt; MemberIds);
+
+public enum MessageStatus { Sent, Delivered, Read }
+
+public class ChatMessage
+{
+    public Guid Id { get; set; }
+    public string ConversationId { get; set; } = &quot;&quot;;
+    public string SenderId { get; set; } = &quot;&quot;;
+    public string Content { get; set; } = &quot;&quot;;
+    public DateTimeOffset SentAt { get; set; }
+    public MessageStatus Status { get; set; }
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Program.cs
+builder.Services.AddSignalR(options =&gt;
+{
+    options.EnableDetailedErrors = builder.Environment.IsDevelopment();
+    options.HandshakeTimeout = TimeSpan.FromSeconds(15);
+    options.KeepAliveInterval = TimeSpan.FromSeconds(15);
+    options.ClientTimeoutInterval = TimeSpan.FromSeconds(30);
+    options.MaximumReceiveMessageSize = 32 * 1024; // 32KB
+})
+.AddStackExchangeRedis(builder.Configuration[&quot;Redis:ConnectionString&quot;]!,
+    options =&gt; options.Configuration.ChannelPrefix = &quot;chat&quot;);
+
+app.MapHub&lt;ChatHub&gt;(&quot;/hubs/chat&quot;);</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/realtime-chat.md"><h3 id="4-message-storage-design">4. Message Storage Design</h3><h5 id="relational-vs-nosql-decision">📌 Relational vs NoSQL Decision<a class="anchor" href="#relational-vs-nosql-decision" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">┌────────────────────┬──────────────────────────┬──────────────────────────────┐
+│ Aspect             │ SQL (PostgreSQL/SQL Svr)  │ NoSQL (Cosmos/Cassandra)     │
+├────────────────────┼──────────────────────────┼──────────────────────────────┤
+│ Query patterns     │ Flexible ad-hoc queries  │ Optimized for key-range      │
+│ Conversation hist  │ Good with indexing        │ Excellent (partitioned)      │
+│ Consistency        │ Strong                   │ Eventual (configurable)      │
+│ Horizontal scale   │ Harder (sharding)        │ Built-in ✅                  │
+│ Cost at scale      │ Higher                   │ Lower for high volume        │
+│ ACID transactions  │ Yes ✅                   │ Limited                      │
+└────────────────────┴──────────────────────────┴──────────────────────────────┘</code></pre></div>
+<h5 id="schema-design-sql-approach">Schema Design (SQL approach)<a class="anchor" href="#schema-design-sql-approach" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- Conversations table
+CREATE TABLE Conversations (
+    Id          UNIQUEIDENTIFIER PRIMARY KEY DEFAULT NEWID(),
+    Type        TINYINT NOT NULL,  -- 0=Direct, 1=Group
+    Name        NVARCHAR(100),     -- NULL for direct messages
+    CreatedAt   DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET()
+);
+
+-- Conversation members
+CREATE TABLE ConversationMembers (
+    ConversationId  UNIQUEIDENTIFIER NOT NULL,
+    UserId          NVARCHAR(128) NOT NULL,
+    JoinedAt        DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET(),
+    LastReadMsgId   UNIQUEIDENTIFIER,
+    PRIMARY KEY (ConversationId, UserId),
+    FOREIGN KEY (ConversationId) REFERENCES Conversations(Id)
+);
+
+-- Messages — partitioned by ConversationId for query efficiency
+CREATE TABLE Messages (
+    Id              UNIQUEIDENTIFIER NOT NULL DEFAULT NEWID(),
+    ConversationId  UNIQUEIDENTIFIER NOT NULL,
+    SenderId        NVARCHAR(128) NOT NULL,
+    Content         NVARCHAR(MAX),
+    SentAt          DATETIMEOFFSET NOT NULL,
+    Status          TINYINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (ConversationId, SentAt, Id)  -- clustered on conversation + time
+);
+
+-- Index for fast latest-message fetch
+CREATE INDEX IX_Messages_ConvTime ON Messages (ConversationId, SentAt DESC);</code></pre></div>
+<h5 id="pagination-for-message-history">Pagination for Message History<a class="anchor" href="#pagination-for-message-history" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Cursor-based pagination (better than offset for chat)
+public async Task&lt;PagedMessages&gt; GetMessageHistoryAsync(
+    string conversationId,
+    Guid? beforeMessageId,  // cursor: load messages before this ID
+    int pageSize = 50)
+{
+    var query = _db.Messages
+        .Where(m =&gt; m.ConversationId == conversationId);
+
+    if (beforeMessageId.HasValue)
+    {
+        var cursor = await _db.Messages.FindAsync(beforeMessageId.Value);
+        if (cursor != null)
+            query = query.Where(m =&gt; m.SentAt &lt; cursor.SentAt);
+    }
+
+    var messages = await query
+        .OrderByDescending(m =&gt; m.SentAt)
+        .Take(pageSize + 1)
+        .ToListAsync();
+
+    var hasMore = messages.Count &gt; pageSize;
+    return new PagedMessages(
+        Messages: messages.Take(pageSize).Reverse().ToList(),
+        HasMore: hasMore,
+        NextCursor: hasMore ? messages[pageSize - 1].Id : null
+    );
+}</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/realtime-chat.md"><h3 id="8-cnet-implementation-highlights">8. C#/.NET Implementation Highlights</h3><h5 id="connection-management--user-identity">Connection Management &amp; User Identity<a class="anchor" href="#connection-management--user-identity" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Map authenticated user ID to SignalR connections (built-in)
+// Configure JWT user identifier
+builder.Services.AddSignalR();
+builder.Services.AddSingleton&lt;IUserIdProvider, ClaimUserIdProvider&gt;();
+
+public class ClaimUserIdProvider : IUserIdProvider
+{
+    public string? GetUserId(HubConnectionContext connection)
+        =&gt; connection.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+}</code></pre></div>
+<h5 id="client-side-connection-javascript">Client-Side Connection (JavaScript)<a class="anchor" href="#client-side-connection-javascript" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-javascript">JavaScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-javascript">const connection = new signalR.HubConnectionBuilder()
+    .withUrl(&quot;/hubs/chat&quot;, {
+        accessTokenFactory: () =&gt; getAuthToken()
+    })
+    .withAutomaticReconnect([0, 2000, 10000, 30000]) // retry intervals
+    .configureLogging(signalR.LogLevel.Information)
+    .build();
+
+connection.on(&quot;ReceiveMessage&quot;, (message) =&gt; {
+    displayMessage(message);
+    connection.invoke(&quot;AcknowledgeMessage&quot;, message.id);
+});
+
+connection.on(&quot;UserOnline&quot;, (userId) =&gt; updatePresence(userId, true));
+connection.on(&quot;TypingIndicator&quot;, (userId, isTyping) =&gt; showTyping(userId, isTyping));
+
+connection.onreconnected(() =&gt; {
+    const lastSeen = localStorage.getItem(&quot;lastSeen&quot;);
+    connection.invoke(&quot;GetMissedMessages&quot;, lastSeen).then(messages =&gt; {
+        messages.forEach(displayMessage);
+    });
+});
+
+await connection.start();</code></pre></div>
+<h5 id="c-client-for-service-to-service">C# Client (for service-to-service)<a class="anchor" href="#c-client-for-service-to-service" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">var connection = new HubConnectionBuilder()
+    .WithUrl(&quot;https://api.example.com/hubs/chat&quot;, options =&gt;
+    {
+        options.AccessTokenProvider = async () =&gt; await GetTokenAsync();
+    })
+    .WithAutomaticReconnect()
+    .Build();
+
+connection.On&lt;MessageDto&gt;(&quot;ReceiveMessage&quot;, msg =&gt;
+    Console.WriteLine($&quot;[{msg.SentAt}] {msg.SenderId}: {msg.Content}&quot;));
+
+await connection.StartAsync();
+await connection.InvokeAsync(&quot;SendMessage&quot;,
+    new SendMessageRequest(ConversationId: &quot;abc&quot;, Content: &quot;Hello!&quot;));</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-1-a-thin-hub-with-an-explicit-durable-command-contract">Example 1: a thin hub with an explicit durable command contract<a class="anchor" href="#example-1-a-thin-hub-with-an-explicit-durable-command-contract" aria-label="Link">#</a></h3>
+<p>The request includes a client-generated GUID reused when retrying the same logical send. The authenticated sender is taken from the connection, never from the request body. The application command performs membership checks and atomic storage; the hub does not keep durable state in its instance fields.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.SignalR;
+
+public sealed record SendChat(Guid ConversationId, Guid ClientMessageId, string Content);
+public sealed record AcceptedMessage(Guid MessageId, long Sequence);
+
+public interface IChatCommands
+{
+    Task&lt;AcceptedMessage&gt; CommitAsync(string senderId, SendChat request, CancellationToken ct);
+}
+
+[Authorize]
+public sealed class ChatHub(IChatCommands commands) : Hub
+{
+    public Task&lt;AcceptedMessage&gt; SendMessage(SendChat request)
+    {
+        string sender = Context.UserIdentifier
+            ?? throw new HubException(&quot;Authenticated user identifier is required.&quot;);
+        if (request.ConversationId == Guid.Empty || request.ClientMessageId == Guid.Empty
+            || string.IsNullOrWhiteSpace(request.Content) || request.Content.Length &gt; 2000)
+            throw new HubException(&quot;Invalid message.&quot;);
+        return commands.CommitAsync(sender, request, Context.ConnectionAborted);
+    }
+}</code></pre></div>
+<p>The implementation contract for CommitAsync is essential: authorize active membership; enforce uniqueness on conversation/sender/client-message-ID; reject reuse with a different payload; allocate the conversation order key; and commit the message plus an outbox notification together. A retry returns the original accepted result. A failed or disconnected hub response does not prove the transaction failed, so clients retry with the same ID instead of creating another message.</p>
+<p>Bound serialized payload size as well as character count, rate-limit sends/typing events, and render user content as text or through an approved sanitizer. An outbox dispatcher uses IHubContext to send notifications after commit and can retry or tolerate duplicate broadcasts. Clients deduplicate by durable message ID; offline recovery reads authoritative history.</p>
+<blockquote class="note-quote callout-gotcha"><p>Persist-then-broadcast alone leaves a crash window: the message is saved but the notification is never sent. Broadcasting first can expose a message that never commits. An outbox closes the local state/notification-intent gap, while replay and deduplication handle delivery uncertainty.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="authorization-does-not-stop-at-connecting">Authorization does not stop at connecting<a class="anchor" href="#authorization-does-not-stop-at-connecting" aria-label="Link">#</a></h3>
+<p>An authenticated connection can still name a conversation it must not access. Check send, join, typing, read receipts, acknowledgments, history, invitations, and attachment access. A receipt must refer to a message in the permitted conversation and be credited to the authenticated recipient. Store monotonic per-user progress when the product semantics allow it, rather than letting an arbitrary GUID move a read cursor backward or across conversations.</p>
+<p>Revocation matters for existing connections. Removing membership in the database does not automatically remove every live connection from a SignalR group. Remove affected connections and ensure the notification path does not keep routing confidential data to stale recipients. Decide whether former members retain history access. Group names are routing labels, not bearer permissions.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>A durable send has a clear acceptance point</h3><p class="viz-sub">The client retries the same operation ID after an ambiguous response.</p><div class="flow"><div class="node a"><b>Authenticated send</b><small>Client message ID + content</small></div><div class="arrow">→</div><div class="node p"><b>Atomic commit</b><small>Membership · dedupe · sequence · outbox</small></div><div class="arrow">→</div><div class="node g"><b>Accepted result</b><small>Server ID and order key</small></div></div><p class="viz-cap">An outbox worker broadcasts afterward; missed notifications are recovered from message history.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">What does SignalR guarantee versus what must the application implement?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>SignalR provides transport and live connection/user/group routing. The application implements durable acceptance, authorized membership, idempotent sends, ordering, receipts, and replay. A successful SendAsync is not proof that a recipient read a message. Backplane delivery is separate from durable storage.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Transport → acceptance → recipient evidence → recovery.</em> "I save accepted messages with their retry identity and notification intent, then use SignalR for live routing. History replay handles an offline or disconnected recipient." Avoid equating broadcast with delivery/read.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Should hub fields hold messages?</strong> No; hubs are not a durable store.</li><li><strong>Does Redis pub/sub preserve missed messages?</strong> No.</li><li><strong>Does a receipt prove the human read the content?</strong> It proves only the client's defined acknowledgment event.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">How do you enforce security for conversation operations?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Authenticate the connection and authorize every conversation-scoped operation. Derive sender/recipient identity from the principal rather than request fields. Groups are routing state; active membership changes require updates to live routing and the relevant authorization path. Check history, typing, receipts, joins, and attachments as well as sends.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Identity → operation → membership → revocation.</em> "Knowing a conversation ID is not permission. I check the operation against active membership and remove stale routing when access changes." Include an active-connection revocation scenario.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does Authorize on the hub check membership?</strong> Not by itself.</li><li><strong>Can a caller acknowledge someone else's receipt?</strong> Only if an explicit authorized product rule permits it.</li><li><strong>Can user-provided HTML be rendered directly?</strong> Use safe text or a reviewed sanitization policy.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Replay, deduplication and presence</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Live delivery and recovery can overlap. Use stable identities, a defined conversation order and bounded replay to reason about reconnects, multiple devices and scaling.</p>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/realtime-chat.md"><h3 id="5-online-presence-tracking">5. Online Presence Tracking</h3><h5 id="architecture-redis-pubsub--connection-registry">📌 Architecture: Redis pub/sub + Connection Registry<a class="anchor" href="#architecture-redis-pubsub--connection-registry" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">User connects to Server A
+        │
+        ▼
+┌───────────────┐     HSET user:presence:{userId}     ┌─────────────┐
+│   Server A    │ ──────────────────────────────────&gt; │    Redis    │
+│  (SignalR)    │                                      │  Presence   │
+└───────────────┘                                      │  Registry   │
+                                                       └─────────────┘
+User connects to Server B (same user, 2nd device)             │
+        │                                                      │
+        ▼                                                      │
+┌───────────────┐     HSET user:presence:{userId}             │
+│   Server B    │ ──────────────────────────────────&gt; ────────┘
+│  (SignalR)    │   (connection count = 2)
+└───────────────┘</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// IPresenceTracker.cs
+public interface IPresenceTracker
+{
+    Task UserConnected(string userId, string connectionId);
+    Task&lt;bool&gt; UserDisconnected(string userId, string connectionId);
+    Task&lt;bool&gt; IsOnlineAsync(string userId);
+    Task&lt;List&lt;string&gt;&gt; GetOnlineUsersAsync(IEnumerable&lt;string&gt; userIds);
+}
+
+// RedisPresenceTracker.cs
+public class RedisPresenceTracker : IPresenceTracker
+{
+    private readonly IDatabase _redis;
+
+    public RedisPresenceTracker(IConnectionMultiplexer redis)
+    {
+        _redis = redis.GetDatabase();
+    }
+
+    public async Task UserConnected(string userId, string connectionId)
+    {
+        // Store connection in a set per user (supports multiple devices)
+        var key = $&quot;presence:{userId}&quot;;
+        await _redis.SetAddAsync(key, connectionId);
+        await _redis.KeyExpireAsync(key, TimeSpan.FromHours(24)); // TTL safety net
+    }
+
+    public async Task&lt;bool&gt; UserDisconnected(string userId, string connectionId)
+    {
+        var key = $&quot;presence:{userId}&quot;;
+        await _redis.SetRemoveAsync(key, connectionId);
+        var remaining = await _redis.SetLengthAsync(key);
+        return remaining &gt; 0; // true = still has other connections
+    }
+
+    public async Task&lt;bool&gt; IsOnlineAsync(string userId)
+        =&gt; await _redis.KeyExistsAsync($&quot;presence:{userId}&quot;);
+
+    public async Task&lt;List&lt;string&gt;&gt; GetOnlineUsersAsync(IEnumerable&lt;string&gt; userIds)
+    {
+        var tasks = userIds.Select(id =&gt; IsOnlineAsync(id));
+        var results = await Task.WhenAll(tasks);
+        return userIds.Zip(results)
+            .Where(pair =&gt; pair.Second)
+            .Select(pair =&gt; pair.First)
+            .ToList();
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/realtime-chat.md"><h3 id="6-message-delivery-guarantees">6. Message Delivery Guarantees</h3><h5 id="delivery-semantics">📌 Delivery Semantics<a class="anchor" href="#delivery-semantics" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">┌──────────────────┬────────────────────────────────────────────────────────────┐
+│ Semantic         │ Meaning &amp; Trade-off                                        │
+├──────────────────┼────────────────────────────────────────────────────────────┤
+│ At-most-once     │ Fire and forget. Fast, no retry. Risk: messages lost.      │
+│ At-least-once    │ Retry until ACK. Risk: duplicates (use idempotency keys).  │
+│ Exactly-once     │ Dedup + idempotent delivery. Expensive, complex.           │
+└──────────────────┴────────────────────────────────────────────────────────────┘</code></pre></div>
+<h5 id="implementing-at-least-once-with-client-ack">Implementing At-Least-Once with Client ACK<a class="anchor" href="#implementing-at-least-once-with-client-ack" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Server: assign message ID, wait for client ACK
+public async Task SendMessage(SendMessageRequest request)
+{
+    var message = new ChatMessage { Id = Guid.NewGuid(), /* ... */ };
+    await _messageRepo.SaveMessageAsync(message); // persist first
+
+    // Deliver to group; client must ACK
+    await Clients.Group($&quot;conv:{request.ConversationId}&quot;)
+        .SendAsync(&quot;ReceiveMessage&quot;, new MessageDto(message));
+}
+
+// Client ACKs receipt → server marks as Delivered
+public async Task AcknowledgeMessage(Guid messageId)
+{
+    var userId = Context.UserIdentifier!;
+    await _messageRepo.MarkDeliveredAsync(messageId, userId);
+    // Notify sender of delivery
+    var message = await _messageRepo.GetAsync(messageId);
+    await Clients.User(message.SenderId)
+        .SendAsync(&quot;MessageDelivered&quot;, messageId, userId);
+}</code></pre></div>
+<h5 id="offline-message-delivery-push-notification-fallback">Offline Message Delivery (Push Notification fallback)<a class="anchor" href="#offline-message-delivery-push-notification-fallback" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Message sent → recipient offline?
+       │
+       ├── Yes → Save to DB + trigger push notification (FCM/APNs)
+       │         On reconnect: client requests missed messages since lastSeen
+       └── No  → Deliver via SignalR directly</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// On reconnect: client fetches missed messages
+public async Task&lt;List&lt;MessageDto&gt;&gt; GetMissedMessages(DateTimeOffset since)
+{
+    var userId = Context.UserIdentifier!;
+    var conversations = await _messageRepo.GetUserConversationsAsync(userId);
+    var missed = new List&lt;MessageDto&gt;();
+
+    foreach (var conv in conversations)
+    {
+        var messages = await _messageRepo.GetMessagesSinceAsync(conv.Id, since);
+        missed.AddRange(messages.Select(m =&gt; new MessageDto(m)));
+    }
+
+    return missed.OrderBy(m =&gt; m.SentAt).ToList();
+}</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/realtime-chat.md"><h3 id="7-scaling-sticky-sessions-vs-redis-backplane">7. Scaling: Sticky Sessions vs Redis Backplane</h3><h5 id="the-multi-server-problem">⚠️ The Multi-Server Problem<a class="anchor" href="#the-multi-server-problem" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Without backplane:
+                              ┌──────────────────┐
+User A ─── connected to ────&gt;│    Server 1      │  User A sends message
+                              │  (knows User A)  │
+                              └──────────────────┘
+
+User B ─── connected to ────&gt;│    Server 2      │  Server 1 can&#x27;t reach User B!
+                              └──────────────────┘</code></pre></div>
+<h5 id="option-1-sticky-sessions-ip-affinity">Option 1: Sticky Sessions (IP Affinity)<a class="anchor" href="#option-1-sticky-sessions-ip-affinity" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Load Balancer (sticky by cookie/IP)
+      │              │
+      ▼              ▼
+ Server 1        Server 2
+  Users A,C       Users B,D</code></pre></div>
+<p>✅ Simple, no backplane needed for single-user-to-server scenarios
+❌ Uneven load distribution; server failure loses all its users' connections; doesn't solve cross-server group messaging</p>
+<h5 id="option-2-redis-backplane-recommended-for-production">Option 2: Redis Backplane (Recommended for Production)<a class="anchor" href="#option-2-redis-backplane-recommended-for-production" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">                ┌─────────────────┐
+Server 1 ──────&gt;│                 │&lt;────── Server 3
+Server 2 ──────&gt;│  Redis Pub/Sub  │&lt;────── Server 4
+                │  (Backplane)    │
+                └─────────────────┘
+                        │
+         SignalR publishes group messages to Redis
+         All servers subscribe and forward to local connections</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Add Redis backplane
+builder.Services.AddSignalR()
+    .AddStackExchangeRedis(connectionString, options =&gt;
+    {
+        options.Configuration.ChannelPrefix = RedisChannel.Literal(&quot;chat&quot;);
+        options.Configuration.ConnectRetry = 5;
+        options.Configuration.ReconnectRetryPolicy = new ExponentialRetry(500);
+    });</code></pre></div>
+<p>✅ Any server can reach any connected user
+✅ True horizontal scaling — add servers without config changes
+⚠️ Redis becomes critical infrastructure — use Redis Sentinel or Cluster for HA</p>
+<h5 id="azure-signalr-service-managed-scale-out">Azure SignalR Service (Managed Scale-Out)<a class="anchor" href="#azure-signalr-service-managed-scale-out" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Offload connection management entirely to Azure
+builder.Services.AddSignalR()
+    .AddAzureSignalR(builder.Configuration[&quot;Azure:SignalR:ConnectionString&quot;]);
+// Azure handles backplane, scaling to 1M+ connections, geo-distribution</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/realtime-chat.md"><h3 id="9-key-design-decisions--trade-offs">9. Key Design Decisions &amp; Trade-offs</h3><h5 id="architecture-summary">📐 Architecture Summary<a class="anchor" href="#architecture-summary" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Client (Browser/Mobile)
+         │  WebSocket (SignalR)
+         ▼
+┌─────────────────────┐     ┌──────────────────────┐
+│   ASP.NET Core      │────&gt;│   Redis Backplane    │
+│   SignalR Hub       │     │   + Presence Cache   │
+│   (ChatHub)         │&lt;────│   + Session Store    │
+└─────────────────────┘     └──────────────────────┘
+         │
+         ├──────────────────────────────────────&gt;
+         │  Write: SaveMessage (async, fire fast) │
+         ▼                                        │
+┌─────────────────────┐     ┌────────────────────┴──┐
+│  Message Repository │     │  Push Notification    │
+│  (SQL Server /      │     │  Service (FCM/APNs)   │
+│   Cosmos DB)        │     │  for offline users    │
+└─────────────────────┘     └───────────────────────┘</code></pre></div>
+<h5 id="key-trade-offs">⚠️ Key Trade-offs<a class="anchor" href="#key-trade-offs" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Decision</th><th>Choice</th><th>Reason</th></tr></thead><tbody><tr><td>Transport</td><td>WebSocket (SignalR)</td><td>Bidirectional, low latency</td></tr><tr><td>Scale-out</td><td>Redis Backplane</td><td>Cross-server message routing</td></tr><tr><td>Presence</td><td>Redis Sets</td><td>Fast O(1) online check, multi-device</td></tr><tr><td>Storage</td><td>SQL + cursor pagination</td><td>ACID for messages, efficient history load</td></tr><tr><td>Delivery</td><td>At-least-once + ACK</td><td>Balance reliability vs complexity</td></tr><tr><td>Identity</td><td>JWT → IUserIdProvider</td><td>Secure, stateless, SignalR native</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/realtime-chat.md"><h3 id="10-interview-qa">10. Interview Q&amp;A</h3><p><strong>Q: Why use SignalR instead of raw WebSockets?</strong>
+A: SignalR provides automatic transport negotiation (falls back from WebSocket to SSE to Long Polling), built-in reconnection handling, group management, user-to-connection mapping, and backplane support for scaling. Raw WebSockets require all of this to be built from scratch.</p>
+<p><strong>Q: How do you handle a user connected to multiple devices?</strong>
+A: Use SignalR's built-in user routing (<code>Clients.User(userId)</code>) which sends to all connections for that user ID. For presence, maintain a Redis Set of connection IDs per user — the user is online if the set is non-empty, offline when the last connection ID is removed.</p>
+<p><strong>Q: How do you scale SignalR to multiple servers?</strong>
+A: Add the Redis backplane via <code>.AddStackExchangeRedis()</code>. SignalR publishes group messages to Redis pub/sub channels; all server instances subscribe and forward to their local connections. Azure SignalR Service is the managed alternative that handles this transparently.</p>
+<p><strong>Q: What database would you choose for chat messages and why?</strong>
+A: For moderate scale, SQL Server/PostgreSQL with conversations as the partition key (clustered index on ConversationId + SentAt). For high scale (billions of messages), Cassandra or Cosmos DB partitioned by ConversationId gives linear horizontal scaling. The key pattern is always range queries within a conversation — both support this well.</p>
+<p><strong>Q: How do you ensure message ordering?</strong>
+A: Messages are assigned a server-side timestamp at receipt. Clients display messages ordered by this timestamp. For strict ordering without clock skew, use a per-conversation sequence number (atomic Redis INCR per conversation ID). Clients sort by sequence number.</p>
+<p><strong>Q: How do you handle reconnection and missed messages?</strong>
+A: On reconnect, the client sends its <code>lastSeen</code> timestamp. The server queries the database for all messages after that timestamp across the user's conversations and returns them. The client applies them before resuming real-time listening to avoid duplicates (messages have IDs for dedup).</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/realtime-chat.md"><h3 id="11-5-minute-interview-answer-guide">11. 5-Minute Interview Answer Guide 🎯</h3><p><strong>Opening (30s):</strong>
+"A real-time chat system needs persistent bidirectional connections, low-latency message delivery, group routing, online presence tracking, and reliable message storage. I'd build this with ASP.NET Core SignalR for transport and a Redis-backed architecture for scale."</p>
+<p><strong>Architecture (60s):</strong>
+"SignalR handles the WebSocket connections with automatic fallback. The ChatHub manages connection lifecycle — on connect, users join their conversation groups; on disconnect, presence is updated. Messages flow: client calls SendMessage on the Hub, the Hub persists to SQL, then broadcasts to the conversation's SignalR group. All servers share state via a Redis backplane."</p>
+<p><strong>Scaling (60s):</strong>
+"For multi-server scaling, the Redis backplane is essential. Without it, a message from a user on Server 1 can't reach a user connected to Server 2. With Redis pub/sub, all servers subscribe to group channels — any server can publish a message and all subscribers forward it to their local connections. Presence tracking uses Redis Sets — add connection ID on connect, remove on disconnect; if set is empty, user is offline."</p>
+<p><strong>Storage (45s):</strong>
+"Messages are stored in SQL with a clustered index on (ConversationId, SentAt). History uses cursor-based pagination, not offset, so it stays O(log n) even with millions of messages. For very high scale, I'd shard by ConversationId or move to Cosmos DB."</p>
+<p><strong>Delivery &amp; Edge Cases (45s):</strong>
+"I implement at-least-once delivery — persist before delivering, client ACKs receipt. For offline users, fall back to FCM/APNs push notifications. On reconnect, the client fetches missed messages by timestamp. Message IDs allow the client to deduplicate any overlapping messages between the real-time stream and the catch-up query."</p>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-2-bounded-replay-by-conversation-sequence">Example 2: bounded replay by conversation sequence<a class="anchor" href="#example-2-bounded-replay-by-conversation-sequence" aria-label="Link">#</a></h3>
+<p>After membership/history access is checked, query only one authorized conversation using a durable sequence cursor. Assume Sequence is uniquely ordered within a conversation and assigned by the authoritative commit path; it is not a process clock value.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public sealed record ChatRow(Guid Id, long Sequence, string SenderId, string Content);
+
+public static async Task&lt;List&lt;ChatRow&gt;&gt; ReplayAsync(
+    ChatDbContext db, Guid conversationId, long afterSequence,
+    int pageSize, CancellationToken ct)
+{
+    if (pageSize &lt; 1 || pageSize &gt; 100)
+        throw new ArgumentOutOfRangeException(nameof(pageSize));
+    return await db.Messages.AsNoTracking()
+        .Where(message =&gt; message.ConversationId == conversationId
+            &amp;&amp; message.Sequence &gt; afterSequence)
+        .OrderBy(message =&gt; message.Sequence)
+        .Select(message =&gt; new ChatRow(
+            message.Id, message.Sequence, message.SenderId, message.Content))
+        .Take(pageSize)
+        .ToListAsync(ct);
+}</code></pre></div>
+<p>Index ConversationId plus Sequence and preserve a maximum page size. The client advances its cursor only after incorporating the ordered data it has received under the replay protocol. If sequences may have gaps, do not blindly wait for every integer: distinguish missing committed data from intentionally unused numbers, or use server-issued continuation/high-watermark semantics. Establish live listening before/alongside catch-up, buffer overlapping live events, and deduplicate before merging into the ordered view.</p>
+<blockquote class="note-quote callout-gotcha"><p>Timestamps can tie, clocks can skew, and notifications can arrive out of order. Filtering only <code>SentAt &lt; cursor.SentAt</code> can omit messages sharing the cursor timestamp. If timestamps are the chosen sort key, include a deterministic unique tie-breaker in both ordering and cursor predicates.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="corrections-to-the-source-design">Corrections to the source design<a class="anchor" href="#corrections-to-the-source-design" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> Typing, read, acknowledgment, and history operations need explicit membership/ownership checks too; the sample's send-only guard is insufficient.</li><li><strong>Correction:</strong> SignalR groups are not a security feature or durable membership store. Client notifications such as JoinConversation do not themselves guarantee every authorized connection actually joined.</li><li><strong>Correction:</strong> With the composite primary key shown in the source, FindAsync(messageId) does not match the full key. Use the actual composite key or an indexed predicate scoped to the authorized conversation.</li><li><strong>Correction:</strong> Redis pub/sub backplanes route live traffic, not persistent replay. A backplane does not remove all sticky-session requirements; deployment/transport negotiation determines affinity requirements. Managed SignalR is another option with its own limits and configuration.</li><li><strong>Correction:</strong> Automatic reconnect is an explicit client configuration and does not automatically retry every initial start failure. Reconnection and application resynchronization are separate steps.</li><li><strong>Correction:</strong> A Redis connection-ID set with a long shared TTL can retain crashed connections or expire legitimate long-lived sessions without refresh. Use per-connection heartbeat leases and reconciliation; aggregate presence is approximate.</li><li><strong>Correction:</strong> A separate Redis INCR does not atomically couple sequence allocation to SQL commit or notification ordering. Define the ordering authority and how gaps, retries, and failover are handled.</li></ul>
+<div class="table-wrap"><table><thead><tr><th>Concern</th><th>Durable/authoritative state</th><th>Ephemeral state</th></tr></thead><tbody><tr><td>Conversation permissions</td><td>Membership and role records</td><td>Current group routing</td></tr><tr><td>Message acceptance</td><td>Message + dedupe key + outbox</td><td>Live broadcast attempt</td></tr><tr><td>Recipient progress</td><td>Authorized delivery/read cursors</td><td>Current connection list</td></tr><tr><td>Presence</td><td>Optional last-seen policy</td><td>Heartbeat leases with expiry</td></tr><tr><td>Recovery</td><td>Bounded ordered history</td><td>Reconnect and catch-up buffer</td></tr></tbody></table></div>
+<p>Keep hubs small and stateless, put invariants in application services, and test cross-tenant access, duplicate sends, crash after commit, reordered notifications, stale presence, and membership revocation during an active connection. Scale claims such as a million connections need measured connection memory, fan-out, network budgets, and deployment limits rather than a backplane checkbox.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Live and replay streams overlap</h3><p class="viz-sub">Deduplicate and merge against the same authoritative ordering key.</p><div class="grid-3"><div class="mini-card a"><h4>History page</h4>Ordered committed messages after a cursor, with bounded page size.</div><div class="mini-card p"><h4>Live notifications</h4>May overlap, arrive twice, or arrive out of order.</div><div class="mini-card g"><h4>Client view</h4>Deduplicated by message ID; cursor advances under the replay contract.</div></div><p class="viz-cap">Presence and typing indicators do not require the same durability as accepted chat messages.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">How do you prevent duplicate messages after reconnect or timeout?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The client reuses a stable operation ID for the same logical send. A durable unique key and payload fingerprint return the original accepted outcome or reject conflicting reuse. Persist message and outbox intent atomically. The client deduplicates replay/live overlap by the durable server message ID.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Ambiguous send → stable identity → atomic result → dedupe.</em> "If a response is lost after commit, a retry must find that original message rather than insert a new one. I separate command idempotency from notification duplication." Explain the two IDs.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is an in-memory dedupe set enough after restart?</strong> No.</li><li><strong>Can an operation ID be reused for different text?</strong> Reject it under a defined conflict policy.</li><li><strong>Does a database commit guarantee the broadcast happened?</strong> No; use an outbox and replay.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">How do you handle ordering, replay, and multi-device presence?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Use an authoritative conversation order key and a deterministic bounded cursor protocol. Merge live and replay data with deduplication, and do not assume timestamp uniqueness. Track each device connection through expiring leases and treat presence as approximate. Define per-recipient read/delivery progress independently of connection state.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Order authority → cursor → overlap → leases.</em> "I do not use a single wall-clock timestamp as a strict ordering promise. On reconnect I catch up by durable cursor while buffering live overlap." Explain why a crashed node misses disconnect callbacks.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does Redis INCR alone establish SQL commit order?</strong> No.</li><li><strong>Does a long user-set TTL keep presence correct?</strong> No; stale and expired connections need lease management.</li><li><strong>Does a backplane always remove affinity requirements?</strong> No; transport/deployment configuration matters.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/lld-rate-limiter.html"><small>← Previous</small><span>LLD: Rate Limiter</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><span></span></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

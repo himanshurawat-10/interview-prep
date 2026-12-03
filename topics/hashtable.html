@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hashtable · Knowledge Hub</title>
+<meta name="description" content="`Hashtable` maps key → value: `GetHashCode()` picks a bucket, `Equals()` confirms the match. That gives O(1) average lookup. Keys must be unique and **non-null**; values may be null. On collision, `Hashtable` uses **open addressing with double hashing** (load factor 0.72). `Dictionary&lt;K,V&gt;` uses **c">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="hashtable">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>📚 Collections</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">📚 Collections</span></div><h1>Hashtable</h1><div class="tags"><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=collections">#collections</a><a class="tag" href="../index.html?tag=hashing">#hashing</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=performance">#performance</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Collections/hashtable.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Hashing, lookup and growth</a><a href="#lesson-2">Collisions and stable keys</a><a href="#lesson-3">Modern lookup APIs and concurrency</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li><code>Hashtable</code> maps key → value: <code>GetHashCode()</code> picks a bucket, <code>Equals()</code> confirms the match. That gives O(1) average lookup. Keys must be unique and <strong>non-null</strong>; values may be null.</li><li>On collision, <code>Hashtable</code> uses <strong>open addressing with double hashing</strong> (load factor 0.72). <code>Dictionary&lt;K,V&gt;</code> uses <strong>chaining</strong> and is the modern replacement: generic, no boxing, <code>TryGetValue</code>.</li><li>A key's hash must not change while stored. Missing keys return <code>null</code> from <code>ht[key]</code> (Dictionary throws), and enumeration order is undefined.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Hashing, lookup and growth</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Hashing chooses candidates; equality confirms the key. Trace lookup and the notes before estimating average complexity or planning table capacity.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-hash-picks-the-shelf-equals-picks-the-book">The mental model: hash picks the shelf, Equals picks the book<a class="anchor" href="#the-mental-model-hash-picks-the-shelf-equals-picks-the-book" aria-label="Link">#</a></h3>
+<p>A hash table trades memory for speed. Instead of scanning every element (O(n)), it computes <code>key.GetHashCode()</code>, clears the sign bit, and maps the result to an index in an internal <strong>bucket array</strong>. It then checks the key(s) there with <code>Equals</code>. If the hash function spreads keys evenly and the table isn't too full, each lookup touches about one slot, so the average is <strong>O(1)</strong>.</p>
+<p>Two consequences matter in interviews and in production:</p>
+<ol><li><strong>Correctness depends on the key contract.</strong> Equal keys <em>must</em> return equal hash codes, and the hash must not change while the key is in the table. Break either rule and lookups silently fail.</li><li><strong>Performance depends on hash quality and load.</strong> A constant <code>GetHashCode()</code> turns every lookup into a linear scan. A table that's too full has long probe sequences, so it <strong>resizes and rehashes everything</strong> (O(n)) when it grows.</li></ol>
+<p><code>Hashtable</code> (C# 1.0) is the non-generic version: keys and values are <code>object</code>, so value types are boxed and every read needs a cast. <code>Dictionary&lt;TKey,TValue&gt;</code> (C# 2.0) does the same job with type safety and a faster layout. Treat <code>Hashtable</code> as something you <em>read</em> in legacy code and <em>replace</em> when you touch it.</p></div>
+<div class="lesson-note note-body" data-source="Collections/hashtable.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h4 id="hashtable-in-c">Hashtable in C#:<a class="anchor" href="#hashtable-in-c" aria-label="Link">#</a></h4>
+<ul><li>The Hashtable in C# is a Non-Generic Collection that stores the element in the form of “Key-Value Pairs”. </li><li>The data in the Hashtable are organized based on the hash code of the key. </li><li>The key in the HashTable is defined by us and more importantly, that key can be of any data type. </li><li>Once we created the Hashtable collection, then we can access the elements by using the keys. </li><li>The Hashtable class comes under the System.Collections namespace.</li><li>The Hashtable computes a hash code for each key. Then it uses that hash code to look up the elements very quickly which increases the performance of the application.</li></ul></details><h3 id="hashtable-characteristics-in-c">Hashtable Characteristics in C# :</h3><ol><li>The Hashtable Collection Class in C# stores the elements in the form of key-value pairs.</li><li>Hashtable Class belongs to System.Collection namespace i.e. it is a Non-Generic Collection class.</li><li>It implements the IDictionary interface.</li><li>The Keys can be of any data type but they must be unique and not null.</li><li>The Hashtable accepts both null and duplicate values.</li><li>We can access the values by using the associated key.</li><li>The capacity of a Hashtable is the number of elements that a Hashtable can hold.</li><li>A hashtable is a non-generic collection, so we can store elements of the same type as well as of different types.</li></ol></div>
+<div class="lesson-note note-body" data-source="Collections/hashtable.md"><h3 id="working-of-hashtable">Working of Hashtable :</h3><ul><li>When we add elements to a hashtable like string, int, or complex types, then it converts the key data which can be a string, integer, numeric, or anything in the world into simple hash integer values so that lookup can be easy. - Once the conversion is done, then the data will be added to the hashtable collection</li></ul></div>
+<div class="lesson-note note-body" data-source="Collections/hashtable.md"><h3 id="create-and-add-elements-in-hashtable">Create and Add elements in Hashtable :</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Collections;
+namespace HasntableExample
+{
+    class Program
+    {
+        static void Main(string[] args)
+        {
+            //Creating Hashtable collection with default constructor
+            Hashtable hashtable = new Hashtable();
+
+            //Adding elements to the Hash table using key value pair
+            hashtable.Add(&quot;EId&quot;, 1001); //Here key is Eid and value is 1001
+            hashtable.Add(&quot;Name&quot;, &quot;James&quot;); //Here key is Name and value is James
+            hashtable.Add(&quot;Salary&quot;, 3500); //Here key is Salary and value is 3500
+            hashtable.Add(&quot;Location&quot;, &quot;Mumbai&quot;); //Here key is Location and value is Mumbai
+            hashtable.Add(&quot;EmailID&quot;, &quot;a@a.com&quot;); //Here key is EmailID and value is a@a.com
+
+            //Printing the keys and their values using foreach loop
+            Console.WriteLine(&quot;Printing Hashtable using Foreach Loop&quot;);
+            foreach (object obj in hashtable.Keys)
+            {
+                Console.WriteLine(obj + &quot; : &quot; + hashtable[obj]);
+            }
+            //Or
+            //foreach (DictionaryEntry de in hashtable)
+            //{
+            //    Console.WriteLine($&quot;Key: {de.Key}, Value: {de.Value}&quot;);
+            //}
+
+            Console.WriteLine(&quot;\nPrinting Hashtable using Keys&quot;);
+            //I want to print the Location by using the Location key
+            Console.WriteLine(&quot;Location : &quot; + hashtable[&quot;Location&quot;]);
+
+            //I want to print the Email ID by using the EmailID key
+            Console.WriteLine(&quot;Emaild ID : &quot; + hashtable[&quot;EmailID&quot;]);
+
+            Console.ReadKey();
+        }
+    }
+}
+
+OUTPUT : 
+Prinitng Hashtable using Foreach Loop
+EmailID : a@a.com
+EId : 1001
+Name : James
+Location : Mumbai
+Salary : 3500
+
+Printing Hashtable using Keys
+Locations : Mumbai
+Emaild ID : a@a.com
+</code></pre></div>
+<h4 id="non-generic-hashtable-collection-class-properties-in-c">Non-Generic Hashtable Collection Class Properties in C<a class="anchor" href="#non-generic-hashtable-collection-class-properties-in-c" aria-label="Link">#</a></h4>
+<ol><li>IsFixedSize: Gets a value indicating whether the System.Collections.Hashtable has a fixed size. It returns true if the Hashtable object has a fixed size; otherwise, false. The default is false.</li><li>Keys: Gets a System.Collections.ICollection containing the keys in the Hashtable. It returns a System.Collections.ICollection containing the keys in the Hashtable.</li><li>IsSynchronized: Gets a value indicating whether access to the Hashtable is synchronized (thread-safe). It returns true if access to the Hashtable is synchronized (thread-safe); otherwise, false. The default is false.</li><li>IsReadOnly: Gets a value indicating whether the Hashtable is read-only. It returns true if the Hashtable object is read-only; otherwise, false. The default is false.</li><li>Count: Gets the number of key/value pairs contained in the Hashtable. It returns the number of key/value pairs contained in the System.Collections.Hashtable.</li><li>Values: Gets a System.Collections.ICollection containing the values in the Hashtable. It returns a System.Collections.ICollection containing the values in the Hashtable.</li><li>SyncRoot: Gets an object that can be used to synchronize access to the Hashtable. It returns an object that can be used to synchronize access to the Hashtable.</li><li>comparer: Gets or sets the System.Collections.IComparer to use for the Hashtable. It returns the System.Collections.IComparer to use for the Hashtable.</li><li>hcp: Gets or sets the object that can dispense hash codes. It returns the object that can dispense hash codes.</li><li>EqualityComparer: Gets the System.Collections.IEqualityComparer to use for the Hashtable. It returns the System.Collections.IEqualityComparer to use for the Hashtable.</li></ol></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-3-reading-the-notes-hashtable-safely">Real-world example 3: reading the notes' Hashtable safely<a class="anchor" href="#real-world-example-3-reading-the-notes-hashtable-safely" aria-label="Link">#</a></h3>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">var employee = new Hashtable { [&quot;EId&quot;] = 1001, [&quot;Name&quot;] = &quot;James&quot;, [&quot;Salary&quot;] = 3500 };
+
+if (employee[&quot;Salary&quot;] is int salary)          // pattern match = safe unbox, no InvalidCastException
+    Console.WriteLine(salary * 12);
+
+foreach (DictionaryEntry de in employee)         // one pass; keys + values together
+    Console.WriteLine($&quot;{de.Key}: {de.Value}&quot;);   // order is arbitrary (not insertion order)</code></pre></div>
+<blockquote class="note-quote callout-gotcha"><p><strong>Mutable keys.</strong> If you insert an object as a key and then change a field used in <code>GetHashCode()</code>, the entry is stuck in the bucket for the <em>old</em> hash. <code>ContainsKey</code> returns <code>false</code>, <code>Remove</code> can't find it, and enumeration still shows it. Use immutable keys (strings, ids, <code>record</code>s with <code>init</code>-only members).</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong><code>Add</code> vs indexer.</strong> <code>ht.Add(k, v)</code> throws <code>ArgumentException</code> on a duplicate key. <code>ht[k] = v</code> silently <strong>overwrites</strong>. Pick deliberately: duplicate detection or upsert.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong>Enumeration order is not insertion order.</strong> The notes' output (<code>EmailID, EId, Name, Location, Salary</code>) shows this. The order depends on hash codes and table size, and string hash codes are <strong>randomized per process</strong> in .NET Core/.NET 5+, so it can change between runs. Never persist or display data relying on it.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong>Bad hash codes = O(n).</strong> <code>GetHashCode() =&gt; 1</code> is legal but puts every key in one probe chain. Also, never use <code>GetHashCode()</code> values as stable identifiers (in a database, cache key or across processes). They are not stable across runs or runtime versions.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>What happens on <code>ht["Salary"]</code></h3>
+  <p class="viz-sub">Hash → index → compare. Equal hash codes only make the keys <i>candidates</i>; <code>Equals</code> decides.</p>
+  <div class="flow">
+    <div class="node a"><b>"Salary"</b><small>the key object</small></div>
+    <div class="arrow">→</div>
+    <div class="node p"><b>GetHashCode()</b><small>e.g. 0x5F3A91C2 (randomized per process for strings)</small></div>
+    <div class="arrow">→</div>
+    <div class="node c"><b>&amp; 0x7FFFFFFF % size</b><small>non-negative bucket index</small></div>
+    <div class="arrow">→</div>
+    <div class="node y"><b>Probe bucket</b><small>empty → not found; occupied → compare</small></div>
+    <div class="arrow">→</div>
+    <div class="node g"><b>same hash &amp;&amp; Equals()</b><small>match → value (3500), else next probe</small></div>
+  </div>
+  <div class="grid-3" style="margin-top:12px">
+    <div class="mini-card g"><h4>Found</h4>Returns the value as <code>object</code>. Unbox it: <code>(int)ht["Salary"]</code> or <code>is int s</code>.</div>
+    <div class="mini-card y"><h4>Not found (Hashtable)</h4>Indexer returns <code>null</code>, which you can't tell apart from a stored <code>null</code>. Use <code>ContainsKey</code>.</div>
+    <div class="mini-card r"><h4>Not found (Dictionary)</h4>Indexer throws <code>KeyNotFoundException</code>. Use <code>TryGetValue</code>.</div>
+  </div>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">How does a <code>Hashtable</code> achieve O(1) lookups internally?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>It stores entries in a bucket array. For a key it computes <code>GetHashCode()</code>, clears the sign bit and maps it to a bucket index. It then compares the stored hash and calls <code>Equals</code> to confirm the match. If the slot holds a different key (a collision), <code>Hashtable</code> uses <strong>double hashing</strong>: it probes <code>h1 + i·h2</code> for i = 1, 2, … until it finds the key or an empty slot that never had a collision. With a good hash and the table at most 72% full, the expected number of probes is a small constant, so lookup, insert and remove are O(1) on average. The worst case is O(n), when all keys collide.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Hash → index → verify with Equals → collision strategy → why it stays O(1) (load factor + resize).</em> "The hash code picks the slot and Equals confirms the key. Collisions are resolved by probing with a second hash, and the table rehashes into a ~2× larger prime-sized array before it gets too full, so chains stay short."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why prime sizes?</strong> They spread <code>hash % size</code> better when hash codes share factors, and double-hashing steps then visit every slot.</li><li><strong>What is the worst case?</strong> O(n): all keys hashing alike, either through a bad <code>GetHashCode</code> or a deliberate hash-flooding attack. .NET randomizes string hashing per process to defend against the latter.</li><li><strong>Is resizing expensive?</strong> O(n) at that moment (every key is rehashed), but amortised O(1) per insert. Pre-size with the capacity constructor.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">What is the load factor, and why should you pre-size a hash table?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The load factor is the ratio of stored entries to slots at which the table grows. <code>Hashtable</code> grows when it is 72% full (its constructor's <code>loadFactor</code> of 1.0 is scaled to 0.72 internally). <code>Dictionary</code> grows when its entries array is full. Growing allocates a roughly 2× larger prime-sized array and <strong>rehashes every key</strong>: O(n) time plus garbage from the old arrays (which can be on the Large Object Heap for big tables). If you know the approximate size, pass a capacity (<code>new Dictionary&lt;K,V&gt;(50_000)</code>) to skip all intermediate resizes. A lower load factor means fewer collisions but more memory.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Define it, give the concrete numbers, explain what a resize costs, then give the practical rule: "pre-size bulk loads; <code>EnsureCapacity</code> (.NET Core 2.1+) when the count becomes known later; <code>TrimExcess</code> after big deletions."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does removing items shrink the table?</strong> No. Call <code>TrimExcess()</code> (<code>Dictionary</code>) or rebuild.</li><li><strong>Why not always pick a huge capacity?</strong> It wastes memory and hurts cache locality. Size to the expected count.</li><li><strong>Does a resize invalidate enumerators?</strong> Any modification during enumeration throws <code>InvalidOperationException</code>.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Collisions and stable keys</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Different keys can have equal hashes. Follow the collision visual and composite-key example, then explain why changing a stored key breaks lookup.</p>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2-composite-keys-done-right">Real-world example 2: composite keys done right<a class="anchor" href="#real-world-example-2-composite-keys-done-right" aria-label="Link">#</a></h3>
+<p>A pricing service caches prices per <em>(customer, region)</em>. The first attempt uses a class without <code>Equals</code>/<code>GetHashCode</code>, so every <code>new PriceKey(...)</code> is a different key (reference equality). The cache never hits and grows forever, which is a memory leak disguised as a cache.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ Reference equality: lookups with a new instance never match
+public class PriceKeyBad { public int CustomerId; public string Region = &quot;&quot;; }
+
+// ✅ Value equality for free: record struct generates Equals + GetHashCode (HashCode.Combine-style)
+public readonly record struct PriceKey(int CustomerId, string Region);
+
+private readonly Dictionary&lt;PriceKey, decimal&gt; _prices = new();
+
+public decimal GetPrice(int customerId, string region)
+{
+    var key = new PriceKey(customerId, region);
+    if (_prices.TryGetValue(key, out var price)) return price;     // O(1) hit
+    price = _repository.LoadPrice(customerId, region);
+    _prices[key] = price;                                         // indexer set = add or overwrite
+    return price;
+}
+
+// Hand-written equivalent, when you can&#x27;t use a record:
+public override int GetHashCode() =&gt; HashCode.Combine(CustomerId, Region);
+public override bool Equals(object? o) =&gt; o is PriceKey k &amp;&amp; k.CustomerId == CustomerId &amp;&amp; k.Region == Region;</code></pre></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Collisions: chaining (Dictionary) vs double hashing (Hashtable)</h3>
+  <p class="viz-sub">Suppose "Name" and "Salary" land in the same bucket. The two classes resolve it differently.</p>
+  <svg viewBox="0 0 880 320" role="img" aria-label="Left: Dictionary buckets array points into an entries array; Salary's entry has a next pointer to Name's entry, forming a chain. Right: Hashtable slot array where Salary first probes slot 2, finds Name there, then steps by a second hash to slot 5">
+    <defs>
+      <marker id="hashtable-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-a"/></marker>
+      <marker id="hashtable-arr-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-r"/></marker>
+    </defs>
+    <!-- LEFT: Dictionary -->
+    <text x="220" y="20" text-anchor="middle" class="s-tb">Dictionary&lt;K,V&gt;: chaining via entries[]</text>
+    <text x="50" y="44" text-anchor="middle" class="s-tm">buckets[]</text>
+    <rect x="20" y="52" width="60" height="36" class="s-box"/><text x="50" y="75" text-anchor="middle" class="s-mono">[0]</text>
+    <rect x="20" y="88" width="60" height="36" class="s-box"/><text x="50" y="111" text-anchor="middle" class="s-mono">[1]</text>
+    <rect x="20" y="124" width="60" height="36" class="s-box"/><text x="50" y="147" text-anchor="middle" class="s-tm">[2] —</text>
+    <rect x="20" y="160" width="60" height="36" class="s-box-r"/><text x="50" y="183" text-anchor="middle" class="s-mono">[3]</text>
+    <rect x="20" y="196" width="60" height="36" class="s-box"/><text x="50" y="219" text-anchor="middle" class="s-tm">[4] —</text>
+    <text x="195" y="44" text-anchor="middle" class="s-tm">#</text>
+    <text x="255" y="44" text-anchor="middle" class="s-tm">key</text>
+    <text x="335" y="44" text-anchor="middle" class="s-tm">value</text>
+    <text x="395" y="44" text-anchor="middle" class="s-tm">next</text>
+    <rect x="180" y="52" width="240" height="36" class="s-box-a"/>
+    <text x="195" y="75" text-anchor="middle" class="s-mono">e0</text><text x="255" y="75" text-anchor="middle" class="s-mono">EId</text><text x="335" y="75" text-anchor="middle" class="s-mono">1001</text><text x="395" y="75" text-anchor="middle" class="s-tm">–1</text>
+    <rect x="180" y="88" width="240" height="36" class="s-box-a"/>
+    <text x="195" y="111" text-anchor="middle" class="s-mono">e1</text><text x="255" y="111" text-anchor="middle" class="s-mono">Name</text><text x="335" y="111" text-anchor="middle" class="s-mono">James</text><text x="395" y="111" text-anchor="middle" class="s-tm">–1</text>
+    <rect x="180" y="124" width="240" height="36" class="s-box-r"/>
+    <text x="195" y="147" text-anchor="middle" class="s-mono">e2</text><text x="255" y="147" text-anchor="middle" class="s-mono">Salary</text><text x="335" y="147" text-anchor="middle" class="s-mono">3500</text><text x="395" y="147" text-anchor="middle" class="s-tr">e1</text>
+    <rect x="180" y="160" width="240" height="36" class="s-box-a"/>
+    <text x="195" y="183" text-anchor="middle" class="s-mono">e3</text><text x="255" y="183" text-anchor="middle" class="s-mono">Location</text><text x="335" y="183" text-anchor="middle" class="s-mono">Mumbai</text><text x="395" y="183" text-anchor="middle" class="s-tm">–1</text>
+    <line x1="80" y1="70" x2="176" y2="178" class="s-line-a" marker-end="url(#hashtable-arr)"/>
+    <line x1="80" y1="106" x2="176" y2="72" class="s-line-a" marker-end="url(#hashtable-arr)"/>
+    <line x1="80" y1="178" x2="176" y2="144" class="s-line-r" marker-end="url(#hashtable-arr-r)"/>
+    <path d="M420,142 C448,142 448,106 424,106" class="s-line-r" marker-end="url(#hashtable-arr-r)"/>
+    <text x="220" y="256" text-anchor="middle" class="s-tr">"Name" and "Salary" share bucket [3]</text>
+    <text x="220" y="276" text-anchor="middle" class="s-tm">lookup walks e2 → e1, comparing hash then Equals</text>
+    <text x="220" y="296" text-anchor="middle" class="s-tm">entries[] full → grow to next prime ≥ 2× and re-bucket</text>
+    <line x1="462" y1="10" x2="462" y2="306" class="s-line s-dash"/>
+    <!-- RIGHT: Hashtable -->
+    <text x="670" y="20" text-anchor="middle" class="s-tb">Hashtable: open addressing, double hashing</text>
+    <text x="600" y="44" text-anchor="middle" class="s-tm">buckets[] (key : value in the slot itself)</text>
+    <text x="495" y="75" text-anchor="middle" class="s-mono">[0]</text>
+    <rect x="510" y="52" width="180" height="34" class="s-box-a"/><text x="600" y="74" text-anchor="middle" class="s-mono">Location : Mumbai</text>
+    <text x="495" y="109" text-anchor="middle" class="s-mono">[1]</text>
+    <rect x="510" y="86" width="180" height="34" class="s-box-a"/><text x="600" y="108" text-anchor="middle" class="s-mono">EId : 1001</text>
+    <text x="495" y="143" text-anchor="middle" class="s-mono">[2]</text>
+    <rect x="510" y="120" width="180" height="34" class="s-box-y"/><text x="600" y="142" text-anchor="middle" class="s-mono">Name : James</text>
+    <text x="495" y="177" text-anchor="middle" class="s-mono">[3]</text>
+    <rect x="510" y="154" width="180" height="34" class="s-box"/><text x="600" y="176" text-anchor="middle" class="s-tm">empty</text>
+    <text x="495" y="211" text-anchor="middle" class="s-mono">[4]</text>
+    <rect x="510" y="188" width="180" height="34" class="s-box"/><text x="600" y="210" text-anchor="middle" class="s-tm">empty</text>
+    <text x="495" y="245" text-anchor="middle" class="s-mono">[5]</text>
+    <rect x="510" y="222" width="180" height="34" class="s-box-g"/><text x="600" y="244" text-anchor="middle" class="s-mono">Salary : 3500</text>
+    <path d="M692,137 C740,137 740,239 696,239" class="s-line-r" marker-end="url(#hashtable-arr-r)"/>
+    <text x="745" y="142" class="s-tr">h1("Salary") → [2]</text>
+    <text x="745" y="160" class="s-tm">taken by "Name"</text>
+    <text x="745" y="196" class="s-tr">+ h2 step</text>
+    <text x="745" y="214" class="s-tm">→ [5] is free</text>
+    <text x="670" y="282" text-anchor="middle" class="s-tm">72% full (load factor 0.72) → grow ~2× (prime), rehash every key</text>
+    <text x="670" y="300" text-anchor="middle" class="s-tm">probed slots carry a "collision" bit so lookups know to keep going</text>
+  </svg>
+  <p class="viz-cap">Dictionary keeps entries densely packed in insertion slots (fast to enumerate, cache-friendly) and links collisions by array index, not by heap nodes. Hashtable stores entries directly in its probe slots.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">What is the contract between <code>Equals</code> and <code>GetHashCode</code>, and what goes wrong if you break it?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>If two objects are equal by <code>Equals</code>, they <strong>must</strong> return the same hash code. Different objects <em>may</em> share a hash code (a collision). The hash must also stay constant while the object is used as a key. If you override <code>Equals</code> without <code>GetHashCode</code>, equal keys land in different buckets and lookups miss. If you mutate a key's hashed fields after insertion, the entry becomes unreachable (<code>ContainsKey</code> false, <code>Remove</code> fails). A poor but legal hash (for example a constant) causes massive collisions and O(n) performance. Use <code>HashCode.Combine(...)</code> or a <code>record</code>, which generates both correctly.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>State the two rules plus stability, then give one concrete failure for each violation. Show the modern fix (<code>record</code>/<code>HashCode.Combine</code>) to demonstrate practical knowledge.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is it OK for <code>GetHashCode</code> to use mutable fields?</strong> Only if the object never changes while it is a key. Safer to hash immutable identity (for example an <code>Id</code>).</li><li><strong>Should entities with database ids hash on <code>Id</code>?</strong> Yes, but transient entities (Id = 0) all collide. Many teams fall back to reference equality until the entity is saved.</li><li><strong>Can you persist <code>string.GetHashCode()</code>?</strong> No. It is randomized per process; use a stable hash (for example SHA-256 or xxHash) for anything stored.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Modern lookup APIs and concurrency</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Use a typed lookup contract for new code and explicit not-found handling for legacy tables. Distinguish safe individual operations from a multi-step update that must be coordinated.</p>
+<div class="lesson-note note-body" data-source="Collections/hashtable.md"><h3 id="differences-between-arraylist-and-hashtable-in-c">Differences between ArrayList and Hashtable in C#:</h3><ol><li>Lookup: ArrayList can be only looked up via the index number which is generated internally. Hashtable can be looked up by a custom-defined key.</li><li>Performance: ArrayList is faster than hashtable because of extra tasks performed in hashtables i.e. hashing.</li><li>Scenario: If you want a key lookup use hashtable. If you just want to add and browser through a collection then use ArrayList.</li></ol></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1-migrating-a-legacy-settings-cache">Real-world example 1: migrating a legacy settings cache<a class="anchor" href="#real-world-example-1-migrating-a-legacy-settings-cache" aria-label="Link">#</a></h3>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ Legacy: object keys/values, case-sensitive, and &quot;missing&quot; looks the same as &quot;stored null&quot;
+Hashtable settings = LoadSettings();
+object raw = settings[&quot;smtpPort&quot;];          // null if missing (no exception) or if stored as null
+int port = raw == null ? 25 : (int)raw;     // InvalidCastException if it was stored as a string &quot;587&quot;
+
+// ✅ Modern: typed, explicit comparer, explicit &quot;not found&quot; path
+var settings2 = new Dictionary&lt;string, string&gt;(StringComparer.OrdinalIgnoreCase);
+// ... load ...
+int port2 = settings2.TryGetValue(&quot;SmtpPort&quot;, out var s) &amp;&amp; int.TryParse(s, out var p) ? p : 25;</code></pre></div>
+<p>Three bugs disappear: the unboxing cast, the case-sensitivity surprise (<code>&quot;SmtpPort&quot;</code> vs <code>&quot;smtpPort&quot;</code>), and the ambiguity between "key absent" and "value is null".</p></div>
+<div class="lesson-explanation prose"><h3 id="corrections-to-the-notes">Corrections to the notes<a class="anchor" href="#corrections-to-the-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> "ArrayList is faster than Hashtable because of hashing" is misleading. For <strong>finding an item by key</strong>, <code>Hashtable</code> is O(1) while an <code>ArrayList</code> search is O(n). With 100,000 items that's roughly 1 probe versus 50,000 comparisons on average. ArrayList only wins for index access, appends and plain iteration, where no hashing is needed.</li><li><strong>Correction:</strong> <code>comparer</code> and <code>hcp</code> are not properties you use. They are <strong><code>protected</code> and <code>[Obsolete]</code></strong> members from .NET 1.x. Supply equality through the constructor instead: <code>new Hashtable(StringComparer.OrdinalIgnoreCase)</code> (an <code>IEqualityComparer</code>), which is what the <code>EqualityComparer</code> property returns.</li><li><strong>Correction / nuance:</strong> "Keys can be of any data type" holds only if the type has a <strong>meaningful, stable <code>Equals</code>/<code>GetHashCode</code></strong>. A class without overrides uses reference identity, so a key built from equal data won't match. Keys also can't be <code>null</code> (<code>ArgumentNullException</code>).</li><li><strong>Nuance:</strong> The notes say Hashtable "converts the key into a hash integer". On collision it does <strong>not</strong> chain like <code>Dictionary</code>. It uses <strong>double hashing</strong>: it probes <code>h1, h1 + h2, h1 + 2·h2 …</code> until it finds the key or an empty slot, and grows (to roughly 2× the size, prime) once it is 72% full.</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="hashtable-vs-dictionary-vs-others">Hashtable vs Dictionary vs others<a class="anchor" href="#hashtable-vs-dictionary-vs-others" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Use</th><th>Note</th></tr></thead><tbody><tr><td>Key → value lookup in new code</td><td><code>Dictionary&lt;TKey,TValue&gt;</code></td><td>Generic, no boxing, <code>TryGetValue</code>, <code>GetValueOrDefault</code></td></tr><tr><td>Many threads writing</td><td><code>ConcurrentDictionary&lt;K,V&gt;</code></td><td>Lock-free reads, atomic <code>GetOrAdd</code>/<code>AddOrUpdate</code></td></tr><tr><td>Read-only after startup, hot path</td><td><code>FrozenDictionary&lt;K,V&gt;</code> (.NET 8)</td><td>Slower to build, fastest lookups</td></tr><tr><td>Keys must be sorted</td><td><code>SortedDictionary&lt;K,V&gt;</code></td><td>O(log n), red-black tree</td></tr><tr><td>Only "have I seen this?"</td><td><code>HashSet&lt;T&gt;</code></td><td>Keys only</td></tr><tr><td>Legacy API returns <code>IDictionary</code>/<code>Hashtable</code></td><td>Wrap or convert at the boundary</td><td><code>Exception.Data</code>, old config APIs</td></tr></tbody></table></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>The key contract &amp; Hashtable vs Dictionary</h3>
+  <p class="viz-sub">Break the contract and the table doesn't throw. It just stops finding things.</p>
+  <div class="grid-3">
+    <div class="mini-card g"><h4>Rule 1: must</h4><code>a.Equals(b)</code> ⇒ <code>a.GetHashCode() == b.GetHashCode()</code></div>
+    <div class="mini-card a"><h4>Rule 2: allowed</h4>Equal hash codes do <b>not</b> imply equal keys. That's a collision, handled by <code>Equals</code>.</div>
+    <div class="mini-card r"><h4>Rule 3: stability</h4>A key's hash must not change while it's in the table → use immutable keys.</div>
+  </div>
+  <div class="table-wrap" style="margin-top:12px"><table>
+    <thead><tr><th>Aspect</th><th><code>Hashtable</code></th><th><code>Dictionary&lt;TKey,TValue&gt;</code></th></tr></thead>
+    <tbody>
+      <tr><td>Namespace / era</td><td>System.Collections · C# 1.0</td><td>System.Collections.Generic · C# 2.0</td></tr>
+      <tr><td>Type safety</td><td class="hl-r"><code>object</code> keys/values, casts, boxing</td><td class="hl-g">Compile-time typed, no boxing</td></tr>
+      <tr><td>Missing key via indexer</td><td class="hl-r">returns <code>null</code></td><td class="hl-g">throws <code>KeyNotFoundException</code>; use <code>TryGetValue</code></td></tr>
+      <tr><td>Null key / null value</td><td>❌ key · ✅ value</td><td>❌ key · ✅ value (if <code>TValue</code> allows)</td></tr>
+      <tr><td>Collision strategy</td><td>Open addressing, double hashing</td><td>Chaining via <code>entries[].next</code></td></tr>
+      <tr><td>Growth trigger</td><td>load factor 0.72</td><td>entries array full</td></tr>
+      <tr><td>Thread safety</td><td class="hl">many readers + <b>one</b> writer; <code>Hashtable.Synchronized</code></td><td class="hl-r">none for writes → <code>ConcurrentDictionary</code></td></tr>
+      <tr><td>Enumeration item</td><td><code>DictionaryEntry</code></td><td><code>KeyValuePair&lt;K,V&gt;</code> (deconstructible)</td></tr>
+    </tbody>
+  </table></div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">What are the differences between <code>Hashtable</code> and <code>Dictionary&lt;TKey,TValue&gt;</code>?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><code>Dictionary</code> is the generic successor. It has <strong>type safety</strong> with no casts and <strong>no boxing</strong> for value-type keys and values. A missing key via the indexer <strong>throws</strong> <code>KeyNotFoundException</code> (<code>Hashtable</code> returns <code>null</code>), and <code>TryGetValue</code>/<code>TryAdd</code>/<code>GetValueOrDefault</code> give explicit not-found handling. Internally <code>Dictionary</code> uses <strong>chaining</strong> through an entries array, while <code>Hashtable</code> uses <strong>open addressing with double hashing</strong>. On threads: <code>Hashtable</code> supports many readers with one writer, while <code>Dictionary</code> supports concurrent reads only. Neither allows null keys, and neither guarantees enumeration order. In new code, always use <code>Dictionary</code> (or <code>ConcurrentDictionary</code> for concurrent writers).</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Lead with type safety and boxing (the reason Dictionary exists), then the behavioural difference people trip over (null vs exception on a missing key), then the internals for bonus depth. Finish with the recommendation.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why is "returns null" a design flaw?</strong> You can't distinguish "absent" from "stored null" without a second <code>ContainsKey</code> lookup, and that is racy across threads.</li><li><strong>Which is faster?</strong> <code>Dictionary</code> for value types (no boxing, no casts). For reference types the gap is smaller but still favours <code>Dictionary</code>.</li><li><strong>When would you still see Hashtable?</strong> Legacy code, <code>Exception.Data</code>-style <code>IDictionary</code> APIs, old serialization/config libraries.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">Is <code>Hashtable</code> thread-safe? How would you share a lookup table across threads today?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><code>Hashtable</code> is documented as safe for <strong>multiple readers and a single writer</strong> at the same time. Multiple writers need external locking, and <strong>enumeration is never thread-safe</strong> while writes happen. <code>Hashtable.Synchronized(ht)</code> wraps each call in a lock, but compound operations like <code>if (!ht.ContainsKey(k)) ht.Add(k, v)</code> remain racy. Today I'd use <code>ConcurrentDictionary&lt;K,V&gt;</code> for concurrent writers (atomic <code>GetOrAdd</code>, <code>AddOrUpdate</code>, <code>TryRemove</code>). For read-mostly data, I'd use an immutable or <code>FrozenDictionary</code> snapshot swapped with <code>Interlocked.Exchange</code>/<code>Volatile.Write</code>.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Give the precise guarantee (readers + one writer), point out the compound-operation race, then present the modern choice by workload. Bonus: mention that <code>GetOrAdd</code>'s factory may run more than once.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why can a plain <code>Dictionary</code> not do one writer + many readers?</strong> Its resize and entry reuse aren't designed for concurrent readers during a write, so readers can see torn state.</li><li><strong>How do you lock a Hashtable correctly?</strong> <code>lock (ht.SyncRoot) { ... }</code> around the whole check-then-act sequence.</li><li><strong>Is <code>ConcurrentDictionary</code> enumeration a snapshot?</strong> No. It is safe but "moving"; use <code>ToArray()</code> for a snapshot.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/arraylist.html"><small>← Previous</small><span>ArrayList</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/events-delegates-lambda.html"><small>Next →</small><span>Events, Delegates &amp; Lambdas</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

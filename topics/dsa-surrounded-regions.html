@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Surrounded Regions · Knowledge Hub</title>
+<meta name="description" content="Capture O-regions that are not connected to a board boundary.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-surrounded-regions">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Graphs</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Graphs</span></div><h1>Surrounded Regions</h1><p class="lesson-intro">Capture O-regions that are not connected to a board boundary.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-surrounded-regions"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-2">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Capture O-regions that are not connected to a board boundary. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/surrounded-regions/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[&quot;XXXX&quot;, &quot;XOOX&quot;, &quot;XXOX&quot;, &quot;XOXX&quot;]]
+Expected: [[&quot;X&quot;, &quot;X&quot;, &quot;X&quot;, &quot;X&quot;], [&quot;X&quot;, &quot;X&quot;, &quot;X&quot;, &quot;X&quot;], [&quot;X&quot;, &quot;X&quot;, &quot;X&quot;, &quot;X&quot;], [&quot;X&quot;, &quot;O&quot;, &quot;X&quot;, &quot;X&quot;]]</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Explore boundary regions before flipping interior cells, or connectivity evidence is lost.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Board XXXX/XOOX/XXOX/XOXX</h3><div class="dsa-state"><div class="dsa-cell">boundary O at(3,1)</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Mark boundary-connected region</h3><div class="dsa-state"><div class="dsa-cell">only(3,1) is safe</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Flip other O cells</h3><div class="dsa-state"><div class="dsa-cell">XXXX/XXXX/XXXX/XOXX</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Only O-cells reachable from a boundary O must survive.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Breadth First Search. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Depth First Search</a><small class="dsa-role">Baseline</small></td><td><code>O(m * n)</code></td><td><code>O(m * n)</code></td></tr><tr><td><a href="#approach-2">2. Breadth First Search</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(m * n)</code></td><td><code>O(m * n)</code></td></tr><tr><td><a href="#approach-3">3. Disjoint Set Union</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(m * n)</code></td><td><code>O(m * n)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Depth First Search</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>Only the <strong>'O' regions that touch the border</strong> can never be surrounded, because they have a path to the outside of the board.
+So instead of trying to find surrounded regions directly, we do the opposite:</p>
+<ol><li><strong>Mark all border-connected 'O' cells as “safe”</strong> (temporary mark <code>&#x27;T&#x27;</code>).</li><li>Any remaining <code>&#x27;O&#x27;</code> is truly surrounded → flip it to <code>&#x27;X&#x27;</code>.</li><li>Convert the temporary <code>&#x27;T&#x27;</code> back to <code>&#x27;O&#x27;</code>.</li></ol>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Let <code>ROWS</code> and <code>COLS</code> be board dimensions.</li><li>Define <code>capture(r, c)</code> (<code>dfs</code>):
+<ul><li>If out of bounds or cell is not <code>&#x27;O&#x27;</code>, return.</li><li>Mark cell as <code>&#x27;T&#x27;</code>.</li><li><code>dfs</code> to its 4 neighbors (up, down, left, right).</li></ul></li><li>Run <code>capture</code> from every border cell that is <code>&#x27;O&#x27;</code>:
+<ul><li>All cells in first/last column.</li><li>All cells in first/last row.</li></ul></li><li>Scan entire board:
+<ul><li>If cell is <code>&#x27;O&#x27;</code>, it's surrounded → change to <code>&#x27;X&#x27;</code>.</li><li>If cell is <code>&#x27;T&#x27;</code>, it's safe → change back to <code>&#x27;O&#x27;</code>.</li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/surrounded-regions/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Depth First Search · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    private int ROWS, COLS;
+
+    public void solve(char[][] board) {
+        ROWS = board.length;
+        COLS = board[0].length;
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            if (board[r][0] == &#x27;O&#x27;) {
+                capture(board, r, 0);
+            }
+            if (board[r][COLS - 1] == &#x27;O&#x27;) {
+                capture(board, r, COLS - 1);
+            }
+        }
+
+        for (int c = 0; c &lt; COLS; c++) {
+            if (board[0][c] == &#x27;O&#x27;) {
+                capture(board, 0, c);
+            }
+            if (board[ROWS - 1][c] == &#x27;O&#x27;) {
+                capture(board, ROWS - 1, c);
+            }
+        }
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (board[r][c] == &#x27;O&#x27;) {
+                    board[r][c] = &#x27;X&#x27;;
+                } else if (board[r][c] == &#x27;T&#x27;) {
+                    board[r][c] = &#x27;O&#x27;;
+                }
+            }
+        }
+    }
+
+    private void capture(char[][] board, int r, int c) {
+        if (r &lt; 0 || c &lt; 0 || r &gt;= ROWS ||
+            c &gt;= COLS || board[r][c] != &#x27;O&#x27;) {
+            return;
+        }
+        board[r][c] = &#x27;T&#x27;;
+        capture(board, r + 1, c);
+        capture(board, r - 1, c);
+        capture(board, r, c + 1);
+        capture(board, r, c - 1);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/surrounded-regions/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Depth First Search · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private int ROWS, COLS;
+
+    public void Solve(char[][] board) {
+        ROWS = board.Length;
+        COLS = board[0].Length;
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            if (board[r][0] == &#x27;O&#x27;) {
+                Capture(board, r, 0);
+            }
+            if (board[r][COLS - 1] == &#x27;O&#x27;) {
+                Capture(board, r, COLS - 1);
+            }
+        }
+
+        for (int c = 0; c &lt; COLS; c++) {
+            if (board[0][c] == &#x27;O&#x27;) {
+                Capture(board, 0, c);
+            }
+            if (board[ROWS - 1][c] == &#x27;O&#x27;) {
+                Capture(board, ROWS - 1, c);
+            }
+        }
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (board[r][c] == &#x27;O&#x27;) {
+                    board[r][c] = &#x27;X&#x27;;
+                } else if (board[r][c] == &#x27;T&#x27;) {
+                    board[r][c] = &#x27;O&#x27;;
+                }
+            }
+        }
+    }
+
+    private void Capture(char[][] board, int r, int c) {
+        if (r &lt; 0 || c &lt; 0 || r == ROWS ||
+            c == COLS || board[r][c] != &#x27;O&#x27;) {
+            return;
+        }
+        board[r][c] = &#x27;T&#x27;;
+        Capture(board, r + 1, c);
+        Capture(board, r - 1, c);
+        Capture(board, r, c + 1);
+        Capture(board, r, c - 1);
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows and <code>n</code> is the number of columns of the <code>board</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution" open><summary><span class="qa-num">2</span><span>Breadth First Search · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>Same idea as DFS, but we use <strong>BFS with a queue</strong>.</p>
+<ul><li>Any <code>&#x27;O&#x27;</code> that is connected to the <strong>border</strong> can "escape", so it should <strong>NOT</strong> be flipped.</li><li>Start BFS from all border <code>&#x27;O&#x27;</code> cells and mark every reachable <code>&#x27;O&#x27;</code> as temporary <code>&#x27;T&#x27;</code> (safe).</li><li>After that:
+<ul><li>leftover <code>&#x27;O&#x27;</code> cells are fully surrounded → flip to <code>&#x27;X&#x27;</code></li><li><code>&#x27;T&#x27;</code> cells are safe → change back to <code>&#x27;O&#x27;</code></li></ul></li></ul>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize a queue and push all <strong>border cells</strong> that contain <code>&#x27;O&#x27;</code>.</li><li>While the queue is not empty:
+<ul><li>Pop a cell <code>(r, c)</code></li><li>If it is <code>&#x27;O&#x27;</code>, mark it as <code>&#x27;T&#x27;</code></li><li>Push its 4 neighbors (up/down/left/right) if they are in bounds</li></ul></li><li>Traverse the entire board:
+<ul><li>Change <code>&#x27;O&#x27;</code> → <code>&#x27;X&#x27;</code> (surrounded)</li><li>Change <code>&#x27;T&#x27;</code> → <code>&#x27;O&#x27;</code> (safe)</li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/surrounded-regions/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Breadth First Search · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    private int ROWS, COLS;
+    private int[][] directions = new int[][]{
+        {1, 0}, {-1, 0}, {0, 1}, {0, -1}
+    };
+
+    public void solve(char[][] board) {
+        ROWS = board.length;
+        COLS = board[0].length;
+
+        capture(board);
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (board[r][c] == &#x27;O&#x27;) {
+                    board[r][c] = &#x27;X&#x27;;
+                } else if (board[r][c] == &#x27;T&#x27;) {
+                    board[r][c] = &#x27;O&#x27;;
+                }
+            }
+        }
+    }
+
+    private void capture(char[][] board) {
+        Queue&lt;int[]&gt; q = new LinkedList&lt;&gt;();
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if ((r == 0 || r == ROWS - 1 ||
+                    c == 0 || c == COLS - 1) &amp;&amp;
+                    board[r][c] == &#x27;O&#x27;) {
+                    q.offer(new int[]{r, c});
+                }
+            }
+        }
+        while (!q.isEmpty()) {
+            int[] cell = q.poll();
+            int r = cell[0], c = cell[1];
+            if (board[r][c] == &#x27;O&#x27;) {
+                board[r][c] = &#x27;T&#x27;;
+                for (int[] direction : directions) {
+                    int nr = r + direction[0], nc = c + direction[1];
+                    if (nr &gt;= 0 &amp;&amp; nr &lt; ROWS &amp;&amp; nc &gt;= 0 &amp;&amp; nc &lt; COLS) {
+                        q.offer(new int[]{nr, nc});
+                    }
+                }
+            }
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/surrounded-regions/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Breadth First Search · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private int ROWS, COLS;
+    private int[][] directions = new int[][] {
+        new int[] { 1, 0 }, new int[] { -1, 0 },
+        new int[] { 0, 1 }, new int[] { 0, -1 }
+    };
+
+    public void Solve(char[][] board) {
+        ROWS = board.Length;
+        COLS = board[0].Length;
+
+        Capture(board);
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (board[r][c] == &#x27;O&#x27;) {
+                    board[r][c] = &#x27;X&#x27;;
+                } else if (board[r][c] == &#x27;T&#x27;) {
+                    board[r][c] = &#x27;O&#x27;;
+                }
+            }
+        }
+    }
+
+    private void Capture(char[][] board) {
+        Queue&lt;int[]&gt; q = new Queue&lt;int[]&gt;();
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if ((r == 0 || r == ROWS - 1 ||
+                    c == 0 || c == COLS - 1) &amp;&amp;
+                    board[r][c] == &#x27;O&#x27;) {
+                    q.Enqueue(new int[] { r, c });
+                }
+            }
+        }
+        while (q.Count &gt; 0) {
+            int[] cell = q.Dequeue();
+            int r = cell[0], c = cell[1];
+            if (board[r][c] == &#x27;O&#x27;) {
+                board[r][c] = &#x27;T&#x27;;
+                foreach (var direction in directions) {
+                    int nr = r + direction[0];
+                    int nc = c + direction[1];
+                    if (nr &gt;= 0 &amp;&amp; nr &lt; ROWS &amp;&amp;
+                        nc &gt;= 0 &amp;&amp; nc &lt; COLS) {
+                        q.Enqueue(new int[] { nr, nc });
+                    }
+                }
+            }
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows and <code>n</code> is the number of columns of the <code>board</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Disjoint Set Union</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>Treat every <code>&#x27;O&#x27;</code> cell as a node in a graph. Two <code>&#x27;O&#x27;</code> cells belong to the same region if they are <strong>4-directionally connected</strong>.</p>
+<p>The key observation:</p>
+<ul><li>Any region of <code>&#x27;O&#x27;</code> that touches the <strong>border</strong> is <strong>safe</strong> (it cannot be surrounded).</li><li>Any region of <code>&#x27;O&#x27;</code> that does <strong>not</strong> touch the border is <strong>captured</strong> → should become <code>&#x27;X&#x27;</code>.</li></ul>
+<p>So we use <strong>DSU (Union-Find)</strong> to group connected <code>&#x27;O&#x27;</code> cells, and we create one extra <strong>dummy node</strong> that represents "connected to border".</p>
+<ul><li>Union every border <code>&#x27;O&#x27;</code> with the dummy node.</li><li>Union every <code>&#x27;O&#x27;</code> with its neighboring <code>&#x27;O&#x27;</code> cells.</li><li>Finally, any cell <strong>not connected</strong> to the dummy node is surrounded → flip to <code>&#x27;X&#x27;</code>.</li></ul>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create a <code>dsu</code> for <code>(ROWS * COLS)</code> cells plus <strong>1 dummy node</strong>.</li><li>For each cell <code>(r, c)</code>:
+<ul><li>If it is not <code>&#x27;O&#x27;</code>, skip.</li><li>Convert <code>(r, c)</code> to an <code>id</code>: <code>id = r * COLS + c</code>.</li><li>If <code>(r, c)</code> is on the border, union <code>id</code> with <code>dummy</code>.</li><li>Union <code>id</code> with any 4-direction neighbor that is also <code>&#x27;O&#x27;</code>.</li></ul></li><li>Traverse the grid again:
+<ul><li>If a cell is <code>&#x27;O&#x27;</code> but <strong>not connected</strong> to <code>dummy</code>, flip it to <code>&#x27;X&#x27;</code>.</li><li>Otherwise keep it as <code>&#x27;O&#x27;</code>.</li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/surrounded-regions/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Disjoint Set Union · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">class DSU {
+    int[] Parent, Size;
+
+    public DSU(int n) {
+        Parent = new int[n + 1];
+        Size = new int[n + 1];
+        for (int i = 0; i &lt;= n; i++) {
+            Parent[i] = i;
+            Size[i] = 1;
+        }
+    }
+
+    public int find(int node) {
+        if (Parent[node] != node) {
+            Parent[node] = find(Parent[node]);
+        }
+        return Parent[node];
+    }
+
+    public boolean union(int u, int v) {
+        int pu = find(u), pv = find(v);
+        if (pu == pv) return false;
+        if (Size[pu] &gt;= Size[pv]) {
+            Size[pu] += Size[pv];
+            Parent[pv] = pu;
+        } else {
+            Size[pv] += Size[pu];
+            Parent[pu] = pv;
+        }
+        return true;
+    }
+
+    public boolean connected(int u, int v) {
+        return find(u) == find(v);
+    }
+}
+
+public class Solution {
+    public void solve(char[][] board) {
+        int ROWS = board.length, COLS = board[0].length;
+        DSU dsu = new DSU(ROWS * COLS + 1);
+        int[][] directions = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (board[r][c] != &#x27;O&#x27;) continue;
+                if (r == 0 || c == 0 ||
+                    r == ROWS - 1 || c == COLS - 1) {
+                    dsu.union(ROWS * COLS, r * COLS + c);
+                } else {
+                    for (int[] dir : directions) {
+                        int nr = r + dir[0], nc = c + dir[1];
+                        if (board[nr][nc] == &#x27;O&#x27;) {
+                            dsu.union(r * COLS + c, nr * COLS + nc);
+                        }
+                    }
+                }
+            }
+        }
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (!dsu.connected(ROWS * COLS, r * COLS + c)) {
+                    board[r][c] = &#x27;X&#x27;;
+                }
+            }
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/surrounded-regions/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Disjoint Set Union · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class DSU {
+    private int[] Parent, Size;
+
+    public DSU(int n) {
+        Parent = new int[n + 1];
+        Size = new int[n + 1];
+        for (int i = 0; i &lt;= n; i++) {
+            Parent[i] = i;
+            Size[i] = 1;
+        }
+    }
+
+    public int Find(int node) {
+        if (Parent[node] != node) {
+            Parent[node] = Find(Parent[node]);
+        }
+        return Parent[node];
+    }
+
+    public bool Union(int u, int v) {
+        int pu = Find(u), pv = Find(v);
+        if (pu == pv) return false;
+        if (Size[pu] &gt;= Size[pv]) {
+            Size[pu] += Size[pv];
+            Parent[pv] = pu;
+        } else {
+            Size[pv] += Size[pu];
+            Parent[pu] = pv;
+        }
+        return true;
+    }
+
+    public bool Connected(int u, int v) {
+        return Find(u) == Find(v);
+    }
+}
+
+public class Solution {
+    public void Solve(char[][] board) {
+        int ROWS = board.Length, COLS = board[0].Length;
+        DSU dsu = new DSU(ROWS * COLS + 1);
+        int[][] directions = new int[][] {
+            new int[] { 1, 0 }, new int[] { -1, 0 },
+            new int[] { 0, 1 }, new int[] { 0, -1 }
+        };
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (board[r][c] != &#x27;O&#x27;) continue;
+                if (r == 0 || c == 0 ||
+                    r == ROWS - 1 || c == COLS - 1) {
+                    dsu.Union(ROWS * COLS, r * COLS + c);
+                } else {
+                    foreach (var dir in directions) {
+                        int nr = r + dir[0], nc = c + dir[1];
+                        if (board[nr][nc] == &#x27;O&#x27;) {
+                            dsu.Union(r * COLS + c, nr * COLS + nc);
+                        }
+                    }
+                }
+            }
+        }
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (!dsu.Connected(ROWS * COLS, r * COLS + c)) {
+                    board[r][c] = &#x27;X&#x27;;
+                }
+            }
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows and <code>n</code> is the number of columns of the <code>board</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Only O-cells reachable from a boundary O must survive.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Explore boundary regions before flipping interior cells, or connectivity evidence is lost.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Breadth First Search. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/surrounded-regions.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-pacific-atlantic-water-flow.html"><small>← Previous</small><span>Pacific Atlantic Water Flow</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-rotting-oranges.html"><small>Next →</small><span>Rotting Oranges</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

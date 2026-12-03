@@ -1,0 +1,990 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dependency Injection · Knowledge Hub</title>
+<meta name="description" content="Lifetime rule: a service may only depend on services that live **at least as long** as it does. Singleton → Scoped is a **captive dependency**. Scopes own disposal: per HTTP request in ASP.NET Core; in workers and singletons, create one per unit of work with `IServiceScopeFactory.CreateAsyncScope()`">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="dependency-injection">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🎯 Interview Prep QnA</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🎯 Interview Prep QnA</span></div><h1>Dependency Injection</h1><div class="tags"><a class="tag" href="../index.html?tag=dotnet">#dotnet</a><a class="tag" href="../index.html?tag=architecture">#architecture</a><a class="tag" href="../index.html?tag=di">#di</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=aspnet-core">#aspnet-core</a><a class="tag" href="../index.html?tag=design-patterns">#design-patterns</a><a class="tag" href="../index.html?tag=csharp">#csharp</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Interview Prep QnA/dependency-injection.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Object graphs, lifetimes and injection</a><a href="#lesson-2">Scopes and captive dependencies</a><a href="#lesson-3">Runtime selection and configuration</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Lifetime rule: a service may only depend on services that live <strong>at least as long</strong> as it does. Singleton → Scoped is a <strong>captive dependency</strong>.</li><li>Scopes own disposal: per HTTP request in ASP.NET Core; in workers and singletons, create one per unit of work with <code>IServiceScopeFactory.CreateAsyncScope()</code>.</li><li>Turn on <code>ValidateScopes</code> + <code>ValidateOnBuild</code> (on by default in Development). Use keyed services (.NET 8) or <code>IEnumerable&lt;T&gt;</code> instead of a service locator.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Object graphs, lifetimes and injection</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Resolve a service as a graph of owned dependencies. Follow concurrent requests through the lifetime diagram before deciding which objects may share state.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-a-graph-with-owners">The mental model: a graph with owners<a class="anchor" href="#the-mental-model-a-graph-with-owners" aria-label="Link">#</a></h3>
+<p>Registrations (<code>IServiceCollection</code>) are recipes. <code>BuildServiceProvider()</code> turns them into a <strong>root provider</strong> that, when asked for a type, walks the constructor graph and builds it. The <strong>lifetime is about ownership, not speed</strong>: it decides <em>who caches the instance</em> and <em>who disposes it</em>.</p>
+<div class="table-wrap"><table><thead><tr><th>Lifetime</th><th>Cached by</th><th>Disposed when</th><th>Safe to depend on</th></tr></thead><tbody><tr><td>Singleton</td><td>Root provider</td><td>App shutdown</td><td>Singletons only</td></tr><tr><td>Scoped</td><td>The current scope (one HTTP request)</td><td>Scope ends</td><td>Scoped + Singleton</td></tr><tr><td>Transient</td><td>Nobody (new per resolve); <strong>disposables tracked</strong> by the scope</td><td>That scope ends</td><td>Anything (inherits its consumer's lifetime)</td></tr></tbody></table></div>
+<p>The single rule to remember: <strong>dependencies must live at least as long as their consumer.</strong> Every lifetime bug in .NET is a broken version of that rule — and the subtle one is that a transient injected into a singleton <em>becomes</em> a singleton.</p></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/dependency-injection.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="dependency-injection-in-c-net-8">Dependency Injection in C# (.NET 8)<a class="anchor" href="#dependency-injection-in-c-net-8" aria-label="Link">#</a></h3>
+<blockquote class="note-quote"><p><strong>Elevator Pitch:</strong> Dependency Injection (DI) is a design pattern that implements Inversion of Control (IoC) — instead of objects creating their own dependencies, they declare what they need and a container wires everything together. Result: loosely coupled, testable, maintainable code.</p></blockquote>
+<hr></details><h3 id="1-di-fundamentals">1. DI Fundamentals</h3><h5 id="overview">Overview<a class="anchor" href="#overview" aria-label="Link">#</a></h5>
+<p>📌 <strong>Concept Map:</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Your Class
+   └── needs IEmailService
+         └── DI Container resolves → EmailService
+               └── which needs ISmtpClient
+                     └── DI Container resolves → SmtpClient</code></pre></div>
+<p><strong>IoC (Inversion of Control):</strong> The control of creating dependencies is inverted — your class doesn't call <code>new EmailService()</code>, the container does it for you.</p>
+<p><strong>DI Container:</strong> A registry + factory that knows how to construct objects and their dependency graphs.</p>
+<h5 id="fundamentals">Fundamentals<a class="anchor" href="#fundamentals" aria-label="Link">#</a></h5>
+<p>🚀 <strong>Key Points:</strong></p>
+<ul><li>Register services in <code>IServiceCollection</code> (the recipe book)</li><li><code>IServiceProvider</code> builds and resolves services (the chef)</li><li>Three lifetimes: Transient, Scoped, Singleton</li><li>.NET 8 built-in container is production-ready for most scenarios</li></ul>
+<h5 id="internal-working">Internal Working<a class="anchor" href="#internal-working" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Program.cs / Startup.cs
+        │
+        ▼
+┌─────────────────────────────┐
+│     IServiceCollection      │  ← Registration phase (build time)
+│  Add(ServiceDescriptor)     │
+│  - ServiceType              │
+│  - ImplementationType       │
+│  - Lifetime                 │
+└────────────┬────────────────┘
+             │  .BuildServiceProvider()
+             ▼
+┌─────────────────────────────┐
+│     IServiceProvider        │  ← Resolution phase (runtime)
+│  GetService&lt;T&gt;()            │
+│  GetRequiredService&lt;T&gt;()    │
+└────────────┬────────────────┘
+             │
+             ▼
+        Your Service
+     (all deps injected)</code></pre></div>
+<h5 id="c-code-examples">C# Code Examples<a class="anchor" href="#c-code-examples" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// --- Registration ---
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddTransient&lt;IEmailService, EmailService&gt;();
+builder.Services.AddScoped&lt;IOrderRepository, OrderRepository&gt;();
+builder.Services.AddSingleton&lt;IConfiguration&gt;(builder.Configuration);
+
+// Register with factory delegate
+builder.Services.AddTransient&lt;IPaymentGateway&gt;(sp =&gt;
+{
+    var config = sp.GetRequiredService&lt;IConfiguration&gt;();
+    var apiKey = config[&quot;PaymentGateway:ApiKey&quot;];
+    return new StripePaymentGateway(apiKey);
+});
+
+// Register open generics
+builder.Services.AddScoped(typeof(IRepository&lt;&gt;), typeof(Repository&lt;&gt;));
+
+var app = builder.Build();</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// --- Consuming via Constructor Injection ---
+public class OrderService
+{
+    private readonly IOrderRepository _repo;
+    private readonly IEmailService _email;
+    private readonly ILogger&lt;OrderService&gt; _logger;
+
+    public OrderService(
+        IOrderRepository repo,
+        IEmailService email,
+        ILogger&lt;OrderService&gt; logger)
+    {
+        _repo = repo;
+        _email = email;
+        _logger = logger;
+    }
+
+    public async Task&lt;Order&gt; CreateOrderAsync(CreateOrderDto dto)
+    {
+        _logger.LogInformation(&quot;Creating order for {CustomerId}&quot;, dto.CustomerId);
+        var order = new Order(dto);
+        await _repo.SaveAsync(order);
+        await _email.SendOrderConfirmationAsync(order);
+        return order;
+    }
+}</code></pre></div>
+<h5 id="interview-qa">Interview Q&amp;A<a class="anchor" href="#interview-qa" aria-label="Link">#</a></h5>
+<p><strong>Q: What is the difference between IoC and DI?</strong>
+A: IoC is the principle (don't call us, we'll call you). DI is one implementation of that principle — dependencies are injected rather than created. DI containers are tools that automate IoC.</p>
+<p><strong>Q: What's <code>IServiceCollection</code> vs <code>IServiceProvider</code>?</strong>
+A: <code>IServiceCollection</code> is the mutable list you add registrations to at startup. <code>IServiceProvider</code> is the immutable, thread-safe container built from that list — used at runtime to resolve services. Think recipe book vs trained chef.</p>
+<p><strong>Q: Why is <code>GetRequiredService&lt;T&gt;()</code> preferred over <code>GetService&lt;T&gt;()</code>?</strong>
+A: <code>GetRequiredService&lt;T&gt;()</code> throws <code>InvalidOperationException</code> if the service isn't registered, failing fast. <code>GetService&lt;T&gt;()</code> returns null, which defers the failure to whenever the null is dereferenced — harder to diagnose.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/dependency-injection.md"><h3 id="2-service-lifetimes">2. Service Lifetimes</h3><h5 id="overview-2">Overview<a class="anchor" href="#overview-2" aria-label="Link">#</a></h5>
+<p>📌 <strong>Concept Map:</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Lifetime Decision Tree:
+   Is state shared across requests dangerous? → Yes → Transient
+   Does it hold per-request state (DbContext)? → Yes → Scoped
+   Is it truly stateless &amp; expensive to create? → Yes → Singleton</code></pre></div>
+<h5 id="fundamentals-2">Fundamentals<a class="anchor" href="#fundamentals-2" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Lifetime</th><th>Instance Per</th><th>Thread Safe?</th><th>Memory Impact</th><th>Typical Use</th></tr></thead><tbody><tr><td>Transient</td><td>Every injection</td><td>N/A</td><td>Highest</td><td>Lightweight, stateless services</td></tr><tr><td>Scoped</td><td>HTTP Request/Scope</td><td>No</td><td>Medium</td><td>DbContext, Unit of Work</td></tr><tr><td>Singleton</td><td>App lifetime</td><td>Must be</td><td>Lowest</td><td>Config, Cache, HttpClient</td></tr></tbody></table></div>
+<h5 id="internal-working-2">Internal Working<a class="anchor" href="#internal-working-2" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">HTTP Request 1                    HTTP Request 2
+─────────────────────────         ─────────────────────────
+Scope Created                     Scope Created
+  │                                  │
+  ├─ ServiceA (Scoped)  [inst-1]     ├─ ServiceA (Scoped)  [inst-3]
+  ├─ ServiceB (Transient)[inst-2a]   ├─ ServiceB (Transient)[inst-4a]
+  ├─ ServiceB (Transient)[inst-2b]   └─ ServiceB (Transient)[inst-4b]
+  └─ ServiceC (Singleton)[SHARED] ──────────────────────── [SHARED]
+Scope Disposed                    Scope Disposed
+  └─ inst-1, inst-2a, inst-2b disposed (Singleton stays alive)</code></pre></div>
+<h5 id="c-code-examples-2">C# Code Examples<a class="anchor" href="#c-code-examples-2" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Transient — new instance every time
+builder.Services.AddTransient&lt;INotificationSender, EmailNotificationSender&gt;();
+
+// Scoped — one per HTTP request
+builder.Services.AddScoped&lt;AppDbContext&gt;();
+builder.Services.AddScoped&lt;IUnitOfWork, UnitOfWork&gt;();
+
+// Singleton — one for app lifetime
+builder.Services.AddSingleton&lt;IMemoryCache, MemoryCache&gt;();
+builder.Services.AddSingleton&lt;IHttpClientFactory&gt;(); // auto-registered by AddHttpClient</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Demonstrating Scoped lifetime with DbContext
+public class ProductService
+{
+    private readonly AppDbContext _db; // Scoped: same instance within request
+
+    public ProductService(AppDbContext db) =&gt; _db = db;
+
+    public async Task&lt;List&lt;Product&gt;&gt; GetAllAsync()
+        =&gt; await _db.Products.ToListAsync();
+
+    public async Task AddAsync(Product product)
+    {
+        _db.Products.Add(product);
+        await _db.SaveChangesAsync(); // Uses SAME DbContext as GetAllAsync
+    }
+}</code></pre></div>
+<h5 id="captive-dependency-problem">⚠️ Captive Dependency Problem<a class="anchor" href="#captive-dependency-problem" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Singleton holds reference to Scoped service
+         │
+         ▼
+Scoped service NEVER disposed — lives for app lifetime
+         │
+         ▼
+DbContext keeps DB connection open FOREVER
+         │
+         ▼
+Connection pool exhausted → app crash</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ ANTI-PATTERN: Captive Dependency
+public class SingletonReportService
+{
+    private readonly AppDbContext _db; // CAPTURED! DbContext is Scoped.
+
+    public SingletonReportService(AppDbContext db) // Runtime exception in dev mode
+    {
+        _db = db; // This Scoped instance is now captive in Singleton
+    }
+}
+
+// ✅ CORRECT: Inject IServiceScopeFactory instead
+public class SingletonReportService
+{
+    private readonly IServiceScopeFactory _scopeFactory;
+
+    public SingletonReportService(IServiceScopeFactory scopeFactory)
+        =&gt; _scopeFactory = scopeFactory;
+
+    public async Task GenerateReportAsync()
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService&lt;AppDbContext&gt;();
+        var data = await db.Reports.ToListAsync();
+        // scope disposed → db disposed → connection returned to pool
+    }
+}</code></pre></div>
+<p>⚠️ <strong>Enable validation in development:</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">builder.Host.UseDefaultServiceProvider(options =&gt;
+{
+    options.ValidateScopes = true;       // Catches captive dependency at startup
+    options.ValidateOnBuild = true;      // Validates all registrations at build time
+});</code></pre></div>
+<h5 id="comparison-matrix">Comparison Matrix<a class="anchor" href="#comparison-matrix" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Scenario</th><th>Lifetime</th><th>Reason</th></tr></thead><tbody><tr><td>EF Core DbContext</td><td>Scoped</td><td>Connection tied to request, change tracking</td></tr><tr><td>HttpClient (via IHttpClientFactory)</td><td>Singleton</td><td>Socket reuse, DNS refresh handled by factory</td></tr><tr><td>AutoMapper IMapper</td><td>Singleton</td><td>Stateless, expensive config built once</td></tr><tr><td>MediatR IMediator</td><td>Transient</td><td>Lightweight, no state</td></tr><tr><td>User-specific cache</td><td>Scoped</td><td>Per-request isolation</td></tr><tr><td>App-wide configuration</td><td>Singleton</td><td>Immutable, read-only</td></tr><tr><td>Validation service</td><td>Transient</td><td>Stateless, cheap</td></tr></tbody></table></div>
+<h5 id="interview-qa-2">Interview Q&amp;A<a class="anchor" href="#interview-qa-2" aria-label="Link">#</a></h5>
+<p><strong>Q: Why is Singleton dangerous with DbContext?</strong>
+A: DbContext is NOT thread-safe and holds a change tracker. If shared as Singleton across concurrent requests, two threads could corrupt each other's tracked entities. It must be Scoped.</p>
+<p><strong>Q: Can a Scoped service depend on a Transient service?</strong>
+A: Yes — safe. The Transient instance is created per injection and lives as long as the Scoped service holds it (request lifetime).</p>
+<p><strong>Q: How does .NET detect captive dependency issues?</strong>
+A: With <code>ValidateScopes = true</code>, the built-in container checks at scope creation whether a Singleton is requesting a Scoped service and throws <code>InvalidOperationException</code>.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/dependency-injection.md"><h3 id="3-injection-patterns">3. Injection Patterns</h3><h5 id="overview-3">Overview<a class="anchor" href="#overview-3" aria-label="Link">#</a></h5>
+<p>Three ways to receive dependencies: constructor (preferred), property (optional/legacy), method (targeted injection).</p>
+<h5 id="constructor-injection">Constructor Injection<a class="anchor" href="#constructor-injection" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ✅ PREFERRED: Explicit, testable, immutable
+public class OrderProcessor
+{
+    private readonly IOrderRepository _repo;
+    private readonly IPaymentService _payment;
+
+    // All deps declared upfront — immediately visible
+    public OrderProcessor(IOrderRepository repo, IPaymentService payment)
+    {
+        _repo = repo ?? throw new ArgumentNullException(nameof(repo));
+        _payment = payment ?? throw new ArgumentNullException(nameof(payment));
+    }
+}</code></pre></div>
+<h5 id="property-injection">Property Injection<a class="anchor" href="#property-injection" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ⚠️ USE SPARINGLY: Optional dependencies only
+// Not natively supported by Microsoft DI — requires [FromServices] in controllers
+// or manual wiring in other containers (Autofac, etc.)
+public class ReportService
+{
+    // Optional: if null, use NullLogger
+    public ILogger&lt;ReportService&gt;? Logger { get; set; }
+
+    public void GenerateReport()
+    {
+        Logger?.LogInformation(&quot;Generating report...&quot;);
+        // Works with or without logger
+    }
+}</code></pre></div>
+<h5 id="method-injection-minimal-api--action-injection">Method Injection (Minimal API / Action Injection)<a class="anchor" href="#method-injection-minimal-api--action-injection" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ✅ USEFUL: Minimal APIs &amp; Razor Pages — inject per-action, not per-controller
+app.MapGet(&quot;/orders/{id}&quot;, async (
+    int id,
+    IOrderRepository repo,        // Injected per-call
+    ILogger&lt;Program&gt; logger) =&gt;   // Injected per-call
+{
+    logger.LogInformation(&quot;Fetching order {Id}&quot;, id);
+    var order = await repo.GetByIdAsync(id);
+    return order is null ? Results.NotFound() : Results.Ok(order);
+});
+
+// MVC Controller action injection
+[HttpGet(&quot;{id}&quot;)]
+public async Task&lt;IActionResult&gt; Get(int id,
+    [FromServices] IOrderRepository repo) // Only this action needs it
+{
+    var order = await repo.GetByIdAsync(id);
+    return order is null ? NotFound() : Ok(order);
+}</code></pre></div>
+<h5 id="comparison-matrix-2">Comparison Matrix<a class="anchor" href="#comparison-matrix-2" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Pattern</th><th>Required?</th><th>Testability</th><th>Container Support</th><th>Best For</th></tr></thead><tbody><tr><td>Constructor</td><td>Yes</td><td>Excellent</td><td>Universal</td><td>All mandatory dependencies</td></tr><tr><td>Property</td><td>Optional</td><td>Fair</td><td>Limited (MS DI)</td><td>Optional/circular dependencies</td></tr><tr><td>Method</td><td>Per-call</td><td>Good</td><td>Minimal APIs/MVC</td><td>Action-specific dependencies</td></tr></tbody></table></div>
+<h5 id="interview-qa-3">Interview Q&amp;A<a class="anchor" href="#interview-qa-3" aria-label="Link">#</a></h5>
+<p><strong>Q: Why is constructor injection preferred?</strong>
+A: Dependencies are explicit, mandatory, and immutable — you can't forget to set them, tests must provide them, and the class is always in a valid state. Property injection allows partially initialized objects.</p>
+<p><strong>Q: When would you use method/action injection?</strong>
+A: When only one specific action in a controller needs a heavy service — avoids injecting it into every instance even when 90% of actions don't use it.</p>
+<hr></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>Lifetimes across two HTTP requests</h3>
+  <p class="viz-sub">Each box is an instance; the label is its identity. Same colour + same id = the same object.</p>
+  <svg viewBox="0 0 880 400" role="img" aria-label="Root provider holds one singleton shared by two request scopes; each scope has its own scoped instance and new transient instances per injection">
+    <rect x="16" y="14" width="848" height="74" rx="12" class="s-box-p"/>
+    <text x="34" y="38" class="s-tb">Root provider (app lifetime)</text>
+    <rect x="330" y="30" width="220" height="46" rx="8" class="s-box"/>
+    <text x="440" y="50" text-anchor="middle" class="s-tp">Singleton  PricingRules #1</text>
+    <text x="440" y="67" text-anchor="middle" class="s-tm">shared by every request</text>
+    <text x="580" y="58" class="s-tm">disposed only at shutdown</text>
+
+    <rect x="16" y="120" width="420" height="266" rx="12" class="s-box-a"/>
+    <text x="34" y="144" class="s-tb">Scope: HTTP request 1</text>
+    <rect x="444" y="120" width="420" height="266" rx="12" class="s-box-a"/>
+    <text x="462" y="144" class="s-tb">Scope: HTTP request 2</text>
+
+    <rect x="36" y="160" width="180" height="50" rx="8" class="s-box"/>
+    <text x="126" y="181" text-anchor="middle" class="s-t">OrderController</text>
+    <text x="126" y="199" text-anchor="middle" class="s-tm">gets: Svc · Db · Clock</text>
+    <rect x="236" y="160" width="180" height="50" rx="8" class="s-box"/>
+    <text x="326" y="181" text-anchor="middle" class="s-t">OrderService</text>
+    <text x="326" y="199" text-anchor="middle" class="s-tm">gets: Db · Clock</text>
+    <rect x="36" y="236" width="180" height="44" rx="8" class="s-box-g"/>
+    <text x="126" y="263" text-anchor="middle" class="s-tg">Scoped  AppDbContext #A</text>
+    <rect x="236" y="236" width="180" height="44" rx="8" class="s-box-g"/>
+    <text x="326" y="263" text-anchor="middle" class="s-tg">same #A (shared)</text>
+    <rect x="36" y="300" width="180" height="44" rx="8" class="s-box-y"/>
+    <text x="126" y="327" text-anchor="middle" class="s-ty">Transient  Clock #t1</text>
+    <rect x="236" y="300" width="180" height="44" rx="8" class="s-box-y"/>
+    <text x="326" y="327" text-anchor="middle" class="s-ty">Transient  Clock #t2</text>
+    <text x="226" y="372" text-anchor="middle" class="s-tm">end of request → #A, #t1, #t2 disposed</text>
+
+    <rect x="464" y="160" width="180" height="50" rx="8" class="s-box"/>
+    <text x="554" y="181" text-anchor="middle" class="s-t">OrderController</text>
+    <text x="554" y="199" text-anchor="middle" class="s-tm">gets: Svc · Db · Clock</text>
+    <rect x="664" y="160" width="180" height="50" rx="8" class="s-box"/>
+    <text x="754" y="181" text-anchor="middle" class="s-t">OrderService</text>
+    <text x="754" y="199" text-anchor="middle" class="s-tm">gets: Db · Clock</text>
+    <rect x="464" y="236" width="180" height="44" rx="8" class="s-box-g"/>
+    <text x="554" y="263" text-anchor="middle" class="s-tg">Scoped  AppDbContext #B</text>
+    <rect x="664" y="236" width="180" height="44" rx="8" class="s-box-g"/>
+    <text x="754" y="263" text-anchor="middle" class="s-tg">same #B (shared)</text>
+    <rect x="464" y="300" width="180" height="44" rx="8" class="s-box-y"/>
+    <text x="554" y="327" text-anchor="middle" class="s-ty">Transient  Clock #t3</text>
+    <rect x="664" y="300" width="180" height="44" rx="8" class="s-box-y"/>
+    <text x="754" y="327" text-anchor="middle" class="s-ty">Transient  Clock #t4</text>
+    <text x="654" y="372" text-anchor="middle" class="s-tm">end of request → #B, #t3, #t4 disposed</text>
+
+    <line x1="400" y1="78" x2="226" y2="118" class="s-line-p s-dash"/>
+    <line x1="480" y1="78" x2="654" y2="118" class="s-line-p s-dash"/>
+  </svg>
+  <div class="legend"><span style="--c:var(--purple)">Singleton: 1 per app</span><span style="--c:var(--green)">Scoped: 1 per request</span><span style="--c:var(--yellow)">Transient: 1 per injection</span></div>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">Explain the three service lifetimes in ASP.NET Core and how you choose between them.</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><strong>Singleton</strong> — one instance for the app, created on first use, disposed at shutdown; must be thread-safe and may only depend on other singletons. <strong>Scoped</strong> — one instance per scope, which ASP.NET Core creates per HTTP request; ideal for per-request state such as <code>DbContext</code>, current user, tenant. <strong>Transient</strong> — a new instance per resolution; disposables are still tracked and disposed by the scope that created them. I choose by <strong>state ownership</strong>: stateless and thread-safe → singleton; per-request state → scoped; lightweight objects with per-use state → transient. The invariant is that a dependency must live at least as long as its consumer.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Define each → who caches/disposes → rule (dependency lifetime ≥ consumer) → concrete examples.</em> "Lifetimes are about ownership: who caches the instance and who disposes it. My rule of thumb: stateless → singleton, per-request → scoped, and never let a longer-lived service hold a shorter-lived one."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is a controller scoped?</strong> Controllers are activated per request (effectively transient) — not registered in DI unless you call <code>AddControllersAsServices()</code>.</li><li><strong>Transient into singleton?</strong> Legal, but the transient becomes a de-facto singleton — fine only if it is thread-safe and holds no scoped deps.</li><li><strong>Is <code>DbContext</code> thread-safe?</strong> No — one per scope, never shared across concurrent operations.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Scopes and captive dependencies</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">A long-lived consumer must create an appropriate scope for shorter-lived work. Apply the per-message worker example and examine who disposes each dependency.</p>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/dependency-injection.md"><h3 id="5-iserviceprovider-vs-iservicescopefactory">5. IServiceProvider vs IServiceScopeFactory</h3><h5 id="overview-4">Overview<a class="anchor" href="#overview-4" aria-label="Link">#</a></h5>
+<p>📌 <strong>Concept Map:</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">IServiceProvider      → Resolves services from current scope
+IServiceScopeFactory  → Creates NEW child scopes (essential for Singletons)</code></pre></div>
+<h5 id="internal-working-3">Internal Working<a class="anchor" href="#internal-working-3" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">App Root Scope (Singleton lifetime)
+    │
+    ├─ IServiceScopeFactory ──────────────────────────────────────┐
+    │                                                             │
+    │                         .CreateScope()                     │
+    │                              │                             │
+    │                     ┌────────▼────────┐                   │
+    │                     │  Child Scope 1  │  ← Created manually│
+    │                     │  (Scoped svcs)  │                   │
+    │                     └────────┬────────┘                   │
+    │                              │ using(scope) → Dispose()   │
+    │                                                            │
+    └─────────────────────────────────────────────────────────────┘</code></pre></div>
+<h5 id="c-code-examples-3">C# Code Examples<a class="anchor" href="#c-code-examples-3" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// IServiceScopeFactory — the RIGHT way for background services
+public class DataSyncBackgroundService : BackgroundService
+{
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ILogger&lt;DataSyncBackgroundService&gt; _logger;
+
+    public DataSyncBackgroundService(
+        IServiceScopeFactory scopeFactory,
+        ILogger&lt;DataSyncBackgroundService&gt; logger)
+    {
+        _scopeFactory = scopeFactory;
+        _logger = logger;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            await SyncDataAsync();
+            await Task.Delay(TimeSpan.FromMinutes(5), stoppingToken);
+        }
+    }
+
+    private async Task SyncDataAsync()
+    {
+        // Create fresh scope for each sync cycle
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService&lt;AppDbContext&gt;();
+        var syncService = scope.ServiceProvider.GetRequiredService&lt;ISyncService&gt;();
+
+        await syncService.SyncAsync(db);
+        // scope disposed here → db disposed → connection returned
+    }
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// IServiceProvider — injecting root SP (use carefully, usually anti-pattern)
+public class PaymentRouter
+{
+    private readonly IServiceProvider _sp;
+
+    // Only acceptable: when key is determined at runtime
+    public PaymentRouter(IServiceProvider sp) =&gt; _sp = sp;
+
+    public async Task&lt;PaymentResult&gt; RouteAsync(PaymentRequest request)
+    {
+        // ⚠️ If IPaymentGateway is Scoped, this resolves from ROOT scope!
+        // Use IServiceScopeFactory.CreateScope() instead
+        using var scope = _sp.CreateScope();
+        var gateway = scope.ServiceProvider
+            .GetRequiredKeyedService&lt;IPaymentGateway&gt;(request.Provider);
+        return await gateway.ProcessAsync(request);
+    }
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// AsyncServiceScope (.NET 6+) — preferred for async disposal
+await using var scope = _scopeFactory.CreateAsyncScope();
+var service = scope.ServiceProvider.GetRequiredService&lt;IAsyncDisposableService&gt;();
+await service.DoWorkAsync();
+// Awaits DisposeAsync() when scope exits</code></pre></div>
+<h5 id="interview-qa-4">Interview Q&amp;A<a class="anchor" href="#interview-qa-4" aria-label="Link">#</a></h5>
+<p><strong>Q: Why should BackgroundService use IServiceScopeFactory instead of injecting DbContext directly?</strong>
+A: BackgroundService is a Singleton (registered once). DbContext is Scoped. Injecting DbContext into a Singleton creates a captive dependency. IServiceScopeFactory creates a fresh scope per work cycle, letting DbContext live and die properly.</p>
+<p><strong>Q: What's the difference between <code>IServiceProvider.CreateScope()</code> and <code>IServiceScopeFactory.CreateScope()</code>?</strong>
+A: Functionally equivalent. <code>IServiceScopeFactory</code> is the explicit, self-documenting way. Injecting <code>IServiceProvider</code> gives you root SP access which tempts anti-patterns — prefer <code>IServiceScopeFactory</code> for clarity.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/dependency-injection.md"><h3 id="6-common-pitfalls">6. Common Pitfalls</h3><h5 id="pitfall-1-captive-dependency">⚠️ Pitfall 1: Captive Dependency<a class="anchor" href="#pitfall-1-captive-dependency" aria-label="Link">#</a></h5>
+<p><em>(Covered in Section 2 — see Scoped in Singleton)</em></p>
+<h5 id="pitfall-2-service-locator-anti-pattern">⚠️ Pitfall 2: Service Locator Anti-Pattern<a class="anchor" href="#pitfall-2-service-locator-anti-pattern" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ SERVICE LOCATOR — hides dependencies, untestable
+public class OrderService
+{
+    private readonly IServiceProvider _sp;
+
+    public OrderService(IServiceProvider sp) =&gt; _sp = sp;
+
+    public async Task ProcessAsync(Order order)
+    {
+        var repo = _sp.GetRequiredService&lt;IOrderRepository&gt;(); // Hidden dep!
+        var email = _sp.GetRequiredService&lt;IEmailService&gt;();   // Hidden dep!
+        // Can&#x27;t tell what OrderService needs just by looking at constructor
+    }
+}
+
+// ✅ CORRECT — explicit dependencies
+public class OrderService
+{
+    public OrderService(IOrderRepository repo, IEmailService email) { ... }
+}</code></pre></div>
+<h5 id="pitfall-3-registering-same-service-twice">⚠️ Pitfall 3: Registering Same Service Twice<a class="anchor" href="#pitfall-3-registering-same-service-twice" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Both registrations exist — GetService&lt;T&gt; returns LAST one
+// GetServices&lt;T&gt;() returns ALL of them
+builder.Services.AddTransient&lt;INotifier, EmailNotifier&gt;();
+builder.Services.AddTransient&lt;INotifier, SmsNotifier&gt;();  // Overwrites for single-resolve
+
+// ✅ To consume ALL implementations:
+public class NotificationDispatcher
+{
+    private readonly IEnumerable&lt;INotifier&gt; _notifiers;
+
+    public NotificationDispatcher(IEnumerable&lt;INotifier&gt; notifiers)
+        =&gt; _notifiers = notifiers;
+
+    public async Task NotifyAllAsync(string message)
+    {
+        foreach (var notifier in _notifiers)
+            await notifier.SendAsync(message);
+    }
+}</code></pre></div>
+<h5 id="pitfall-4-not-disposing-scopes">⚠️ Pitfall 4: Not Disposing Scopes<a class="anchor" href="#pitfall-4-not-disposing-scopes" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ Memory leak — scope never disposed
+var scope = _scopeFactory.CreateScope();
+var service = scope.ServiceProvider.GetRequiredService&lt;HeavyService&gt;();
+await service.DoWorkAsync();
+// scope not disposed → HeavyService not disposed → memory leak
+
+// ✅ Always use using
+using var scope = _scopeFactory.CreateScope();
+// or
+await using var scope = _scopeFactory.CreateAsyncScope();</code></pre></div>
+<h5 id="interview-qa-5">Interview Q&amp;A<a class="anchor" href="#interview-qa-5" aria-label="Link">#</a></h5>
+<p><strong>Q: Is injecting IServiceProvider always an anti-pattern?</strong>
+A: Not always — legitimate use cases include: factory implementations that resolve keyed/conditional services at runtime, and generic infrastructure code. The red flag is using it to hide dependencies that could be declared in the constructor.</p>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1--a-queue-consumer-with-a-scope-per-message">Real-world example 1 — a queue consumer with a scope per message<a class="anchor" href="#real-world-example-1--a-queue-consumer-with-a-scope-per-message" aria-label="Link">#</a></h3>
+<p>Workers have no HTTP request, so nothing creates scopes for you. Create one per unit of work and put per-message context (tenant, correlation id) into a scoped service:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public sealed class InvoiceQueueWorker(
+    IServiceScopeFactory scopes, QueueClient queue, ILogger&lt;InvoiceQueueWorker&gt; log) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        await foreach (var msg in queue.ReadAllAsync(stoppingToken))
+        {
+            await using var scope = scopes.CreateAsyncScope();          // fresh DbContext per message
+            var sp = scope.ServiceProvider;
+            sp.GetRequiredService&lt;TenantContext&gt;().TenantId = msg.TenantId; // scoped &quot;ambient&quot; state
+            try
+            {
+                await sp.GetRequiredService&lt;IInvoiceProcessor&gt;().ProcessAsync(msg.Body, stoppingToken);
+                await queue.CompleteAsync(msg, stoppingToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                log.LogError(ex, &quot;Invoice {MessageId} failed&quot;, msg.Id);
+                await queue.AbandonAsync(msg, stoppingToken);           // one bad message ≠ dead worker
+            }
+        }   // scope disposed → DbContext disposed, change tracker gone
+    }
+}
+
+builder.Services.AddDbContext&lt;BillingDbContext&gt;(o =&gt;
+    o.UseSqlServer(builder.Configuration.GetConnectionString(&quot;Billing&quot;)));
+builder.Services.AddScoped&lt;TenantContext&gt;();
+builder.Services.AddScoped&lt;IInvoiceProcessor, InvoiceProcessor&gt;();
+builder.Services.AddHostedService&lt;InvoiceQueueWorker&gt;();</code></pre></div>
+<p>The same code is why a per-message scope beats one long-lived <code>DbContext</code>: no ever-growing change tracker, no stale entities, one failure cannot poison the next message.</p></div>
+<div class="lesson-explanation prose"><h3 id="corrections-to-the-notes">Corrections to the notes<a class="anchor" href="#corrections-to-the-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> <code>builder.Services.AddSingleton&lt;IHttpClientFactory&gt;();</code> is invalid — an interface cannot be its own implementation type (it fails when the service is resolved, or at build with <code>ValidateOnBuild</code>). Use <code>builder.Services.AddHttpClient()</code>. Similarly prefer <code>AddMemoryCache()</code> over <code>AddSingleton&lt;IMemoryCache, MemoryCache&gt;()</code> and <code>AddDbContext&lt;T&gt;()</code> over <code>AddScoped&lt;AppDbContext&gt;()</code> (it wires up options, pooling and logging).</li><li><strong>Correction:</strong> the captive <code>DbContext</code> does <strong>not</strong> keep "a DB connection open forever". EF Core opens and closes the connection for each operation. The real damage is that a <code>DbContext</code> is <strong>not thread-safe</strong> (concurrent requests throw <em>"A second operation was started on this context"</em> or corrupt tracking), its change tracker <strong>grows forever</strong> (memory) and it serves <strong>stale</strong> entities.</li><li><strong>Correction:</strong> <code>ValidateScopes</code> does not check "at scope creation". It throws when a scoped service is resolved from the <strong>root</strong> provider — directly, or through a singleton's constructor. <code>ValidateOnBuild</code> walks every registration's constructor graph at <code>Build()</code>. Both are on by default when <code>ASPNETCORE_ENVIRONMENT=Development</code>; neither can see factory lambdas or runtime <code>GetService</code> calls.</li><li><strong>Correction:</strong> <code>[FromServices]</code> is for <em>action parameters</em>, not properties. The built-in container has <strong>no property injection</strong> at all (Blazor's <code>[Inject]</code> is a component feature; Autofac offers <code>PropertiesAutowired</code>).</li><li><strong>Correction:</strong> in <code>PaymentRouter</code>, the injected <code>IServiceProvider</code> is <strong>not</strong> the root — it is the provider of the scope the consumer was resolved from. It is only the root when the consumer is a singleton. Creating a new scope there also means the gateway does <em>not</em> share the request's <code>DbContext</code>/transaction.</li><li><strong>Nuance:</strong> "shared state is dangerous → Transient" is a poor rule. A <strong>stateless</strong> service is usually best as a <strong>singleton</strong> (cheapest, as long as all its dependencies are singleton-safe). Use Scoped for per-request state and Transient for lightweight objects with per-use state.</li></ul></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>The captive dependency bug</h3>
+  <p class="viz-sub">A singleton captures the scoped <code>DbContext</code> created for the first request — and every later request reuses it.</p>
+  <svg viewBox="0 0 880 300" role="img" aria-label="Singleton ReportService holds DbContext #A from request 1; request 1 scope ends but #A lives on; requests 2 and 3 use #A concurrently and fail">
+    <defs>
+      <marker id="dependency-injection-arr-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-r"/></marker>
+      <marker id="dependency-injection-arr-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-p"/></marker>
+    </defs>
+    <rect x="300" y="16" width="280" height="62" rx="10" class="s-box-p"/>
+    <text x="440" y="42" text-anchor="middle" class="s-tb">Singleton ReportService</text>
+    <text x="440" y="62" text-anchor="middle" class="s-mono">ctor(AppDbContext db)</text>
+    <rect x="320" y="128" width="240" height="56" rx="10" class="s-box-r"/>
+    <text x="440" y="152" text-anchor="middle" class="s-tr">AppDbContext #A</text>
+    <text x="440" y="172" text-anchor="middle" class="s-tm">tracker grows · not thread-safe</text>
+    <line x1="440" y1="80" x2="440" y2="124" class="s-line-p" marker-end="url(#dependency-injection-arr-p)"/>
+    <text x="450" y="108" class="s-tp">captured forever</text>
+
+    <rect x="20" y="128" width="230" height="56" rx="10" class="s-box-a"/>
+    <text x="135" y="152" text-anchor="middle" class="s-tb">Request 1 scope</text>
+    <text x="135" y="172" text-anchor="middle" class="s-tm">created #A … then ends</text>
+    <line x1="252" y1="156" x2="316" y2="156" class="s-line s-dash"/>
+    <text x="284" y="146" text-anchor="middle" class="s-tm">owns?</text>
+
+    <rect x="80" y="226" width="250" height="56" rx="10" class="s-box-a"/>
+    <text x="205" y="250" text-anchor="middle" class="s-tb">Request 2 (thread 7)</text>
+    <text x="205" y="270" text-anchor="middle" class="s-tm">report.Run() → uses #A</text>
+    <rect x="550" y="226" width="250" height="56" rx="10" class="s-box-a"/>
+    <text x="675" y="250" text-anchor="middle" class="s-tb">Request 3 (thread 9)</text>
+    <text x="675" y="270" text-anchor="middle" class="s-tm">report.Run() → uses #A</text>
+    <line x1="290" y1="224" x2="380" y2="188" class="s-line-r" marker-end="url(#dependency-injection-arr-r)"/>
+    <line x1="590" y1="224" x2="500" y2="188" class="s-line-r" marker-end="url(#dependency-injection-arr-r)"/>
+    <text x="440" y="236" text-anchor="middle" class="s-tr">concurrent use →</text>
+    <text x="440" y="254" text-anchor="middle" class="s-tr">InvalidOperationException</text>
+
+    <rect x="620" y="110" width="244" height="92" rx="10" class="s-box-y"/>
+    <text x="742" y="134" text-anchor="middle" class="s-ty">Caught by</text>
+    <text x="742" y="154" text-anchor="middle" class="s-t">ValidateScopes (resolve time)</text>
+    <text x="742" y="174" text-anchor="middle" class="s-t">ValidateOnBuild (Build())</text>
+    <text x="742" y="192" text-anchor="middle" class="s-tm">on by default in Development</text>
+  </svg>
+  <div class="cmp" style="margin-top:12px">
+    <div class="bad"><h4>❌ Captive</h4><pre>builder.Services.AddSingleton&lt;ReportService&gt;();
+
+public sealed class ReportService(AppDbContext db)
+{
+    public Task&lt;int&gt; CountAsync() =&gt; db.Orders.CountAsync();
+}</pre></div>
+    <div class="good"><h4>✅ Scope per unit of work</h4><pre>public sealed class ReportService(IServiceScopeFactory scopes)
+{
+    public async Task&lt;int&gt; CountAsync()
+    {
+        await using var s = scopes.CreateAsyncScope();
+        var db = s.ServiceProvider.GetRequiredService&lt;AppDbContext&gt;();
+        return await db.Orders.CountAsync();
+    }
+}   // or simply register ReportService as Scoped</pre></div>
+  </div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">What is a captive dependency, how do you detect it, and how do you fix it?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A captive dependency is a longer-lived service holding a shorter-lived one — classically a singleton holding a scoped <code>DbContext</code>. The scoped instance is never disposed and gets shared across concurrent requests: thread-safety exceptions, an ever-growing change tracker, stale data. Detect it with <code>ValidateScopes</code> (throws when a scoped service is resolved from the root, including via a singleton's constructor) and <code>ValidateOnBuild</code> (checks every registration graph at startup) — both on by default in Development. Fix by aligning lifetimes (make the consumer scoped), or by creating a scope per unit of work with <code>IServiceScopeFactory</code>, or by injecting a factory (<code>IDbContextFactory&lt;T&gt;</code>, <code>IHttpClientFactory</code>) instead of the instance.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Define → concrete failure → detection → three fixes.</em> Mention a non-obvious victim: typed <code>HttpClient</code> or <code>IOptionsSnapshot&lt;T&gt;</code> inside a singleton.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why didn't validation catch it in prod?</strong> Validation is Development-only by default and blind to factory lambdas and runtime <code>GetService</code> calls.</li><li><strong><code>IOptionsSnapshot&lt;T&gt;</code> in a singleton?</strong> Captive (scoped) — use <code>IOptionsMonitor&lt;T&gt;</code>.</li><li><strong><code>IDbContextFactory&lt;T&gt;</code> vs scope factory?</strong> The DbContext factory is ideal for Blazor Server / parallel work; scope factory is better when the whole graph needs a scope.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">How do you use scoped services such as <code>DbContext</code> from a <code>BackgroundService</code>?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Hosted services are singletons, so inject <code>IServiceScopeFactory</code> and create a scope per unit of work — per message, per batch, per timer tick — with <code>await using var scope = scopes.CreateAsyncScope();</code>, then resolve the scoped services from <code>scope.ServiceProvider</code>. Disposing the scope disposes the <code>DbContext</code> and everything else it created. Don't create one scope for the worker's whole lifetime — that is just a captive dependency with extra steps.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">await using var scope = scopes.CreateAsyncScope();
+var handler = scope.ServiceProvider.GetRequiredService&lt;IInvoiceProcessor&gt;();
+await handler.ProcessAsync(message, stoppingToken);</code></pre></div></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>State <em>why</em> (singleton host vs scoped dependency), show the per-iteration scope, then add production details: catch per item so one failure doesn't kill the loop, honour <code>stoppingToken</code>, and in .NET 8+ consider <code>BackgroundServiceExceptionBehavior</code> (default <code>StopHost</code>).</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why <code>CreateAsyncScope</code>?</strong> It awaits <code>DisposeAsync</code>, required for services that only implement <code>IAsyncDisposable</code>.</li><li><strong>What happens if <code>ExecuteAsync</code> throws?</strong> Since .NET 6 the host logs and stops by default.</li><li><strong>Can I resolve the worker's own dependencies per scope?</strong> Yes — keep the worker thin and put logic in a scoped processor.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Runtime selection and configuration</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Keep strategy selection explicit at the composition boundary. Compare keyed services, factories, decorators and options while tracing how the container builds the resulting graph.</p>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/dependency-injection.md"><h3 id="4-namedkeyed-services-net-8">4. Named/Keyed Services (.NET 8)</h3><h5 id="overview-5">Overview<a class="anchor" href="#overview-5" aria-label="Link">#</a></h5>
+<p>🚀 <strong>Key Point:</strong> .NET 8 introduced first-class keyed service support via <code>IKeyedServiceProvider</code> — no more dictionary hacks or factory delegates.</p>
+<h5 id="internal-working-4">Internal Working<a class="anchor" href="#internal-working-4" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Registration:
+  AddKeyedTransient&lt;IPaymentGateway, StripeGateway&gt;(&quot;stripe&quot;)
+  AddKeyedTransient&lt;IPaymentGateway, PayPalGateway&gt;(&quot;paypal&quot;)
+         │
+         ▼
+Resolution:
+  [FromKeyedServices(&quot;stripe&quot;)] → StripeGateway
+  [FromKeyedServices(&quot;paypal&quot;)] → PayPalGateway</code></pre></div>
+<h5 id="c-code-examples-4">C# Code Examples<a class="anchor" href="#c-code-examples-4" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Registration (.NET 8)
+builder.Services.AddKeyedTransient&lt;IPaymentGateway, StripeGateway&gt;(&quot;stripe&quot;);
+builder.Services.AddKeyedTransient&lt;IPaymentGateway, PayPalGateway&gt;(&quot;paypal&quot;);
+builder.Services.AddKeyedSingleton&lt;ICacheProvider, RedisCacheProvider&gt;(&quot;redis&quot;);
+builder.Services.AddKeyedSingleton&lt;ICacheProvider, MemoryCacheProvider&gt;(&quot;memory&quot;);</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Constructor injection with key
+public class CheckoutService
+{
+    private readonly IPaymentGateway _gateway;
+
+    public CheckoutService(
+        [FromKeyedServices(&quot;stripe&quot;)] IPaymentGateway gateway)
+    {
+        _gateway = gateway;
+    }
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Dynamic resolution based on runtime condition
+public class PaymentRouter
+{
+    private readonly IServiceProvider _sp;
+
+    public PaymentRouter(IServiceProvider sp) =&gt; _sp = sp;
+
+    public IPaymentGateway GetGateway(string provider)
+    {
+        return _sp.GetRequiredKeyedService&lt;IPaymentGateway&gt;(provider);
+    }
+}
+
+// Usage
+var gateway = paymentRouter.GetGateway(order.PaymentProvider); // &quot;stripe&quot; or &quot;paypal&quot;
+await gateway.ChargeAsync(order.Total);</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Minimal API with keyed services
+app.MapPost(&quot;/pay/{provider}&quot;, async (
+    string provider,
+    [FromKeyedServices(&quot;stripe&quot;)] IPaymentGateway stripe,
+    [FromKeyedServices(&quot;paypal&quot;)] IPaymentGateway paypal,
+    PaymentRequest request) =&gt;
+{
+    var gateway = provider == &quot;stripe&quot; ? stripe : paypal;
+    return await gateway.ProcessAsync(request);
+});</code></pre></div>
+<h5 id="interview-qa-6">Interview Q&amp;A<a class="anchor" href="#interview-qa-6" aria-label="Link">#</a></h5>
+<p><strong>Q: How did we handle named services before .NET 8?</strong>
+A: Common patterns included: registering a <code>Func&lt;string, IPaymentGateway&gt;</code> factory, using a dictionary of implementations, or wrapping a switch/factory pattern. All were workarounds — .NET 8 keyed services is the clean solution.</p>
+<p><strong>Q: Can you use enum keys instead of strings?</strong>
+A: Yes — keyed services accept <code>object</code> as the key, so enums work: <code>AddKeyedSingleton&lt;ICache, RedisCache&gt;(CacheType.Redis)</code>.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/dependency-injection.md"><h3 id="7-factory-pattern-with-di">7. Factory Pattern with DI</h3><h5 id="overview-6">Overview<a class="anchor" href="#overview-6" aria-label="Link">#</a></h5>
+<p>🚀 <strong>Key Point:</strong> Factories bridge the gap when you need to create objects with runtime parameters that DI can't provide.</p>
+<h5 id="c-code-examples-5">C# Code Examples<a class="anchor" href="#c-code-examples-5" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Interface
+public interface IReportGeneratorFactory
+{
+    IReportGenerator Create(ReportFormat format);
+}
+
+// Implementations
+public class PdfReportGenerator : IReportGenerator { ... }
+public class ExcelReportGenerator : IReportGenerator { ... }
+public class CsvReportGenerator : IReportGenerator { ... }
+
+// Factory using keyed services (.NET 8)
+public class ReportGeneratorFactory : IReportGeneratorFactory
+{
+    private readonly IServiceProvider _sp;
+
+    public ReportGeneratorFactory(IServiceProvider sp) =&gt; _sp = sp;
+
+    public IReportGenerator Create(ReportFormat format) =&gt;
+        format switch
+        {
+            ReportFormat.Pdf   =&gt; _sp.GetRequiredKeyedService&lt;IReportGenerator&gt;(&quot;pdf&quot;),
+            ReportFormat.Excel =&gt; _sp.GetRequiredKeyedService&lt;IReportGenerator&gt;(&quot;excel&quot;),
+            ReportFormat.Csv   =&gt; _sp.GetRequiredKeyedService&lt;IReportGenerator&gt;(&quot;csv&quot;),
+            _ =&gt; throw new NotSupportedException($&quot;Format {format} not supported&quot;)
+        };
+}
+
+// Registration
+builder.Services.AddKeyedTransient&lt;IReportGenerator, PdfReportGenerator&gt;(&quot;pdf&quot;);
+builder.Services.AddKeyedTransient&lt;IReportGenerator, ExcelReportGenerator&gt;(&quot;excel&quot;);
+builder.Services.AddKeyedTransient&lt;IReportGenerator, CsvReportGenerator&gt;(&quot;csv&quot;);
+builder.Services.AddTransient&lt;IReportGeneratorFactory, ReportGeneratorFactory&gt;();</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Factory delegate pattern — for objects with runtime constructor params
+public interface IOrderProcessorFactory
+{
+    IOrderProcessor Create(string tenantId, string currency);
+}
+
+builder.Services.AddTransient&lt;IOrderProcessorFactory&gt;(sp =&gt;
+    new LambdaOrderProcessorFactory((tenantId, currency) =&gt;
+    {
+        var repo = sp.GetRequiredService&lt;IOrderRepository&gt;();
+        var payment = sp.GetRequiredService&lt;IPaymentService&gt;();
+        return new TenantOrderProcessor(repo, payment, tenantId, currency);
+    }));</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/dependency-injection.md"><h3 id="8-decorator-pattern-with-di">8. Decorator Pattern with DI</h3><h5 id="overview-7">Overview<a class="anchor" href="#overview-7" aria-label="Link">#</a></h5>
+<p>📌 <strong>Concept Map:</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Client → CachingOrderRepository (decorator)
+              → LoggingOrderRepository (decorator)
+                    → SqlOrderRepository (real impl)</code></pre></div>
+<h5 id="c-code-examples-6">C# Code Examples<a class="anchor" href="#c-code-examples-6" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Base interface
+public interface IOrderRepository
+{
+    Task&lt;Order?&gt; GetByIdAsync(int id);
+    Task SaveAsync(Order order);
+}
+
+// Real implementation
+public class SqlOrderRepository : IOrderRepository
+{
+    private readonly AppDbContext _db;
+    public SqlOrderRepository(AppDbContext db) =&gt; _db = db;
+
+    public async Task&lt;Order?&gt; GetByIdAsync(int id)
+        =&gt; await _db.Orders.FindAsync(id);
+
+    public async Task SaveAsync(Order order)
+    {
+        _db.Orders.Add(order);
+        await _db.SaveChangesAsync();
+    }
+}
+
+// Caching decorator
+public class CachingOrderRepository : IOrderRepository
+{
+    private readonly IOrderRepository _inner; // Wraps the real one
+    private readonly IMemoryCache _cache;
+
+    public CachingOrderRepository(IOrderRepository inner, IMemoryCache cache)
+    {
+        _inner = inner;
+        _cache = cache;
+    }
+
+    public async Task&lt;Order?&gt; GetByIdAsync(int id)
+    {
+        var key = $&quot;order:{id}&quot;;
+        if (_cache.TryGetValue(key, out Order? cached))
+            return cached;
+
+        var order = await _inner.GetByIdAsync(id);
+        if (order is not null)
+            _cache.Set(key, order, TimeSpan.FromMinutes(5));
+        return order;
+    }
+
+    public Task SaveAsync(Order order)
+    {
+        _cache.Remove($&quot;order:{order.Id}&quot;); // Invalidate cache
+        return _inner.SaveAsync(order);
+    }
+}
+
+// Registration — manual decorator chaining
+builder.Services.AddScoped&lt;SqlOrderRepository&gt;(); // Register concrete
+builder.Services.AddScoped&lt;IOrderRepository&gt;(sp =&gt;
+{
+    var inner = sp.GetRequiredService&lt;SqlOrderRepository&gt;();
+    var cache = sp.GetRequiredService&lt;IMemoryCache&gt;();
+    return new CachingOrderRepository(inner, cache);
+});</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Using Scrutor library for cleaner decorator syntax
+builder.Services.AddScoped&lt;IOrderRepository, SqlOrderRepository&gt;();
+builder.Services.Decorate&lt;IOrderRepository, CachingOrderRepository&gt;();
+builder.Services.Decorate&lt;IOrderRepository, LoggingOrderRepository&gt;();
+// Execution order: Logging → Caching → Sql</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/dependency-injection.md"><h3 id="9-options-pattern">9. Options Pattern</h3><h5 id="overview-8">Overview<a class="anchor" href="#overview-8" aria-label="Link">#</a></h5>
+<p>🚀 <strong>Key Point:</strong> The Options pattern provides strongly-typed access to configuration sections with support for validation, reloading, and change notifications.</p>
+<h5 id="comparison-ioptions-vs-ioptionssnapshot-vs-ioptionsmonitor">Comparison: IOptions vs IOptionsSnapshot vs IOptionsMonitor<a class="anchor" href="#comparison-ioptions-vs-ioptionssnapshot-vs-ioptionsmonitor" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Feature</th><th>IOptions&lt;T&gt;</th><th>IOptionsSnapshot&lt;T&gt;</th><th>IOptionsMonitor&lt;T&gt;</th></tr></thead><tbody><tr><td>Lifetime</td><td>Singleton</td><td>Scoped</td><td>Singleton</td></tr><tr><td>Reflects config changes?</td><td>No (startup only)</td><td>Yes (per-request)</td><td>Yes (immediately)</td></tr><tr><td>Use in Singletons?</td><td>Yes</td><td>❌ No (Scoped!)</td><td>Yes</td></tr><tr><td>Change notifications?</td><td>No</td><td>No</td><td>Yes (OnChange callback)</td></tr><tr><td>Named options support?</td><td>Yes</td><td>Yes</td><td>Yes</td></tr></tbody></table></div>
+<h5 id="internal-working-5">Internal Working<a class="anchor" href="#internal-working-5" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">appsettings.json
+      │
+      ▼ IConfiguration.GetSection(&quot;SmtpSettings&quot;)
+      │
+      ▼ .Bind(SmtpSettings instance)
+      │
+IOptions&lt;SmtpSettings&gt;          → Always same instance (Singleton)
+IOptionsSnapshot&lt;SmtpSettings&gt;  → Refreshed per HTTP request (Scoped)
+IOptionsMonitor&lt;SmtpSettings&gt;   → OnChange() fires when file changes (Singleton)</code></pre></div>
+<h5 id="c-code-examples-7">C# Code Examples<a class="anchor" href="#c-code-examples-7" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// 1. Define options class
+public class SmtpSettings
+{
+    public const string SectionName = &quot;Smtp&quot;;
+
+    [Required]
+    public string Host { get; set; } = string.Empty;
+
+    [Range(1, 65535)]
+    public int Port { get; set; } = 587;
+
+    public bool UseSsl { get; set; } = true;
+
+    [Required]
+    public string Username { get; set; } = string.Empty;
+}
+
+// 2. Register with validation
+builder.Services
+    .AddOptions&lt;SmtpSettings&gt;()
+    .BindConfiguration(SmtpSettings.SectionName)
+    .ValidateDataAnnotations()
+    .ValidateOnStart(); // Fail fast if invalid
+
+// 3. Consume IOptions&lt;T&gt; in Singleton
+public class EmailService
+{
+    private readonly SmtpSettings _settings;
+
+    public EmailService(IOptions&lt;SmtpSettings&gt; options)
+        =&gt; _settings = options.Value; // Resolved once, cached
+
+    public async Task SendAsync(string to, string subject, string body)
+    {
+        using var client = new SmtpClient(_settings.Host, _settings.Port);
+        // ...
+    }
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// IOptionsSnapshot&lt;T&gt; — per-request config (hot reload in web apps)
+public class ReportService
+{
+    private readonly ReportSettings _settings;
+
+    // Scoped → safe to inject IOptionsSnapshot
+    public ReportService(IOptionsSnapshot&lt;ReportSettings&gt; options)
+        =&gt; _settings = options.Value; // Fresh per HTTP request
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// IOptionsMonitor&lt;T&gt; — live config with change notification
+public class FeatureFlagService : IDisposable
+{
+    private readonly IOptionsMonitor&lt;FeatureFlags&gt; _monitor;
+    private readonly IDisposable? _changeToken;
+
+    public FeatureFlagService(IOptionsMonitor&lt;FeatureFlags&gt; monitor)
+    {
+        _monitor = monitor;
+        _changeToken = monitor.OnChange(OnFlagsChanged);
+    }
+
+    public bool IsEnabled(string feature)
+        =&gt; _monitor.CurrentValue.EnabledFeatures.Contains(feature);
+
+    private void OnFlagsChanged(FeatureFlags newFlags, string? name)
+    {
+        // React to live config changes without restart
+        Console.WriteLine($&quot;Feature flags updated: {newFlags.EnabledFeatures.Count} flags&quot;);
+    }
+
+    public void Dispose() =&gt; _changeToken?.Dispose();
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Named options — multiple configurations for same type
+builder.Services.AddOptions&lt;ConnectionSettings&gt;(&quot;primary&quot;)
+    .BindConfiguration(&quot;Connections:Primary&quot;);
+
+builder.Services.AddOptions&lt;ConnectionSettings&gt;(&quot;replica&quot;)
+    .BindConfiguration(&quot;Connections:Replica&quot;);
+
+// Consuming named options
+public class DatabaseService
+{
+    private readonly ConnectionSettings _primary;
+    private readonly ConnectionSettings _replica;
+
+    public DatabaseService(IOptionsMonitor&lt;ConnectionSettings&gt; monitor)
+    {
+        _primary = monitor.Get(&quot;primary&quot;);
+        _replica = monitor.Get(&quot;replica&quot;);
+    }
+}</code></pre></div>
+<h5 id="interview-qa-7">Interview Q&amp;A<a class="anchor" href="#interview-qa-7" aria-label="Link">#</a></h5>
+<p><strong>Q: Why can't you inject IOptionsSnapshot&lt;T&gt; into a Singleton?</strong>
+A: <code>IOptionsSnapshot&lt;T&gt;</code> is Scoped — it's created per request. Injecting it into a Singleton creates a captive dependency. The Singleton would hold the first request's snapshot forever. Use <code>IOptionsMonitor&lt;T&gt;</code> in Singletons.</p>
+<p><strong>Q: What does ValidateOnStart() do?</strong>
+A: It validates the options against data annotations (or custom validators) when the host starts, failing fast with a clear error instead of silently using misconfigured values at runtime.</p>
+<p><strong>Q: How do you add custom validation beyond DataAnnotations?</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">builder.Services.AddOptions&lt;SmtpSettings&gt;()
+    .BindConfiguration(&quot;Smtp&quot;)
+    .Validate(settings =&gt;
+    {
+        if (settings.UseSsl &amp;&amp; settings.Port == 25)
+            return false; // Port 25 shouldn&#x27;t use SSL
+        return true;
+    }, &quot;Port 25 cannot use SSL&quot;)
+    .ValidateOnStart();</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/dependency-injection.md"><h3 id="2-minute-revision-sheet">2-Minute Revision Sheet</h3><h5 id="core-concepts">Core Concepts<a class="anchor" href="#core-concepts" aria-label="Link">#</a></h5>
+<ul><li><strong>IoC</strong> = inversion of control — container creates deps, not you</li><li><strong>DI Container</strong> = <code>IServiceCollection</code> (register) + <code>IServiceProvider</code> (resolve)</li></ul>
+<h5 id="lifetimes">Lifetimes<a class="anchor" href="#lifetimes" aria-label="Link">#</a></h5>
+<ul><li><strong>Transient</strong> = new every injection, stateless, cheap services</li><li><strong>Scoped</strong> = one per request (DbContext, UoW)</li><li><strong>Singleton</strong> = one per app lifetime (cache, config) — must be thread-safe</li><li><strong>Captive dependency</strong> = Singleton holding Scoped → memory leak, use <code>IServiceScopeFactory</code></li></ul>
+<h5 id="injection-patterns">Injection Patterns<a class="anchor" href="#injection-patterns" aria-label="Link">#</a></h5>
+<ul><li><strong>Constructor</strong> = preferred, explicit, testable</li><li><strong>Property</strong> = optional deps (not native in MS DI)</li><li><strong>Method</strong> = [FromServices] in actions, Minimal API params</li></ul>
+<h5 id="net-8-keyed-services">.NET 8 Keyed Services<a class="anchor" href="#net-8-keyed-services" aria-label="Link">#</a></h5>
+<ul><li><code>AddKeyedTransient&lt;T, TImpl&gt;(&quot;key&quot;)</code></li><li><code>[FromKeyedServices(&quot;key&quot;)]</code> in constructor</li><li><code>GetRequiredKeyedService&lt;T&gt;(&quot;key&quot;)</code> at runtime</li></ul>
+<h5 id="scopes">Scopes<a class="anchor" href="#scopes" aria-label="Link">#</a></h5>
+<ul><li><code>IServiceScopeFactory.CreateScope()</code> = create child scope (essential for background services)</li><li><code>await using var scope = factory.CreateAsyncScope()</code> = async disposal</li></ul>
+<h5 id="options-pattern">Options Pattern<a class="anchor" href="#options-pattern" aria-label="Link">#</a></h5>
+<ul><li><code>IOptions&lt;T&gt;</code> → Singleton, startup config only</li><li><code>IOptionsSnapshot&lt;T&gt;</code> → Scoped, per-request (hot reload)</li><li><code>IOptionsMonitor&lt;T&gt;</code> → Singleton, live changes with <code>OnChange()</code></li><li>Always use <code>ValidateOnStart()</code> in production</li></ul>
+<h5 id="pitfalls">Pitfalls<a class="anchor" href="#pitfalls" aria-label="Link">#</a></h5>
+<ul><li>❌ Scoped in Singleton → captive dependency</li><li>❌ Service Locator → hides dependencies</li><li>❌ IOptionsSnapshot in Singleton → captive dependency</li><li>❌ Not disposing scopes → memory leak</li><li>✅ <code>ValidateScopes = true</code> + <code>ValidateOnBuild = true</code> in Development</li></ul>
+<h5 id="decorator-pattern">Decorator Pattern<a class="anchor" href="#decorator-pattern" aria-label="Link">#</a></h5>
+<ul><li>Wrap interface: <code>Decorate&lt;IRepo, CachingRepo&gt;()</code> (Scrutor)</li><li>Manual: register concrete + factory delegate that wraps it</li></ul>
+<h5 id="factory-pattern">Factory Pattern<a class="anchor" href="#factory-pattern" aria-label="Link">#</a></h5>
+<ul><li>Use keyed services for strategy selection</li><li>Use factory delegate for runtime-parameterized construction</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2--runtime-strategy-selection-with-keyed-services-net-8">Real-world example 2 — runtime strategy selection with keyed services (.NET 8)<a class="anchor" href="#real-world-example-2--runtime-strategy-selection-with-keyed-services-net-8" aria-label="Link">#</a></h3>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public enum PaymentProvider { Stripe, Adyen }
+
+builder.Services.AddKeyedScoped&lt;IPaymentGateway, StripeGateway&gt;(PaymentProvider.Stripe);
+builder.Services.AddKeyedScoped&lt;IPaymentGateway, AdyenGateway&gt;(PaymentProvider.Adyen);
+builder.Services.AddScoped&lt;PaymentGatewayResolver&gt;();
+
+public sealed class PaymentGatewayResolver(IServiceProvider sp)   // the REQUEST scope&#x27;s provider
+{
+    public IPaymentGateway For(Merchant m) =&gt;
+        sp.GetRequiredKeyedService&lt;IPaymentGateway&gt;(m.Provider);  // enum keys: no magic strings
+}
+
+// Static choice? Inject the key directly — no resolver needed:
+public sealed class RefundService([FromKeyedServices(PaymentProvider.Stripe)] IPaymentGateway stripe) { }</code></pre></div>
+<p>Injecting <code>IServiceProvider</code> into a small, focused factory is legitimate; injecting it into business services to pull arbitrary dependencies is the <strong>service locator</strong> anti-pattern.</p>
+<blockquote class="note-quote callout-gotcha"><p><strong>Typed <code>HttpClient</code> captured by a singleton.</strong> Typed clients from <code>AddHttpClient&lt;T&gt;()</code> are <em>transient</em>. Inject one into a singleton and its <code>HttpMessageHandler</code> is captured forever — handler rotation never happens and DNS changes are never picked up. Inject <code>IHttpClientFactory</code> into singletons (create a client per call), or use one <code>HttpClient</code> with <code>SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2) }</code>.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong>Disposable transients resolved from the root leak.</strong> The provider tracks every <code>IDisposable</code> transient it creates so it can dispose it later. Resolve them from the root provider (e.g., <code>app.Services.GetRequiredService&lt;Foo&gt;()</code> in a loop, or inside a singleton) and they are held until the app shuts down — a slow memory leak. Always resolve from a scope you dispose.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong><code>Add*</code> vs <code>TryAdd*</code>:</strong> registering an interface twice keeps both; single resolution returns the <strong>last</strong> one and <code>IEnumerable&lt;T&gt;</code> returns all. Library code should use <code>TryAdd*</code> / <code>TryAddEnumerable</code> so it doesn't override the app; app code that wants to override (e.g., tests) should register <em>after</em> the library.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p>A service that implements only <code>IAsyncDisposable</code> inside a scope disposed with a synchronous <code>Dispose()</code> throws <code>InvalidOperationException</code>. In async code use <code>CreateAsyncScope()</code> + <code>await using</code>.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="when-to-use-what">When to use what<a class="anchor" href="#when-to-use-what" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Use</th></tr></thead><tbody><tr><td>Per-request unit of work (EF Core, tenant, current user)</td><td>Scoped</td></tr><tr><td>Expensive, thread-safe, stateless (serializers, compiled regex, <code>HybridCache</code>)</td><td>Singleton</td></tr><tr><td>Scoped work from a singleton / hosted service</td><td><code>IServiceScopeFactory.CreateAsyncScope()</code> per unit of work</td></tr><tr><td>Pick an implementation at runtime</td><td>Keyed services (.NET 8) or <code>IEnumerable&lt;T&gt;</code> + <code>CanHandle()</code></td></tr><tr><td>Runtime constructor arguments (tenantId, file path)</td><td><code>ActivatorUtilities.CreateInstance&lt;T&gt;(sp, args)</code> or a typed factory</td></tr><tr><td>Cross-cutting wrappers (caching, retries, logging)</td><td>Decorators (Scrutor <code>Decorate</code>)</td></tr><tr><td>Child containers per tenant, interception, property injection</td><td>A third-party container (Autofac, Lamar) behind <code>IServiceProviderFactory</code></td></tr></tbody></table></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>How the container resolves a graph</h3>
+  <p class="viz-sub">Resolving the controller builds everything beneath it. Every arrow must point to an equal or longer lifetime.</p>
+  <svg viewBox="0 0 880 330" role="img" aria-label="Resolution graph from OrdersController down to OrderService, repository, DbContext, options, email sender, HttpClientFactory and logger, coloured by lifetime">
+    <defs>
+      <marker id="dependency-injection-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head"/></marker>
+    </defs>
+    <rect x="350" y="12" width="180" height="48" rx="10" class="s-box-y"/>
+    <text x="440" y="33" text-anchor="middle" class="s-tb">OrdersController</text>
+    <text x="440" y="50" text-anchor="middle" class="s-tm">transient (per request)</text>
+
+    <rect x="180" y="100" width="200" height="48" rx="10" class="s-box-g"/>
+    <text x="280" y="121" text-anchor="middle" class="s-tb">IOrderService</text>
+    <text x="280" y="138" text-anchor="middle" class="s-tm">scoped</text>
+    <rect x="560" y="100" width="200" height="48" rx="10" class="s-box-p"/>
+    <text x="660" y="121" text-anchor="middle" class="s-tb">ILogger&lt;T&gt;</text>
+    <text x="660" y="138" text-anchor="middle" class="s-tm">singleton</text>
+
+    <rect x="20" y="190" width="200" height="48" rx="10" class="s-box-g"/>
+    <text x="120" y="211" text-anchor="middle" class="s-tb">IOrderRepository</text>
+    <text x="120" y="228" text-anchor="middle" class="s-tm">scoped</text>
+    <rect x="340" y="190" width="200" height="48" rx="10" class="s-box-y"/>
+    <text x="440" y="211" text-anchor="middle" class="s-tb">IEmailSender</text>
+    <text x="440" y="228" text-anchor="middle" class="s-tm">transient</text>
+
+    <rect x="20" y="272" width="200" height="48" rx="10" class="s-box-g"/>
+    <text x="120" y="293" text-anchor="middle" class="s-tb">AppDbContext</text>
+    <text x="120" y="310" text-anchor="middle" class="s-tm">scoped</text>
+    <rect x="250" y="272" width="200" height="48" rx="10" class="s-box-p"/>
+    <text x="350" y="293" text-anchor="middle" class="s-tb">DbContextOptions</text>
+    <text x="350" y="310" text-anchor="middle" class="s-tm">singleton</text>
+    <rect x="480" y="272" width="200" height="48" rx="10" class="s-box-p"/>
+    <text x="580" y="293" text-anchor="middle" class="s-tb">IHttpClientFactory</text>
+    <text x="580" y="310" text-anchor="middle" class="s-tm">singleton</text>
+
+    <line x1="400" y1="62" x2="300" y2="96" class="s-line" marker-end="url(#dependency-injection-arr)"/>
+    <line x1="480" y1="62" x2="620" y2="96" class="s-line" marker-end="url(#dependency-injection-arr)"/>
+    <line x1="240" y1="150" x2="150" y2="186" class="s-line" marker-end="url(#dependency-injection-arr)"/>
+    <line x1="320" y1="150" x2="410" y2="186" class="s-line" marker-end="url(#dependency-injection-arr)"/>
+    <line x1="370" y1="149" x2="580" y2="149" class="s-line s-dash" marker-end="url(#dependency-injection-arr)"/>
+    <line x1="120" y1="240" x2="120" y2="268" class="s-line" marker-end="url(#dependency-injection-arr)"/>
+    <line x1="200" y1="240" x2="320" y2="268" class="s-line" marker-end="url(#dependency-injection-arr)"/>
+    <line x1="470" y1="240" x2="550" y2="268" class="s-line" marker-end="url(#dependency-injection-arr)"/>
+
+    <rect x="700" y="190" width="164" height="130" rx="10" class="s-box"/>
+    <text x="782" y="212" text-anchor="middle" class="s-tb">Legal edges</text>
+    <text x="782" y="234" text-anchor="middle" class="s-tg">Transient → any</text>
+    <text x="782" y="254" text-anchor="middle" class="s-tg">Scoped → Scoped/Singleton</text>
+    <text x="782" y="274" text-anchor="middle" class="s-tg">Singleton → Singleton</text>
+    <text x="782" y="300" text-anchor="middle" class="s-tr">Singleton → Scoped ✗</text>
+  </svg>
+  <p class="viz-cap">Constructor selection: the container picks the constructor with the most parameters it can satisfy; two equally good candidates throw. Cycles (A → B → A) throw at resolve time.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">How do you select an implementation at runtime — keyed services, factories or <code>IEnumerable&lt;T&gt;</code>?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>In .NET 8, <strong>keyed services</strong> handle the "named" case: <code>AddKeyedScoped&lt;IPaymentGateway, StripeGateway&gt;(Provider.Stripe)</code> and either <code>[FromKeyedServices(key)]</code> for a static choice or <code>GetRequiredKeyedService&lt;T&gt;(key)</code> inside a small resolver for a runtime choice. <strong><code>IEnumerable&lt;T&gt;</code></strong> fits when implementations decide for themselves (<code>CanHandle(order)</code>) or all must run (notifiers). A <strong>factory</strong> (<code>ActivatorUtilities.CreateInstance</code> or a typed factory) is for runtime constructor arguments the container cannot know, such as a tenant connection string.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Map each tool to a scenario, then name the anti-pattern: injecting <code>IServiceProvider</code> everywhere is a service locator. Confining it to one tiny, tested factory is fine.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Key types?</strong> Any <code>object</code> — prefer enums/constants over strings.</li><li><strong>What does <code>KeyedService.AnyKey</code> do?</strong> Registers a fallback that answers any key; <code>[ServiceKey]</code> injects the requested key into the constructor.</li><li><strong>Missing key?</strong> <code>GetRequiredKeyedService</code> throws <code>InvalidOperationException</code> — validate keys at the edge.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">When would you replace the built-in container with Autofac or another third-party container?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The built-in container deliberately covers the common 90%: constructor injection, three lifetimes, open generics, <code>IEnumerable&lt;T&gt;</code>, and since .NET 8 keyed services. I'd switch only for features it lacks: per-tenant child containers, interception/AOP, property injection, convention-based registration with modules, or advanced decorator support (though Scrutor covers scanning and decorators on top of the built-in container). The swap is done via <code>builder.Host.UseServiceProviderFactory(new AutofacServiceProviderFactory())</code>, and registrations through <code>IServiceCollection</code> still work.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Show you know the defaults' limits rather than reaching for a library by habit: <em>what built-in does → gaps → cheaper fill-ins (Scrutor, keyed services) → when a full container is justified.</em></p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Downside of a third-party container?</strong> Another dependency, different lifetime semantics, and some library docs assume the built-in behaviour.</li><li><strong>Are decorators possible without Autofac?</strong> Yes — Scrutor <code>Decorate</code>, or a manual factory registration that wraps the concrete type.</li><li><strong>Is IoC the same as DI?</strong> IoC is the principle; DI is one technique; a container automates DI.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/cqrs-mediatr.html"><small>← Previous</small><span>CQRS &amp; MediatR</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/docker-kubernetes.html"><small>Next →</small><span>Docker &amp; Kubernetes</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

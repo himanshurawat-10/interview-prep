@@ -1,0 +1,1781 @@
+{
+  "query-filter-project": {
+    "columns": [
+      "id",
+      "name"
+    ],
+    "rows": [
+      [
+        1,
+        "Asha"
+      ],
+      [
+        2,
+        "Ben"
+      ],
+      [
+        3,
+        "Cara"
+      ],
+      [
+        5,
+        "Eva"
+      ]
+    ]
+  },
+  "query-sort-offset-page": {
+    "columns": [
+      "id",
+      "name",
+      "salary"
+    ],
+    "rows": [
+      [
+        2,
+        "Ben",
+        100
+      ],
+      [
+        3,
+        "Cara",
+        100
+      ],
+      [
+        4,
+        "Dan",
+        90
+      ]
+    ]
+  },
+  "query-distinct-cities": {
+    "columns": [
+      "city"
+    ],
+    "rows": [
+      [
+        "Berlin"
+      ],
+      [
+        "London"
+      ],
+      [
+        "Paris"
+      ]
+    ]
+  },
+  "query-missing-department": {
+    "columns": [
+      "id",
+      "name"
+    ],
+    "rows": [
+      [
+        7,
+        "Gia"
+      ]
+    ]
+  },
+  "query-date-range": {
+    "columns": [
+      "id",
+      "ordered_on",
+      "total"
+    ],
+    "rows": [
+      [
+        101,
+        "2026-01-01",
+        100
+      ],
+      [
+        102,
+        "2026-01-03",
+        60
+      ],
+      [
+        103,
+        "2026-01-03",
+        200
+      ]
+    ]
+  },
+  "query-case-buckets": {
+    "columns": [
+      "id",
+      "band"
+    ],
+    "rows": [
+      [
+        1,
+        "high"
+      ],
+      [
+        2,
+        "mid"
+      ],
+      [
+        3,
+        "mid"
+      ],
+      [
+        4,
+        "mid"
+      ],
+      [
+        5,
+        "high"
+      ],
+      [
+        6,
+        "low"
+      ],
+      [
+        7,
+        "low"
+      ],
+      [
+        8,
+        "mid"
+      ]
+    ]
+  },
+  "query-exists-paid": {
+    "columns": [
+      "id",
+      "name"
+    ],
+    "rows": [
+      [
+        1,
+        "Ada"
+      ],
+      [
+        2,
+        "Bo"
+      ],
+      [
+        3,
+        "Cy"
+      ]
+    ]
+  },
+  "query-set-difference": {
+    "columns": [
+      "customer_id"
+    ],
+    "rows": [
+      [
+        1
+      ],
+      [
+        3
+      ]
+    ]
+  },
+  "query-inner-join": {
+    "columns": [
+      "id",
+      "name",
+      "department"
+    ],
+    "rows": [
+      [
+        1,
+        "Asha",
+        "Engineering"
+      ],
+      [
+        2,
+        "Ben",
+        "Engineering"
+      ],
+      [
+        3,
+        "Cara",
+        "Engineering"
+      ],
+      [
+        4,
+        "Dan",
+        "Sales"
+      ],
+      [
+        5,
+        "Eva",
+        "Sales"
+      ],
+      [
+        6,
+        "Finn",
+        "HR"
+      ],
+      [
+        8,
+        "Hari",
+        "Engineering"
+      ]
+    ]
+  },
+  "query-left-join-count": {
+    "columns": [
+      "id",
+      "order_count"
+    ],
+    "rows": [
+      [
+        1,
+        3
+      ],
+      [
+        2,
+        2
+      ],
+      [
+        3,
+        2
+      ],
+      [
+        4,
+        0
+      ],
+      [
+        5,
+        1
+      ]
+    ]
+  },
+  "query-anti-join": {
+    "columns": [
+      "id",
+      "name"
+    ],
+    "rows": [
+      [
+        4,
+        "Di"
+      ]
+    ]
+  },
+  "query-self-join-manager": {
+    "columns": [
+      "employee",
+      "manager",
+      "salary",
+      "manager_salary"
+    ],
+    "rows": [
+      [
+        "Eva",
+        "Dan",
+        110,
+        90
+      ]
+    ]
+  },
+  "query-outer-join-filter": {
+    "columns": [
+      "id",
+      "paid_orders"
+    ],
+    "rows": [
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        3,
+        2
+      ],
+      [
+        4,
+        0
+      ],
+      [
+        5,
+        0
+      ]
+    ]
+  },
+  "query-join-fanout": {
+    "columns": [
+      "id",
+      "line_total",
+      "paid_total"
+    ],
+    "rows": [
+      [
+        101,
+        100,
+        100
+      ],
+      [
+        102,
+        60,
+        60
+      ],
+      [
+        103,
+        200,
+        200
+      ],
+      [
+        104,
+        80,
+        0
+      ],
+      [
+        105,
+        120,
+        120
+      ],
+      [
+        106,
+        120,
+        100
+      ],
+      [
+        107,
+        40,
+        0
+      ],
+      [
+        108,
+        50,
+        0
+      ]
+    ]
+  },
+  "query-relational-division": {
+    "columns": [
+      "id",
+      "name"
+    ],
+    "rows": [
+      [
+        1,
+        "Ada"
+      ],
+      [
+        3,
+        "Cy"
+      ]
+    ]
+  },
+  "query-full-outer-join": {
+    "columns": [
+      "id",
+      "customer",
+      "prospect"
+    ],
+    "rows": [
+      [
+        1,
+        "Ada",
+        null
+      ],
+      [
+        2,
+        "Bo",
+        "Bo"
+      ],
+      [
+        3,
+        "Cy",
+        "Cy"
+      ],
+      [
+        4,
+        "Di",
+        null
+      ],
+      [
+        5,
+        "Eli",
+        null
+      ],
+      [
+        6,
+        null,
+        "Fay"
+      ]
+    ]
+  },
+  "query-group-aggregates": {
+    "columns": [
+      "department_id",
+      "headcount",
+      "average_salary"
+    ],
+    "rows": [
+      [
+        1,
+        4,
+        102.5
+      ],
+      [
+        2,
+        2,
+        100
+      ],
+      [
+        3,
+        1,
+        70
+      ]
+    ]
+  },
+  "query-having-total": {
+    "columns": [
+      "customer_id",
+      "revenue"
+    ],
+    "rows": [
+      [
+        2,
+        200
+      ],
+      [
+        3,
+        240
+      ]
+    ]
+  },
+  "query-count-distinct-products": {
+    "columns": [
+      "id",
+      "products"
+    ],
+    "rows": [
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        3,
+        2
+      ],
+      [
+        4,
+        0
+      ],
+      [
+        5,
+        0
+      ]
+    ]
+  },
+  "query-conditional-counts": {
+    "columns": [
+      "id",
+      "paid",
+      "pending",
+      "cancelled"
+    ],
+    "rows": [
+      [
+        1,
+        2,
+        1,
+        0
+      ],
+      [
+        2,
+        1,
+        0,
+        1
+      ],
+      [
+        3,
+        2,
+        0,
+        0
+      ],
+      [
+        4,
+        0,
+        0,
+        0
+      ],
+      [
+        5,
+        0,
+        0,
+        1
+      ]
+    ]
+  },
+  "query-duplicate-emails": {
+    "columns": [
+      "email",
+      "occurrences"
+    ],
+    "rows": [
+      [
+        "dup@example.com",
+        2
+      ]
+    ]
+  },
+  "query-above-group-average": {
+    "columns": [
+      "id",
+      "name",
+      "department_id",
+      "average_salary"
+    ],
+    "rows": [
+      [
+        1,
+        "Asha",
+        1,
+        102.5
+      ],
+      [
+        5,
+        "Eva",
+        2,
+        100
+      ]
+    ]
+  },
+  "query-pivot-revenue": {
+    "columns": [
+      "id",
+      "jan",
+      "feb"
+    ],
+    "rows": [
+      [
+        1,
+        160,
+        0
+      ],
+      [
+        2,
+        200,
+        0
+      ],
+      [
+        3,
+        0,
+        240
+      ],
+      [
+        4,
+        0,
+        0
+      ],
+      [
+        5,
+        0,
+        0
+      ]
+    ]
+  },
+  "query-null-aggregates": {
+    "columns": [
+      "all_rows",
+      "known_scores",
+      "average_known",
+      "average_with_zero"
+    ],
+    "rows": [
+      [
+        3,
+        2,
+        15,
+        10
+      ]
+    ]
+  },
+  "query-revenue-share": {
+    "columns": [
+      "id",
+      "percent"
+    ],
+    "rows": [
+      [
+        1,
+        26.67
+      ],
+      [
+        2,
+        33.33
+      ],
+      [
+        3,
+        40
+      ],
+      [
+        4,
+        0
+      ],
+      [
+        5,
+        0
+      ]
+    ]
+  },
+  "query-second-distinct-salary": {
+    "columns": [
+      "salary"
+    ],
+    "rows": [
+      [
+        110
+      ]
+    ]
+  },
+  "query-top-n-exact": {
+    "columns": [
+      "department_id",
+      "id",
+      "salary"
+    ],
+    "rows": [
+      [
+        1,
+        1,
+        120
+      ],
+      [
+        1,
+        2,
+        100
+      ],
+      [
+        2,
+        5,
+        110
+      ],
+      [
+        2,
+        4,
+        90
+      ],
+      [
+        3,
+        6,
+        70
+      ]
+    ]
+  },
+  "query-top-n-with-ties": {
+    "columns": [
+      "department_id",
+      "id",
+      "salary"
+    ],
+    "rows": [
+      [
+        1,
+        1,
+        120
+      ],
+      [
+        1,
+        2,
+        100
+      ],
+      [
+        1,
+        3,
+        100
+      ],
+      [
+        2,
+        5,
+        110
+      ],
+      [
+        2,
+        4,
+        90
+      ],
+      [
+        3,
+        6,
+        70
+      ]
+    ]
+  },
+  "query-latest-row": {
+    "columns": [
+      "customer_id",
+      "id",
+      "ordered_on",
+      "total"
+    ],
+    "rows": [
+      [
+        1,
+        107,
+        "2026-02-03",
+        40
+      ],
+      [
+        2,
+        104,
+        "2026-01-04",
+        80
+      ],
+      [
+        3,
+        106,
+        "2026-02-03",
+        120
+      ],
+      [
+        5,
+        108,
+        "2026-02-04",
+        50
+      ]
+    ]
+  },
+  "query-running-total": {
+    "columns": [
+      "id",
+      "running"
+    ],
+    "rows": [
+      [
+        101,
+        100
+      ],
+      [
+        102,
+        160
+      ],
+      [
+        103,
+        360
+      ],
+      [
+        105,
+        480
+      ],
+      [
+        106,
+        600
+      ]
+    ]
+  },
+  "query-lag-change": {
+    "columns": [
+      "customer_id",
+      "id",
+      "previous",
+      "change"
+    ],
+    "rows": [
+      [
+        1,
+        101,
+        null,
+        null
+      ],
+      [
+        1,
+        102,
+        100,
+        -40
+      ],
+      [
+        2,
+        103,
+        null,
+        null
+      ],
+      [
+        3,
+        105,
+        null,
+        null
+      ],
+      [
+        3,
+        106,
+        120,
+        0
+      ]
+    ]
+  },
+  "query-lead-next": {
+    "columns": [
+      "customer_id",
+      "id",
+      "next_date"
+    ],
+    "rows": [
+      [
+        1,
+        101,
+        "2026-01-03"
+      ],
+      [
+        1,
+        102,
+        "2026-02-03"
+      ],
+      [
+        1,
+        107,
+        null
+      ],
+      [
+        2,
+        103,
+        "2026-01-04"
+      ],
+      [
+        2,
+        104,
+        null
+      ],
+      [
+        3,
+        105,
+        "2026-02-03"
+      ],
+      [
+        3,
+        106,
+        null
+      ],
+      [
+        5,
+        108,
+        null
+      ]
+    ]
+  },
+  "query-moving-average": {
+    "columns": [
+      "id",
+      "moving_average"
+    ],
+    "rows": [
+      [
+        101,
+        100
+      ],
+      [
+        102,
+        80
+      ],
+      [
+        103,
+        120
+      ],
+      [
+        105,
+        126.67
+      ],
+      [
+        106,
+        146.67
+      ]
+    ]
+  },
+  "query-first-last-frame": {
+    "columns": [
+      "department_id",
+      "first_hire",
+      "last_hire"
+    ],
+    "rows": [
+      [
+        1,
+        1,
+        8
+      ],
+      [
+        2,
+        4,
+        5
+      ],
+      [
+        3,
+        6,
+        6
+      ]
+    ]
+  },
+  "query-median-salary": {
+    "columns": [
+      "department_id",
+      "median_salary"
+    ],
+    "rows": [
+      [
+        1,
+        100
+      ],
+      [
+        2,
+        100
+      ],
+      [
+        3,
+        70
+      ]
+    ]
+  },
+  "query-monthly-revenue": {
+    "columns": [
+      "month",
+      "revenue"
+    ],
+    "rows": [
+      [
+        "2026-01",
+        360
+      ],
+      [
+        "2026-02",
+        240
+      ]
+    ]
+  },
+  "query-calendar-zero-fill": {
+    "columns": [
+      "day",
+      "revenue"
+    ],
+    "rows": [
+      [
+        "2026-01-01",
+        100
+      ],
+      [
+        "2026-01-02",
+        0
+      ],
+      [
+        "2026-01-03",
+        260
+      ],
+      [
+        "2026-01-04",
+        0
+      ],
+      [
+        "2026-01-05",
+        0
+      ]
+    ]
+  },
+  "query-login-streaks": {
+    "columns": [
+      "user_id",
+      "starts_on",
+      "ends_on",
+      "days"
+    ],
+    "rows": [
+      [
+        1,
+        "2026-01-01",
+        "2026-01-03",
+        3
+      ],
+      [
+        3,
+        "2026-02-01",
+        "2026-02-03",
+        3
+      ]
+    ]
+  },
+  "query-sessionize-days": {
+    "columns": [
+      "user_id",
+      "starts_on",
+      "ends_on",
+      "days"
+    ],
+    "rows": [
+      [
+        1,
+        "2026-01-01",
+        "2026-01-03",
+        3
+      ],
+      [
+        1,
+        "2026-01-05",
+        "2026-01-05",
+        1
+      ],
+      [
+        2,
+        "2026-01-01",
+        "2026-01-01",
+        1
+      ],
+      [
+        2,
+        "2026-01-03",
+        "2026-01-04",
+        2
+      ],
+      [
+        3,
+        "2026-02-01",
+        "2026-02-03",
+        3
+      ]
+    ]
+  },
+  "query-day-one-retention": {
+    "columns": [
+      "user_id",
+      "first_date",
+      "retained"
+    ],
+    "rows": [
+      [
+        1,
+        "2026-01-01",
+        true
+      ],
+      [
+        2,
+        "2026-01-01",
+        false
+      ],
+      [
+        3,
+        "2026-02-01",
+        true
+      ]
+    ]
+  },
+  "query-month-over-month": {
+    "columns": [
+      "month",
+      "revenue",
+      "percent_change"
+    ],
+    "rows": [
+      [
+        "2026-01",
+        360,
+        null
+      ],
+      [
+        "2026-02",
+        240,
+        -33.33
+      ]
+    ]
+  },
+  "query-interval-overlap": {
+    "columns": [
+      "first_id",
+      "second_id"
+    ],
+    "rows": [
+      [
+        1,
+        2
+      ]
+    ]
+  },
+  "query-missing-dates": {
+    "columns": [
+      "user_id",
+      "missing_date"
+    ],
+    "rows": [
+      [
+        1,
+        "2026-01-04"
+      ],
+      [
+        2,
+        "2026-01-02"
+      ]
+    ]
+  },
+  "query-recursive-hierarchy": {
+    "columns": [
+      "id",
+      "name",
+      "depth"
+    ],
+    "rows": [
+      [
+        2,
+        "Ben",
+        1
+      ],
+      [
+        3,
+        "Cara",
+        1
+      ],
+      [
+        7,
+        "Gia",
+        1
+      ],
+      [
+        8,
+        "Hari",
+        2
+      ]
+    ]
+  },
+  "query-deduplicate-latest": {
+    "columns": [
+      "id",
+      "name",
+      "email"
+    ],
+    "rows": [
+      [
+        1,
+        "Asha",
+        "asha@example.com"
+      ],
+      [
+        2,
+        "Ben",
+        "ben@example.com"
+      ],
+      [
+        3,
+        "Cara",
+        "cara@example.com"
+      ],
+      [
+        5,
+        "Eva",
+        "dup@example.com"
+      ],
+      [
+        8,
+        "Hari",
+        "hari@example.com"
+      ]
+    ]
+  },
+  "query-first-threshold": {
+    "columns": [
+      "customer_id",
+      "id",
+      "cumulative"
+    ],
+    "rows": [
+      [
+        1,
+        102,
+        160
+      ],
+      [
+        2,
+        103,
+        200
+      ],
+      [
+        3,
+        106,
+        240
+      ]
+    ]
+  },
+  "query-keyset-pagination": {
+    "columns": [
+      "id",
+      "total"
+    ],
+    "rows": [
+      [
+        106,
+        120
+      ],
+      [
+        101,
+        100
+      ]
+    ]
+  },
+  "query-json-array": {
+    "columns": [
+      "profile_id",
+      "skill"
+    ],
+    "rows": [
+      [
+        1,
+        "C#"
+      ],
+      [
+        1,
+        "SQL"
+      ],
+      [
+        2,
+        "Angular"
+      ],
+      [
+        2,
+        "SQL"
+      ]
+    ]
+  },
+  "query-json-filter": {
+    "columns": [
+      "id",
+      "city"
+    ],
+    "rows": [
+      [
+        1,
+        "London"
+      ],
+      [
+        3,
+        "London"
+      ]
+    ]
+  },
+  "query-optional-filters": {
+    "columns": [
+      "id",
+      "name",
+      "revenue"
+    ],
+    "rows": [
+      [
+        1,
+        "Ada",
+        160
+      ],
+      [
+        2,
+        "Bo",
+        200
+      ],
+      [
+        3,
+        "Cy",
+        240
+      ]
+    ]
+  },
+  "query-union-bag": {
+    "columns": [
+      "id",
+      "bag_count",
+      "set_count"
+    ],
+    "rows": [
+      [
+        1,
+        1,
+        1
+      ],
+      [
+        2,
+        2,
+        1
+      ],
+      [
+        3,
+        2,
+        1
+      ],
+      [
+        4,
+        1,
+        1
+      ],
+      [
+        5,
+        1,
+        1
+      ],
+      [
+        6,
+        1,
+        1
+      ]
+    ]
+  },
+  "query-intersect": {
+    "columns": [
+      "customer_id"
+    ],
+    "rows": [
+      [
+        2
+      ]
+    ]
+  },
+  "query-nullable-composite-join": {
+    "columns": [
+      "id",
+      "label"
+    ],
+    "rows": [
+      [
+        1,
+        "Root"
+      ],
+      [
+        2,
+        "Team"
+      ],
+      [
+        3,
+        "Team"
+      ],
+      [
+        7,
+        "Unassigned"
+      ]
+    ]
+  },
+  "query-flatten-left-join": {
+    "columns": [
+      "customer_id",
+      "order_id"
+    ],
+    "rows": [
+      [
+        1,
+        101
+      ],
+      [
+        1,
+        102
+      ],
+      [
+        1,
+        107
+      ],
+      [
+        2,
+        103
+      ],
+      [
+        2,
+        104
+      ],
+      [
+        3,
+        105
+      ],
+      [
+        3,
+        106
+      ],
+      [
+        4,
+        null
+      ],
+      [
+        5,
+        108
+      ]
+    ]
+  },
+  "query-case-insensitive-search": {
+    "columns": [
+      "id",
+      "name"
+    ],
+    "rows": [
+      [
+        1,
+        "Asha"
+      ],
+      [
+        3,
+        "Cara"
+      ],
+      [
+        4,
+        "Dan"
+      ],
+      [
+        5,
+        "Eva"
+      ],
+      [
+        7,
+        "Gia"
+      ],
+      [
+        8,
+        "Hari"
+      ]
+    ]
+  },
+  "query-escape-like": {
+    "columns": [
+      "id",
+      "text"
+    ],
+    "rows": [
+      [
+        1,
+        "rate_100%"
+      ]
+    ]
+  },
+  "query-grouping-sets": {
+    "columns": [
+      "level",
+      "customer_id",
+      "revenue"
+    ],
+    "rows": [
+      [
+        "customer",
+        1,
+        160
+      ],
+      [
+        "customer",
+        2,
+        200
+      ],
+      [
+        "customer",
+        3,
+        240
+      ],
+      [
+        "total",
+        null,
+        600
+      ]
+    ]
+  },
+  "query-rollup": {
+    "columns": [
+      "month",
+      "customer_id",
+      "level",
+      "revenue"
+    ],
+    "rows": [
+      [
+        "2026-01",
+        1,
+        "customer",
+        160
+      ],
+      [
+        "2026-01",
+        2,
+        "customer",
+        200
+      ],
+      [
+        "2026-01",
+        null,
+        "month",
+        360
+      ],
+      [
+        "2026-02",
+        3,
+        "customer",
+        240
+      ],
+      [
+        "2026-02",
+        null,
+        "month",
+        240
+      ],
+      [
+        null,
+        null,
+        "total",
+        600
+      ]
+    ]
+  },
+  "query-three-ranks": {
+    "columns": [
+      "id",
+      "position",
+      "salary_rank",
+      "dense_rank"
+    ],
+    "rows": [
+      [
+        1,
+        1,
+        1,
+        1
+      ],
+      [
+        5,
+        2,
+        2,
+        2
+      ],
+      [
+        2,
+        3,
+        3,
+        3
+      ],
+      [
+        3,
+        4,
+        3,
+        3
+      ],
+      [
+        4,
+        5,
+        5,
+        4
+      ],
+      [
+        8,
+        6,
+        5,
+        4
+      ],
+      [
+        7,
+        7,
+        7,
+        5
+      ],
+      [
+        6,
+        8,
+        8,
+        6
+      ]
+    ]
+  },
+  "query-recursive-cycle": {
+    "columns": [
+      "node_id",
+      "depth"
+    ],
+    "rows": [
+      [
+        1,
+        0
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        3,
+        2
+      ],
+      [
+        4,
+        2
+      ]
+    ]
+  },
+  "query-timezone-boundary": {
+    "columns": [
+      "id"
+    ],
+    "rows": [
+      [
+        1
+      ],
+      [
+        2
+      ],
+      [
+        3
+      ]
+    ]
+  },
+  "query-empty-null-aggregate": {
+    "columns": [
+      "sql_sum",
+      "linq_sum",
+      "average"
+    ],
+    "rows": [
+      [
+        null,
+        0,
+        null
+      ]
+    ]
+  },
+  "query-not-in-null": {
+    "columns": [
+      "id"
+    ],
+    "rows": [
+      [
+        3
+      ]
+    ]
+  },
+  "query-correlated-average": {
+    "columns": [
+      "id",
+      "total",
+      "average"
+    ],
+    "rows": [
+      [
+        101,
+        100,
+        80
+      ]
+    ]
+  },
+  "query-cross-join": {
+    "columns": [
+      "customer_id",
+      "product_id"
+    ],
+    "rows": [
+      [
+        1,
+        1
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        2
+      ]
+    ]
+  },
+  "query-distinct-by-order": {
+    "columns": [
+      "customer_id",
+      "id"
+    ],
+    "rows": [
+      [
+        1,
+        107
+      ],
+      [
+        2,
+        104
+      ],
+      [
+        3,
+        106
+      ],
+      [
+        5,
+        108
+      ]
+    ]
+  },
+  "query-all-empty-group": {
+    "columns": [
+      "id",
+      "has_orders"
+    ],
+    "rows": [
+      [
+        3,
+        true
+      ],
+      [
+        4,
+        false
+      ]
+    ]
+  },
+  "query-lateral-top-two": {
+    "columns": [
+      "customer_id",
+      "order_id"
+    ],
+    "rows": [
+      [
+        1,
+        107
+      ],
+      [
+        1,
+        102
+      ],
+      [
+        2,
+        104
+      ],
+      [
+        2,
+        103
+      ],
+      [
+        3,
+        106
+      ],
+      [
+        3,
+        105
+      ],
+      [
+        4,
+        null
+      ],
+      [
+        5,
+        108
+      ]
+    ]
+  },
+  "query-decimal-division": {
+    "columns": [
+      "integer_average",
+      "decimal_average"
+    ],
+    "rows": [
+      [
+        96,
+        96.67
+      ]
+    ]
+  },
+  "query-blank-null-text": {
+    "columns": [
+      "id"
+    ],
+    "rows": [
+      [
+        4
+      ],
+      [
+        5
+      ],
+      [
+        6
+      ]
+    ]
+  }
+}

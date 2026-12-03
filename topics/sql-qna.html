@@ -1,0 +1,1281 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL Interview Q&amp;A · Knowledge Hub</title>
+<meta name="description" content="Logical order **FROM/JOIN → WHERE → GROUP BY → HAVING → SELECT → DISTINCT → ORDER BY → LIMIT** explains every alias, filter and window-function rule. A B-tree index is a sorted phone book: **leftmost prefix**, SARGable predicates, design composites **Equality → Sort → Range**, `INCLUDE` to kill key ">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="sql-qna">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🎯 Interview Prep QnA</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🎯 Interview Prep QnA</span></div><h1>SQL Interview Q&amp;A</h1><div class="tags"><a class="tag" href="../index.html?tag=sql">#sql</a><a class="tag" href="../index.html?tag=database">#database</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=performance">#performance</a><a class="tag" href="../index.html?tag=efcore">#efcore</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Interview Prep QnA/sql.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Logical processing, joins and reusable queries</a><a href="#lesson-2">Index access paths and production diagnosis</a><a href="#lesson-3">Transactions, conflicts and retries</a><a href="#lesson-4">Ranking and interview query patterns</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Logical order <strong>FROM/JOIN → WHERE → GROUP BY → HAVING → SELECT → DISTINCT → ORDER BY → LIMIT</strong> explains every alias, filter and window-function rule.</li><li>A B-tree index is a sorted phone book: <strong>leftmost prefix</strong>, SARGable predicates, design composites <strong>Equality → Sort → Range</strong>, <code>INCLUDE</code> to kill key lookups / heap fetches.</li><li><code>ROW_NUMBER</code>/<code>RANK</code>/<code>DENSE_RANK</code> differ only on ties; only <strong>SERIALIZABLE</strong> stops write skew — always retry <code>40001</code> / <code>40P01</code> / <code>1205</code>.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Logical processing, joins and reusable queries</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Read a query as transformations of row sets. Trace joins and filtering before reasoning about aliases, views, functions and recursive query structure.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-a-pipeline-of-sets-not-a-program">The mental model: a pipeline of sets, not a program<a class="anchor" href="#the-mental-model-a-pipeline-of-sets-not-a-program" aria-label="Link">#</a></h3>
+<p>SQL describes <strong>what</strong> set you want; the optimizer decides <strong>how</strong>. Two different "orders" matter in interviews:</p>
+<ul><li><strong>Logical order</strong> (what each clause can <em>see</em>): <code>FROM/JOIN/ON → WHERE → GROUP BY → HAVING → SELECT (+ window functions) → DISTINCT → ORDER BY → LIMIT/OFFSET/TOP</code>. This is why a <code>SELECT</code> alias is invisible in <code>WHERE</code>, why <code>HAVING</code> can use aggregates, and why you cannot put <code>ROW_NUMBER()</code> in <code>WHERE</code> (it does not exist until step 5 — wrap it in a CTE).</li><li><strong>Physical order</strong> (what the engine actually <em>does</em>): the planner is free to push filters into scans, reorder joins, and pick Nested Loop / Hash / Merge joins — as long as the result equals the logical definition. <code>EXPLAIN (ANALYZE, BUFFERS)</code> (PostgreSQL) or the <em>actual execution plan</em> + <code>SET STATISTICS IO ON</code> (SQL Server) shows the physical plan.</li></ul>
+<p>Almost every performance answer is one of three moves: <strong>read fewer rows</strong> (SARGable predicates, right index, filter early), <strong>avoid extra work per row</strong> (no key lookups/heap fetches, no per-row functions, no N+1), or <strong>avoid sorting/spilling</strong> (index that already delivers the <code>ORDER BY</code>).</p></div>
+<div class="lesson-explanation prose"><h3 id="dialect-map--your-notes-are-postgresql-many-net-shops-run-sql-server">Dialect map — your notes are PostgreSQL, many .NET shops run SQL Server<a class="anchor" href="#dialect-map--your-notes-are-postgresql-many-net-shops-run-sql-server" aria-label="Link">#</a></h3>
+<p>The owner's guide is PostgreSQL-first. Interviewers for .NET roles often switch to SQL Server mid-question, so know the translation:</p>
+<div class="table-wrap"><table><thead><tr><th>Concept</th><th>PostgreSQL</th><th>SQL Server</th></tr></thead><tbody><tr><td>Row limiting</td><td><code>LIMIT 10 OFFSET 20</code></td><td><code>TOP (10)</code> or <code>ORDER BY … OFFSET 20 ROWS FETCH NEXT 10 ROWS ONLY</code></td></tr><tr><td>Per-row subquery join</td><td><code>CROSS JOIN LATERAL</code> / <code>LEFT JOIN LATERAL … ON true</code></td><td><code>CROSS APPLY</code> / <code>OUTER APPLY</code></td></tr><tr><td>Latest row per group</td><td><code>DISTINCT ON (customer_id) … ORDER BY customer_id, tx_date DESC</code></td><td><code>ROW_NUMBER()</code> in a CTE, or <code>CROSS APPLY (SELECT TOP 1 …)</code></td></tr><tr><td>Upsert</td><td><code>INSERT … ON CONFLICT … DO UPDATE</code> (atomic)</td><td><code>MERGE … WITH (HOLDLOCK)</code> or <code>UPDATE</code> then <code>INSERT</code> inside a serializable range lock</td></tr><tr><td>Return changed rows</td><td><code>RETURNING *</code></td><td><code>OUTPUT inserted.*</code></td></tr><tr><td>Queue claim</td><td><code>FOR UPDATE SKIP LOCKED</code></td><td><code>WITH (UPDLOCK, READPAST, ROWLOCK)</code></td></tr><tr><td>Table storage</td><td>Heap + secondary indexes (TID pointers)</td><td>Clustered index <em>is</em> the table (usually the PK)</td></tr><tr><td>Default isolation</td><td>Read Committed (MVCC snapshots per statement)</td><td>Read Committed (locking) unless <code>READ_COMMITTED_SNAPSHOT ON</code> (default in Azure SQL)</td></tr><tr><td>Deadlock / serialization error</td><td><code>40P01</code> / <code>40001</code></td><td><code>1205</code> / <code>3960</code> (snapshot update conflict)</td></tr><tr><td>Slow-query history</td><td><code>pg_stat_statements</code></td><td>Query Store</td></tr><tr><td>Row-value compare <code>(a,b) &lt; (x,y)</code></td><td>✅ supported</td><td>❌ — expand to <code>a &lt; x OR (a = x AND b &lt; y)</code></td></tr></tbody></table></div></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/sql.md"><h3 id="ultimate-postgresql--c-senior-developer-interview-handbook-3-5-yoe">Ultimate PostgreSQL &amp; C# Senior Developer Interview Handbook (3-5+ YOE)</h3><blockquote class="note-quote"><p><strong>Architect's Note:</strong> This handbook is designed for senior backend developers pair-programming and interviewing for ASP.NET Core (.NET 8+) and PostgreSQL architectures. Every topic follows a strict 12-point interview structure including spoken explanation guidance, internal execution diagrams, priority star ratings (⭐⭐⭐⭐⭐ to ⭐), legacy vs. modern .NET 8+ comparisons, and a 2-minute revision sheet.</p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/sql.md"><h3 id="module-1-query-execution-engine--logical-processing-architecture">Module 1: Query Execution Engine &amp; Logical Processing Architecture</h3><hr>
+<h4 id="1-overview">1. Overview<a class="anchor" href="#1-overview" aria-label="Link">#</a></h4>
+<p>When an application sends a <code>SELECT</code> statement to PostgreSQL, the database engine processes the query in a strict logical and physical sequence that differs significantly from how the query is written in SQL code. Understanding this distinction is fundamental to diagnosing slow queries and explaining performance choices during architectural interviews.</p>
+<hr>
+<h4 id="2-fundamentals">2. Fundamentals<a class="anchor" href="#2-fundamentals" aria-label="Link">#</a></h4>
+<ul><li><strong>What:</strong> The SQL Execution Engine translates declarative text (<code>SELECT ... FROM ... WHERE ...</code>) into an imperative procedural execution plan consisting of physical algorithms (Scan types, Join algorithms, Aggregation methods).</li><li><strong>Why:</strong> SQL is declarative (you state <em>what</em> data you want), whereas the engine must decide <em>how</em> to physically retrieve it from disk or RAM shared buffers in the shortest time.</li><li><strong>When to leverage:</strong> Every time you write LINQ in EF Core, write raw SQL, or analyze database CPU/Memory bottlenecks in production.</li><li><strong>Advantages:</strong>
+<ul><li>Declarative syntax allows the database query optimizer to optimize queries automatically as data sizes grow.</li><li>Allows separation of application business logic from physical data storage structures.</li></ul></li><li><strong>Disadvantages:</strong>
+<ul><li>Poorly written queries can trick the query planner into picking inefficient physical operators (e.g., Sequential Scan instead of Index Seek).</li><li>Opaque execution paths can obscure hidden performance bugs if developers do not inspect execution plans.</li></ul></li></ul>
+<hr>
+<h4 id="3-internal-working">3. Internal Working<a class="anchor" href="#3-internal-working" aria-label="Link">#</a></h4>
+<h5 id="written-syntax-order-vs-internal-logical-execution-pipeline">Written Syntax Order vs. Internal Logical Execution Pipeline<a class="anchor" href="#written-syntax-order-vs-internal-logical-execution-pipeline" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Written Syntax Order:
+SELECT ➡️ FROM ➡️ JOIN ➡️ WHERE ➡️ GROUP BY ➡️ HAVING ➡️ ORDER BY ➡️ LIMIT
+
+Internal Logical Execution Order:
+[1. FROM] ➡️ [2. ON] ➡️ [3. JOIN] ➡️ [4. WHERE] ➡️ [5. GROUP BY] 
+    ⬇️
+[Step 6: HAVING] ➡️ [Step 7: SELECT / WINDOW] ➡️ [Step 8: DISTINCT] ➡️ [Step 9: ORDER BY] ➡️ [Step 10: LIMIT/OFFSET]</code></pre></div>
+<h5 id="physical-execution-phases-in-postgresql-engine">Physical Execution Phases in PostgreSQL Engine<a class="anchor" href="#physical-execution-phases-in-postgresql-engine" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">[SQL Query String]
+       │
+       ▼
+ ┌───────────┐
+ │ 1. Parser │ ──► Syntax Validation &amp; Abstract Syntax Tree (AST) Generation
+ └─────┬─────┘
+       │
+       ▼
+ ┌───────────┐
+ │ 2. Binder │ ──► Catalog Lookup (Verifies tables, columns, types in pg_class)
+ └─────┬─────┘
+       │
+       ▼
+ ┌───────────┐
+ │3. Planner │ ──► Cost Estimation (pg_statistic) &amp; Path Selection
+ └─────┬─────┘
+       │
+       ▼
+ ┌───────────┐
+ │4. Executor│ ──► Iterates plan nodes, fetches tuples from Shared Buffers / Disk
+ └───────────┘</code></pre></div>
+<hr>
+<h4 id="4-simple-code-examples">4. Simple Code Examples<a class="anchor" href="#4-simple-code-examples" aria-label="Link">#</a></h4>
+<h5 id="standard-multi-clause-query">Standard Multi-Clause Query<a class="anchor" href="#standard-multi-clause-query" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT 
+    c.country,
+    COUNT(o.order_id) AS total_orders,
+    SUM(o.amount) AS total_spent
+FROM customers c
+INNER JOIN orders o ON c.customer_id = o.customer_id
+WHERE o.status = &#x27;COMPLETED&#x27;
+GROUP BY c.country
+HAVING SUM(o.amount) &gt; 10000
+ORDER BY total_spent DESC
+LIMIT 5;</code></pre></div>
+<hr>
+<h4 id="5-real-project-usage">5. Real Project Usage<a class="anchor" href="#5-real-project-usage" aria-label="Link">#</a></h4>
+<p>In enterprise ASP.NET Core e-commerce and SaaS platforms, understanding execution order prevents memory exhaustion. For example, applying <code>.Where(x =&gt; x.Status == &quot;Active&quot;)</code> in LINQ maps to <code>WHERE</code> (Step 4), filtering out millions of inactive customer records <em>before</em> the engine performs expensive <code>GROUP BY</code> memory aggregation (Step 5).</p>
+<hr>
+<h4 id="6-frequently-asked-interview-questions">6. Frequently Asked Interview Questions<a class="anchor" href="#6-frequently-asked-interview-questions" aria-label="Link">#</a></h4>
+<h5 id="q1-why-cant-you-reference-a-column-alias-defined-in-the-select-clause-inside-the-where-clause">⭐⭐⭐⭐⭐ Q1: Why can't you reference a column alias defined in the <code>SELECT</code> clause inside the <code>WHERE</code> clause?<a class="anchor" href="#q1-why-cant-you-reference-a-column-alias-defined-in-the-select-clause-inside-the-where-clause" aria-label="Link">#</a></h5>
+<ul><li><strong>Spoken Answer for Interview:</strong>
+<blockquote class="note-quote"><p><em>"In SQL's logical execution pipeline, the <code>WHERE</code> clause is evaluated at Step 4, whereas the <code>SELECT</code> clause—which defines column aliases—is evaluated at Step 7. Because <code>WHERE</code> runs long before <code>SELECT</code>, the database engine has not yet projected or created the alias when filtering rows. To filter by a computed expression, you must repeat the expression in <code>WHERE</code>, or wrap the query in a CTE or subquery."</em></p></blockquote></li></ul>
+<h5 id="q2-why-can-you-use-a-select-column-alias-inside-an-order-by-clause">⭐⭐⭐⭐ Q2: Why CAN you use a <code>SELECT</code> column alias inside an <code>ORDER BY</code> clause?<a class="anchor" href="#q2-why-can-you-use-a-select-column-alias-inside-an-order-by-clause" aria-label="Link">#</a></h5>
+<ul><li><strong>Spoken Answer for Interview:</strong>
+<blockquote class="note-quote"><p><em>"Because <code>ORDER BY</code> is evaluated at Step 9 of the execution pipeline, which takes place after the <code>SELECT</code> clause (Step 7). At that stage, all projected column expressions and aliases have been fully created in memory, making them accessible for sorting."</em></p></blockquote></li></ul>
+<hr>
+<h4 id="7-follow-up-questions-interviewers-commonly-ask">7. Follow-up Questions Interviewers Commonly Ask<a class="anchor" href="#7-follow-up-questions-interviewers-commonly-ask" aria-label="Link">#</a></h4>
+<h5 id="follow-up-what-is-the-difference-between-explain-and-explain-analyze-in-postgresql">❓ Follow-up: "What is the difference between <code>EXPLAIN</code> and <code>EXPLAIN ANALYZE</code> in PostgreSQL?"<a class="anchor" href="#follow-up-what-is-the-difference-between-explain-and-explain-analyze-in-postgresql" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer:</strong> <code>EXPLAIN</code> calculates an estimated execution cost tree using current table statistics (<code>pg_statistic</code>) without actually running the query. <code>EXPLAIN ANALYZE</code> executes the query on the database, returning real millisecond timings, actual row counts, and shared buffer hits. </li><li><strong>Warning:</strong> Never run <code>EXPLAIN ANALYZE</code> on a production <code>DELETE</code> or <code>UPDATE</code> without wrapping it in a transaction rollback (<code>BEGIN; EXPLAIN ANALYZE DELETE ...; ROLLBACK;</code>)!</li></ul>
+<hr>
+<h4 id="8-advanced-concepts-explain-analyze-buffers-analysis">8. Advanced Concepts: <code>EXPLAIN (ANALYZE, BUFFERS)</code> Analysis<a class="anchor" href="#8-advanced-concepts-explain-analyze-buffers-analysis" aria-label="Link">#</a></h4>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Sort  (cost=15420.33..15422.50 rows=867 width=28) (actual time=45.120..45.210 rows=910 loops=1)
+  Sort Key: created_at DESC
+  Sort Method: quicksort  Memory: 95kB
+  Buffers: shared hit=412 read=120
+  -&gt;  Bitmap Heap Scan on orders  (cost=42.10..15378.10 rows=867 width=28) (actual time=2.150..44.020 rows=910 loops=1)
+        Recheck Cond: (customer_id = 450912)
+        Filter: (status = &#x27;COMPLETED&#x27;::text)
+        Buffers: shared hit=412 read=120
+        -&gt;  Bitmap Index Scan on idx_orders_customer_id  (cost=0.00..41.88 rows=1050 width=0)</code></pre></div>
+<ul><li><strong><code>cost=42.10..15378.10</code>:</strong> <code>42.10</code> is startup cost (time to return first tuple); <code>15378.10</code> is total cost to complete node.</li><li><strong><code>rows=867</code> vs <code>actual rows=910</code>:</strong> Minor divergence is normal. A 10x+ discrepancy indicates stale statistics (<code>ANALYZE orders;</code> required).</li><li><strong><code>Buffers: shared hit=412 read=120</code>:</strong> 412 memory pages retrieved from PostgreSQL Shared RAM; 120 pages read from physical NVMe disk (I/O bottleneck).</li></ul>
+<hr>
+<h4 id="9-tricky--situational-questions">9. Tricky / Situational Questions<a class="anchor" href="#9-tricky--situational-questions" aria-label="Link">#</a></h4>
+<h5 id="tricky-q-you-have-a-query-where-price--11--100-the-index-on-price-is-ignored-why-and-how-do-you-fix-it">🧪 Tricky Q: "You have a query <code>WHERE price * 1.1 &gt; 100</code>. The index on <code>price</code> is ignored. Why, and how do you fix it?"<a class="anchor" href="#tricky-q-you-have-a-query-where-price--11--100-the-index-on-price-is-ignored-why-and-how-do-you-fix-it" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer:</strong> Applying mathematical operators or functions to an indexed column violates <strong>SARGability</strong> (Search Argument Ability), forcing a full Sequential Scan. </li><li><strong>Fix (SARGable Predicate):</strong> Move the math to the constant side:
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- ✅ SARGable: Enables B-Tree Index Seek!
+SELECT * FROM products WHERE price &gt; 100 / 1.1;</code></pre></div></li></ul>
+<hr>
+<h4 id="10-best-practices">10. Best Practices<a class="anchor" href="#10-best-practices" aria-label="Link">#</a></h4>
+<ul><li>Always place row filters in <code>WHERE</code> rather than <code>HAVING</code> whenever possible to reduce row volume prior to aggregation.</li><li>Tag EF Core LINQ queries with <code>.TagWith(&quot;OperationName&quot;)</code> so generated SQL queries can be tracked inside <code>pg_stat_statements</code>.</li></ul>
+<hr>
+<h4 id="11-common-mistakes--production-tips">11. Common Mistakes &amp; Production Tips<a class="anchor" href="#11-common-mistakes--production-tips" aria-label="Link">#</a></h4>
+<ul><li>❌ <strong>Mistake:</strong> Using <code>SELECT DISTINCT</code> to mask improper <code>JOIN</code> duplication. This forces an unnecessary sort/unique execution node.</li><li>💡 <strong>Production Tip:</strong> Enable <code>track_io_timing = on</code> in <code>postgresql.conf</code> to see exact physical disk read/write time in <code>EXPLAIN (ANALYZE, BUFFERS)</code>.</li></ul>
+<hr>
+<h4 id="2-minute-revision-sheet">⚡ 2-Minute Revision Sheet<a class="anchor" href="#2-minute-revision-sheet" aria-label="Link">#</a></h4>
+<ul><li><strong>Execution Order:</strong> <code>FROM -&gt; JOIN -&gt; WHERE -&gt; GROUP BY -&gt; HAVING -&gt; SELECT -&gt; DISTINCT -&gt; ORDER BY -&gt; LIMIT</code>.</li><li><strong>Alias Rules:</strong> Aliases are visible in <code>ORDER BY</code> and <code>HAVING</code> (in some dialects), but <strong>never</strong> in <code>WHERE</code>.</li><li><strong>SARGability:</strong> Never wrap indexed columns in functions or calculations in <code>WHERE</code> predicates.</li><li><strong>Profiling:</strong> <code>EXPLAIN</code> = estimate; <code>EXPLAIN ANALYZE</code> = real execution + timing.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/sql.md"><h3 id="module-3-database-views-standard-vs-materialized-views">Module 3: Database Views (Standard vs. Materialized Views)</h3><hr>
+<h4 id="1-overview-2">1. Overview<a class="anchor" href="#1-overview-2" aria-label="Link">#</a></h4>
+<p>Database Views are virtual or physical tables created by saving SQL queries. They abstract complex JOIN logic, secure sensitive schema fields, and pre-calculate heavy analytical reporting datasets.</p>
+<hr>
+<h4 id="2-fundamentals-2">2. Fundamentals<a class="anchor" href="#2-fundamentals-2" aria-label="Link">#</a></h4>
+<ul><li><strong>What:</strong> A Standard View is a virtual table representing a stored SQL query. A <strong>Materialized View</strong> physically executes the query and persists the result set on disk.</li><li><strong>Why:</strong> Standard Views eliminate duplicated complex JOIN logic in code. Materialized Views turn multi-second analytical aggregate queries into instant 1ms index lookups.</li><li><strong>When to use Standard Views:</strong> For logical abstractions, row/column level security, and simplifying complex LINQ queries.</li><li><strong>When to use Materialized Views:</strong> For executive dashboards, nightly reporting, and complex aggregates over millions of records.</li><li><strong>Advantages &amp; Disadvantages:</strong>
+<ul><li><em>Standard View:</em> 0 disk overhead, always real-time data; BUT offers 0 performance improvement (evaluates underlying query every execution).</li><li><em>Materialized View:</em> Instant read speed; BUT requires disk space and periodic data refresh.</li></ul></li></ul>
+<hr>
+<h4 id="3-internal-working-2">3. Internal Working<a class="anchor" href="#3-internal-working-2" aria-label="Link">#</a></h4>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Standard View (Virtual):
+[ Client Query ] ──► [ View Definition ] ──► [ Expands to Base Table Query ] ──► [ Table Heap Scan ]
+
+Materialized View (Persisted):
+[ Client Query ] ──► [ Materialized View Disk Storage ] ──► [ Direct B-Tree Index Scan ] ⚡
+                          ▲
+                          │ (Refreshed via Background Cron / Worker)
+                 [ Base Table Changes ]</code></pre></div>
+<hr>
+<h4 id="4-simple-code-examples-2">4. Simple Code Examples<a class="anchor" href="#4-simple-code-examples-2" aria-label="Link">#</a></h4>
+<h5 id="1-creating-a-materialized-view">1. Creating a Materialized View<a class="anchor" href="#1-creating-a-materialized-view" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">CREATE MATERIALIZED VIEW mv_monthly_sales_summary AS
+SELECT 
+    DATE_TRUNC(&#x27;month&#x27;, order_date) AS sales_month,
+    product_id,
+    COUNT(order_id) AS total_orders,
+    SUM(amount) AS total_revenue
+FROM orders
+GROUP BY 1, 2;
+
+-- Create Unique Index to enable Concurrent Refresh!
+CREATE UNIQUE INDEX idx_mv_sales_month_prod 
+ON mv_monthly_sales_summary (sales_month, product_id);</code></pre></div>
+<h5 id="2-refreshing-materialized-views-in-production">2. Refreshing Materialized Views in Production<a class="anchor" href="#2-refreshing-materialized-views-in-production" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- Non-blocking refresh (Requires UNIQUE index)
+REFRESH MATERIALIZED VIEW CONCURRENTLY mv_monthly_sales_summary;</code></pre></div>
+<hr>
+<h4 id="5-real-project-usage-2">5. Real Project Usage<a class="anchor" href="#5-real-project-usage-2" aria-label="Link">#</a></h4>
+<p>In an ASP.NET Core financial system, calculating customer credit risk scores across millions of ledger entries takes 12 seconds. Pre-computing scores inside a Materialized View and scheduling a C# <code>IHostedService</code> cron job to call <code>REFRESH MATERIALIZED VIEW CONCURRENTLY</code> every hour drops API latency to 4ms.</p>
+<hr>
+<h4 id="6-frequently-asked-interview-questions-2">6. Frequently Asked Interview Questions<a class="anchor" href="#6-frequently-asked-interview-questions-2" aria-label="Link">#</a></h4>
+<h5 id="q1-what-is-the-main-difference-between-a-standard-view-and-a-materialized-view">⭐⭐⭐⭐ Q1: What is the main difference between a Standard View and a Materialized View?<a class="anchor" href="#q1-what-is-the-main-difference-between-a-standard-view-and-a-materialized-view" aria-label="Link">#</a></h5>
+<ul><li><strong>Spoken Answer for Interview:</strong>
+<blockquote class="note-quote"><p><em>"A Standard View is a virtual table that executes its underlying SQL query dynamically every time it is queried. It stores zero data on disk. A Materialized View executes the underlying query once and persists the result set physically on disk, allowing indexes to be created on it. Standard Views guarantee real-time data but offer no performance boost, whereas Materialized Views offer instant performance for heavy aggregates at the cost of requiring explicit data refreshes."</em></p></blockquote></li></ul>
+<hr>
+<h4 id="7-follow-up-questions-interviewers-commonly-ask-2">7. Follow-up Questions Interviewers Commonly Ask<a class="anchor" href="#7-follow-up-questions-interviewers-commonly-ask-2" aria-label="Link">#</a></h4>
+<h5 id="follow-up-what-happens-when-you-run-refresh-materialized-view-without-the-concurrently-keyword">❓ Follow-up: "What happens when you run <code>REFRESH MATERIALIZED VIEW</code> without the <code>CONCURRENTLY</code> keyword?"<a class="anchor" href="#follow-up-what-happens-when-you-run-refresh-materialized-view-without-the-concurrently-keyword" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer:</strong> Without <code>CONCURRENTLY</code>, PostgreSQL acquires an <code>AccessExclusiveLock</code> on the Materialized View, blocking all application read queries (<code>SELECT</code>) until the full refresh completes. <code>CONCURRENTLY</code> uses temporary diff tables to refresh data without blocking concurrent reads (requires a <code>UNIQUE</code> index).</li></ul>
+<hr>
+<h4 id="8-advanced-concepts-ef-core-mapping-to-views">8. Advanced Concepts: EF Core Mapping to Views<a class="anchor" href="#8-advanced-concepts-ef-core-mapping-to-views" aria-label="Link">#</a></h4>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// .NET 8+ DbContext Mapping
+public class AppDbContext : DbContext
+{
+    public DbSet&lt;MonthlySalesSummary&gt; MonthlySales { get; set; }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        // Map C# entity to PostgreSQL Materialized View
+        modelBuilder.Entity&lt;MonthlySalesSummary&gt;()
+            .ToView(&quot;mv_monthly_sales_summary&quot;)
+            .HasNoKey();
+    }
+}</code></pre></div>
+<hr>
+<h4 id="9-tricky--situational-questions-2">9. Tricky / Situational Questions<a class="anchor" href="#9-tricky--situational-questions-2" aria-label="Link">#</a></h4>
+<h5 id="tricky-q-can-you-execute-insert-update-or-delete-on-a-postgresql-materialized-view">🧪 Tricky Q: "Can you execute <code>INSERT</code>, <code>UPDATE</code>, or <code>DELETE</code> on a PostgreSQL Materialized View?"<a class="anchor" href="#tricky-q-can-you-execute-insert-update-or-delete-on-a-postgresql-materialized-view" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer:</strong> <strong>No.</strong> Materialized Views are strictly read-only data snapshots. To update underlying data, you must perform DML statements on the base source tables and trigger a <code>REFRESH MATERIALIZED VIEW</code>.</li></ul>
+<hr>
+<h4 id="10-best-practices-2">10. Best Practices<a class="anchor" href="#10-best-practices-2" aria-label="Link">#</a></h4>
+<ul><li>Always build a <code>UNIQUE</code> index on Materialized Views so you can run <code>REFRESH MATERIALIZED VIEW CONCURRENTLY</code>.</li><li>Use Standard Views for row-level security policies (e.g. filtering multi-tenant data by <code>tenant_id</code>).</li></ul>
+<hr>
+<h4 id="11-common-mistakes--production-tips-2">11. Common Mistakes &amp; Production Tips<a class="anchor" href="#11-common-mistakes--production-tips-2" aria-label="Link">#</a></h4>
+<ul><li>❌ <strong>Mistake:</strong> Expecting Standard Views to speed up slow queries.</li><li>💡 <strong>Production Tip:</strong> Use PostgreSQL background job managers (or C# Hangfire) to trigger concurrent materialized view refreshes during off-peak hours.</li></ul>
+<hr>
+<h4 id="2-minute-revision-sheet-2">⚡ 2-Minute Revision Sheet<a class="anchor" href="#2-minute-revision-sheet-2" aria-label="Link">#</a></h4>
+<ul><li><strong>Standard View:</strong> Virtual saved query, 0 disk size, real-time data, 0 performance gain.</li><li><strong>Materialized View:</strong> Physically saved query result on disk, indexed, ultra-fast reads, requires data refresh.</li><li><strong>Non-Blocking Refresh:</strong> <code>REFRESH MATERIALIZED VIEW CONCURRENTLY</code> (requires a <code>UNIQUE</code> index).</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/sql.md"><h3 id="module-4-stored-procedures-functions--triggers">Module 4: Stored Procedures, Functions &amp; Triggers</h3><hr>
+<h4 id="1-overview-3">1. Overview<a class="anchor" href="#1-overview-3" aria-label="Link">#</a></h4>
+<p>Database server-side logic can be encapsulated in <strong>Stored Procedures</strong> (<code>PROCEDURE</code>), <strong>User-Defined Functions</strong> (<code>FUNCTION</code>), and <strong>Triggers</strong>. Understanding their structural boundaries, transactional capabilities, and execution contexts is a frequent interview filter.</p>
+<hr>
+<h4 id="2-fundamentals-3">2. Fundamentals<a class="anchor" href="#2-fundamentals-3" aria-label="Link">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Feature</th><th>Stored Procedure (<code>PROCEDURE</code>)</th><th>User-Defined Function (<code>FUNCTION</code>)</th></tr></thead><tbody><tr><td><strong>Primary Purpose</strong></td><td>Business processes &amp; batch task workflows</td><td>Pure calculations &amp; transformations</td></tr><tr><td><strong>Return Value</strong></td><td>Optional (Can return 0, 1, or multiple sets)</td><td><strong>Mandatory</strong> (Must return scalar or table)</td></tr><tr><td><strong>DML Support</strong></td><td>✅ <code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code> allowed</td><td>❌ Read-Only in standard queries</td></tr><tr><td><strong>Transaction Control</strong></td><td>✅ Can <code>COMMIT</code> &amp; <code>ROLLBACK</code> internally</td><td>❌ Cannot manage transactions</td></tr><tr><td><strong>Invocation</strong></td><td>Executed via <code>CALL proc_name()</code></td><td>Called inline inside <code>SELECT</code>, <code>WHERE</code>, <code>JOIN</code></td></tr></tbody></table></div>
+<hr>
+<h4 id="3-internal-working-3">3. Internal Working<a class="anchor" href="#3-internal-working-3" aria-label="Link">#</a></h4>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Function Invocation:
+SELECT employee_id, calculate_tax(salary) FROM employees;
+ └─► Executed inline inside query iterator per tuple (Pure scalar computation)
+
+Procedure Invocation:
+CALL process_monthly_payroll(2026, 07);
+ └─► Standalone execution context (Manages internal transactions &amp; batch updates)</code></pre></div>
+<hr>
+<h4 id="4-simple-code-examples-3">4. Simple Code Examples<a class="anchor" href="#4-simple-code-examples-3" aria-label="Link">#</a></h4>
+<h5 id="1-postgresql-user-defined-function-calculates-net-tax">1. PostgreSQL User-Defined Function (Calculates Net Tax)<a class="anchor" href="#1-postgresql-user-defined-function-calculates-net-tax" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">CREATE OR REPLACE FUNCTION fn_calculate_tax(salary NUMERIC)
+RETURNS NUMERIC AS $$
+BEGIN
+    RETURN salary * 0.20;
+END;
+$$ LANGUAGE plpgsql IMMUTABLE;</code></pre></div>
+<h5 id="2-postgresql-stored-procedure-with-internal-transaction-control">2. PostgreSQL Stored Procedure with Internal Transaction Control<a class="anchor" href="#2-postgresql-stored-procedure-with-internal-transaction-control" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">CREATE OR REPLACE PROCEDURE proc_transfer_funds(
+    sender_id INT, 
+    receiver_id INT, 
+    amount NUMERIC
+)
+LANGUAGE plpgsql AS $$
+BEGIN
+    -- Deduct from sender
+    UPDATE accounts SET balance = balance - amount WHERE account_id = sender_id;
+    -- Add to receiver
+    UPDATE accounts SET balance = balance + amount WHERE account_id = receiver_id;
+
+    -- Internal Transaction Commit!
+    COMMIT;
+END;
+$$;</code></pre></div>
+<hr>
+<h4 id="5-real-project-usage-3">5. Real Project Usage<a class="anchor" href="#5-real-project-usage-3" aria-label="Link">#</a></h4>
+<p>In enterprise C# applications, heavy batch operations (e.g. archiving 5,000,000 audit logs at midnight) are offloaded to Stored Procedures using <code>CALL proc_archive_logs()</code> via EF Core <code>ExecuteSqlInterpolatedAsync</code>, avoiding the latency of transferring millions of rows over network sockets into C# application memory.</p>
+<hr>
+<h4 id="6-frequently-asked-interview-questions-3">6. Frequently Asked Interview Questions<a class="anchor" href="#6-frequently-asked-interview-questions-3" aria-label="Link">#</a></h4>
+<h5 id="q1-can-a-user-defined-function-execute-update-or-delete-statements-or-manage-transactions">⭐⭐⭐⭐⭐ Q1: Can a User-Defined Function execute <code>UPDATE</code> or <code>DELETE</code> statements or manage transactions?<a class="anchor" href="#q1-can-a-user-defined-function-execute-update-or-delete-statements-or-manage-transactions" aria-label="Link">#</a></h5>
+<ul><li><strong>Spoken Answer for Interview:</strong>
+<blockquote class="note-quote"><p><em>"No. User-Defined Functions called inside standard <code>SELECT</code> statements are designed to be side-effect free and scalar. They cannot issue <code>COMMIT</code> or <code>ROLLBACK</code> commands. If you need transaction control or data modification workflows, you must use a Stored Procedure called via the <code>CALL</code> statement."</em></p></blockquote></li></ul>
+<hr>
+<h4 id="7-follow-up-questions-interviewers-commonly-ask-3">7. Follow-up Questions Interviewers Commonly Ask<a class="anchor" href="#7-follow-up-questions-interviewers-commonly-ask-3" aria-label="Link">#</a></h4>
+<h5 id="follow-up-what-is-the-performance-risk-of-calling-a-plpgsql-function-inside-a-where-clause-on-a-10m-row-table">❓ Follow-up: "What is the performance risk of calling a PL/pgSQL Function inside a <code>WHERE</code> clause on a 10M row table?"<a class="anchor" href="#follow-up-what-is-the-performance-risk-of-calling-a-plpgsql-function-inside-a-where-clause-on-a-10m-row-table" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer:</strong> It causes an $O(N)$ execution penalty. The database engine context-switches to the PL/pgSQL runtime engine for <em>every single row</em> evaluated in the table scan. Furthermore, wrapping an indexed column inside a function prevents B-Tree index seeks (SARGability violation).</li></ul>
+<hr>
+<h4 id="8-advanced-concepts-executing-procedures-in-ef-core-net-8">8. Advanced Concepts: Executing Procedures in EF Core (.NET 8+)<a class="anchor" href="#8-advanced-concepts-executing-procedures-in-ef-core-net-8" aria-label="Link">#</a></h4>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public async Task TransferFundsAsync(AppDbContext context, int senderId, int receiverId, decimal amount)
+{
+    // Execute PostgreSQL Stored Procedure directly
+    await context.Database.ExecuteSqlInterpolatedAsync(
+        $&quot;CALL proc_transfer_funds({senderId}, {receiverId}, {amount})&quot;
+    );
+}</code></pre></div>
+<hr>
+<h4 id="9-tricky--situational-questions-3">9. Tricky / Situational Questions<a class="anchor" href="#9-tricky--situational-questions-3" aria-label="Link">#</a></h4>
+<h5 id="tricky-q-what-is-a-database-trigger-and-why-are-senior-architects-cautious-about-overusing-them">🧪 Tricky Q: "What is a Database Trigger, and why are senior architects cautious about overusing them?"<a class="anchor" href="#tricky-q-what-is-a-database-trigger-and-why-are-senior-architects-cautious-about-overusing-them" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer:</strong> A Trigger automatically executes a function when a specified DML event (<code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code>) occurs on a table. </li><li><strong>Architectural Risk:</strong> Triggers introduce hidden magic and implicit side-effects that execute outside application code logic. They complicate debugging, cause hidden lock contention, and can trigger cascading performance bottlenecks.</li></ul>
+<hr>
+<h4 id="10-best-practices-3">10. Best Practices<a class="anchor" href="#10-best-practices-3" aria-label="Link">#</a></h4>
+<ul><li>Mark pure deterministic functions with <code>IMMUTABLE</code> in PostgreSQL so the optimizer can cache result outputs.</li><li>Keep business rules inside C# application services, using Stored Procedures primarily for performance-critical bulk operations.</li></ul>
+<hr>
+<h4 id="11-common-mistakes--production-tips-3">11. Common Mistakes &amp; Production Tips<a class="anchor" href="#11-common-mistakes--production-tips-3" aria-label="Link">#</a></h4>
+<ul><li>❌ <strong>Mistake:</strong> Implementing core domain validation exclusively inside database triggers.</li><li>💡 <strong>Production Tip:</strong> Set <code>SET lock_timeout = &#x27;3s&#x27;;</code> inside stored procedures handling bulk updates to prevent blocking API operations.</li></ul>
+<hr>
+<h4 id="2-minute-revision-sheet-3">⚡ 2-Minute Revision Sheet<a class="anchor" href="#2-minute-revision-sheet-3" aria-label="Link">#</a></h4>
+<ul><li><strong>Procedure:</strong> <code>CALL proc()</code>, can use DML, can <code>COMMIT</code>/<code>ROLLBACK</code>.</li><li><strong>Function:</strong> Inline in <code>SELECT</code>, must return a value, read-only, NO transactions.</li><li><strong>Function volatile flags:</strong> <code>IMMUTABLE</code> (always same result for same input -&gt; cacheable), <code>STABLE</code>, <code>VOLATILE</code>.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/sql.md"><h3 id="module-5-common-table-expressions-ctes--recursive-hierarchies">Module 5: Common Table Expressions (CTEs) &amp; Recursive Hierarchies</h3><hr>
+<h4 id="1-overview-4">1. Overview<a class="anchor" href="#1-overview-4" aria-label="Link">#</a></h4>
+<p>Common Table Expressions (CTEs) provide temporary named result sets created using the <code>WITH</code> clause. They convert unreadable nested subqueries into modular code blocks and enable graph/tree hierarchy traversals using <code>WITH RECURSIVE</code>.</p>
+<hr>
+<h4 id="2-fundamentals-4">2. Fundamentals<a class="anchor" href="#2-fundamentals-4" aria-label="Link">#</a></h4>
+<ul><li><strong>What:</strong> A temporary inline result set available only within the execution scope of a single <code>SELECT</code>, <code>INSERT</code>, <code>UPDATE</code>, or <code>DELETE</code> statement.</li><li><strong>Why:</strong> Replaces nested subqueries with readable top-down code modules and provides the only native SQL mechanism to traverse recursive parent-child tree data.</li><li><strong>When to use:</strong> Multi-step analytical queries, org charts, category trees, and bill-of-materials (BOM) expansions.</li><li><strong>Advantages:</strong> Unmatched readability and clean recursive graph processing.</li><li><strong>Disadvantages:</strong> Prior to Postgres 12, CTEs were absolute optimization fences (forcing materialization in memory).</li></ul>
+<hr>
+<h4 id="3-internal-working-with-recursive-execution-flow">3. Internal Working: <code>WITH RECURSIVE</code> Execution Flow<a class="anchor" href="#3-internal-working-with-recursive-execution-flow" aria-label="Link">#</a></h4>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">1. Evaluate Anchor Member ──► Insert into Working Table &amp; Result Queue
+                                       │
+2. Evaluate Recursive Member ◄─────────┘ (Joins Working Table)
+       │
+       ├──► Returns New Rows? ──► Replace Working Table &amp; Repeat Step 2
+       │
+       └──► Returns 0 Rows?   ──► Terminate Loop &amp; Return Union Result</code></pre></div>
+<hr>
+<h4 id="4-simple-code-examples-4">4. Simple Code Examples<a class="anchor" href="#4-simple-code-examples-4" aria-label="Link">#</a></h4>
+<h5 id="recursive-category-tree-traversal-with-recursive">Recursive Category Tree Traversal (<code>WITH RECURSIVE</code>)<a class="anchor" href="#recursive-category-tree-traversal-with-recursive" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">WITH RECURSIVE CategoryHierarchy AS (
+    -- 1. Anchor Member: Root Parent Category
+    SELECT id, name, parent_id, 1 AS depth
+    FROM categories
+    WHERE parent_id IS NULL
+
+    UNION ALL
+
+    -- 2. Recursive Member: Join children to parent CTE
+    SELECT c.id, c.name, c.parent_id, ch.depth + 1
+    FROM categories c
+    INNER JOIN CategoryHierarchy ch ON c.parent_id = ch.id
+)
+SELECT id, name, depth FROM CategoryHierarchy ORDER BY depth;</code></pre></div>
+<hr>
+<h4 id="5-real-project-usage-4">5. Real Project Usage<a class="anchor" href="#5-real-project-usage-4" aria-label="Link">#</a></h4>
+<p>In enterprise ASP.NET Core applications representing organizational permission structures (e.g. Manager -&gt; Regional Director -&gt; VP -&gt; CEO), a single <code>WITH RECURSIVE</code> query fetches an employee's complete management hierarchy chain in 3ms, replacing N+1 iterative database queries.</p>
+<hr>
+<h4 id="6-frequently-asked-interview-questions-4">6. Frequently Asked Interview Questions<a class="anchor" href="#6-frequently-asked-interview-questions-4" aria-label="Link">#</a></h4>
+<h5 id="q1-what-changed-regarding-cte-optimization-in-postgresql-12">⭐⭐⭐⭐⭐ Q1: What changed regarding CTE optimization in PostgreSQL 12+?<a class="anchor" href="#q1-what-changed-regarding-cte-optimization-in-postgresql-12" aria-label="Link">#</a></h5>
+<ul><li><strong>Spoken Answer for Interview:</strong>
+<blockquote class="note-quote"><p><em>"Prior to PostgreSQL 12, CTEs acted as optimization fences—meaning PostgreSQL always evaluated and materialized CTEs into temporary memory before executing the outer query. In PostgreSQL 12+, CTEs are NOT MATERIALIZED by default. The query planner now inlines CTEs into the outer query just like subqueries, allowing outer <code>WHERE</code> predicates to push down into the CTE for index seeks."</em></p></blockquote></li></ul>
+<hr>
+<h4 id="7-follow-up-questions-interviewers-commonly-ask-4">7. Follow-up Questions Interviewers Commonly Ask<a class="anchor" href="#7-follow-up-questions-interviewers-commonly-ask-4" aria-label="Link">#</a></h4>
+<h5 id="follow-up-when-should-you-explicitly-specify-with-cte-as-materialized-in-postgresql-12">❓ Follow-up: "When should you explicitly specify <code>WITH cte AS MATERIALIZED</code> in PostgreSQL 12+?"<a class="anchor" href="#follow-up-when-should-you-explicitly-specify-with-cte-as-materialized-in-postgresql-12" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer:</strong> Specify <code>AS MATERIALIZED</code> when a heavy CTE calculation is referenced <strong>multiple times</strong> in different branches of a query (e.g. across <code>UNION ALL</code> or multiple <code>JOIN</code>s). Materialization ensures the complex CTE is calculated only once and cached in temporary memory, rather than re-evaluated per reference.</li></ul>
+<hr>
+<h4 id="8-advanced-concepts-executing-recursive-ctes-in-ef-core-net-8">8. Advanced Concepts: Executing Recursive CTEs in EF Core (.NET 8+)<a class="anchor" href="#8-advanced-concepts-executing-recursive-ctes-in-ef-core-net-8" aria-label="Link">#</a></h4>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public async Task&lt;List&lt;CategoryNodeDto&gt;&gt; GetCategoryTreeAsync(AppDbContext context, int rootId)
+{
+    return await context.Database
+        .SqlQuery&lt;CategoryNodeDto&gt;($@&quot;
+            WITH RECURSIVE CategoryHierarchy AS (
+                SELECT id, name, parent_id, 1 AS depth
+                FROM categories WHERE id = {rootId}
+                UNION ALL
+                SELECT c.id, c.name, c.parent_id, ch.depth + 1
+                FROM categories c
+                INNER JOIN CategoryHierarchy ch ON c.parent_id = ch.id
+            )
+            SELECT id, name, depth FROM CategoryHierarchy;&quot;)
+        .ToListAsync();
+}</code></pre></div>
+<hr>
+<h4 id="9-tricky--situational-questions-4">9. Tricky / Situational Questions<a class="anchor" href="#9-tricky--situational-questions-4" aria-label="Link">#</a></h4>
+<h5 id="tricky-q-how-do-you-prevent-infinite-loops-in-with-recursive-queries-if-your-database-has-cyclic-graph-relationships-eg-a---b---a">🧪 Tricky Q: "How do you prevent infinite loops in <code>WITH RECURSIVE</code> queries if your database has cyclic graph relationships (e.g., A -&gt; B -&gt; A)?"<a class="anchor" href="#tricky-q-how-do-you-prevent-infinite-loops-in-with-recursive-queries-if-your-database-has-cyclic-graph-relationships-eg-a---b---a" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer:</strong> Use the <code>CYCLE</code> clause in PostgreSQL 14+ or track an array path of visited IDs:
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">WITH RECURSIVE GraphCTE AS (
+    SELECT id, ARRAY[id] AS path, false AS is_cycle FROM nodes WHERE id = 1
+    UNION ALL
+    SELECT n.id, g.path || n.id, n.id = ANY(g.path)
+    FROM nodes n JOIN GraphCTE g ON n.parent_id = g.id
+    WHERE NOT g.is_cycle
+)
+SELECT * FROM GraphCTE;</code></pre></div></li></ul>
+<hr>
+<h4 id="10-best-practices---2-minute-revision-sheet">10. Best Practices &amp; ⚡ 2-Minute Revision Sheet<a class="anchor" href="#10-best-practices---2-minute-revision-sheet" aria-label="Link">#</a></h4>
+<ul><li>Use CTEs to break complex 100-line queries into readable functional blocks.</li><li>Default behavior in Postgres 12+ is <code>NOT MATERIALIZED</code> (inlined).</li><li>Use <code>AS MATERIALIZED</code> only when a CTE is referenced 2+ times in the same query.</li><li>Always enforce depth limits or cycle tracking in <code>WITH RECURSIVE</code> queries.</li></ul>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="null-and-join-traps-interviewers-love">NULL and JOIN traps interviewers love<a class="anchor" href="#null-and-join-traps-interviewers-love" aria-label="Link">#</a></h3>
+<blockquote class="note-quote callout-gotcha"><p><strong><code>NOT IN</code> + a NULL returns nothing.</strong> <code>WHERE id NOT IN (SELECT manager_id FROM employees)</code> returns <strong>zero rows</strong> if any <code>manager_id</code> is NULL, because <code>x &lt;&gt; NULL</code> is UNKNOWN. Use <code>NOT EXISTS</code> (null-safe and usually an anti-join) instead.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong>A <code>WHERE</code> filter on the right table silently turns a LEFT JOIN into an INNER JOIN.</strong> <code>LEFT JOIN orders o ON … WHERE o.total &gt; 50</code> drops every customer without orders (their <code>o.total</code> is NULL). Put the predicate in the <code>ON</code> clause if you want to keep unmatched rows.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong>Joins multiply rows.</strong> Joining <code>customers</code> to <code>orders</code> (1-to-many) and then <code>SUM(c.credit_limit)</code> over-counts. Aggregate the many side first (CTE / derived table), then join. "Fixing" it with <code>DISTINCT</code> hides the bug and adds a sort.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong><code>LAST_VALUE()</code> "doesn't work"</strong> — the default window frame is <code>RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW</code>, so the "last" value is the current row. Use <code>ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING</code>, or <code>FIRST_VALUE</code> with the opposite sort (as the notes do). The same default <code>RANGE</code> frame makes a running <code>SUM</code> lump ties together — use <code>ROWS</code> (the notes do this correctly).</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong>Implicit conversion kills seeks (SQL Server).</strong> An <code>nvarchar</code> parameter compared to a <code>varchar</code> column converts the <em>column</em>, so the index is scanned. In EF Core map it with <code>.IsUnicode(false)</code> / <code>HasColumnType(&quot;varchar(50)&quot;)</code> so parameters match.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>Logical query processing order</h3>
+  <p class="viz-sub">You <em>write</em> SELECT first, but the engine logically evaluates it fifth — that single fact explains alias and window-function rules.</p>
+  <svg viewBox="0 0 860 310" role="img" aria-label="Logical order: FROM and JOIN, WHERE, GROUP BY, HAVING, SELECT with window functions, DISTINCT, ORDER BY, LIMIT or TOP">
+    <defs>
+      <marker id="sql-qna-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-a"/></marker>
+    </defs>
+    <text x="430" y="24" text-anchor="middle" class="s-tm">Written: SELECT → FROM → JOIN → WHERE → GROUP BY → HAVING → ORDER BY → LIMIT</text>
+    <!-- row 1 -->
+    <rect x="20" y="48" width="170" height="66" rx="10" class="s-box-a"/>
+    <text x="105" y="72" text-anchor="middle" class="s-tb">1 · FROM / JOIN / ON</text>
+    <text x="105" y="94" text-anchor="middle" class="s-tm">build the row source</text>
+    <rect x="236" y="48" width="170" height="66" rx="10" class="s-box-a"/>
+    <text x="321" y="72" text-anchor="middle" class="s-tb">2 · WHERE</text>
+    <text x="321" y="94" text-anchor="middle" class="s-tm">row filter · no aliases</text>
+    <rect x="452" y="48" width="170" height="66" rx="10" class="s-box-p"/>
+    <text x="537" y="72" text-anchor="middle" class="s-tb">3 · GROUP BY</text>
+    <text x="537" y="94" text-anchor="middle" class="s-tm">collapse rows → groups</text>
+    <rect x="668" y="48" width="170" height="66" rx="10" class="s-box-p"/>
+    <text x="753" y="72" text-anchor="middle" class="s-tb">4 · HAVING</text>
+    <text x="753" y="94" text-anchor="middle" class="s-tm">group filter · aggregates OK</text>
+    <line x1="192" y1="81" x2="232" y2="81" class="s-line-a" marker-end="url(#sql-qna-arr)"/>
+    <line x1="408" y1="81" x2="448" y2="81" class="s-line-a" marker-end="url(#sql-qna-arr)"/>
+    <line x1="624" y1="81" x2="664" y2="81" class="s-line-a" marker-end="url(#sql-qna-arr)"/>
+    <line x1="753" y1="116" x2="753" y2="158" class="s-line-a" marker-end="url(#sql-qna-arr)"/>
+    <!-- row 2 (right to left) -->
+    <rect x="668" y="162" width="170" height="66" rx="10" class="s-box-g"/>
+    <text x="753" y="186" text-anchor="middle" class="s-tb">5 · SELECT</text>
+    <text x="753" y="208" text-anchor="middle" class="s-tm">aliases + window functions</text>
+    <rect x="452" y="162" width="170" height="66" rx="10" class="s-box-g"/>
+    <text x="537" y="186" text-anchor="middle" class="s-tb">6 · DISTINCT</text>
+    <text x="537" y="208" text-anchor="middle" class="s-tm">dedupe projected rows</text>
+    <rect x="236" y="162" width="170" height="66" rx="10" class="s-box-y"/>
+    <text x="321" y="186" text-anchor="middle" class="s-tb">7 · ORDER BY</text>
+    <text x="321" y="208" text-anchor="middle" class="s-tm">aliases visible ✓</text>
+    <rect x="20" y="162" width="170" height="66" rx="10" class="s-box-y"/>
+    <text x="105" y="186" text-anchor="middle" class="s-tb">8 · LIMIT / OFFSET / TOP</text>
+    <text x="105" y="208" text-anchor="middle" class="s-tm">trim the final rows</text>
+    <line x1="666" y1="195" x2="626" y2="195" class="s-line-a" marker-end="url(#sql-qna-arr)"/>
+    <line x1="450" y1="195" x2="410" y2="195" class="s-line-a" marker-end="url(#sql-qna-arr)"/>
+    <line x1="234" y1="195" x2="194" y2="195" class="s-line-a" marker-end="url(#sql-qna-arr)"/>
+    <!-- annotations -->
+    <rect x="20" y="248" width="400" height="48" rx="8" class="s-box-r"/>
+    <text x="220" y="268" text-anchor="middle" class="s-tr">✗ WHERE total_spent &gt; 100   (alias not born yet)</text>
+    <text x="220" y="286" text-anchor="middle" class="s-tr">✗ WHERE ROW_NUMBER() OVER (…) = 1</text>
+    <rect x="440" y="248" width="400" height="48" rx="8" class="s-box-g"/>
+    <text x="640" y="268" text-anchor="middle" class="s-tg">✓ ORDER BY total_spent   ✓ HAVING SUM(amount) &gt; 100</text>
+    <text x="640" y="286" text-anchor="middle" class="s-tg">✓ wrap window fn in a CTE, then WHERE rn = 1</text>
+  </svg>
+  <p class="viz-cap">This is the <b>logical</b> contract. Physically the optimizer pushes predicates down, reorders joins and may stop early with LIMIT — the result must still match this order.</p>
+</div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>INNER JOIN vs LEFT JOIN on real rows</h3>
+  <p class="viz-sub">Same inputs, <code>ON c.id = o.customer_id</code>. Watch Ben (no orders), order 104 (orphan) and Asha (two orders).</p>
+  <div class="tbl-pair">
+    <div class="table-wrap"><table>
+      <caption>customers c</caption>
+      <thead><tr><th>id</th><th>name</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Asha</td></tr>
+        <tr><td class="hl-r">2</td><td class="hl-r">Ben</td></tr>
+        <tr><td>3</td><td>Chen</td></tr>
+      </tbody>
+    </table></div>
+    <div class="op">⋈ ON<br>c.id = o.customer_id</div>
+    <div class="table-wrap"><table>
+      <caption>orders o</caption>
+      <thead><tr><th>id</th><th>customer_id</th><th>total</th></tr></thead>
+      <tbody>
+        <tr><td>101</td><td>1</td><td>250.00</td></tr>
+        <tr><td>102</td><td>1</td><td>80.00</td></tr>
+        <tr><td>103</td><td>3</td><td>40.00</td></tr>
+        <tr><td class="hl-r">104</td><td class="hl-r">9</td><td class="hl-r">15.00</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+  <div class="tbl-pair" style="margin-top:14px">
+    <div class="table-wrap"><table>
+      <caption>INNER JOIN → 3 rows (only matches)</caption>
+      <thead><tr><th>name</th><th>order</th><th>total</th></tr></thead>
+      <tbody>
+        <tr><td class="hl">Asha</td><td>101</td><td>250.00</td></tr>
+        <tr><td class="hl">Asha</td><td>102</td><td>80.00</td></tr>
+        <tr><td>Chen</td><td>103</td><td>40.00</td></tr>
+      </tbody>
+    </table></div>
+    <div class="op">vs</div>
+    <div class="table-wrap"><table>
+      <caption>LEFT JOIN → 4 rows (all customers kept)</caption>
+      <thead><tr><th>name</th><th>order</th><th>total</th></tr></thead>
+      <tbody>
+        <tr><td class="hl">Asha</td><td>101</td><td>250.00</td></tr>
+        <tr><td class="hl">Asha</td><td>102</td><td>80.00</td></tr>
+        <tr><td class="hl-g">Ben</td><td class="null">NULL</td><td class="null">NULL</td></tr>
+        <tr><td>Chen</td><td>103</td><td>40.00</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+  <div class="grid-3" style="margin-top:12px">
+    <div class="mini-card a"><h4>Row multiplication</h4>Asha appears twice — any <code>SUM</code> of customer columns now double-counts.</div>
+    <div class="mini-card r"><h4>Orphan order 104</h4>Lost in both. Only <code>RIGHT</code>/<code>FULL</code> JOIN (or an FK) would surface it.</div>
+    <div class="mini-card y"><h4>The WHERE trap</h4><code>LEFT JOIN … WHERE o.total &gt; 50</code> drops Ben (NULL &gt; 50 is UNKNOWN) → it's an INNER JOIN again. Move it to <code>ON</code>.</div>
+  </div>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">Explain SQL's logical query processing order. Why can't you use a <code>SELECT</code> alias or <code>ROW_NUMBER()</code> in <code>WHERE</code>?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Logically a query is evaluated as <code>FROM/JOIN/ON → WHERE → GROUP BY → HAVING → SELECT (incl. window functions) → DISTINCT → ORDER BY → LIMIT/OFFSET/TOP</code>. <code>WHERE</code> runs at step 2, before <code>SELECT</code> has created aliases or computed window functions, so neither exists yet. <code>ORDER BY</code> runs after <code>SELECT</code>, so aliases work there. To filter on a window function, compute it in a CTE or derived table and filter in the outer query:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">WITH ranked AS (
+  SELECT o.*, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY created_at DESC, id DESC) AS rn
+  FROM orders o
+)
+SELECT * FROM ranked WHERE rn = 1;</code></pre></div>
+<p>This is the <em>logical</em> order; physically the optimizer reorders joins and pushes predicates down as long as the result is identical.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Recite the order → derive two consequences (alias in WHERE fails, alias in ORDER BY works) → show the CTE fix → note logical vs physical.</em> "SQL is declarative, so there's a logical order that defines what each clause can see, and a physical plan the optimizer is free to choose. WHERE is evaluated before SELECT, so aliases and window functions don't exist yet…"</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Where do window functions sit?</strong> In the SELECT step — after WHERE/GROUP BY/HAVING, so they see the already-filtered rows (they are also allowed in ORDER BY, but never in WHERE/GROUP BY).</li><li><strong>Can <code>GROUP BY</code> use a SELECT alias?</strong> Not in the standard / SQL Server; PostgreSQL and MySQL allow it as an extension.</li><li><strong><code>WHERE</code> vs <code>HAVING</code> for a non-aggregate filter?</strong> Put it in <code>WHERE</code> — it removes rows before the expensive grouping (the optimizer often moves it anyway, but don't rely on it).</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Index access paths and production diagnosis</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">An index is useful when it reduces the work required by the actual query. Connect keyset pagination and execution-plan evidence to read costs, lookups and production diagnostics.</p>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/sql.md"><h3 id="module-2-indexing-architecture--deep-dive-optimization">Module 2: Indexing Architecture &amp; Deep-Dive Optimization</h3><hr>
+<h4 id="1-overview-5">1. Overview<a class="anchor" href="#1-overview-5" aria-label="Link">#</a></h4>
+<p>Indexes are secondary data structures that enable logarithmic $O(\log N)$ data retrieval, replacing linear $O(N)$ full table sequential scans. Choosing the correct index architecture (B-Tree, GIN, GiST, BRIN, Covering, Partial) is the single most effective way to optimize database throughput.</p>
+<hr>
+<h4 id="2-fundamentals-5">2. Fundamentals<a class="anchor" href="#2-fundamentals-5" aria-label="Link">#</a></h4>
+<ul><li><strong>What:</strong> A B-Tree (Balanced Tree) index maintains key values in a self-balancing sorted hierarchy pointing to row locations.</li><li><strong>Why:</strong> Navigating a 10,000,000 row table without an index requires scanning 10M rows. A B-Tree locates any row in ~3 to 4 node jumps.</li><li><strong>When to use:</strong> On columns frequently referenced in <code>WHERE</code>, <code>JOIN</code> keys, <code>ORDER BY</code>, and <code>GROUP BY</code>.</li><li><strong>Advantages:</strong> Blazing fast point lookups ($O(\log N)$) and range seeks.</li><li><strong>Disadvantages:</strong> Slows down <code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code> operations (Write Amplification &amp; WAL logging) and consumes disk/RAM.</li></ul>
+<hr>
+<h4 id="3-internal-working-4">3. Internal Working<a class="anchor" href="#3-internal-working-4" aria-label="Link">#</a></h4>
+<h5 id="clustered-index-sql-server-vs-postgresql-heap-tables">Clustered Index (SQL Server) vs. PostgreSQL Heap Tables<a class="anchor" href="#clustered-index-sql-server-vs-postgresql-heap-tables" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">SQL Server (Clustered Index Table):
+[ B-Tree Root ] ──► [ Intermediate Nodes ] ──► [ Leaf Nodes: FULL ROW DATA STORED HERE ]
+
+PostgreSQL (Heap Table + Secondary B-Tree):
+[ B-Tree Root ] ──► [ Intermediate Nodes ] ──► [ Leaf Nodes: Key + Tuple ID (TID) ]
+                                                            │
+                                                            ▼ (Pointer Jump)
+                                                [ Unordered Table Heap Page ]</code></pre></div>
+<h5 id="postgresql-index-families-matrix">PostgreSQL Index Families Matrix<a class="anchor" href="#postgresql-index-families-matrix" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Index Type</th><th>Structure</th><th>Best Used For</th><th>Example Operator</th></tr></thead><tbody><tr><td><strong>B-Tree</strong></td><td>Self-Balancing Tree</td><td>Equality &amp; Ranges (<code>=</code>, <code>&lt;</code>, <code>&gt;</code>, <code>BETWEEN</code>, <code>IN</code>)</td><td><code>=</code>, <code>&lt;</code>, <code>ORDER BY</code></td></tr><tr><td><strong>GIN</strong></td><td>Generalized Inverted Index</td><td><code>JSONB</code> documents, Arrays (<code>int[]</code>), Text Search</td><td><code>@&gt;</code> (contains), <code>?</code></td></tr><tr><td><strong>GiST</strong></td><td>Generalized Search Tree</td><td>Spatial Data (PostGIS), Geolocation, Ranges</td><td><code>&lt;-&gt;</code> (nearest neighbor)</td></tr><tr><td><strong>BRIN</strong></td><td>Block Range Index</td><td>Multi-hundred GB time-series / append-only logs</td><td>Min/Max per 128 disk pages</td></tr></tbody></table></div>
+<hr>
+<h4 id="4-simple-code-examples-5">4. Simple Code Examples<a class="anchor" href="#4-simple-code-examples-5" aria-label="Link">#</a></h4>
+<h5 id="1-covering-index-include-clause">1. Covering Index (<code>INCLUDE</code> Clause)<a class="anchor" href="#1-covering-index-include-clause" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- Search key: email; Payload columns: first_name, last_name
+-- Eliminates table heap lookup entirely (Index Only Scan)!
+CREATE INDEX idx_users_email_cover ON users (email) INCLUDE (first_name, last_name);</code></pre></div>
+<h5 id="2-partial-index-filter-condition">2. Partial Index (Filter Condition)<a class="anchor" href="#2-partial-index-filter-condition" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- Indexes only active orders (5% of table), saving 95% disk &amp; write penalty!
+CREATE INDEX idx_orders_active ON orders (created_at) WHERE status = &#x27;PENDING&#x27;;</code></pre></div>
+<hr>
+<h4 id="5-real-project-usage-5">5. Real Project Usage<a class="anchor" href="#5-real-project-usage-5" aria-label="Link">#</a></h4>
+<p>In an ASP.NET Core multi-tenant SaaS application querying <code>WHERE tenant_id = @TenantId AND status = &#x27;ACTIVE&#x27; ORDER BY created_at DESC</code>, a composite index must follow the <strong>Leftmost Prefix Golden Rule</strong>:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- Rule: [Equality Columns] -&gt; [Range/Inequality Columns] -&gt; [Sort Columns]
+CREATE INDEX idx_tenant_orders ON orders (tenant_id, status, created_at DESC);</code></pre></div>
+<hr>
+<h4 id="6-frequently-asked-interview-questions-5">6. Frequently Asked Interview Questions<a class="anchor" href="#6-frequently-asked-interview-questions-5" aria-label="Link">#</a></h4>
+<h5 id="q1-what-is-the-difference-between-a-clustered-index-and-a-non-clustered-index">⭐⭐⭐⭐⭐ Q1: What is the difference between a Clustered Index and a Non-Clustered Index?<a class="anchor" href="#q1-what-is-the-difference-between-a-clustered-index-and-a-non-clustered-index" aria-label="Link">#</a></h5>
+<ul><li><strong>Spoken Answer for Interview:</strong>
+<blockquote class="note-quote"><p><em>"In SQL Server, a Clustered Index physically orders the table data on disk, meaning the leaf nodes of the B-Tree contain the actual data rows. A table can have only one Clustered Index. A Non-Clustered Index is a separate secondary B-Tree storing key columns and pointers back to the Clustered key or row ID. In PostgreSQL, all tables are stored as unordered Heap Tables by default, and all indexes are secondary indexes containing Tuple IDs (TIDs) pointing into the heap."</em></p></blockquote></li></ul>
+<h5 id="q2-what-is-an-index-only-scan-and-why-might-explain-analyze-show-heap-fetches--0">⭐⭐⭐⭐⭐ Q2: What is an Index Only Scan and why might <code>EXPLAIN ANALYZE</code> show <code>Heap Fetches &gt; 0</code>?<a class="anchor" href="#q2-what-is-an-index-only-scan-and-why-might-explain-analyze-show-heap-fetches--0" aria-label="Link">#</a></h5>
+<ul><li><strong>Spoken Answer for Interview:</strong>
+<blockquote class="note-quote"><p><em>"An Index Only Scan satisfies a query entirely from the B-Tree index without accessing table heap pages. However, because PostgreSQL indexes do not store MVCC row visibility data (xmin/xmax), Postgres must check the table's Visibility Map. If data pages are unvacuumed or dirty, Postgres must fetch the heap page to verify row visibility, resulting in Heap Fetches &gt; 0."</em></p></blockquote></li></ul>
+<hr>
+<h4 id="7-follow-up-questions-interviewers-commonly-ask-5">7. Follow-up Questions Interviewers Commonly Ask<a class="anchor" href="#7-follow-up-questions-interviewers-commonly-ask-5" aria-label="Link">#</a></h4>
+<h5 id="follow-up-why-do-indexes-improve-read-queries-but-slow-down-write-operations">❓ Follow-up: "Why do indexes improve read queries but slow down write operations?"<a class="anchor" href="#follow-up-why-do-indexes-improve-read-queries-but-slow-down-write-operations" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer:</strong> Every <code>INSERT</code> must write to the table heap <strong>plus</strong> insert a leaf entry into every index defined on that table (causing B-Tree page splits if full). In PostgreSQL, an <code>UPDATE</code> writes a new tuple version (MVCC). Unless <strong>HOT (Heap-Only Tuple)</strong> optimization applies, the update modifies every index on the table, increasing Write-Ahead Logging (WAL) traffic.</li></ul>
+<hr>
+<h4 id="8-advanced-concepts-leftmost-prefix-permutation-matrix">8. Advanced Concepts: Leftmost Prefix Permutation Matrix<a class="anchor" href="#8-advanced-concepts-leftmost-prefix-permutation-matrix" aria-label="Link">#</a></h4>
+<p>Composite Index on <code>(A, B, C)</code>:</p>
+<div class="table-wrap"><table><thead><tr><th>Query Condition</th><th>Uses Index <code>(A, B, C)</code>?</th><th>Access Type</th></tr></thead><tbody><tr><td><code>WHERE A = 1</code></td><td>✅ Yes</td><td>Index Seek (Prefix match)</td></tr><tr><td><code>WHERE A = 1 AND B = 2</code></td><td>✅ Yes</td><td>Index Seek (Full match)</td></tr><tr><td><code>WHERE A = 1 AND B = 2 ORDER BY C</code></td><td>✅ Yes</td><td>Index Seek + Presorted Order</td></tr><tr><td><code>WHERE B = 2</code></td><td>❌ No</td><td>Full Table Scan (Violates Leftmost Rule)</td></tr></tbody></table></div>
+<hr>
+<h4 id="9-tricky--situational-questions-5">9. Tricky / Situational Questions<a class="anchor" href="#9-tricky--situational-questions-5" aria-label="Link">#</a></h4>
+<h5 id="tricky-q-how-can-you-query-a-100-gb-append-only-log-table-efficiently-without-consuming-gigabytes-of-ram-for-b-tree-indexes">🧪 Tricky Q: "How can you query a 100 GB append-only log table efficiently without consuming gigabytes of RAM for B-Tree indexes?"<a class="anchor" href="#tricky-q-how-can-you-query-a-100-gb-append-only-log-table-efficiently-without-consuming-gigabytes-of-ram-for-b-tree-indexes" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer:</strong> Use a <strong>BRIN (Block Range Index)</strong>. BRIN summarizes physical block ranges (e.g., 128 disk pages) by storing only <code>(min_timestamp, max_timestamp)</code>. A B-Tree on 100M rows takes ~2.5 GB; a BRIN index takes ~500 KB (&lt;0.02% size)!</li></ul>
+<hr>
+<h4 id="10-best-practices--c-ef-core-integration">10. Best Practices &amp; C# EF Core Integration<a class="anchor" href="#10-best-practices--c-ef-core-integration" aria-label="Link">#</a></h4>
+<h5 id="ef-core-configuration-net-8">EF Core Configuration (.NET 8+)<a class="anchor" href="#ef-core-configuration-net-8" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class OrderConfiguration : IEntityTypeConfiguration&lt;Order&gt;
+{
+    public void Configure(EntityTypeBuilder&lt;Order&gt; builder)
+    {
+        // Define Composite Index with Leftmost Prefix Order
+        builder.HasIndex(o =&gt; new { o.TenantId, o.Status, o.CreatedAt })
+               .HasDatabaseName(&quot;idx_orders_tenant_status_created&quot;);
+
+        // Define Partial Index in PostgreSQL
+        builder.HasIndex(o =&gt; o.CreatedAt)
+               .HasFilter(&quot;status = &#x27;PENDING&#x27;&quot;)
+               .HasDatabaseName(&quot;idx_orders_pending&quot;);
+    }
+}</code></pre></div>
+<hr>
+<h4 id="11-common-mistakes--production-tips-4">11. Common Mistakes &amp; Production Tips<a class="anchor" href="#11-common-mistakes--production-tips-4" aria-label="Link">#</a></h4>
+<ul><li>❌ <strong>Mistake:</strong> Creating single-column indexes on every column in a table. PostgreSQL cannot combine single-column indexes as efficiently as a tailored composite index.</li><li>💡 <strong>Production Tip:</strong> Use <code>CREATE INDEX CONCURRENTLY</code> in production environments to avoid acquiring an <code>AccessExclusiveLock</code> that blocks concurrent application <code>INSERT</code>/<code>UPDATE</code> queries.</li></ul>
+<hr>
+<h4 id="2-minute-revision-sheet-4">⚡ 2-Minute Revision Sheet<a class="anchor" href="#2-minute-revision-sheet-4" aria-label="Link">#</a></h4>
+<ul><li><strong>Clustered:</strong> Leaf = Data Row (SQL Server default PK).</li><li><strong>Non-Clustered:</strong> Leaf = Key + Pointer (TID in Postgres).</li><li><strong>Covering Index:</strong> Uses <code>INCLUDE</code> to attach payload columns, enabling Index Only Scan.</li><li><strong>Composite Order:</strong> Equality columns first, then Range columns, then Sort columns.</li><li><strong>BRIN Index:</strong> Perfect for massive time-series/append-only logs (&lt;1% B-Tree size).</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/sql.md"><h3 id="module-8-high-performance-backend-system-patterns">Module 8: High-Performance Backend System Patterns</h3><hr>
+<h4 id="pattern-81-lock-free-worker-queue-for-update-skip-locked">Pattern 8.1: Lock-Free Worker Queue (<code>FOR UPDATE SKIP LOCKED</code>)<a class="anchor" href="#pattern-81-lock-free-worker-queue-for-update-skip-locked" aria-label="Link">#</a></h4>
+<h5 id="scenario">Scenario<a class="anchor" href="#scenario" aria-label="Link">#</a></h5>
+<p>10 concurrent C# background worker instances processing tasks from a database queue without blocking each other.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- ⚡ Non-blocking worker queue batch reservation
+BEGIN;
+
+WITH NextBatch AS (
+    SELECT id 
+    FROM task_queue
+    WHERE status = &#x27;PENDING&#x27;
+    ORDER BY priority DESC, created_at ASC
+    LIMIT 10
+    FOR UPDATE SKIP LOCKED -- Skips rows currently locked by other concurrent workers!
+)
+UPDATE task_queue t
+SET status = &#x27;PROCESSING&#x27;, locked_by = &#x27;worker-node-01&#x27;, started_at = NOW()
+FROM NextBatch nb
+WHERE t.id = nb.id
+RETURNING t.id, t.payload;
+
+COMMIT;</code></pre></div>
+<hr>
+<h4 id="pattern-82-keyset-cursor-pagination-vs-offset">Pattern 8.2: Keyset (Cursor) Pagination vs. <code>OFFSET</code><a class="anchor" href="#pattern-82-keyset-cursor-pagination-vs-offset" aria-label="Link">#</a></h4>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- 🐢 NAIVE OFFSET: Scans and discards 100,000 rows (O(N) latency!)
+SELECT id, title, price FROM products ORDER BY id LIMIT 50 OFFSET 100000;
+
+-- ⚡ OPTIMIZED KEYSET: Direct B-Tree Index Seek (O(log N) latency under 5ms!)
+SELECT id, title, price, created_at
+FROM products
+WHERE (created_at, id) &lt; (@LastCreatedAt, @LastId)
+ORDER BY created_at DESC, id DESC
+LIMIT 50;</code></pre></div>
+<hr>
+<h4 id="pattern-83-declarative-range-partitioning">Pattern 8.3: Declarative Range Partitioning<a class="anchor" href="#pattern-83-declarative-range-partitioning" aria-label="Link">#</a></h4>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- Master Partitioned Table
+CREATE TABLE audit_logs (
+    log_id uuid NOT NULL,
+    created_at timestamptz NOT NULL,
+    payload jsonb
+) PARTITION BY RANGE (created_at);
+
+-- Monthly Child Partitions
+CREATE TABLE audit_logs_2026_07 PARTITION OF audit_logs
+    FOR VALUES FROM (&#x27;2026-07-01 00:00:00+00&#x27;) TO (&#x27;2026-08-01 00:00:00+00&#x27;);
+
+-- Instant 50GB Partition Purge (0 WAL Overhead!)
+DROP TABLE audit_logs_2026_01;</code></pre></div>
+<hr>
+<h4 id="2-minute-revision-sheet-master-backend-summary">⚡ 2-Minute Revision Sheet: Master Backend Summary<a class="anchor" href="#2-minute-revision-sheet-master-backend-summary" aria-label="Link">#</a></h4>
+<ol><li><strong>Pagination:</strong> Always use Keyset <code>WHERE (created_at, id) &lt; (...)</code> instead of <code>OFFSET</code> for large tables.</li><li><strong>Background Workers:</strong> Use <code>FOR UPDATE SKIP LOCKED</code> to prevent worker thread blocking.</li><li><strong>Partitioning:</strong> Use Range Partitioning for multi-hundred GB time-series tables to allow instant <code>DROP TABLE</code> maintenance.</li><li><strong>Top N per Group:</strong> Use <code>CROSS JOIN LATERAL</code> + Composite Index instead of global <code>ROW_NUMBER()</code>.</li><li><strong>Concurrency:</strong> Use <code>ON CONFLICT (key) DO UPDATE RETURNING *</code> for atomic upserts in C#.</li></ol>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/sql.md"><h3 id="module-9-production-dba-diagnostics--database-health-for-backend-engineers">Module 9: Production DBA Diagnostics &amp; Database Health for Backend Engineers</h3><hr>
+<h4 id="1-overview-6">1. Overview<a class="anchor" href="#1-overview-6" aria-label="Link">#</a></h4>
+<p>As a Senior ASP.NET Core Backend Engineer (3-5+ YOE), database performance issues in production (CPU spikes, memory exhaustion, API timeouts) require diagnostic SQL skills. Interviewers frequently ask candidates to troubleshoot slow queries, lock contention, tuple bloat, and vacuum performance.</p>
+<hr>
+<h4 id="2-fundamentals-the-6-missing-practical-dba-topics">2. Fundamentals: The 6 Missing Practical DBA Topics<a class="anchor" href="#2-fundamentals-the-6-missing-practical-dba-topics" aria-label="Link">#</a></h4>
+<h5 id="topic-91-how-to-find-slow-queries-pg_stat_statements">Topic 9.1: How to Find Slow Queries (<code>pg_stat_statements</code>) ⭐⭐⭐⭐⭐<a class="anchor" href="#topic-91-how-to-find-slow-queries-pg_stat_statements" aria-label="Link">#</a></h5>
+<ul><li><strong>What:</strong> <code>pg_stat_statements</code> is a PostgreSQL extension that tracks execution statistics of all SQL statements executed by the server.</li><li><strong>Spoken Answer for Interview:</strong>
+<blockquote class="note-quote"><p><em>"To find slow queries in production, I enable <code>pg_stat_statements</code> in <code>postgresql.conf</code>. I query the system view to sort by <code>total_exec_time</code> (to identify queries consuming the most total database CPU) or <code>mean_exec_time</code> (to identify individual queries with high average latency). I also inspect <code>shared_blks_read</code> to spot queries triggering high physical disk I/O."</em></p></blockquote></li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- Top 5 queries consuming the most cumulative CPU time in production
+SELECT 
+    query, 
+    calls, 
+    round(total_exec_time::numeric, 2) AS total_time_ms,
+    round(mean_exec_time::numeric, 2) AS avg_time_ms,
+    shared_blks_hit,
+    shared_blks_read
+FROM pg_stat_statements
+ORDER BY total_exec_time DESC
+LIMIT 5;</code></pre></div>
+<hr>
+<h5 id="topic-92-how-to-detect-blocking--lock-contention">Topic 9.2: How to Detect Blocking &amp; Lock Contention ⭐⭐⭐⭐⭐<a class="anchor" href="#topic-92-how-to-detect-blocking--lock-contention" aria-label="Link">#</a></h5>
+<ul><li><strong>What:</strong> When a long-running transaction holds an exclusive lock on a table or row, concurrent application API requests block and hang.</li><li><strong>Spoken Answer for Interview:</strong>
+<blockquote class="note-quote"><p><em>"I query <code>pg_stat_activity</code> and join it with <code>pg_locks</code>. I filter for active connections where <code>granted = false</code>. This reveals the blocked Process ID (PID), the exact SQL query being blocked, and the blocking PID holding the exclusive lock so we can terminate it via <code>pg_cancel_backend(pid)</code> or <code>pg_terminate_backend(pid)</code>."</em></p></blockquote></li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- Detect Blocking &amp; Blocked Queries in PostgreSQL
+SELECT 
+    blocked_locks.pid     AS blocked_pid,
+    blocked_activity.usename  AS blocked_user,
+    blocked_activity.query    AS blocked_statement,
+    blocking_locks.pid    AS blocking_pid,
+    blocking_activity.query   AS blocking_statement
+FROM pg_catalog.pg_locks         blocked_locks
+JOIN pg_catalog.pg_stat_activity blocked_activity ON blocked_activity.pid = blocked_locks.pid
+JOIN pg_catalog.pg_locks         blocking_locks 
+    ON blocking_locks.locktype = blocked_locks.locktype
+    AND blocking_locks.database IS NOT DISTINCT FROM blocked_locks.database
+    AND blocking_locks.relation IS NOT DISTINCT FROM blocked_locks.relation
+    AND blocking_locks.page IS NOT DISTINCT FROM blocked_locks.page
+    AND blocking_locks.tuple IS NOT DISTINCT FROM blocked_locks.tuple
+    AND blocking_locks.pid != blocked_locks.pid
+JOIN pg_catalog.pg_stat_activity blocking_activity ON blocking_activity.pid = blocking_locks.pid
+WHERE NOT blocked_locks.granted;</code></pre></div>
+<hr>
+<h5 id="topic-93-how-to-find-missing-indexes">Topic 9.3: How to Find Missing Indexes ⭐⭐⭐⭐⭐<a class="anchor" href="#topic-93-how-to-find-missing-indexes" aria-label="Link">#</a></h5>
+<ul><li><strong>What:</strong> Identifying tables with a high count of <code>seq_scan</code> relative to <code>idx_scan</code>.</li><li><strong>Spoken Answer for Interview:</strong>
+<blockquote class="note-quote"><p><em>"I query <code>pg_stat_user_tables</code>. If a table has millions of rows and a very high <code>seq_scan</code> count compared to <code>idx_scan</code>, it indicates that application queries filtering on that table are missing B-Tree indexes."</em></p></blockquote></li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- Find Tables Missing Indexes (High Sequential Scans)
+SELECT 
+    relname AS table_name,
+    seq_scan AS sequential_scans,
+    idx_scan AS index_scans,
+    n_live_tup AS total_rows,
+    round(100.0 * idx_scan / nullif(seq_scan + idx_scan, 0), 2) AS index_usage_percent
+FROM pg_stat_user_tables
+WHERE seq_scan &gt; 1000
+ORDER BY seq_scan DESC;</code></pre></div>
+<hr>
+<h5 id="topic-94-tuple-cleanup--statistics-vacuum-analyze-autovacuum">Topic 9.4: Tuple Cleanup &amp; Statistics (<code>VACUUM</code>, <code>ANALYZE</code>, <code>AUTOVACUUM</code>) ⭐⭐⭐⭐⭐<a class="anchor" href="#topic-94-tuple-cleanup--statistics-vacuum-analyze-autovacuum" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">MVCC Update/Delete ──► Leaves Dead Tuples on Data Pages
+                               │
+                               ▼
+ ┌────────────────────────────────────────────────────────────┐
+ │  VACUUM: Reclaims dead tuple space for future INSERTS       │
+ │  VACUUM FULL: Locks table &amp; physically shrinks disk file   │
+ │  ANALYZE: Updates table stats in pg_statistic for Planner   │
+ └────────────────────────────────────────────────────────────┘</code></pre></div>
+<ul><li><strong><code>VACUUM</code>:</strong> Scans tables to mark space occupied by dead MVCC row versions as available for reuse. Does NOT lock tables or return disk space to the OS.</li><li><strong><code>VACUUM FULL</code>:</strong> Locks table (<code>AccessExclusiveLock</code>), rewrites the entire table into a new disk file to return space to OS. <strong>Avoid in production</strong> due to blocking!</li><li><strong><code>ANALYZE</code>:</strong> Collects column data distribution statistics and updates <code>pg_statistic</code> so the Query Planner can make accurate cost decisions.</li><li><strong><code>AUTOVACUUM</code> Tuning:</strong> On high-churn tables, tune autovacuum to run more aggressively:
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">ALTER TABLE orders SET (autovacuum_vacuum_scale_factor = 0.05); -- Vacuum after 5% row changes</code></pre></div></li></ul>
+<hr>
+<h5 id="topic-95-index-maintenance--bloat-reindex">Topic 9.5: Index Maintenance &amp; Bloat (<code>REINDEX</code>) ⭐⭐⭐⭐<a class="anchor" href="#topic-95-index-maintenance--bloat-reindex" aria-label="Link">#</a></h5>
+<ul><li><strong>What:</strong> Heavy <code>UPDATE</code> and <code>DELETE</code> operations cause B-Tree leaf pages to split and become bloated with empty space.</li><li><strong>Spoken Answer for Interview:</strong>
+<blockquote class="note-quote"><p><em>"Index bloat degrades B-Tree seek speeds and wastes RAM shared buffers. I use <code>REINDEX TABLE CONCURRENTLY table_name;</code> in production. The <code>CONCURRENTLY</code> keyword rebuilds the B-Tree index in the background without acquiring exclusive write locks on the table."</em></p></blockquote></li></ul>
+<hr>
+<h5 id="topic-96-page-split--mvcc-update-tuning-fillfactor">Topic 9.6: Page Split &amp; MVCC Update Tuning (<code>FillFactor</code>) ⭐⭐⭐⭐<a class="anchor" href="#topic-96-page-split--mvcc-update-tuning-fillfactor" aria-label="Link">#</a></h5>
+<ul><li><strong>What:</strong> By default, PostgreSQL data pages are filled 100% full (<code>fillfactor = 100</code>).</li><li><strong>Why tune it:</strong> When non-indexed columns in a row are updated, if free space exists on the <strong>same data page</strong>, PostgreSQL performs an in-place <strong>Heap-Only Tuple (HOT)</strong> update, avoiding expensive B-Tree index updates entirely!</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- Reserve 20% free space per page for high-frequency UPDATE tables
+ALTER TABLE accounts SET (fillfactor = 80);</code></pre></div>
+<hr>
+<h4 id="2-minute-revision-sheet-dba-diagnostics">⚡ 2-Minute Revision Sheet: DBA Diagnostics<a class="anchor" href="#2-minute-revision-sheet-dba-diagnostics" aria-label="Link">#</a></h4>
+<ol><li><strong>Slow Queries:</strong> Query <code>pg_stat_statements</code> sorted by <code>total_exec_time DESC</code>.</li><li><strong>Blocking:</strong> Join <code>pg_stat_activity</code> with <code>pg_locks</code> where <code>granted = false</code>.</li><li><strong>Missing Indexes:</strong> Check <code>pg_stat_user_tables</code> where <code>seq_scan &gt; idx_scan</code>.</li><li><strong>VACUUM:</strong> <code>VACUUM</code> marks dead tuples as reusable space; <code>VACUUM FULL</code> blocks writes and shrinks disk size.</li><li><strong>REINDEX:</strong> Rebuilds bloated B-Trees. Use <code>REINDEX CONCURRENTLY</code> in production.</li><li><strong>FillFactor:</strong> Set <code>fillfactor = 80</code> on high-update tables to enable HOT updates.</li></ol>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2--keyset-pagination-from-an-aspnet-core-api">Real-world example 2 — keyset pagination from an ASP.NET Core API<a class="anchor" href="#real-world-example-2--keyset-pagination-from-an-aspnet-core-api" aria-label="Link">#</a></h3>
+<p><code>OFFSET 100000</code> reads and throws away 100,000 rows. Keyset ("seek") pagination remembers the last row's sort key and seeks past it. The sort <strong>must be unique</strong>, so append the PK as a tiebreaker:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// GET /api/orders?afterCreatedAt=...&amp;afterId=...
+public async Task&lt;List&lt;OrderDto&gt;&gt; GetPageAsync(DateTime? afterCreatedAt, long? afterId, CancellationToken ct)
+{
+    IQueryable&lt;Order&gt; q = _db.Orders.AsNoTracking();
+
+    if (afterCreatedAt is { } ts &amp;&amp; afterId is { } id)
+        // expanded row-value compare: works on SQL Server and PostgreSQL
+        q = q.Where(o =&gt; o.CreatedAt &lt; ts || (o.CreatedAt == ts &amp;&amp; o.Id &lt; id));
+
+    return await q.OrderByDescending(o =&gt; o.CreatedAt).ThenByDescending(o =&gt; o.Id)
+                  .Take(50)
+                  .Select(o =&gt; new OrderDto(o.Id, o.CreatedAt, o.Total))
+                  .ToListAsync(ct);
+}
+// Index: (CreatedAt DESC, Id DESC) — the seek and the ORDER BY come from the same index.</code></pre></div></div>
+<div class="lesson-explanation prose"><h3 id="corrections-to-the-original-notes">Corrections to the original notes<a class="anchor" href="#corrections-to-the-original-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction (composite index rule):</strong> the notes say <em>Equality → Range → Sort</em>. If a range column comes before the sort column, the index can no longer deliver the order and the engine sorts. The widely used rule is <strong>Equality → Sort → Range (ESR)</strong>: <code>WHERE tenant_id = ? AND created_at &gt; ? ORDER BY priority</code> wants <code>(tenant_id, priority, created_at)</code> if avoiding the sort matters more than range selectivity. (The notes' own example — two equalities then the sort column — is fine.)</li><li><strong>Correction (leftmost prefix):</strong> <code>WHERE B = 2</code> on an <code>(A, B, C)</code> index cannot do a normal seek, but it is not always a table scan: the engine may scan the smaller index, and <strong>PostgreSQL 18 adds B-tree skip scan</strong> when <code>A</code> has few distinct values.</li><li><strong>Correction (functions are "read-only"):</strong> true for SQL Server UDFs, <strong>false for PostgreSQL</strong> — a <code>VOLATILE</code> PL/pgSQL function can <code>INSERT/UPDATE/DELETE</code>. What it cannot do is <code>COMMIT</code>/<code>ROLLBACK</code>; that is the real procedure-vs-function difference. <code>IMMUTABLE</code> doesn't "cache results" either — it allows plan-time constant folding and use in expression indexes.</li><li><strong>Correction (CTEs in PG 12+):</strong> a CTE is inlined only if it is non-recursive, side-effect free and <strong>referenced once</strong>. A CTE referenced twice is <em>already</em> materialized by default — <code>AS MATERIALIZED</code> is for forcing an optimization fence, <code>NOT MATERIALIZED</code> for forcing inlining.</li><li><strong>Correction (<code>CREATE INDEX</code> lock):</strong> a plain <code>CREATE INDEX</code> takes a <code>SHARE</code> lock — it blocks writes but <strong>not reads</strong>. It's <code>ALTER TABLE</code>/<code>VACUUM FULL</code>/<code>REINDEX</code> (non-concurrent) that take <code>ACCESS EXCLUSIVE</code>. <code>CONCURRENTLY</code> still matters for write-heavy tables.</li><li><strong>Correction (Q16 "bought every month for the past year"):</strong> <code>order_date &gt;= NOW() - INTERVAL &#x27;1 year&#x27;</code> spans <strong>13</strong> calendar months (e.g., 2 Dec → 2 Dec), so <code>= 12</code> mis-counts. Anchor to month boundaries: <code>order_date &gt;= date_trunc(&#x27;month&#x27;, now()) - interval &#x27;12 months&#x27; AND order_date &lt; date_trunc(&#x27;month&#x27;, now())</code>.</li><li><strong>Minor:</strong> HOT updates write a <em>new tuple version on the same page</em> (not in-place) and only apply when no indexed column changes; PG deadlock detection is run by the waiting backend after <code>deadlock_timeout</code>, not a background thread; guard YoY growth with <code>NULLIF(prior_year_revenue, 0)</code>.</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="when-to-reach-for-what">When to reach for what<a class="anchor" href="#when-to-reach-for-what" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Use</th><th>Avoid</th></tr></thead><tbody><tr><td>"Does a related row exist?"</td><td><code>EXISTS</code> / <code>NOT EXISTS</code> (semi/anti-join)</td><td><code>NOT IN</code> on nullable columns; <code>JOIN</code> + <code>DISTINCT</code></td></tr><tr><td>Per-row metric next to detail</td><td>Window function (<code>AVG() OVER (PARTITION BY …)</code>)</td><td>Correlated subquery per row</td></tr><tr><td>Top-N per group, few groups, good index</td><td><code>LATERAL</code> / <code>APPLY</code> + <code>LIMIT/TOP</code></td><td>Ranking the whole table</td></tr><tr><td>Top-N per group, ad-hoc, no index</td><td><code>ROW_NUMBER()</code> in a CTE</td><td>Self-joins</td></tr><tr><td>Deep pagination</td><td>Keyset on a unique sort key</td><td><code>OFFSET</code> beyond a few pages</td></tr><tr><td>Heavy dashboard aggregate</td><td>Materialized view / summary table + scheduled refresh</td><td>Standard view (no speed-up)</td></tr><tr><td>Hot-path lookup</td><td>Covering index (<code>INCLUDE</code>)</td><td>Indexing every column separately</td></tr></tbody></table></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Clustered vs non-clustered index (and the key lookup)</h3>
+  <p class="viz-sub"><code>SELECT OrderDate, Total FROM Orders WHERE CustomerId = 42</code> with only <code>IX_Orders_CustomerId</code> (SQL Server).</p>
+  <svg viewBox="0 0 860 424" role="img" aria-label="A nonclustered index B-tree whose leaf holds CustomerId and the primary key, and a clustered index B-tree whose leaf holds full rows; a key lookup goes from one to the other for every matching row">
+    <defs>
+      <marker id="sql-qna-arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head"/></marker>
+      <marker id="sql-qna-arr-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-r"/></marker>
+    </defs>
+    <text x="210" y="22" text-anchor="middle" class="s-tb">Non-clustered: IX_Orders_CustomerId</text>
+    <text x="650" y="22" text-anchor="middle" class="s-tb">Clustered: PK_Orders (this IS the table)</text>
+    <!-- left tree -->
+    <rect x="150" y="38" width="120" height="34" rx="8" class="s-box-a"/>
+    <text x="210" y="60" text-anchor="middle" class="s-mono">root: 1 | 500</text>
+    <rect x="40" y="108" width="150" height="34" rx="8" class="s-box-a"/>
+    <text x="115" y="130" text-anchor="middle" class="s-mono">CustId 1 – 499</text>
+    <rect x="230" y="108" width="150" height="34" rx="8" class="s-box-a"/>
+    <text x="305" y="130" text-anchor="middle" class="s-mono">CustId 500 – 999</text>
+    <line x1="195" y1="72" x2="125" y2="106" class="s-line" marker-end="url(#sql-qna-arr2)"/>
+    <line x1="225" y1="72" x2="295" y2="106" class="s-line" marker-end="url(#sql-qna-arr2)"/>
+    <line x1="115" y1="142" x2="150" y2="176" class="s-line" marker-end="url(#sql-qna-arr2)"/>
+    <rect x="20" y="178" width="380" height="96" rx="10" class="s-box-a"/>
+    <text x="210" y="198" text-anchor="middle" class="s-ta">LEAF = key + row locator (clustered key)</text>
+    <text x="210" y="222" text-anchor="middle" class="s-mono">CustId 42 → PK 1007</text>
+    <text x="210" y="242" text-anchor="middle" class="s-mono">CustId 42 → PK 1311</text>
+    <text x="210" y="262" text-anchor="middle" class="s-tm">sorted by CustomerId · no OrderDate/Total here</text>
+    <!-- right tree -->
+    <rect x="590" y="38" width="120" height="34" rx="8" class="s-box-p"/>
+    <text x="650" y="60" text-anchor="middle" class="s-mono">root: 1 | 1200</text>
+    <rect x="480" y="108" width="150" height="34" rx="8" class="s-box-p"/>
+    <text x="555" y="130" text-anchor="middle" class="s-mono">PK 1 – 1199</text>
+    <rect x="670" y="108" width="150" height="34" rx="8" class="s-box-p"/>
+    <text x="745" y="130" text-anchor="middle" class="s-mono">PK 1200 – 2400</text>
+    <line x1="635" y1="72" x2="565" y2="106" class="s-line" marker-end="url(#sql-qna-arr2)"/>
+    <line x1="665" y1="72" x2="735" y2="106" class="s-line" marker-end="url(#sql-qna-arr2)"/>
+    <line x1="555" y1="142" x2="600" y2="176" class="s-line" marker-end="url(#sql-qna-arr2)"/>
+    <line x1="745" y1="142" x2="720" y2="176" class="s-line" marker-end="url(#sql-qna-arr2)"/>
+    <rect x="450" y="178" width="390" height="96" rx="10" class="s-box-p"/>
+    <text x="645" y="198" text-anchor="middle" class="s-tp">LEAF = the data page (full rows, PK order)</text>
+    <text x="645" y="222" text-anchor="middle" class="s-mono">1007 | 42 | 2026-03-01 | 99.50 | Shipped</text>
+    <text x="645" y="242" text-anchor="middle" class="s-mono">1311 | 42 | 2026-05-19 | 12.00 | Pending</text>
+    <text x="645" y="262" text-anchor="middle" class="s-tm">only ONE clustered index per table</text>
+    <!-- key lookup -->
+    <path d="M210,276 V304 H645 V280" class="s-line-r s-dash" marker-end="url(#sql-qna-arr-r)"/>
+    <text x="428" y="322" text-anchor="middle" class="s-tr">Key Lookup: one clustered seek PER matching row (expensive at 10k+ rows)</text>
+    <!-- fixes -->
+    <rect x="20" y="338" width="400" height="74" rx="10" class="s-box-g"/>
+    <text x="220" y="362" text-anchor="middle" class="s-tg">Fix: covering index → no lookup</text>
+    <text x="220" y="384" text-anchor="middle" class="s-mono">(CustomerId) INCLUDE (OrderDate, Total)</text>
+    <text x="220" y="400" text-anchor="middle" class="s-tm">EF Core: HasIndex(o =&gt; o.CustomerId).IncludeProperties(…)</text>
+    <rect x="440" y="338" width="400" height="74" rx="10" class="s-box-c"/>
+    <text x="640" y="362" text-anchor="middle" class="s-tb">PostgreSQL: no clustered index</text>
+    <text x="640" y="382" text-anchor="middle" class="s-tm">table = heap; every index leaf → TID (page, slot)</text>
+    <text x="640" y="398" text-anchor="middle" class="s-tm">lookup = "heap fetch"; Index Only Scan needs visibility map</text>
+  </svg>
+  <p class="viz-cap">When the optimizer estimates many lookups it abandons the seek and scans the clustered index instead — that's the "why is my index ignored?" answer.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">What's the difference between a clustered and a non-clustered index, and what is a key lookup? How does PostgreSQL differ?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>In SQL Server the <strong>clustered index is the table</strong>: its B-tree leaf pages hold the full rows ordered by the clustering key, so there can be only one (usually the PK). A <strong>non-clustered index</strong> is a separate B-tree whose leaf holds the index key plus a row locator — the clustered key (or a RID if the table is a heap). If the query needs columns not in that index, the engine does a <strong>key lookup</strong> per matching row back into the clustered index; with many rows the optimizer gives up and scans. Fix with a <strong>covering index</strong> (<code>INCLUDE</code> the needed columns). PostgreSQL has no clustered index: tables are heaps and every index points to a TID; the equivalent cost is the <strong>heap fetch</strong>, and an <em>Index Only Scan</em> still checks the visibility map (hence "Heap Fetches &gt; 0" when the table isn't vacuumed).</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Storage → leaf contents → lookup cost → fix → other engine.</em> Draw the two trees verbally: "Clustered leaf = row; non-clustered leaf = key + pointer." Then give a concrete query and say which index you'd create, and how you'd confirm it in the plan (Key Lookup operator disappears / logical reads drop).</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>How do you choose the column order of a composite index?</strong> Equality columns first, then the <code>ORDER BY</code> columns, then range columns (ESR); leftmost prefix must match the predicates.</li><li><strong>Why is a random GUID a bad clustered key?</strong> Inserts land on random pages → page splits, fragmentation, a wide key copied into every non-clustered index; prefer sequential keys (identity, <code>NEWSEQUENTIALID</code>, UUIDv7).</li><li><strong>Why not index every column?</strong> Each index slows every INSERT/UPDATE/DELETE and costs memory; single-column indexes rarely help multi-column predicates as much as one well-ordered composite.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">A query that used to take 50 ms now takes 8 seconds in production. Walk me through how you'd diagnose and fix it.</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><ol><li><strong>Find it with data, not guesses</strong>: <code>pg_stat_statements</code> ordered by <code>total_exec_time</code>/<code>mean_exec_time</code>, or SQL Server Query Store (which also shows <em>plan changes</em> over time). 2) <strong>Get the actual plan</strong>: <code>EXPLAIN (ANALYZE, BUFFERS)</code> / actual execution plan + <code>SET STATISTICS IO ON</code> (run DML inside <code>BEGIN … ROLLBACK</code>). 3) <strong>Compare estimated vs actual rows</strong> — a 10× miss means stale or skewed statistics (<code>ANALYZE</code> / <code>UPDATE STATISTICS</code>) or, in SQL Server, <strong>parameter sniffing</strong> (plan built for an atypical value). 4) <strong>Look for the usual suspects</strong>: scans caused by non-SARGable predicates or implicit conversions, key lookups/heap fetches in a loop, sorts/hash spills to disk, <code>OFFSET</code> deep paging, N+1 from the ORM, blocking (<code>pg_locks</code>/<code>sys.dm_exec_requests</code>). 5) <strong>Fix the cause</strong> (covering/composite index, rewrite predicate, keyset pagination, recompile hint or plan forcing as a stopgap) and <strong>verify</strong> with the same plan + metrics.</li></ol></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Make it a method: <em>Measure → Plan → Estimates vs actuals → Root cause → Fix → Verify &amp; prevent.</em> Name concrete tools (Query Store, <code>pg_stat_statements</code>, <code>EXPLAIN (ANALYZE, BUFFERS)</code>, <code>TagWith</code>) — that's what distinguishes someone who has done it from someone who has read about it. Mention "it got slower without a deploy" strongly hints at data growth, stale stats or a plan change.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>How do you find which code issued it?</strong> EF Core <code>TagWith(&quot;OrdersController.Get&quot;)</code> puts a comment in the SQL that shows up in <code>pg_stat_statements</code> / Query Store.</li><li><strong>The plan flips between fast and slow?</strong> Parameter sniffing / plan cache: <code>OPTION (RECOMPILE)</code>, <code>OPTIMIZE FOR UNKNOWN</code>, Query Store plan forcing; in PG check generic vs custom plans (<code>plan_cache_mode</code>).</li><li><strong>Is adding an index always safe?</strong> It adds write cost and lock time on creation — use <code>CREATE INDEX CONCURRENTLY</code> / <code>ONLINE = ON</code> and check for an existing index with the same leading columns.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Transactions, conflicts and retries</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Identify which concurrent outcomes the transaction must prevent. Use the upsert example to connect isolation guarantees, conflicts and retrying a complete logical operation.</p>
+<div class="lesson-visual"><div class="viz"><h3>The retryable failure path</h3><div class="flow"><div class="node a"><b>Read and decide</b><small>Within the chosen isolation contract</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Conflict / deadlock</b><small>The attempt fails; roll back</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Bounded retry</b><small>New transaction, reread current state</small></div></div><p class="viz-cap">After a retryable transaction failure, roll back and retry the complete operation within a bounded policy; preserve logical idempotency.</p></div></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/sql.md"><h3 id="module-6-transactions-isolation-levels-acid--deadlocks-net-8--postgres">Module 6: Transactions, Isolation Levels, ACID &amp; Deadlocks (.NET 8 + Postgres)</h3><hr>
+<h4 id="1-overview-7">1. Overview<a class="anchor" href="#1-overview-7" aria-label="Link">#</a></h4>
+<p>Database Transactions guarantee data integrity across multiple operations under concurrent workloads. Mastering ACID guarantees, transaction isolation levels, MVCC anomalies, and deadlock remediation is mandatory for senior backend developers.</p>
+<hr>
+<h4 id="2-fundamentals-6">2. Fundamentals<a class="anchor" href="#2-fundamentals-6" aria-label="Link">#</a></h4>
+<h5 id="acid-guarantees-explained">ACID Guarantees Explained<a class="anchor" href="#acid-guarantees-explained" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">   [ Atomicity ]  ──► &quot;All or Nothing&quot; (WAL Undo/Redo Recovery)
+   [ Consistency] ──► Database rules &amp; constraints enforced (FK, Unique, Check)
+   [ Isolation ]  ──► Concurrent transactions don&#x27;t pollute state (MVCC / Locks)
+   [ Durability ] ──► Committed data survives power loss (WAL fsync disk flush)</code></pre></div>
+<hr>
+<h4 id="3-internal-working-5">3. Internal Working<a class="anchor" href="#3-internal-working-5" aria-label="Link">#</a></h4>
+<h5 id="isolation-level-anomaly-matrix">Isolation Level Anomaly Matrix<a class="anchor" href="#isolation-level-anomaly-matrix" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Isolation Level</th><th>Dirty Read</th><th>Non-Repeatable Read</th><th>Phantom Read</th><th>Serialization Anomaly (Write Skew)</th></tr></thead><tbody><tr><td><strong>Read Committed</strong> (Postgres Default)</td><td>❌ Prevented</td><td>⚠️ Allowed</td><td>⚠️ Allowed</td><td>⚠️ Allowed</td></tr><tr><td><strong>Repeatable Read</strong></td><td>❌ Prevented</td><td>❌ Prevented</td><td>❌ Prevented (In Postgres!)</td><td>⚠️ Allowed</td></tr><tr><td><strong>Serializable</strong> (SSI)</td><td>❌ Prevented</td><td>❌ Prevented</td><td>❌ Prevented</td><td>❌ Prevented</td></tr></tbody></table></div>
+<blockquote class="note-quote"><p>💡 <strong>PostgreSQL Note:</strong> PostgreSQL does NOT allow Dirty Reads in any isolation mode. Furthermore, PostgreSQL's <code>REPEATABLE READ</code> prevents Phantom Reads natively using snapshot views!</p></blockquote>
+<hr>
+<h4 id="4-simple-code-examples-6">4. Simple Code Examples<a class="anchor" href="#4-simple-code-examples-6" aria-label="Link">#</a></h4>
+<h5 id="c-ef-core-explicit-transaction-with-polly-retry-net-8">C# EF Core Explicit Transaction with Polly Retry (.NET 8+)<a class="anchor" href="#c-ef-core-explicit-transaction-with-polly-retry-net-8" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public async Task TransferBalanceAsync(AppDbContext context, int account1, int account2, decimal amount)
+{
+    // Handle transient deadlocks (40P01) or serialization failures (40001)
+    var strategy = context.Database.CreateExecutionStrategy();
+
+    await strategy.ExecuteAsync(async () =&gt;
+    {
+        // Sort IDs deterministically to prevent circular deadlocks!
+        int id1 = Math.Min(account1, account2);
+        int id2 = Math.Max(account1, account2);
+
+        using var transaction = await context.Database.BeginTransactionAsync();
+
+        var acc1 = await context.Accounts
+            .FromSqlInterpolated($&quot;SELECT * FROM accounts WHERE id = {id1} FOR UPDATE&quot;)
+            .SingleAsync();
+
+        var acc2 = await context.Accounts
+            .FromSqlInterpolated($&quot;SELECT * FROM accounts WHERE id = {id2} FOR UPDATE&quot;)
+            .SingleAsync();
+
+        acc1.Balance -= amount;
+        acc2.Balance += amount;
+
+        await context.SaveChangesAsync();
+        await transaction.CommitAsync();
+    });
+}</code></pre></div>
+<hr>
+<h4 id="5-real-project-usage-6">5. Real Project Usage<a class="anchor" href="#5-real-project-usage-6" aria-label="Link">#</a></h4>
+<p>In banking and inventory systems, high-concurrency balance updates hit deadlocks when Worker 1 locks Account A then B, while Worker 2 locks Account B then A. Sorting account IDs in C# (<code>Math.Min</code>/<code>Math.Max</code>) ensures all API instances lock rows in identical order, making deadlocks mathematically impossible!</p>
+<hr>
+<h4 id="6-frequently-asked-interview-questions-6">6. Frequently Asked Interview Questions<a class="anchor" href="#6-frequently-asked-interview-questions-6" aria-label="Link">#</a></h4>
+<h5 id="q1-what-is-write-skew-and-which-isolation-level-prevents-it">⭐⭐⭐⭐⭐ Q1: What is Write Skew, and which isolation level prevents it?<a class="anchor" href="#q1-what-is-write-skew-and-which-isolation-level-prevents-it" aria-label="Link">#</a></h5>
+<ul><li><strong>Spoken Answer for Interview:</strong>
+<blockquote class="note-quote"><p><em>"Write Skew is an isolation anomaly where two concurrent transactions read overlapping data sets, satisfy overlapping business rules, and make conflicting updates to separate rows that together violate a global invariant (e.g. ensuring at least 1 doctor remains on call). Repeatable Read does NOT prevent Write Skew. Only the Serializable isolation level (which uses Serializable Snapshot Isolation / SSI in Postgres) detects concurrent write dependencies and cancels one transaction with error 40001."</em></p></blockquote></li></ul>
+<hr>
+<h4 id="7-follow-up-questions-interviewers-commonly-ask-6">7. Follow-up Questions Interviewers Commonly Ask<a class="anchor" href="#7-follow-up-questions-interviewers-commonly-ask-6" aria-label="Link">#</a></h4>
+<h5 id="follow-up-what-is-postgresql-error-code-40p01">❓ Follow-up: "What is PostgreSQL error code <code>40P01</code>?"<a class="anchor" href="#follow-up-what-is-postgresql-error-code-40p01" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer:</strong> <code>40P01</code> represents <code>deadlock_detected</code>. PostgreSQL's background deadlock thread detects circular lock wait cycles after <code>deadlock_timeout</code> (default 1s) and forcibly aborts one of the transactions.</li></ul>
+<hr>
+<h4 id="8-advanced-concepts---2-minute-revision-sheet">8. Advanced Concepts &amp; ⚡ 2-Minute Revision Sheet<a class="anchor" href="#8-advanced-concepts---2-minute-revision-sheet" aria-label="Link">#</a></h4>
+<ul><li><strong>Atomicity:</strong> All-or-nothing (WAL undo/redo).</li><li><strong>Durability:</strong> Guaranteed when WAL log buffers are flushed to physical disk via <code>fsync</code>.</li><li><strong>Deadlock Prevention:</strong> Sort Primary Keys in memory (<code>.OrderBy(id)</code>) before acquiring <code>FOR UPDATE</code> locks.</li><li><strong>Resilience:</strong> Wrap explicit transactions in EF Core <code>CreateExecutionStrategy()</code> when auto-retry is configured.</li></ul>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-3--the-race-your-upsert-still-has-on-sql-server">Real-world example 3 — the race your upsert still has on SQL Server<a class="anchor" href="#real-world-example-3--the-race-your-upsert-still-has-on-sql-server" aria-label="Link">#</a></h3>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- ❌ Looks atomic, is not: two sessions can both see &quot;no match&quot; and both INSERT → PK violation
+MERGE dbo.Inventory AS t
+USING (VALUES (@WarehouseId, @ProductId, @Qty)) AS s (WarehouseId, ProductId, Qty)
+   ON t.WarehouseId = s.WarehouseId AND t.ProductId = s.ProductId
+WHEN MATCHED THEN UPDATE SET Quantity = t.Quantity + s.Qty
+WHEN NOT MATCHED THEN INSERT (WarehouseId, ProductId, Quantity) VALUES (s.WarehouseId, s.ProductId, s.Qty);
+
+-- ✅ Add WITH (HOLDLOCK) on the target (serializable range lock)
+--    or: UPDATE first, INSERT if @@ROWCOUNT = 0, inside one transaction
+MERGE dbo.Inventory WITH (HOLDLOCK) AS t
+...</code></pre></div>
+<p>PostgreSQL's <code>ON CONFLICT</code> (used in the notes) is genuinely atomic because it relies on the unique index's speculative insertion; SQL Server's <code>MERGE</code> is not without the hint.</p></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">Compare isolation levels in PostgreSQL and SQL Server. What is write skew, and how do you handle deadlocks and serialization failures in a .NET app?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><strong>PostgreSQL</strong> uses MVCC everywhere: Read Committed (default) takes a new snapshot per statement; Repeatable Read keeps one snapshot for the transaction (no non-repeatable or phantom reads); Serializable adds SSI, which detects dangerous read/write dependencies and aborts one transaction with <code>40001</code>. <strong>SQL Server</strong> defaults to <em>locking</em> Read Committed (readers block on writers) unless <code>READ_COMMITTED_SNAPSHOT</code> is on; <code>SNAPSHOT</code> gives transaction-level MVCC; Serializable uses key-range locks. <strong>Write skew</strong>: two transactions read the same rule ("at least one doctor on call"), each updates a <em>different</em> row, both commit, and the invariant breaks — snapshot/RR doesn't stop it; Serializable or an explicit lock (<code>SELECT … FOR UPDATE</code> / <code>UPDLOCK</code>) does. Deadlocks (<code>40P01</code> / <code>1205</code>) and serialization failures are <strong>expected</strong> under concurrency: keep transactions short, lock rows in a consistent order, and retry the whole unit of work.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">var strategy = db.Database.CreateExecutionStrategy();   // EnableRetryOnFailure() retries 1205 / 40001 / 40P01
+await strategy.ExecuteAsync(async () =&gt;
+{
+    await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+    // read + validate invariant + write
+    await db.SaveChangesAsync(ct);
+    await tx.CommitAsync(ct);
+});</code></pre></div></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Anomalies table → engine defaults → write-skew example → operational answer (ordering + retry).</em> The senior signal is saying "serialization failures are a normal outcome you design for, not a bug", and that the retry must re-run the reads too, not just the final <code>SaveChanges</code>.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does PG allow dirty reads under READ UNCOMMITTED?</strong> No — it behaves as Read Committed.</li><li><strong>Why wrap the transaction in <code>CreateExecutionStrategy</code>?</strong> With retry enabled, EF Core refuses user-initiated transactions outside a strategy because it can't replay them otherwise.</li><li><strong><code>NOLOCK</code> to fix blocking?</strong> No — it returns dirty, duplicated or missing rows; turn on RCSI instead.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-4"><div class="sec-head"><h2>4. Ranking and interview query patterns</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-4">Expand all</button><button class="btn-sm" data-collapse="#lesson-4">Collapse all</button></div></div><p class="lesson-intro">Make partitioning, ordering and tie behavior explicit before writing the query. Compare the window-function outputs and then apply them to per-customer and top-N problems.</p>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/sql.md"><h3 id="module-7-must-know-interview-sql-query-problems-naive--better--best">Module 7: Must-Know Interview SQL Query Problems (Naive ➡️ Better ➡️ Best)</h3><hr>
+<h4 id="problem-1-top-n-items-per-group-category-leaderboard">Problem 1: Top N Items Per Group (Category Leaderboard)<a class="anchor" href="#problem-1-top-n-items-per-group-category-leaderboard" aria-label="Link">#</a></h4>
+<h5 id="scenario-2">Scenario<a class="anchor" href="#scenario-2" aria-label="Link">#</a></h5>
+<p>Given 1,000 categories and 10,000,000 products, return the top 3 highest-priced active products for <strong>every</strong> category.</p>
+<h6 id="1-naive-approach-window-function-over-entire-10m-rows">1. Naive Approach (Window Function over entire 10M rows)<a class="anchor" href="#1-naive-approach-window-function-over-entire-10m-rows" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- 🐢 NAIVE: Full table scan across 10M rows + massive disk sort!
+WITH RankedProducts AS (
+    SELECT id, category_id, name, price,
+           ROW_NUMBER() OVER (PARTITION BY category_id ORDER BY price DESC) AS rn
+    FROM products WHERE is_active = true
+)
+SELECT id, category_id, name, price FROM RankedProducts WHERE rn &lt;= 3;</code></pre></div>
+<ul><li><strong>Failure:</strong> Evaluates and sorts all 10 million rows in temp disk memory ($O(N \log N)$).</li></ul>
+<h6 id="2-best--optimized-approach-postgresql-cross-join-lateral--index-seek">2. Best / Optimized Approach (PostgreSQL <code>CROSS JOIN LATERAL</code> + Index Seek)<a class="anchor" href="#2-best--optimized-approach-postgresql-cross-join-lateral--index-seek" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- ⚡ OPTIMIZED: 1,000 fast B-Tree index seeks! Executed in &lt;5ms!
+SELECT c.id AS category_id, c.name AS category_name, p.id AS product_id, p.name, p.price
+FROM categories c
+CROSS JOIN LATERAL (
+    SELECT p.id, p.name, p.price
+    FROM products p
+    WHERE p.category_id = c.id AND p.is_active = true
+    ORDER BY p.price DESC
+    LIMIT 3
+) p;</code></pre></div>
+<p>👉 <strong>Required Composite Index:</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">CREATE INDEX idx_products_cat_active_price 
+ON products (category_id, is_active, price DESC) 
+INCLUDE (name);</code></pre></div>
+<hr>
+<h4 id="problem-2-gaps--islands-finding-3-consecutive-active-days">Problem 2: Gaps &amp; Islands (Finding 3+ Consecutive Active Days)<a class="anchor" href="#problem-2-gaps--islands-finding-3-consecutive-active-days" aria-label="Link">#</a></h4>
+<h5 id="scenario-3">Scenario<a class="anchor" href="#scenario-3" aria-label="Link">#</a></h5>
+<p>Given user login event logs, find users who logged in for <strong>3 or more consecutive days</strong>.</p>
+<h6 id="1-naive-approach-multiple-self-joins">1. Naive Approach (Multiple Self Joins)<a class="anchor" href="#1-naive-approach-multiple-self-joins" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- 🐢 NAIVE: O(N^3) self-joins that fail if multiple logins occur on same day!
+SELECT DISTINCT u1.user_id
+FROM user_logins u1
+JOIN user_logins u2 ON u1.user_id = u2.user_id AND u2.login_date = u1.login_date + INTERVAL &#x27;1 day&#x27;
+JOIN user_logins u3 ON u1.user_id = u3.user_id AND u3.login_date = u1.login_date + INTERVAL &#x27;2 days&#x27;;</code></pre></div>
+<h6 id="2-best--optimized-approach-difference-of-ranks--island-grouping">2. Best / Optimized Approach (Difference of Ranks / Island Grouping)<a class="anchor" href="#2-best--optimized-approach-difference-of-ranks--island-grouping" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- ⚡ OPTIMIZED: Deduplicates dates, computes (date - ROW_NUMBER()) island keys!
+WITH DistinctLogins AS (
+    SELECT DISTINCT user_id, DATE(login_time) AS login_date
+    FROM user_logins
+),
+IslandGroups AS (
+    SELECT 
+        user_id, 
+        login_date,
+        login_date - (ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY login_date)) * INTERVAL &#x27;1 day&#x27; AS island_key
+    FROM DistinctLogins
+)
+SELECT user_id, MIN(login_date) AS streak_start, MAX(login_date) AS streak_end, COUNT(*) AS streak_days
+FROM IslandGroups
+GROUP BY user_id, island_key
+HAVING COUNT(*) &gt;= 3;</code></pre></div>
+<hr>
+<h4 id="problem-3-atomic-upsert-on-conflict--returning">Problem 3: Atomic UPSERT (<code>ON CONFLICT ... RETURNING</code>)<a class="anchor" href="#problem-3-atomic-upsert-on-conflict--returning" aria-label="Link">#</a></h4>
+<h5 id="scenario-4">Scenario<a class="anchor" href="#scenario-4" aria-label="Link">#</a></h5>
+<p>Update product inventory quantity atomically in a high-concurrency C# API without race conditions.</p>
+<h6 id="1-naive-c-approach-check-then-act-bug">1. Naive C# Approach (Check-Then-Act Bug)<a class="anchor" href="#1-naive-c-approach-check-then-act-bug" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ WRONG: Race Condition! Two threads both find null and attempt INSERT -&gt; Primary Key Violation!
+var stock = await db.Inventories.FirstOrDefaultAsync(i =&gt; i.WarehouseId == wId &amp;&amp; i.ProductId == pId);
+if (stock == null) {
+    db.Inventories.Add(new Inventory { WarehouseId = wId, ProductId = pId, Quantity = qty });
+} else {
+    stock.Quantity += qty;
+}
+await db.SaveChangesAsync();</code></pre></div>
+<h6 id="2-best--optimized-postgresql-query">2. Best / Optimized PostgreSQL Query<a class="anchor" href="#2-best--optimized-postgresql-query" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- ⚡ ATOMIC &amp; THREAD-SAFE: Single DB roundtrip!
+INSERT INTO inventory (warehouse_id, product_id, quantity, last_updated)
+VALUES (@WarehouseId, @ProductId, @Quantity, NOW())
+ON CONFLICT (warehouse_id, product_id) 
+DO UPDATE SET 
+    quantity = inventory.quantity + EXCLUDED.quantity,
+    last_updated = EXCLUDED.last_updated
+RETURNING inventory_id, warehouse_id, product_id, quantity, last_updated;</code></pre></div>
+<hr>
+<h4 id="problem-4-2nd-highest-salary-query-formulations">Problem 4: 2nd Highest Salary Query Formulations<a class="anchor" href="#problem-4-2nd-highest-salary-query-formulations" aria-label="Link">#</a></h4>
+<h6 id="1-window-function-approach-dense_rank--handles-salary-ties">1. Window Function Approach (<code>DENSE_RANK()</code>) — Handles Salary Ties<a class="anchor" href="#1-window-function-approach-dense_rank--handles-salary-ties" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">WITH RankedSalaries AS (
+    SELECT salary, DENSE_RANK() OVER (ORDER BY salary DESC) AS rk
+    FROM employees
+)
+SELECT DISTINCT salary AS SecondHighestSalary FROM RankedSalaries WHERE rk = 2;</code></pre></div>
+<h6 id="2-subquery-approach-max--guarantees-null-if--2-salaries-exist">2. Subquery Approach (<code>MAX()</code>) — Guarantees NULL if &lt; 2 Salaries Exist<a class="anchor" href="#2-subquery-approach-max--guarantees-null-if--2-salaries-exist" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT MAX(salary) AS SecondHighestSalary
+FROM employees
+WHERE salary &lt; (SELECT MAX(salary) FROM employees);</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/sql.md"><h3 id="module-10-master-20-frequently-asked-sql-interview-questions-3-tier-solutions">Module 10: Master 20 Frequently Asked SQL Interview Questions (3-Tier Solutions)</h3><p>This module provides 3-tier solutions (<strong>Naïve 🐢 ➡️ Better ⚠️ ➡️ Best / Optimized ⚡</strong>) for the top 20 SQL interview questions.</p>
+<hr>
+<h4 id="q1-find-the-2nd-highest-salary-from-an-employee-table">Q1: Find the 2nd Highest Salary from an Employee Table ⭐⭐⭐⭐⭐<a class="anchor" href="#q1-find-the-2nd-highest-salary-from-an-employee-table" aria-label="Link">#</a></h4>
+<h5 id="1-naive-subquery-with-max">🐢 1. Naive (Subquery with <code>MAX()</code>)<a class="anchor" href="#1-naive-subquery-with-max" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT MAX(salary) AS SecondHighestSalary
+FROM employees
+WHERE salary &lt; (SELECT MAX(salary) FROM employees);</code></pre></div>
+<ul><li><strong>Limitation:</strong> Fails to generalize to $N$-th highest salary.</li></ul>
+<h5 id="2-best--optimized-dense_rank-window-function">⚡ 2. Best / Optimized (<code>DENSE_RANK()</code> Window Function)<a class="anchor" href="#2-best--optimized-dense_rank-window-function" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">WITH RankedSalaries AS (
+    SELECT salary, DENSE_RANK() OVER (ORDER BY salary DESC) AS rk
+    FROM employees
+)
+SELECT DISTINCT salary AS SecondHighestSalary
+FROM RankedSalaries
+WHERE rk = 2;</code></pre></div>
+<ul><li><strong>Why it wins:</strong> Properly handles salary ties and easily scales to $N$-th rank by changing <code>rk = N</code>.</li></ul>
+<hr>
+<h4 id="q2-find-employees-who-have-the-same-manager">Q2: Find Employees Who Have the Same Manager ⭐⭐⭐⭐⭐<a class="anchor" href="#q2-find-employees-who-have-the-same-manager" aria-label="Link">#</a></h4>
+<h5 id="1-naive-in-subquery">🐢 1. Naive (<code>IN</code> Subquery)<a class="anchor" href="#1-naive-in-subquery" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT * FROM employees 
+WHERE manager_id IN (
+    SELECT manager_id FROM employees GROUP BY manager_id HAVING COUNT(*) &gt; 1
+);</code></pre></div>
+<h5 id="2-best--optimized-self-join-with-index-seek">⚡ 2. Best / Optimized (Self-JOIN with Index Seek)<a class="anchor" href="#2-best--optimized-self-join-with-index-seek" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT 
+    e1.manager_id,
+    e1.id AS employee_id_1, e1.name AS employee_1,
+    e2.id AS employee_id_2, e2.name AS employee_2
+FROM employees e1
+INNER JOIN employees e2 ON e1.manager_id = e2.manager_id AND e1.id &lt; e2.id
+WHERE e1.manager_id IS NOT NULL
+ORDER BY e1.manager_id;</code></pre></div>
+<p>👉 <strong>Index Requirement:</strong> <code>CREATE INDEX idx_emp_manager ON employees (manager_id);</code></p>
+<hr>
+<h4 id="q3-find-first-and-last-record-for-each-employee-based-on-hire_date">Q3: Find First and Last Record for Each Employee Based on <code>hire_date</code> ⭐⭐⭐⭐<a class="anchor" href="#q3-find-first-and-last-record-for-each-employee-based-on-hire_date" aria-label="Link">#</a></h4>
+<h5 id="best--optimized-first_value--last_value-window-frame">⚡ Best / Optimized (<code>FIRST_VALUE</code> / <code>LAST_VALUE</code> Window Frame)<a class="anchor" href="#best--optimized-first_value--last_value-window-frame" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT DISTINCT
+    employee_id,
+    FIRST_VALUE(job_title) OVER (
+        PARTITION BY employee_id ORDER BY hire_date ASC
+    ) AS first_role,
+    FIRST_VALUE(hire_date) OVER (
+        PARTITION BY employee_id ORDER BY hire_date ASC
+    ) AS first_hire_date,
+    FIRST_VALUE(job_title) OVER (
+        PARTITION BY employee_id ORDER BY hire_date DESC
+    ) AS latest_role,
+    FIRST_VALUE(hire_date) OVER (
+        PARTITION BY employee_id ORDER BY hire_date DESC
+    ) AS latest_date
+FROM employee_job_history;</code></pre></div>
+<hr>
+<h4 id="q4-find-the-most-recent-transaction-for-each-customer">Q4: Find the Most Recent Transaction for Each Customer ⭐⭐⭐⭐⭐<a class="anchor" href="#q4-find-the-most-recent-transaction-for-each-customer" aria-label="Link">#</a></h4>
+<h5 id="1-naive-row_number-window-function">🐢 1. Naive (<code>ROW_NUMBER()</code> Window Function)<a class="anchor" href="#1-naive-row_number-window-function" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">WITH RankedTx AS (
+    SELECT *, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY tx_date DESC) AS rn
+    FROM transactions
+)
+SELECT * FROM RankedTx WHERE rn = 1;</code></pre></div>
+<h5 id="2-best--optimized-postgresql-distinct-on">⚡ 2. Best / Optimized PostgreSQL <code>DISTINCT ON</code><a class="anchor" href="#2-best--optimized-postgresql-distinct-on" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- ⚡ PostgreSQL Specific: Ultra-fast Index Seek!
+SELECT DISTINCT ON (customer_id) 
+    customer_id, transaction_id, tx_date, amount
+FROM transactions
+ORDER BY customer_id, tx_date DESC;</code></pre></div>
+<p>👉 <strong>Index:</strong> <code>CREATE INDEX idx_tx_cust_date ON transactions (customer_id, tx_date DESC);</code></p>
+<hr>
+<h4 id="q5-total-salary-of-each-department--50000">Q5: Total Salary of Each Department &gt; 50,000 ⭐⭐⭐⭐⭐<a class="anchor" href="#q5-total-salary-of-each-department--50000" aria-label="Link">#</a></h4>
+<h5 id="best--optimized-group-by--having">⚡ Best / Optimized (<code>GROUP BY</code> + <code>HAVING</code>)<a class="anchor" href="#best--optimized-group-by--having" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT 
+    department_id, 
+    SUM(salary) AS total_salary
+FROM employees
+WHERE is_active = true -- Pre-filter rows FIRST in WHERE!
+GROUP BY department_id
+HAVING SUM(salary) &gt; 50000;</code></pre></div>
+<hr>
+<h4 id="q6-running-total-of-orders-for-each-customer-sorted-by-order-date">Q6: Running Total of Orders for Each Customer Sorted by Order Date ⭐⭐⭐⭐⭐<a class="anchor" href="#q6-running-total-of-orders-for-each-customer-sorted-by-order-date" aria-label="Link">#</a></h4>
+<h5 id="best--optimized-sum-over-window-frame">⚡ Best / Optimized (<code>SUM() OVER</code> Window Frame)<a class="anchor" href="#best--optimized-sum-over-window-frame" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT 
+    customer_id,
+    order_date,
+    amount,
+    SUM(amount) OVER (
+        PARTITION BY customer_id 
+        ORDER BY order_date 
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+    ) AS running_total
+FROM orders;</code></pre></div>
+<hr>
+<h4 id="q7-total-number-of-employees-hired-per-month-and-year">Q7: Total Number of Employees Hired Per Month and Year ⭐⭐⭐⭐<a class="anchor" href="#q7-total-number-of-employees-hired-per-month-and-year" aria-label="Link">#</a></h4>
+<h5 id="best--optimized-date_trunc">⚡ Best / Optimized (<code>DATE_TRUNC</code>)<a class="anchor" href="#best--optimized-date_trunc" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT 
+    DATE_TRUNC(&#x27;month&#x27;, hire_date) AS hire_month,
+    COUNT(id) AS total_hired
+FROM employees
+GROUP BY 1
+ORDER BY hire_month DESC;</code></pre></div>
+<hr>
+<h4 id="q8-employees-who-earn-more-than-average-salary-for-their-department">Q8: Employees Who Earn More Than Average Salary for Their Department ⭐⭐⭐⭐⭐<a class="anchor" href="#q8-employees-who-earn-more-than-average-salary-for-their-department" aria-label="Link">#</a></h4>
+<h5 id="1-naive-correlated-subquery">🐢 1. Naive (Correlated Subquery)<a class="anchor" href="#1-naive-correlated-subquery" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT e1.name, e1.salary, e1.department_id
+FROM employees e1
+WHERE e1.salary &gt; (
+    SELECT AVG(e2.salary) FROM employees e2 WHERE e2.department_id = e1.department_id
+);</code></pre></div>
+<h5 id="2-best--optimized-inline-window-function">⚡ 2. Best / Optimized (Inline Window Function)<a class="anchor" href="#2-best--optimized-inline-window-function" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">WITH DeptAvg AS (
+    SELECT 
+        id, name, salary, department_id,
+        AVG(salary) OVER (PARTITION BY department_id) AS avg_dept_salary
+    FROM employees
+)
+SELECT id, name, salary, department_id, round(avg_dept_salary, 2)
+FROM DeptAvg
+WHERE salary &gt; avg_dept_salary;</code></pre></div>
+<hr>
+<h4 id="q9-list-all-employees-who-are-also-managers">Q9: List All Employees Who Are Also Managers ⭐⭐⭐⭐⭐<a class="anchor" href="#q9-list-all-employees-who-are-also-managers" aria-label="Link">#</a></h4>
+<h5 id="best--optimized-exists-semi-join">⚡ Best / Optimized (<code>EXISTS</code> Semi-Join)<a class="anchor" href="#best--optimized-exists-semi-join" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT e.id, e.name
+FROM employees e
+WHERE EXISTS (
+    SELECT 1 FROM employees m WHERE m.manager_id = e.id
+);</code></pre></div>
+<hr>
+<h4 id="q10-employees-who-joined-in-the-same-month-and-year">Q10: Employees Who Joined in the Same Month and Year ⭐⭐⭐⭐<a class="anchor" href="#q10-employees-who-joined-in-the-same-month-and-year" aria-label="Link">#</a></h4>
+<h5 id="best--optimized-count-over-window-partition">⚡ Best / Optimized (<code>COUNT() OVER</code> Window Partition)<a class="anchor" href="#best--optimized-count-over-window-partition" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">WITH Cohorts AS (
+    SELECT 
+        id, name, hire_date,
+        COUNT(id) OVER (PARTITION BY DATE_TRUNC(&#x27;month&#x27;, hire_date)) AS cohort_count
+    FROM employees
+)
+SELECT id, name, hire_date
+FROM Cohorts
+WHERE cohort_count &gt; 1
+ORDER BY hire_date;</code></pre></div>
+<hr>
+<h4 id="q11-employees-older-than-the-average-age-of-their-department">Q11: Employees Older Than the Average Age of Their Department ⭐⭐⭐⭐<a class="anchor" href="#q11-employees-older-than-the-average-age-of-their-department" aria-label="Link">#</a></h4>
+<h5 id="best--optimized-avgage-over">⚡ Best / Optimized (<code>AVG(age) OVER</code>)<a class="anchor" href="#best--optimized-avgage-over" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">WITH AgeStats AS (
+    SELECT 
+        id, name, age, department_id,
+        AVG(age) OVER (PARTITION BY department_id) AS avg_dept_age
+    FROM employees
+)
+SELECT id, name, age, department_id, round(avg_dept_age, 1)
+FROM AgeStats
+WHERE age &gt; avg_dept_age;</code></pre></div>
+<hr>
+<h4 id="q12-employees-with-the-longest-tenure-at-the-company">Q12: Employee(s) With the Longest Tenure at the Company ⭐⭐⭐⭐<a class="anchor" href="#q12-employees-with-the-longest-tenure-at-the-company" aria-label="Link">#</a></h4>
+<h5 id="best--optimized-dense_rank">⚡ Best / Optimized (<code>DENSE_RANK()</code>)<a class="anchor" href="#best--optimized-dense_rank" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">WITH RankedTenure AS (
+    SELECT 
+        id, name, hire_date,
+        DENSE_RANK() OVER (ORDER BY hire_date ASC) AS rk
+    FROM employees
+)
+SELECT id, name, hire_date FROM RankedTenure WHERE rk = 1;</code></pre></div>
+<hr>
+<h4 id="q13-delete-all-records-from-a-table-where-column-value-is-null">Q13: Delete All Records From a Table Where Column Value is NULL ⭐⭐⭐⭐<a class="anchor" href="#q13-delete-all-records-from-a-table-where-column-value-is-null" aria-label="Link">#</a></h4>
+<h5 id="best--optimized-delete--where--is-null">⚡ Best / Optimized (<code>DELETE ... WHERE ... IS NULL</code>)<a class="anchor" href="#best--optimized-delete--where--is-null" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">DELETE FROM audit_logs WHERE payload IS NULL;</code></pre></div>
+<hr>
+<h4 id="q14-find-all-pairs-of-products-ordered-together-at-least-once-market-basket">Q14: Find All Pairs of Products Ordered Together at Least Once (Market Basket) ⭐⭐⭐⭐⭐<a class="anchor" href="#q14-find-all-pairs-of-products-ordered-together-at-least-once-market-basket" aria-label="Link">#</a></h4>
+<h5 id="best--optimized-self-join-on-order-id">⚡ Best / Optimized (Self-Join on Order ID)<a class="anchor" href="#best--optimized-self-join-on-order-id" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT 
+    o1.product_id AS product_1,
+    o2.product_id AS product_2,
+    COUNT(DISTINCT o1.order_id) AS times_ordered_together
+FROM order_items o1
+INNER JOIN order_items o2 
+    ON o1.order_id = o2.order_id 
+   AND o1.product_id &lt; o2.product_id -- Prevents duplicate reverse pairs (A,B) and (B,A)!
+GROUP BY o1.product_id, o2.product_id
+HAVING COUNT(DISTINCT o1.order_id) &gt;= 1
+ORDER BY times_ordered_together DESC;</code></pre></div>
+<hr>
+<h4 id="q15-average-order-value-by-customer-for-each-month">Q15: Average Order Value by Customer for Each Month ⭐⭐⭐⭐<a class="anchor" href="#q15-average-order-value-by-customer-for-each-month" aria-label="Link">#</a></h4>
+<h5 id="best--optimized">⚡ Best / Optimized<a class="anchor" href="#best--optimized" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT 
+    customer_id,
+    DATE_TRUNC(&#x27;month&#x27;, order_date) AS order_month,
+    ROUND(AVG(total_amount), 2) AS avg_order_value
+FROM orders
+GROUP BY customer_id, DATE_TRUNC(&#x27;month&#x27;, order_date)
+ORDER BY order_month DESC, avg_order_value DESC;</code></pre></div>
+<hr>
+<h4 id="q16-customers-who-made-a-purchase-every-month-for-the-past-year">Q16: Customers Who Made a Purchase EVERY Month for the Past Year ⭐⭐⭐⭐⭐<a class="anchor" href="#q16-customers-who-made-a-purchase-every-month-for-the-past-year" aria-label="Link">#</a></h4>
+<h5 id="best--optimized-relational-division--distinct-month-counting">⚡ Best / Optimized (Relational Division / Distinct Month Counting)<a class="anchor" href="#best--optimized-relational-division--distinct-month-counting" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT customer_id
+FROM orders
+WHERE order_date &gt;= NOW() - INTERVAL &#x27;1 year&#x27;
+GROUP BY customer_id
+HAVING COUNT(DISTINCT DATE_TRUNC(&#x27;month&#x27;, order_date)) = 12;</code></pre></div>
+<hr>
+<h4 id="q17-total-revenue-for-each-region-in-a-given-quarter">Q17: Total Revenue for Each Region in a Given Quarter ⭐⭐⭐⭐<a class="anchor" href="#q17-total-revenue-for-each-region-in-a-given-quarter" aria-label="Link">#</a></h4>
+<h5 id="best--optimized-2">⚡ Best / Optimized<a class="anchor" href="#best--optimized-2" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT 
+    r.region_name,
+    SUM(o.amount) AS total_revenue
+FROM orders o
+INNER JOIN stores s ON o.store_id = s.id
+INNER JOIN regions r ON s.region_id = r.id
+WHERE o.order_date &gt;= &#x27;2026-01-01&#x27; AND o.order_date &lt; &#x27;2026-04-01&#x27;
+GROUP BY r.region_name;</code></pre></div>
+<hr>
+<h4 id="q18-first-purchase-date-of-each-customer">Q18: First Purchase Date of Each Customer ⭐⭐⭐⭐<a class="anchor" href="#q18-first-purchase-date-of-each-customer" aria-label="Link">#</a></h4>
+<h5 id="best--optimized-minorder_date">⚡ Best / Optimized (<code>MIN(order_date)</code>)<a class="anchor" href="#best--optimized-minorder_date" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT 
+    customer_id,
+    MIN(order_date) AS first_purchase_date
+FROM orders
+GROUP BY customer_id;</code></pre></div>
+<hr>
+<h4 id="q19-year-on-year-yoy-growth-of-revenue">Q19: Year-on-Year (YoY) Growth of Revenue ⭐⭐⭐⭐⭐<a class="anchor" href="#q19-year-on-year-yoy-growth-of-revenue" aria-label="Link">#</a></h4>
+<h5 id="best--optimized-lag-window-function">⚡ Best / Optimized (<code>LAG()</code> Window Function)<a class="anchor" href="#best--optimized-lag-window-function" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">WITH YearlyRevenue AS (
+    SELECT 
+        EXTRACT(YEAR FROM order_date) AS sales_year,
+        SUM(amount) AS current_year_revenue
+    FROM orders
+    GROUP BY 1
+),
+YoYCalc AS (
+    SELECT 
+        sales_year,
+        current_year_revenue,
+        LAG(current_year_revenue, 1) OVER (ORDER BY sales_year ASC) AS prior_year_revenue
+    FROM YearlyRevenue
+)
+SELECT 
+    sales_year,
+    current_year_revenue,
+    prior_year_revenue,
+    ROUND(100.0 * (current_year_revenue - prior_year_revenue) / prior_year_revenue, 2) AS yoy_growth_percent
+FROM YoYCalc;</code></pre></div>
+<hr>
+<h4 id="q20-generic-nth-highest-salary-query">Q20: Generic 'Nth' Highest Salary Query ⭐⭐⭐⭐⭐<a class="anchor" href="#q20-generic-nth-highest-salary-query" aria-label="Link">#</a></h4>
+<h5 id="best--optimized-generic-n-th-rank-query">⚡ Best / Optimized (Generic $N$-th Rank Query)<a class="anchor" href="#best--optimized-generic-n-th-rank-query" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">WITH SalaryRankings AS (
+    SELECT 
+        id, name, salary,
+        DENSE_RANK() OVER (ORDER BY salary DESC) AS rk
+    FROM employees
+)
+SELECT id, name, salary
+FROM SalaryRankings
+WHERE rk = @N; -- Parameterize @N in C# EF Core!</code></pre></div>
+<hr>
+<h4 id="2-minute-revision-sheet-top-20-qa-key-takeaways">⚡ 2-Minute Revision Sheet: Top 20 Q&amp;A Key Takeaways<a class="anchor" href="#2-minute-revision-sheet-top-20-qa-key-takeaways" aria-label="Link">#</a></h4>
+<ol><li><strong>N-th Highest Salary:</strong> Use <code>DENSE_RANK() OVER (ORDER BY salary DESC)</code> to handle ties.</li><li><strong>Most Recent Per Group:</strong> Use PostgreSQL <code>DISTINCT ON (customer_id)</code> or <code>ROW_NUMBER()</code>.</li><li><strong>Product Pairs (Basket Analysis):</strong> Self-join on <code>order_id</code> with predicate <code>o1.product_id &lt; o2.product_id</code>.</li><li><strong>YoY Revenue Growth:</strong> Combine <code>SUM()</code> with <code>LAG(revenue, 1) OVER (ORDER BY year)</code>.</li><li><strong>Purchased Every Month:</strong> <code>WHERE order_date &gt;= NOW() - INTERVAL &#x27;1 year&#x27; HAVING COUNT(DISTINCT DATE_TRUNC(&#x27;month&#x27;, order_date)) = 12</code>.</li></ol></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1--latest-order-per-customer-in-both-dialects">Real-world example 1 — "latest order per customer" in both dialects<a class="anchor" href="#real-world-example-1--latest-order-per-customer-in-both-dialects" aria-label="Link">#</a></h3>
+<p>Classic dashboard query. The naive version window-ranks every row; with the right index both engines can do one cheap seek per customer instead.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- Index (both dialects): (customer_id, created_at DESC) INCLUDE (total, status)
+
+-- PostgreSQL
+SELECT c.id, c.name, o.id AS order_id, o.created_at, o.total
+FROM customers c
+LEFT JOIN LATERAL (
+    SELECT id, created_at, total
+    FROM orders
+    WHERE orders.customer_id = c.id
+    ORDER BY created_at DESC
+    LIMIT 1
+) o ON true;                       -- LEFT … ON true keeps customers with no orders
+
+-- SQL Server
+SELECT c.Id, c.Name, o.Id AS OrderId, o.CreatedAt, o.Total
+FROM dbo.Customers AS c
+OUTER APPLY (
+    SELECT TOP (1) Id, CreatedAt, Total
+    FROM dbo.Orders
+    WHERE Orders.CustomerId = c.Id
+    ORDER BY CreatedAt DESC
+) AS o;</code></pre></div>
+<p>In EF Core, <code>customers.Select(c =&gt; new { c.Name, Last = c.Orders.OrderByDescending(o =&gt; o.CreatedAt).FirstOrDefault() })</code> translates to either this <code>LATERAL</code>/<code>OUTER APPLY</code> shape or a <code>ROW_NUMBER()</code> join, depending on provider and version — always check the generated SQL with <code>ToQueryString()</code>.</p></div>
+<div class="lesson-explanation prose"><h3 id="rapid-fire-revision">Rapid-fire revision<a class="anchor" href="#rapid-fire-revision" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Topic</th><th>One-liner</th></tr></thead><tbody><tr><td><code>WHERE</code> vs <code>HAVING</code></td><td><code>WHERE</code> filters rows before grouping; <code>HAVING</code> filters groups (aggregates allowed)</td></tr><tr><td><code>COUNT(*)</code> vs <code>COUNT(col)</code></td><td><code>COUNT(col)</code> skips NULLs</td></tr><tr><td><code>UNION</code> vs <code>UNION ALL</code></td><td><code>UNION</code> dedupes (sort/hash); prefer <code>UNION ALL</code> when duplicates are impossible</td></tr><tr><td><code>DELETE</code> vs <code>TRUNCATE</code></td><td><code>TRUNCATE</code> deallocates pages, resets identity, no row triggers; transactional in both PG and SQL Server</td></tr><tr><td>Clustered (SQL Server)</td><td>Leaf = the row; one per table; nonclustered leaf stores the clustered key</td></tr><tr><td>Key lookup / heap fetch</td><td>Index found the key but not the columns → fix with <code>INCLUDE</code></td></tr><tr><td>SARGable</td><td>Column alone on one side: <code>col &gt;= @x</code>, never <code>YEAR(col) = 2026</code> or <code>col * 1.1 &gt; 100</code></td></tr><tr><td>Dates</td><td>Half-open ranges <code>&gt;= start AND &lt; next</code> instead of <code>BETWEEN</code> on timestamps</td></tr><tr><td>Isolation (PG)</td><td>RC default; RR = snapshot (no phantoms, still write skew); Serializable = SSI, retry 40001</td></tr><tr><td>Isolation (SQL Server)</td><td>RC locking; RCSI/SNAPSHOT for MVCC reads; Serializable = range locks</td></tr><tr><td>Deadlocks</td><td>Consistent lock order + short transactions + retry (<code>40P01</code> / <code>1205</code>)</td></tr><tr><td>Parameter sniffing (SQL Server)</td><td>Plan compiled for the first parameter value; fix with <code>OPTION (RECOMPILE)</code>, <code>OPTIMIZE FOR</code>, or better indexes</td></tr><tr><td>N+1 in EF Core</td><td><code>Include</code>, projection with <code>Select</code>, or <code>AsSplitQuery()</code> for wide graphs</td></tr></tbody></table></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>ROW_NUMBER vs RANK vs DENSE_RANK on ties</h3>
+  <p class="viz-sub"><code>… OVER (ORDER BY salary DESC)</code> — the three functions only disagree when values tie.</p>
+  <div class="tbl-pair">
+    <div class="table-wrap"><table>
+      <caption>employees</caption>
+      <thead><tr><th>name</th><th>salary</th></tr></thead>
+      <tbody>
+        <tr><td>Ann</td><td>9000</td></tr>
+        <tr><td>Bob</td><td class="hl">8000</td></tr>
+        <tr><td>Cara</td><td class="hl">8000</td></tr>
+        <tr><td>Dan</td><td>7000</td></tr>
+        <tr><td>Eve</td><td>6000</td></tr>
+      </tbody>
+    </table></div>
+    <div class="op">OVER (ORDER BY<br>salary DESC) →</div>
+    <div class="table-wrap"><table>
+      <caption>result</caption>
+      <thead><tr><th>name</th><th>salary</th><th>ROW_NUMBER</th><th>RANK</th><th>DENSE_RANK</th></tr></thead>
+      <tbody>
+        <tr><td>Ann</td><td>9000</td><td>1</td><td>1</td><td>1</td></tr>
+        <tr><td>Bob</td><td class="hl">8000</td><td class="hl-r">2 *</td><td class="hl">2</td><td class="hl">2</td></tr>
+        <tr><td>Cara</td><td class="hl">8000</td><td class="hl-r">3 *</td><td class="hl">2</td><td class="hl">2</td></tr>
+        <tr><td>Dan</td><td>7000</td><td>4</td><td class="hl-r" style="white-space:nowrap">4 (gap)</td><td class="hl-g">3</td></tr>
+        <tr><td>Eve</td><td>6000</td><td>5</td><td>5</td><td class="hl-g">4</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+  <p class="viz-cap">* Bob/Cara order is <b>non-deterministic</b> — add a tiebreaker (<code>ORDER BY salary DESC, id</code>). "2nd highest salary" = <code>DENSE_RANK() = 2</code> → 7000 is the <b>3rd</b> distinct value, 8000 the 2nd. <code>RANK() = 3</code> returns nothing.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q"><code>ROW_NUMBER</code>, <code>RANK</code> and <code>DENSE_RANK</code> — what's the difference, and how do you get the Nth highest salary or top 3 per department?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>All three number rows inside a window; they only differ on ties. <code>ROW_NUMBER</code> gives unique sequential numbers (ties broken arbitrarily — add a tiebreaker), <code>RANK</code> gives ties the same number and <strong>leaves gaps</strong> (1,2,2,4), <code>DENSE_RANK</code> gives ties the same number <strong>without gaps</strong> (1,2,2,3). Nth highest <em>distinct</em> salary uses <code>DENSE_RANK() = N</code>; "top 3 rows per department" uses <code>ROW_NUMBER() OVER (PARTITION BY dept ORDER BY salary DESC) &lt;= 3</code>, or <code>DENSE_RANK</code> if ties should all be included.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">WITH r AS (
+  SELECT d.name AS dept, e.name, e.salary,
+         DENSE_RANK() OVER (PARTITION BY e.department_id ORDER BY e.salary DESC) AS rk
+  FROM employees e JOIN departments d ON d.id = e.department_id
+)
+SELECT dept, name, salary FROM r WHERE rk &lt;= 3;</code></pre></div>
+<p>For large tables with an index on <code>(department_id, salary DESC)</code>, a <code>LATERAL</code> (PostgreSQL) / <code>CROSS APPLY</code> (SQL Server) with <code>LIMIT/TOP 3</code> does one cheap seek per department instead of ranking every row.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Show the 1,2,2,4 vs 1,2,2,3 example first</em> — it's the fastest way to prove you understand it. Then map business wording to a function ("distinct salary levels" → DENSE_RANK, "exactly 3 people" → ROW_NUMBER), and finish with the performance alternative.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>What if fewer than N distinct salaries exist?</strong> The CTE returns no row; wrap in a scalar subquery / <code>MAX()</code> if the API must return NULL.</li><li><strong>Is <code>ROW_NUMBER</code> deterministic?</strong> Only if the <code>ORDER BY</code> is unique — otherwise pagination or dedupe can change between runs.</li><li><strong><code>NTILE(4)</code>?</strong> Splits rows into 4 roughly equal buckets (quartiles); <code>PERCENT_RANK</code>/<code>CUME_DIST</code> for percentiles.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/efcore-qna.html"><small>← Previous</small><span>EF Core Interview Q&amp;A</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/angular-qna.html"><small>Next →</small><span>Angular Interview Q&amp;A</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

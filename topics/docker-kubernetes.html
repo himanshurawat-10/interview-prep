@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docker &amp; Kubernetes · Knowledge Hub</title>
+<meta name="description" content="Image = stack of cached, read-only layers; order the Dockerfile from rarely- to often-changing, and ship a **multi-stage**, non-root `aspnet` image (**port 8080** since .NET 8). Kubernetes reconciles desired state: Deployment → ReplicaSet → Pods; a Service routes only to **Ready** pods. Readiness co">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="docker-kubernetes">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🎯 Interview Prep QnA</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🎯 Interview Prep QnA</span></div><h1>Docker &amp; Kubernetes</h1><div class="tags"><a class="tag" href="../index.html?tag=devops">#devops</a><a class="tag" href="../index.html?tag=docker">#docker</a><a class="tag" href="../index.html?tag=kubernetes">#kubernetes</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=architecture">#architecture</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Interview Prep QnA/docker-kubernetes.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Images, build stages and local composition</a><a href="#lesson-2">Desired state, pods and resource budgets</a><a href="#lesson-3">Health, rollouts and graceful shutdown</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Image = stack of cached, read-only layers; order the Dockerfile from rarely- to often-changing, and ship a <strong>multi-stage</strong>, non-root <code>aspnet</code> image (<strong>port 8080</strong> since .NET 8).</li><li>Kubernetes reconciles desired state: Deployment → ReplicaSet → Pods; a Service routes only to <strong>Ready</strong> pods. Readiness controls traffic, liveness restarts, startup guards slow boots.</li><li>Zero downtime = <code>maxUnavailable: 0</code> + real readiness checks + SIGTERM handling with a <code>preStop</code> delay. Set memory requests/limits; CPU limits change .NET's thread pool and GC behaviour.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Images, build stages and local composition</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Ship the runtime artifacts rather than the build environment. Follow layer reuse and the Dockerfile example before connecting containers for local development.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model">The mental model<a class="anchor" href="#the-mental-model" aria-label="Link">#</a></h3>
+<p><strong>Practical gap drills.</strong> <a href="devops-artifact-scenarios.html">CI Identity, Container Artifacts &amp; Safe Draining</a>, <a href="devops-operating-scenarios.html">Terraform Gates, Pod Diagnosis &amp; Rollout Decisions</a>. See the <a href="../coverage-audit.html">six-track coverage audit</a> for runnable code, checked outcomes and verification limits.
+<strong>Docker:</strong> an image is a content-addressed stack of read-only filesystem layers plus metadata (entrypoint, env, user, ports). A container is just a <strong>process</strong> with its own namespaces (PID, network, mount), cgroup limits (CPU, memory) and a thin writable layer on top. Every Dockerfile instruction that changes files creates a layer, and a layer is reused from cache only if <strong>it and every layer before it</strong> are unchanged. That single fact drives Dockerfile ordering.</p>
+<p><strong>Kubernetes:</strong> you never "run" anything — you <strong>declare desired state</strong> in the API server (stored in etcd), and controllers loop forever to make reality match. A Deployment owns ReplicaSets (one per pod-template version); a ReplicaSet keeps N identical Pods alive; the scheduler places Pods on nodes; the kubelet starts containers and runs probes; a Service selects Pods by <strong>label</strong> and only includes the ones that are <strong>Ready</strong> in its EndpointSlices. Rolling updates, self-healing and scaling all fall out of that one loop.</p></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/docker-kubernetes.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="docker--kubernetes-for-net-senior-devs--interview-guide">Docker &amp; Kubernetes for .NET Senior Devs — Interview Guide<a class="anchor" href="#docker--kubernetes-for-net-senior-devs--interview-guide" aria-label="Link">#</a></h3>
+<blockquote class="note-quote"><p>Practical production-grade reference. Covers containerisation fundamentals, multi-stage builds, local orchestration, and K8s deployment patterns for ASP.NET Core.</p></blockquote>
+<hr></details><h3 id="2-minute-revision-sheet">2-Minute Revision Sheet</h3><div class="table-wrap"><table><thead><tr><th>Concept</th><th>Key Point</th></tr></thead><tbody><tr><td>Image vs Container</td><td>Image = immutable blueprint; Container = running instance</td></tr><tr><td>Multi-stage build</td><td>Build stage (SDK) → Runtime stage (aspnet/runtime) — ~80% smaller</td></tr><tr><td>docker-compose</td><td>Local dev orchestration — API + DB + cache wired by service name</td></tr><tr><td>Pod</td><td>Smallest K8s unit — 1+ containers sharing network namespace</td></tr><tr><td>Deployment</td><td>Manages replica set of identical Pods, rolling updates</td></tr><tr><td>Service</td><td>Stable DNS + load-balancer in front of Pods</td></tr><tr><td>Ingress</td><td>HTTP/HTTPS routing rules → Services</td></tr><tr><td>ConfigMap / Secret</td><td>Config injection — env vars or mounted files</td></tr><tr><td>Liveness probe</td><td>K8s restarts container if it fails</td></tr><tr><td>Readiness probe</td><td>K8s removes Pod from load balancer until it passes</td></tr><tr><td>HPA</td><td>Scales Deployment replicas based on CPU/custom metrics</td></tr><tr><td>Sidecar</td><td>Second container in same Pod (logging, proxy, vault agent)</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/docker-kubernetes.md"><h3 id="1-docker-fundamentals">1. Docker Fundamentals</h3><h5 id="overview">Overview<a class="anchor" href="#overview" aria-label="Link">#</a></h5>
+<p>📌 Docker packages an application and its dependencies into a portable, isolated unit called a <strong>container</strong>. Containers share the host OS kernel but have isolated filesystems, processes, and networks.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  Docker Architecture:
+  ┌─────────────────────────────────────────────┐
+  │  Docker Host (Linux kernel)                 │
+  │  ┌──────────────┐  ┌──────────────────────┐ │
+  │  │  Container A │  │  Container B         │ │
+  │  │  (api:1.0)   │  │  (postgres:15)       │ │
+  │  │  PID ns      │  │  PID ns              │ │
+  │  │  net ns      │  │  net ns              │ │
+  │  │  overlay FS  │  │  overlay FS          │ │
+  │  └──────────────┘  └──────────────────────┘ │
+  │  ┌────────────────────────────────────────┐  │
+  │  │  Shared Linux Kernel (cgroups, namespaces)│
+  │  └────────────────────────────────────────┘  │
+  └─────────────────────────────────────────────┘
+
+  Image  = read-only layered filesystem (Union FS)
+  Container = Image + writable layer + runtime state</code></pre></div>
+<h5 id="image-vs-container">Image vs Container<a class="anchor" href="#image-vs-container" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th></th><th>Image</th><th>Container</th></tr></thead><tbody><tr><td>Nature</td><td>Immutable blueprint</td><td>Running instance</td></tr><tr><td>Storage</td><td>Registry (Docker Hub, ECR, ACR)</td><td>Host docker daemon</td></tr><tr><td>Layers</td><td>Stacked read-only layers</td><td>Image layers + writable layer</td></tr><tr><td>Lifecycle</td><td><code>build</code> / <code>pull</code> / <code>push</code></td><td><code>run</code> / <code>stop</code> / <code>rm</code></td></tr><tr><td>Analogy</td><td>Class definition</td><td>Object instance</td></tr></tbody></table></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-bash">Bash</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-bash"># Core Docker commands
+docker build -t myapi:1.0 .              # build image from Dockerfile in .
+docker build -t myapi:1.0 --no-cache .  # skip layer cache
+
+docker run -d \                           # detached
+  -p 8080:80 \                           # host:container port
+  -e ASPNETCORE_ENVIRONMENT=Production \ # env var
+  --name myapi \
+  myapi:1.0
+
+docker ps                     # running containers
+docker ps -a                  # all containers incl. stopped
+docker logs -f myapi          # follow logs
+docker exec -it myapi bash    # shell into running container
+docker inspect myapi          # full JSON metadata
+docker stats                  # live CPU/mem usage
+
+docker images                 # list images
+docker rmi myapi:1.0          # remove image
+docker pull mcr.microsoft.com/dotnet/aspnet:8.0
+docker push myregistry.azurecr.io/myapi:1.0
+
+# Registry login
+docker login myregistry.azurecr.io -u $USER -p $PASS
+
+# Volume mount (persistent storage)
+docker run -v /host/data:/app/data myapi:1.0
+
+# Network
+docker network create mynet
+docker run --network mynet myapi:1.0</code></pre></div>
+<h5 id="basic-net-dockerfile">Basic .NET Dockerfile<a class="anchor" href="#basic-net-dockerfile" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-dockerfile">Dockerfile</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-dockerfile"># Simple single-stage (not recommended for production — large image)
+FROM mcr.microsoft.com/dotnet/sdk:8.0
+WORKDIR /app
+COPY . .
+RUN dotnet publish -c Release -o /out
+EXPOSE 80
+ENTRYPOINT [&quot;dotnet&quot;, &quot;/out/MyApi.dll&quot;]</code></pre></div>
+<h5 id="interview-qa">Interview Q&amp;A<a class="anchor" href="#interview-qa" aria-label="Link">#</a></h5>
+<p><strong>Q: What is the difference between <code>CMD</code> and <code>ENTRYPOINT</code> in a Dockerfile?</strong>
+A: <code>ENTRYPOINT</code> sets the executable that always runs — it cannot be overridden by <code>docker run</code> arguments (only <code>--entrypoint</code> flag). <code>CMD</code> provides default arguments to <code>ENTRYPOINT</code> (or a default command if no <code>ENTRYPOINT</code>). Use <code>ENTRYPOINT [&quot;dotnet&quot;, &quot;MyApi.dll&quot;]</code> with <code>CMD []</code> for .NET apps.</p>
+<p><strong>Q: What is a Docker layer and why does layer order matter?</strong>
+A: Each <code>RUN</code>, <code>COPY</code>, <code>ADD</code> instruction creates an immutable layer. Layers are cached — if a layer's input hasn't changed, Docker reuses the cache. Put rarely-changing instructions first (COPY .csproj, dotnet restore) and frequently-changing ones last (COPY . .) to maximise cache hits.</p>
+<p>⚠️ <strong>Pitfall:</strong> <code>COPY . .</code> before <code>dotnet restore</code> invalidates the restore cache on every source-file change — always copy project files first.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/docker-kubernetes.md"><h3 id="2-multi-stage-builds-for-net">2. Multi-Stage Builds for .NET</h3><h5 id="overview-2">Overview<a class="anchor" href="#overview-2" aria-label="Link">#</a></h5>
+<p>📌 Multi-stage builds use multiple <code>FROM</code> instructions. Earlier stages compile/publish; the final stage copies only the output — resulting in a minimal runtime image (~80-200 MB vs ~800 MB SDK image).</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  Build Stage:       Runtime Stage:
+  ┌──────────────┐   ┌────────────────┐
+  │ sdk:8.0      │   │ aspnet:8.0     │
+  │ COPY source  │   │ (no SDK, no    │
+  │ dotnet build │   │  build tools)  │
+  │ dotnet publish─► │ COPY /out      │
+  └──────────────┘   │ ENTRYPOINT     │
+     ~800 MB          └────────────────┘
+                         ~200 MB  ✅</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-dockerfile">Dockerfile</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-dockerfile"># ── Stage 1: Restore dependencies (cached layer) ──────────────
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS restore
+WORKDIR /src
+# Copy only project files first — restore is cached unless .csproj changes
+COPY [&quot;src/MyApi/MyApi.csproj&quot;, &quot;src/MyApi/&quot;]
+COPY [&quot;src/MyApi.Domain/MyApi.Domain.csproj&quot;, &quot;src/MyApi.Domain/&quot;]
+RUN dotnet restore &quot;src/MyApi/MyApi.csproj&quot;
+
+# ── Stage 2: Build &amp; publish ──────────────────────────────────
+FROM restore AS build
+COPY . .
+WORKDIR /src/src/MyApi
+RUN dotnet build &quot;MyApi.csproj&quot; -c Release --no-restore
+
+FROM build AS publish
+RUN dotnet publish &quot;MyApi.csproj&quot; \
+    -c Release \
+    --no-build \
+    -o /app/publish \
+    /p:UseAppHost=false        # Linux: no native executable wrapper
+
+# ── Stage 3: Final runtime image ─────────────────────────────
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
+WORKDIR /app
+
+# Security: non-root user
+RUN adduser --disabled-password --gecos &quot;&quot; appuser
+USER appuser
+
+COPY --from=publish /app/publish .
+
+# Health check baked into image
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD curl -f http://localhost:80/health || exit 1
+
+EXPOSE 80
+EXPOSE 443
+ENTRYPOINT [&quot;dotnet&quot;, &quot;MyApi.dll&quot;]</code></pre></div>
+<h5 id="image-size-comparison">Image Size Comparison<a class="anchor" href="#image-size-comparison" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Base Image</th><th>Approx Size</th><th>Use Case</th></tr></thead><tbody><tr><td><code>sdk:8.0</code></td><td>~800 MB</td><td>Build only</td></tr><tr><td><code>aspnet:8.0</code></td><td>~210 MB</td><td>ASP.NET Core runtime</td></tr><tr><td><code>runtime:8.0</code></td><td>~190 MB</td><td>Console apps, no Kestrel</td></tr><tr><td><code>runtime-deps:8.0</code></td><td>~130 MB</td><td>Self-contained native AOT</td></tr><tr><td><code>alpine</code> variants</td><td>-60 MB</td><td>Size-critical (musl libc caveats)</td></tr></tbody></table></div>
+<h5 id="interview-qa-2">Interview Q&amp;A<a class="anchor" href="#interview-qa-2" aria-label="Link">#</a></h5>
+<p><strong>Q: Why do you copy <code>.csproj</code> files before the full source copy?</strong>
+A: <code>dotnet restore</code> only depends on project files. Copying them first lets Docker cache the restore layer. When only <code>.cs</code> files change, the restore layer is reused — saving 20-60 seconds per build.</p>
+<p><strong>Q: What is <code>UseAppHost=false</code> and when is it needed?</strong>
+A: The app host is a native executable wrapper. On Linux containers with the managed runtime, it's unnecessary and adds ~7 MB. Disable it when using <code>dotnet MyApi.dll</code> as the entry point.</p>
+<p><strong>Q: How do you run integration tests in a multi-stage build?</strong>
+A: Add a <code>test</code> stage between build and publish:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-dockerfile">Dockerfile</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-dockerfile">FROM build AS test
+RUN dotnet test &quot;MyApi.Tests/MyApi.Tests.csproj&quot; --no-build -c Release</code></pre></div>
+<p>CI pipelines target the <code>test</code> stage and fail the build if tests fail.</p>
+<p>✅ <strong>Good practice:</strong> Always run the final container as a non-root user (<code>USER appuser</code>) — reduces blast radius if a vulnerability is exploited.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/docker-kubernetes.md"><h3 id="3-docker-compose-for-local-development">3. docker-compose for Local Development</h3><h5 id="overview-3">Overview<a class="anchor" href="#overview-3" aria-label="Link">#</a></h5>
+<p>📌 <code>docker-compose</code> orchestrates multiple containers locally with a single YAML file. Service names become DNS hostnames — <code>db</code>, <code>redis</code>, <code>api</code> resolve automatically within the compose network.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  docker-compose up
+  ┌────────────┐   ┌───────────────┐   ┌──────────────┐
+  │  api:8080  │──►│ postgres:5432 │   │  redis:6379  │
+  │  (ASP.NET) │   │               │   │              │
+  └────────────┘   └───────────────┘   └──────────────┘
+        │_________________│_________________│
+                compose network (bridge)
+  All resolve each other by service name as DNS hostname</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-yaml">YAML</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-yaml"># docker-compose.yml
+version: &quot;3.9&quot;
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: final           # multi-stage target
+    ports:
+      - &quot;8080:80&quot;             # host:container
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__Default=Host=db;Database=myapp;Username=postgres;Password=secret
+      - Redis__ConnectionString=redis:6379
+    depends_on:
+      db:
+        condition: service_healthy    # wait for healthcheck
+      redis:
+        condition: service_started
+    volumes:
+      - ./src:/app/src                # hot reload (optional)
+    networks:
+      - backend
+    restart: unless-stopped
+
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB:       myapp
+      POSTGRES_USER:     postgres
+      POSTGRES_PASSWORD: secret
+    volumes:
+      - pg_data:/var/lib/postgresql/data   # named volume — persists across restarts
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - &quot;5432:5432&quot;         # expose for host tools (DBeaver etc.)
+    healthcheck:
+      test: [&quot;CMD-SHELL&quot;, &quot;pg_isready -U postgres&quot;]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - backend
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes --requirepass secret
+    volumes:
+      - redis_data:/data
+    ports:
+      - &quot;6379:6379&quot;
+    networks:
+      - backend
+
+  # Optional: Seq for structured logging
+  seq:
+    image: datalust/seq:latest
+    environment:
+      ACCEPT_EULA: &quot;Y&quot;
+    ports:
+      - &quot;5341:5341&quot;
+      - &quot;8081:80&quot;
+    networks:
+      - backend
+
+volumes:
+  pg_data:
+  redis_data:
+
+networks:
+  backend:
+    driver: bridge</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-bash">Bash</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-bash"># Common compose commands
+docker-compose up -d                    # start all, detached
+docker-compose up -d --build            # rebuild images first
+docker-compose up -d api                # start only api service
+docker-compose logs -f api              # follow api logs
+docker-compose exec api bash            # shell into api container
+docker-compose down                     # stop and remove containers
+docker-compose down -v                  # also remove volumes (wipe data)
+docker-compose ps                       # service status
+docker-compose scale api=3              # run 3 api replicas</code></pre></div>
+<h5 id="interview-qa-3">Interview Q&amp;A<a class="anchor" href="#interview-qa-3" aria-label="Link">#</a></h5>
+<p><strong>Q: How does service discovery work in docker-compose?</strong>
+A: Compose creates a private bridge network and registers each service name as a DNS entry. <code>api</code> resolves to <code>db</code> by name — no hardcoded IPs needed.</p>
+<p><strong>Q: What does <code>depends_on: condition: service_healthy</code> do?</strong>
+A: It makes compose wait until the <code>db</code> container's healthcheck passes before starting <code>api</code>. Without it, <code>api</code> might start before Postgres is ready to accept connections, causing startup failures.</p>
+<p>⚠️ <strong>Pitfall:</strong> <code>depends_on</code> only controls start order — not readiness at the application level. Your app should still implement retry logic (Polly) for database connections.</p>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1--a-production-net-8-dockerfile">Real-world example 1 — a production .NET 8 Dockerfile<a class="anchor" href="#real-world-example-1--a-production-net-8-dockerfile" aria-label="Link">#</a></h3>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-dockerfile">Dockerfile</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-dockerfile"># syntax=docker/dockerfile:1
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+# 1) Project files only: this restore layer stays cached until a .csproj changes
+COPY [&quot;src/Orders.Api/Orders.Api.csproj&quot;, &quot;src/Orders.Api/&quot;]
+COPY [&quot;src/Orders.Domain/Orders.Domain.csproj&quot;, &quot;src/Orders.Domain/&quot;]
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages \
+    dotnet restore &quot;src/Orders.Api/Orders.Api.csproj&quot;
+# 2) Source changes invalidate only what follows
+COPY . .
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages \
+    dotnet publish &quot;src/Orders.Api/Orders.Api.csproj&quot; -c Release -o /app/publish \
+    --no-restore /p:UseAppHost=false
+
+# CI runs: docker build --target test .   (BuildKit skips unreferenced stages otherwise)
+FROM build AS test
+RUN dotnet test &quot;tests/Orders.Tests/Orders.Tests.csproj&quot; -c Release
+
+# 3) Runtime: no SDK, no shell, non-root by default
+FROM mcr.microsoft.com/dotnet/aspnet:8.0-jammy-chiseled AS final
+WORKDIR /app
+COPY --from=build /app/publish .
+# .NET 8 images listen on 8080 (ASPNETCORE_HTTP_PORTS) and ship a non-root &#x27;app&#x27; user
+USER $APP_UID
+EXPOSE 8080
+ENTRYPOINT [&quot;dotnet&quot;, &quot;Orders.Api.dll&quot;]</code></pre></div>
+<p>Pair it with a <code>.dockerignore</code> (<code>bin/</code>, <code>obj/</code>, <code>.git/</code>, <code>**/appsettings.Development.json</code>, <code>.env</code>) — otherwise <code>COPY . .</code> drags local build output and secrets into the build context and busts the cache on every build.</p>
+<blockquote class="note-quote callout-gotcha"><p><strong>Correction (port 80 + non-root):</strong> the notes' final stage creates <code>appuser</code>, switches to it, then exposes and probes <strong>port 80</strong>. A non-root process generally cannot bind ports below 1024, which is exactly why <strong>.NET 8 images moved to port 8080</strong> and added a built-in <code>app</code> user (<code>USER $APP_UID</code>). Update <code>containerPort</code>, probes, Service <code>targetPort</code> and <code>ASPNETCORE_URLS</code> to 8080 together.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong>Correction (HEALTHCHECK):</strong> <code>HEALTHCHECK … CMD curl -f …</code> fails because the <code>aspnet</code> images don't contain <code>curl</code> (chiseled images don't even have a shell). And Kubernetes <strong>ignores</strong> Docker <code>HEALTHCHECK</code> entirely — it uses its own probes. Keep health in the app (<code>MapHealthChecks</code>) and let the orchestrator probe it.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p>Dockerfile comments are only recognised at the <strong>start of a line</strong>. <code>USER app  # non-root</code> passes <code>#</code> and the words after it as arguments. (The notes' trailing comment works only because it's inside a <code>RUN</code> shell command.)</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>Image layers: single-stage vs multi-stage</h3>
+  <p class="viz-sub">Each band is a layer; the final image only contains what the last stage copies in. Green = reused from cache on a typical code-only change.</p>
+  <svg viewBox="0 0 880 400" role="img" aria-label="Left: single-stage SDK image with base, SDK, NuGet packages, source and build output layers, about 900 MB. Right: multi-stage final image with base, ASP.NET runtime and published app, about 120 to 220 MB">
+    <defs>
+      <marker id="docker-kubernetes-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-g"/></marker>
+    </defs>
+    <text x="190" y="24" text-anchor="middle" class="s-tr">❌ Single-stage (FROM sdk)</text>
+    <text x="190" y="42" text-anchor="middle" class="s-tm">COPY . . before restore</text>
+    <rect x="40" y="56" width="300" height="38" rx="6" class="s-box-r"/>
+    <text x="190" y="80" text-anchor="middle" class="s-t">obj/ bin/ build output · ~60 MB</text>
+    <rect x="40" y="98" width="300" height="38" rx="6" class="s-box-r"/>
+    <text x="190" y="122" text-anchor="middle" class="s-t">NuGet restore · re-run every build</text>
+    <rect x="40" y="140" width="300" height="38" rx="6" class="s-box-r"/>
+    <text x="190" y="164" text-anchor="middle" class="s-t">COPY . . (source, .git, secrets?)</text>
+    <rect x="40" y="182" width="300" height="78" rx="6" class="s-box-y"/>
+    <text x="190" y="216" text-anchor="middle" class="s-t">.NET SDK + compilers + tools</text>
+    <text x="190" y="236" text-anchor="middle" class="s-tm">~700 MB · large attack surface</text>
+    <rect x="40" y="264" width="300" height="38" rx="6" class="s-box-g"/>
+    <text x="190" y="288" text-anchor="middle" class="s-t">Debian base</text>
+    <text x="190" y="328" text-anchor="middle" class="s-tr">≈ 900 MB shipped · root user</text>
+    <text x="190" y="348" text-anchor="middle" class="s-tm">any .cs change → restore + build from scratch</text>
+
+    <line x1="370" y1="180" x2="500" y2="180" class="s-line-g" marker-end="url(#docker-kubernetes-arr)"/>
+    <text x="435" y="170" text-anchor="middle" class="s-tg">multi-stage</text>
+
+    <text x="690" y="24" text-anchor="middle" class="s-tg">✅ Multi-stage final image</text>
+    <text x="690" y="42" text-anchor="middle" class="s-tm">FROM aspnet:8.0(-chiseled) · COPY --from=build</text>
+    <rect x="540" y="182" width="300" height="38" rx="6" class="s-box-a"/>
+    <text x="690" y="206" text-anchor="middle" class="s-t">/app publish output · ~20–60 MB</text>
+    <rect x="540" y="224" width="300" height="38" rx="6" class="s-box-g"/>
+    <text x="690" y="248" text-anchor="middle" class="s-t">ASP.NET Core runtime</text>
+    <rect x="540" y="264" width="300" height="38" rx="6" class="s-box-g"/>
+    <text x="690" y="288" text-anchor="middle" class="s-t">Debian / Ubuntu chiseled base</text>
+    <text x="690" y="328" text-anchor="middle" class="s-tg">≈ 120–220 MB · USER app · port 8080</text>
+    <text x="690" y="348" text-anchor="middle" class="s-tm">only the top layer changes per release</text>
+
+    <rect x="530" y="60" width="320" height="100" rx="8" class="s-box"/>
+    <text x="690" y="82" text-anchor="middle" class="s-tb">build stage (discarded)</text>
+    <text x="690" y="104" text-anchor="middle" class="s-tg">COPY *.csproj → restore  (cached)</text>
+    <text x="690" y="124" text-anchor="middle" class="s-ty">COPY . . → publish  (re-runs)</text>
+    <text x="690" y="144" text-anchor="middle" class="s-tm">--mount=type=cache keeps NuGet warm</text>
+    <line x1="690" y1="162" x2="690" y2="178" class="s-line-g" marker-end="url(#docker-kubernetes-arr)"/>
+    <text x="440" y="388" text-anchor="middle" class="s-tm">Layer cache rule: a layer is reused only if it and every layer below it are unchanged.</text>
+  </svg>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">What makes a .NET Dockerfile production-ready?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Multi-stage: build with the <code>sdk</code> image, ship the <code>aspnet</code> (or chiseled / <code>runtime-deps</code> for self-contained/AOT) image so no compilers or source reach production. Order layers for cache hits: copy <code>.csproj</code> files and restore first, then copy source and publish; use a BuildKit NuGet cache mount and a <code>.dockerignore</code>. Run as <strong>non-root</strong> (<code>USER $APP_UID</code>, port 8080 in .NET 8). Pin base images by version (and scan them), tag your images immutably (git SHA / semver, or deploy by digest), and keep secrets out of the image entirely — inject them at runtime.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Organise by goals: <em>size → build speed → security → reproducibility.</em> Show the restore-layer trick, then mention chiseled images and image scanning as senior signals.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why does my restore run on every build?</strong> <code>COPY . .</code> precedes <code>dotnet restore</code>, or no <code>.dockerignore</code> (bin/obj change).</li><li><strong>ENTRYPOINT vs CMD?</strong> ENTRYPOINT is the executable; CMD supplies default args, overridable by <code>docker run</code>.</li><li><strong>Alpine?</strong> Smaller, but musl libc and ICU/globalization caveats — chiseled Ubuntu is usually the better trade.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Desired state, pods and resource budgets</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">A deployment describes desired state that controllers reconcile. Trace the component responsibilities before investigating placement, resource requests and a pod that is slow or killed.</p>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/docker-kubernetes.md"><h3 id="4-kubernetes-fundamentals">4. Kubernetes Fundamentals</h3><h5 id="overview-4">Overview<a class="anchor" href="#overview-4" aria-label="Link">#</a></h5>
+<p>📌 Kubernetes (K8s) is a container orchestration platform. It schedules containers across a cluster of nodes, manages scaling, self-healing, and service discovery.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  Kubernetes Cluster:
+  ┌─────────────────────────────────────────────────────┐
+  │  Control Plane                                      │
+  │  ┌──────────────┐ ┌──────────┐ ┌─────────────────┐ │
+  │  │ API Server   │ │ Scheduler│ │ Controller Mgr  │ │
+  │  └──────────────┘ └──────────┘ └─────────────────┘ │
+  │  ┌────────────────────────────────────────────────┐ │
+  │  │ etcd (cluster state store)                     │ │
+  │  └────────────────────────────────────────────────┘ │
+  └─────────────────────────────────────────────────────┘
+         │                │               │
+  ┌──────▼──────┐  ┌──────▼──────┐  ┌────▼────────┐
+  │  Worker Node│  │  Worker Node│  │ Worker Node │
+  │  kubelet    │  │  kubelet    │  │ kubelet     │
+  │  kube-proxy │  │  kube-proxy │  │ kube-proxy  │
+  │  ┌─────────┐│  │  ┌─────────┐│  │ ┌─────────┐ │
+  │  │  Pod    ││  │  │  Pod    ││  │ │  Pod    │ │
+  │  └─────────┘│  │  └─────────┘│  │ └─────────┘ │
+  └─────────────┘  └─────────────┘  └─────────────┘</code></pre></div>
+<h5 id="core-objects">Core Objects<a class="anchor" href="#core-objects" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Object</th><th>Purpose</th></tr></thead><tbody><tr><td><strong>Pod</strong></td><td>Smallest deployable unit — 1+ containers, shared net/storage</td></tr><tr><td><strong>Deployment</strong></td><td>Desired state for Pods — replica count, rolling updates</td></tr><tr><td><strong>ReplicaSet</strong></td><td>Ensures N identical Pods running (managed by Deployment)</td></tr><tr><td><strong>Service</strong></td><td>Stable network endpoint (ClusterIP/NodePort/LoadBalancer)</td></tr><tr><td><strong>Ingress</strong></td><td>HTTP/HTTPS routing rules → Services</td></tr><tr><td><strong>ConfigMap</strong></td><td>Non-sensitive config as key-value / files</td></tr><tr><td><strong>Secret</strong></td><td>Sensitive config (base64-encoded, etcd-encrypted)</td></tr><tr><td><strong>Namespace</strong></td><td>Logical cluster partitioning (dev/staging/prod)</td></tr><tr><td><strong>HPA</strong></td><td>Horizontal Pod Autoscaler — scale replicas on metrics</td></tr><tr><td><strong>PVC/PV</strong></td><td>Persistent storage claims</td></tr></tbody></table></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-bash">Bash</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-bash"># kubectl basics
+kubectl get pods -n myapp-ns            # list pods in namespace
+kubectl describe pod myapi-abc123       # detailed pod info + events
+kubectl logs myapi-abc123 -f            # follow pod logs
+kubectl exec -it myapi-abc123 -- bash   # shell into pod
+kubectl apply -f k8s/                   # apply all manifests in folder
+kubectl delete -f k8s/
+kubectl get events --sort-by=.metadata.creationTimestamp
+kubectl rollout status deployment/myapi
+kubectl rollout undo deployment/myapi   # rollback
+kubectl scale deployment myapi --replicas=5</code></pre></div>
+<h5 id="interview-qa-4">Interview Q&amp;A<a class="anchor" href="#interview-qa-4" aria-label="Link">#</a></h5>
+<p><strong>Q: What is the difference between a Pod and a Deployment?</strong>
+A: A Pod is ephemeral — if it crashes, it's gone. A Deployment is a controller that ensures the desired number of healthy Pod replicas always runs, performs rolling updates, and enables rollbacks.</p>
+<p><strong>Q: What is etcd in Kubernetes?</strong>
+A: The distributed key-value store that is K8s's source of truth — stores all cluster state (pod specs, service configs, secrets). If etcd is lost without backup, the cluster state is lost.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/docker-kubernetes.md"><h3 id="6-deploying-net-to-kubernetes">6. Deploying .NET to Kubernetes</h3><h5 id="overview-5">Overview<a class="anchor" href="#overview-5" aria-label="Link">#</a></h5>
+<p>📌 A complete deployment involves: image push, Deployment manifest, Service manifest, Ingress, and Secrets for config injection.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-yaml">YAML</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-yaml"># ── Secret (base64 encoded values) ───────────────────────────
+apiVersion: v1
+kind: Secret
+metadata:
+  name: myapi-secrets
+  namespace: myapp
+type: Opaque
+data:
+  # echo -n &quot;Host=db;...&quot; | base64
+  db-connection-string: SG9zdD1kYjsu...
+  redis-password:       c2VjcmV0
+
+---
+# ── ConfigMap (non-sensitive) ─────────────────────────────────
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: myapi-config
+  namespace: myapp
+data:
+  ASPNETCORE_ENVIRONMENT: &quot;Production&quot;
+  ASPNETCORE_URLS:        &quot;http://+:80&quot;
+  Logging__LogLevel__Default: &quot;Warning&quot;
+
+---
+# ── Deployment ────────────────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: myapi
+  namespace: myapp
+  labels:
+    app: myapi
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: myapi
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge:        1    # temporarily allow 4 pods during update
+      maxUnavailable:  0    # never reduce below 3 (zero-downtime)
+  template:
+    metadata:
+      labels:
+        app: myapi
+    spec:
+      containers:
+        - name: myapi
+          image: myregistry.azurecr.io/myapi:1.5.0
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+          # Env from ConfigMap
+          envFrom:
+            - configMapRef:
+                name: myapi-config
+          # Env from Secret
+          env:
+            - name: ConnectionStrings__Default
+              valueFrom:
+                secretKeyRef:
+                  name: myapi-secrets
+                  key: db-connection-string
+          # Resource limits — CRITICAL for K8s scheduling
+          resources:
+            requests:
+              memory: &quot;256Mi&quot;
+              cpu:    &quot;250m&quot;    # 250 millicores = 0.25 CPU
+            limits:
+              memory: &quot;512Mi&quot;
+              cpu:    &quot;500m&quot;
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+      # Image pull secret for private registry
+      imagePullSecrets:
+        - name: acr-pull-secret
+
+---
+# ── Service ───────────────────────────────────────────────────
+apiVersion: v1
+kind: Service
+metadata:
+  name: myapi-svc
+  namespace: myapp
+spec:
+  selector:
+    app: myapi          # routes to pods with this label
+  ports:
+    - port: 80
+      targetPort: 80
+  type: ClusterIP       # internal only; Ingress handles external
+
+---
+# ── Ingress ───────────────────────────────────────────────────
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: myapi-ingress
+  namespace: myapp
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: &quot;true&quot;
+    cert-manager.io/cluster-issuer: &quot;letsencrypt-prod&quot;
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - api.myapp.com
+      secretName: myapi-tls
+  rules:
+    - host: api.myapp.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: myapi-svc
+                port:
+                  number: 80
+
+---
+# ── HPA — Horizontal Pod Autoscaler ──────────────────────────
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: myapi-hpa
+  namespace: myapp
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: myapi
+  minReplicas: 3
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70    # scale when avg CPU &gt; 70%
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80</code></pre></div>
+<h5 id="interview-qa-5">Interview Q&amp;A<a class="anchor" href="#interview-qa-5" aria-label="Link">#</a></h5>
+<p><strong>Q: Why must <code>resources.requests</code> and <code>resources.limits</code> be set?</strong>
+A: Without <code>requests</code>, the scheduler can't make intelligent placement decisions. Without <code>limits</code>, a memory leak can OOM the entire node. K8s QoS classes: Guaranteed (requests == limits), Burstable (requests &lt; limits), BestEffort (none set — evicted first under pressure).</p>
+<p><strong>Q: What is the difference between <code>ClusterIP</code>, <code>NodePort</code>, and <code>LoadBalancer</code> service types?</strong>
+A: <code>ClusterIP</code> — internal only, reachable only within cluster. <code>NodePort</code> — exposes service on every node's IP at a static port (30000-32767). <code>LoadBalancer</code> — provisions cloud load balancer (AWS ALB, Azure LB) with a public IP. For production HTTP, use <code>ClusterIP</code> + Ingress controller.</p>
+<p><strong>Q: What does <code>imagePullPolicy: Always</code> mean and when should you use it?</strong>
+A: Forces K8s to pull the image from registry on every Pod start, even if locally cached. Use for <code>latest</code> tag or when your CI pushes to the same tag repeatedly. For versioned tags (<code>:1.5.0</code>), <code>IfNotPresent</code> is more efficient.</p>
+<hr></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Kubernetes architecture: who does what</h3>
+  <p class="viz-sub">Control plane stores and reconciles desired state; nodes run Pods; Service + Ingress route traffic to Ready Pods only.</p>
+  <svg viewBox="0 0 880 474" role="img" aria-label="Control plane with API server, etcd, scheduler, controller manager; Deployment owns ReplicaSet owns Pods; Ingress routes to a ClusterIP Service which load-balances to ready pods on two worker nodes">
+    <defs>
+      <marker id="docker-kubernetes-k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head"/></marker>
+      <marker id="docker-kubernetes-k-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-a"/></marker>
+      <marker id="docker-kubernetes-k-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-p"/></marker>
+    </defs>
+    <rect x="16" y="12" width="848" height="112" rx="12" class="s-box-p"/>
+    <text x="32" y="34" class="s-tb">Control plane</text>
+    <rect x="40" y="46" width="170" height="60" rx="8" class="s-box"/>
+    <text x="125" y="70" text-anchor="middle" class="s-tb">kube-apiserver</text>
+    <text x="125" y="90" text-anchor="middle" class="s-tm">kubectl apply lands here</text>
+    <rect x="240" y="46" width="170" height="60" rx="8" class="s-box"/>
+    <text x="325" y="70" text-anchor="middle" class="s-tb">etcd</text>
+    <text x="325" y="90" text-anchor="middle" class="s-tm">desired + actual state</text>
+    <rect x="440" y="46" width="180" height="60" rx="8" class="s-box"/>
+    <text x="530" y="70" text-anchor="middle" class="s-tb">controller-manager</text>
+    <text x="530" y="90" text-anchor="middle" class="s-tm">Deployment/RS loops</text>
+    <rect x="650" y="46" width="190" height="60" rx="8" class="s-box"/>
+    <text x="745" y="70" text-anchor="middle" class="s-tb">scheduler</text>
+    <text x="745" y="90" text-anchor="middle" class="s-tm">Pod → Node (requests!)</text>
+    <line x1="212" y1="76" x2="236" y2="76" class="s-line"/>
+
+    <rect x="16" y="146" width="250" height="44" rx="8" class="s-box-y"/>
+    <text x="141" y="173" text-anchor="middle" class="s-t">Deployment  orders-api</text>
+    <rect x="16" y="206" width="250" height="44" rx="8" class="s-box-y"/>
+    <text x="141" y="233" text-anchor="middle" class="s-t">ReplicaSet  orders-api-7d9f (×3)</text>
+    <line x1="141" y1="192" x2="141" y2="202" class="s-line" marker-end="url(#docker-kubernetes-k)"/>
+    <text x="141" y="270" text-anchor="middle" class="s-tm">owns ↓ Pods (ownerReferences)</text>
+
+    <rect x="610" y="146" width="254" height="44" rx="8" class="s-box-c"/>
+    <text x="737" y="166" text-anchor="middle" class="s-tb">Ingress controller</text>
+    <text x="737" y="182" text-anchor="middle" class="s-tm">TLS · host/path rules</text>
+    <rect x="610" y="214" width="254" height="44" rx="8" class="s-box-a"/>
+    <text x="737" y="234" text-anchor="middle" class="s-tb">Service (ClusterIP)</text>
+    <text x="737" y="250" text-anchor="middle" class="s-tm">selector app=orders-api · ready only</text>
+    <line x1="737" y1="192" x2="737" y2="210" class="s-line-a" marker-end="url(#docker-kubernetes-k-a)"/>
+    <text x="580" y="166" text-anchor="end" class="s-tm">internet →</text>
+
+    <rect x="16" y="290" width="420" height="172" rx="12" class="s-box"/>
+    <text x="32" y="312" class="s-tb">Worker node 1</text>
+    <text x="226" y="452" text-anchor="middle" class="s-tm">kubelet · kube-proxy · containerd</text>
+    <rect x="36" y="326" width="180" height="112" rx="10" class="s-box-g"/>
+    <text x="126" y="350" text-anchor="middle" class="s-tb">Pod  orders-api-a</text>
+    <text x="126" y="372" text-anchor="middle" class="s-tg">Ready ✓</text>
+    <text x="126" y="394" text-anchor="middle" class="s-tm">container :8080</text>
+    <text x="126" y="414" text-anchor="middle" class="s-tm">IP 10.1.0.12</text>
+    <rect x="236" y="326" width="180" height="112" rx="10" class="s-box-g"/>
+    <text x="326" y="350" text-anchor="middle" class="s-tb">Pod  orders-api-b</text>
+    <text x="326" y="372" text-anchor="middle" class="s-tg">Ready ✓</text>
+    <text x="326" y="394" text-anchor="middle" class="s-tm">container :8080</text>
+    <text x="326" y="414" text-anchor="middle" class="s-tm">IP 10.1.0.13</text>
+
+    <rect x="444" y="290" width="420" height="172" rx="12" class="s-box"/>
+    <text x="460" y="312" class="s-tb">Worker node 2</text>
+    <text x="654" y="452" text-anchor="middle" class="s-tm">kubelet pulls images, runs probes</text>
+    <rect x="464" y="326" width="180" height="112" rx="10" class="s-box-y"/>
+    <text x="554" y="350" text-anchor="middle" class="s-tb">Pod  orders-api-c</text>
+    <text x="554" y="372" text-anchor="middle" class="s-ty">Not ready (warming)</text>
+    <text x="554" y="394" text-anchor="middle" class="s-tm">gets no traffic</text>
+    <text x="554" y="414" text-anchor="middle" class="s-tm">IP 10.1.1.7</text>
+    <rect x="664" y="326" width="180" height="112" rx="10" class="s-box"/>
+    <text x="754" y="350" text-anchor="middle" class="s-tb">DaemonSet pod</text>
+    <text x="754" y="372" text-anchor="middle" class="s-tm">log shipper</text>
+    <text x="754" y="394" text-anchor="middle" class="s-tm">one per node</text>
+
+    <path d="M650,258 C560,280 240,286 140,322" class="s-line-a" marker-end="url(#docker-kubernetes-k-a)"/>
+    <path d="M680,258 C600,284 400,290 330,322" class="s-line-a" marker-end="url(#docker-kubernetes-k-a)"/>
+    <line x1="700" y1="260" x2="580" y2="322" class="s-line-r s-dash"/>
+    <text x="640" y="300" class="s-tr">✗</text>
+    <path d="M268,168 C330,168 350,130 420,124" class="s-line-p s-dash" marker-end="url(#docker-kubernetes-k-p)"/>
+    <text x="345" y="186" class="s-tp">reconciled by controllers</text>
+  </svg>
+  <p class="viz-cap">The scheduler places Pods using <b>requests</b>, not limits; kube-proxy (or eBPF) implements the Service's virtual IP on every node.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">Walk me through what happens when you change the image tag of a Deployment and run <code>kubectl apply</code>.</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The API server stores the new pod template in etcd. The Deployment controller sees the template hash changed and creates a <strong>new ReplicaSet</strong>, then scales new up and old down according to the strategy — with <code>maxSurge: 1, maxUnavailable: 0</code> it adds one v2 pod, waits until it is <strong>Ready</strong> (startup + readiness probes pass, optionally <code>minReadySeconds</code>), then scales v1 down by one, and repeats. Scheduler places each new pod based on resource <strong>requests</strong>; the kubelet pulls the image, starts the container and runs probes; the Service's EndpointSlice adds the pod only once Ready. Old pods get removed from endpoints, run <code>preStop</code>, receive SIGTERM and are killed after <code>terminationGracePeriodSeconds</code>. The old ReplicaSet stays at 0 replicas so <code>kubectl rollout undo</code> can scale it back.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Narrate the control loop: <em>API server → Deployment controller → ReplicaSets → scheduler → kubelet → probes → endpoints → old pod termination.</em> Mention what can stall it: a failing readiness probe leaves the rollout stuck (<code>progressDeadlineSeconds</code>) rather than taking the app down — that's a feature.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>How do you see progress?</strong> <code>kubectl rollout status</code>, <code>kubectl get rs</code>, events in <code>kubectl describe deploy</code>.</li><li><strong>What if v2 never becomes ready?</strong> Rollout stalls; v1 keeps serving; after <code>progressDeadlineSeconds</code> the Deployment reports <code>Progressing=False</code>.</li><li><strong>Canary/blue-green?</strong> Not native — use two Deployments + weighted Ingress/Gateway routes, or Argo Rollouts/Flagger.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">A .NET pod is <code>OOMKilled</code> or slow under load in Kubernetes. How do you size and debug it?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Start with <code>kubectl describe pod</code> (last state <code>OOMKilled</code>, exit code 137, restarts), <code>kubectl top pod</code>, and the metrics history. OOMKilled means the cgroup memory limit was hit — compare the GC heap (<code>dotnet-counters</code>) with total working set (native memory, thread stacks, large buffers). The .NET GC respects the container limit (heap hard limit ≈ 75% by default), so check for leaks or caching without bounds before raising the limit. For latency, look at CPU <strong>throttling</strong>: a low CPU limit caps <code>Environment.ProcessorCount</code>, shrinks the thread pool and causes CFS throttling at p99. Set requests from observed usage, set a memory limit, and treat CPU limits as a deliberate choice (many teams set requests only for latency-sensitive APIs).</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Symptom → evidence (events, exit code, metrics) → .NET-specific causes → sizing policy.</em> Name the tools: <code>kubectl describe/top</code>, <code>dotnet-counters</code>, <code>dotnet-dump</code>, container_cpu_cfs_throttled metrics.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>CrashLoopBackOff?</strong> <code>kubectl logs --previous</code> + events: bad config, failing liveness, missing secret, OOM.</li><li><strong>Server vs Workstation GC in small pods?</strong> Server GC with many heaps can bloat memory; .NET 8+ DATAS (default in .NET 9) or <code>DOTNET_GCHeapCount</code> helps.</li><li><strong>QoS classes?</strong> Guaranteed (requests = limits), Burstable, BestEffort — BestEffort is evicted first.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Health, rollouts and graceful shutdown</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Readiness controls admission while liveness and startup probes answer different questions. Follow a rollout and shutdown through the probe configuration and the interview failure cases.</p>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/docker-kubernetes.md"><h3 id="5-health-checks-in-aspnet-core-for-k8s">5. Health Checks in ASP.NET Core for K8s</h3><h5 id="overview-6">Overview<a class="anchor" href="#overview-6" aria-label="Link">#</a></h5>
+<p>📌 ASP.NET Core has built-in health check middleware. K8s probes these endpoints to decide whether to route traffic to a Pod (readiness) or restart it (liveness).</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  Liveness  probe: &quot;Is the app alive? Should K8s restart it?&quot;
+  Readiness probe: &quot;Is the app ready to serve traffic?&quot;
+  Startup   probe: &quot;Has the app finished starting?&quot; (replaces liveness during startup)
+
+  K8s probe → HTTP GET /health/live  → 200 OK or 503 → restart
+  K8s probe → HTTP GET /health/ready → 200 OK or 503 → remove from Service</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Program.cs
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddHealthChecks()
+    // Liveness: just that the app process is running
+    // Readiness: check all dependencies
+    .AddNpgsql(
+        builder.Configuration.GetConnectionString(&quot;Default&quot;)!,
+        name: &quot;database&quot;,
+        tags: new[] { &quot;ready&quot; })
+    .AddRedis(
+        builder.Configuration[&quot;Redis:ConnectionString&quot;]!,
+        name: &quot;redis&quot;,
+        tags: new[] { &quot;ready&quot; })
+    .AddCheck(&quot;disk_space&quot;, () =&gt;
+    {
+        var drive = new DriveInfo(&quot;/&quot;);
+        return drive.AvailableFreeSpace &gt; 500_000_000   // 500 MB
+            ? HealthCheckResult.Healthy()
+            : HealthCheckResult.Degraded(&quot;Low disk space&quot;);
+    }, tags: new[] { &quot;ready&quot; });
+
+var app = builder.Build();
+
+// Liveness: always 200 if process is running (no dependency checks)
+app.MapHealthChecks(&quot;/health/live&quot;, new HealthCheckOptions
+{
+    Predicate = _ =&gt; false,   // no checks — just &quot;are we alive&quot;
+    ResultStatusCodes = { [HealthStatus.Healthy] = 200, [HealthStatus.Unhealthy] = 503 }
+});
+
+// Readiness: check tagged dependencies
+app.MapHealthChecks(&quot;/health/ready&quot;, new HealthCheckOptions
+{
+    Predicate = hc =&gt; hc.Tags.Contains(&quot;ready&quot;),
+    ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse  // JSON detail
+});
+
+app.Run();</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-yaml">YAML</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-yaml"># K8s Deployment probe config
+livenessProbe:
+  httpGet:
+    path: /health/live
+    port: 80
+  initialDelaySeconds: 10    # wait before first probe
+  periodSeconds: 30          # probe every 30s
+  failureThreshold: 3        # 3 failures → restart
+
+readinessProbe:
+  httpGet:
+    path: /health/ready
+    port: 80
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  failureThreshold: 3        # 3 failures → remove from Service endpoints
+
+startupProbe:                # for slow-starting apps
+  httpGet:
+    path: /health/live
+    port: 80
+  failureThreshold: 30       # 30 * 10s = 5 min max startup time
+  periodSeconds: 10</code></pre></div>
+<h5 id="interview-qa-6">Interview Q&amp;A<a class="anchor" href="#interview-qa-6" aria-label="Link">#</a></h5>
+<p><strong>Q: What happens when a liveness probe fails?</strong>
+A: K8s kills the container and restarts it (according to the Pod's <code>restartPolicy</code>, default <code>Always</code>). The pod itself is not deleted — only the container is restarted.</p>
+<p><strong>Q: What happens when a readiness probe fails?</strong>
+A: K8s removes the Pod's IP from the Service's <code>Endpoints</code> list. No new traffic is routed to it. When the probe passes again, the Pod rejoins the Service. The container is NOT restarted.</p>
+<p><strong>Q: Why separate liveness and readiness?</strong>
+A: A pod may be alive (process running) but temporarily not ready (e.g., warming up caches, DB migration running). Failing readiness keeps traffic away without triggering a restart loop. Failing liveness indicates a deadlock/crash that only a restart fixes.</p>
+<p>✅ <strong>Good practice:</strong> Never include slow or unreliable external calls in a liveness probe — a network hiccup could cause healthy pods to restart in a cascade.</p>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2--probes-resources-and-graceful-shutdown-for-an-aspnet-core-pod">Real-world example 2 — probes, resources and graceful shutdown for an ASP.NET Core pod<a class="anchor" href="#real-world-example-2--probes-resources-and-graceful-shutdown-for-an-aspnet-core-pod" aria-label="Link">#</a></h3>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">builder.Services.Configure&lt;HostOptions&gt;(o =&gt; o.ShutdownTimeout = TimeSpan.FromSeconds(20));
+builder.Services.AddHealthChecks()
+    .AddCheck(&quot;self&quot;, () =&gt; HealthCheckResult.Healthy(), tags: [&quot;live&quot;])
+    .AddDbContextCheck&lt;OrdersDbContext&gt;(tags: [&quot;ready&quot;]);   // EF Core health-check package
+
+app.MapHealthChecks(&quot;/healthz/live&quot;,  new() { Predicate = r =&gt; r.Tags.Contains(&quot;live&quot;) });
+app.MapHealthChecks(&quot;/healthz/ready&quot;, new() { Predicate = r =&gt; r.Tags.Contains(&quot;ready&quot;) });</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-yaml">YAML</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-yaml">spec:
+  terminationGracePeriodSeconds: 40            # &gt; preStop (10) + ShutdownTimeout (20)
+  containers:
+    - name: orders-api
+      image: myregistry.azurecr.io/orders-api:1.8.3   # immutable tag (or @sha256 digest), never :latest
+      ports: [{ containerPort: 8080 }]
+      resources:
+        requests: { cpu: &quot;250m&quot;, memory: &quot;384Mi&quot; }
+        limits:   { memory: &quot;512Mi&quot; }          # memory limit: yes. CPU limit: deliberate choice (throttling)
+      startupProbe:   { httpGet: { path: /healthz/live,  port: 8080 }, periodSeconds: 5, failureThreshold: 24 }
+      readinessProbe: { httpGet: { path: /healthz/ready, port: 8080 }, periodSeconds: 5, failureThreshold: 2 }
+      livenessProbe:  { httpGet: { path: /healthz/live,  port: 8080 }, periodSeconds: 10, failureThreshold: 3 }
+      lifecycle:
+        preStop: { sleep: { seconds: 10 } }    # K8s 1.30+; older clusters: exec sleep (needs a shell)</code></pre></div>
+<p>Why the <code>preStop</code> sleep: on deletion, the kubelet sends SIGTERM <strong>while</strong> endpoint removal is still propagating to kube-proxy and ingress controllers. Sleeping first keeps the pod serving the stragglers; then ASP.NET Core's host stops accepting new connections and drains in-flight requests within <code>ShutdownTimeout</code>.</p>
+<blockquote class="note-quote callout-gotcha"><p><strong>Readiness on a shared dependency can cause a total outage.</strong> If every pod's readiness checks the same database and the DB blips, <em>all</em> pods go un-ready at once and the Service has zero endpoints — the API returns 503s even for endpoints that don't need the DB. Keep readiness about <em>this pod's</em> ability to serve (warm-up done, not shutting down); handle dependency failures with timeouts, circuit breakers and degraded responses.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong>.NET inside cgroup limits.</strong> The runtime reads the container's limits: a CPU limit of <code>1500m</code> makes <code>Environment.ProcessorCount</code> 2, which sizes the thread pool and Server-GC heaps; low CPU limits plus CFS throttling show up as p99 latency spikes. The GC caps its heap at ~75% of the memory limit by default. And because the GC doesn't eagerly return memory, <strong>memory-based HPA</strong> on .NET pods tends to scale up and never back down — prefer CPU, RPS or queue length (KEDA).</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="more-corrections-to-the-notes">More corrections to the notes<a class="anchor" href="#more-corrections-to-the-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> Secrets are <strong>base64-encoded, not encrypted</strong>. etcd encryption at rest is <em>not</em> on by default — it must be configured (<code>EncryptionConfiguration</code>/KMS; managed clusters offer it as an option). Restrict Secret access with RBAC, or use External Secrets / CSI Secrets Store with Key Vault / Secrets Manager.</li><li><strong>Correction:</strong> <code>DOTNET_THREAD_POOL_QUEUE_LENGTH</code> is not a .NET setting. The real knobs are <code>ThreadPool.SetMinThreads</code> / <code>DOTNET_ThreadPool_ForceMinWorkerThreads</code>, <code>DOTNET_gcServer</code>, <code>DOTNET_GCHeapHardLimit(Percent)</code> — and above all, removing sync-over-async.</li><li><strong>Correction:</strong> <code>Service type: LoadBalancer</code> on AWS provisions a <strong>Network/Classic Load Balancer</strong>, not an ALB. An <strong>ALB</strong> comes from an <strong>Ingress</strong> handled by the AWS Load Balancer Controller (on Azure, LoadBalancer → Azure Load Balancer; App Gateway via AGIC).</li><li><strong>Correction:</strong> the <code>GracefulShutdown</code> hosted service calls <code>Thread.Sleep(5000)</code> inside <code>ApplicationStopping</code> — it blocks the shutdown thread and is redundant: Kestrel already drains in-flight requests. The real gap is endpoint propagation, which the <code>preStop</code> delay covers; budget <code>terminationGracePeriodSeconds</code> &gt; <code>preStop</code> + <code>ShutdownTimeout</code>.</li><li><strong>Correction:</strong> Compose v2 is <code>docker compose</code> (plugin); the top-level <code>version:</code> key is obsolete and <code>docker-compose scale</code> was removed — use <code>docker compose up --scale api=3</code> (and drop the fixed <code>8080:80</code> host port, which would collide).</li><li><code>docker login -u $USER -p $PASS</code> leaks the password into shell history and process lists — use <code>--password-stdin</code> (and workload identity / OIDC in CI).</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="when-to-use-what">When to use what<a class="anchor" href="#when-to-use-what" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Use</th></tr></thead><tbody><tr><td>Stateless API / worker</td><td>Deployment (+ HPA, PodDisruptionBudget)</td></tr><tr><td>Stable identity + per-pod storage (Kafka, DB)</td><td>StatefulSet — or better, a managed service</td></tr><tr><td>One agent per node (log shipper, node exporter)</td><td>DaemonSet</td></tr><tr><td>Run-to-completion work (migrations, batch)</td><td>Job / CronJob (run EF migrations here, not on app startup)</td></tr><tr><td>Expose HTTP externally</td><td>ClusterIP Service + Ingress (or Gateway API)</td></tr><tr><td>Scale on queue depth / events</td><td>KEDA ScaledObject</td></tr><tr><td>Local multi-service dev</td><td>Docker Compose (not Kubernetes)</td></tr></tbody></table></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Rolling update with probes (replicas 3, maxSurge 1, maxUnavailable 0)</h3>
+  <p class="viz-sub">A new pod must pass readiness before an old one is terminated — capacity never drops below 3.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Step</th><th>Old RS (v1)</th><th>New RS (v2)</th><th>Serving</th><th>What gates the next step</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td class="hl-g">3 ready</td><td>0</td><td>3 × v1</td><td>new image applied → new ReplicaSet created</td></tr>
+      <tr><td>1</td><td class="hl-g">3 ready</td><td class="hl">1 starting</td><td>3 × v1</td><td><b>startupProbe</b> then <b>readinessProbe</b> on v2 pod</td></tr>
+      <tr><td>2</td><td class="hl-r">3 → 2 (1 draining)</td><td class="hl-g">1 ready</td><td>2 × v1 + 1 × v2</td><td>old pod: removed from endpoints, preStop, SIGTERM, drain</td></tr>
+      <tr><td>3</td><td>2 → 1</td><td class="hl-g">2 ready</td><td>mixed</td><td>repeat surge-then-terminate</td></tr>
+      <tr><td>4</td><td>0 (kept for rollback)</td><td class="hl-g">3 ready</td><td>3 × v2</td><td><code>kubectl rollout undo</code> scales v1 back up</td></tr>
+    </tbody>
+  </table></div>
+  <div class="flow" style="margin-top:14px">
+    <div class="node"><b>Pending</b><small>scheduled by requests</small></div>
+    <div class="arrow">→</div>
+    <div class="node y"><b>Starting</b><small>startupProbe; liveness &amp; readiness paused</small></div>
+    <div class="arrow">→</div>
+    <div class="node g"><b>Ready</b><small>readiness ✓ → added to EndpointSlice</small></div>
+    <div class="arrow">→</div>
+    <div class="node c"><b>Not ready</b><small>readiness ✗ → removed, NOT restarted</small></div>
+    <div class="arrow">→</div>
+    <div class="node r"><b>Restarted</b><small>liveness ✗ × threshold → container killed</small></div>
+  </div>
+  <div class="grid-3" style="margin-top:12px">
+    <div class="mini-card y"><h4>startupProbe</h4>"Has it booted?" Generous threshold for cold start; disables the others until it passes.</div>
+    <div class="mini-card g"><h4>readinessProbe</h4>"Should it get traffic now?" Fails during warm-up and shutdown. No restart.</div>
+    <div class="mini-card r"><h4>livenessProbe</h4>"Is it hopelessly stuck?" Cheap, no dependencies — failure kills the container.</div>
+  </div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">How would you design liveness, readiness and startup probes for an ASP.NET Core API?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><strong>Liveness</strong> answers "is this process hopelessly stuck?" — a cheap endpoint with no external dependencies; failing it restarts the container, so it must never fail because the DB is slow. <strong>Readiness</strong> answers "should this pod receive traffic right now?" — false during warm-up, while draining on shutdown, or if a <em>pod-local</em> prerequisite is missing; failing it just removes the pod from endpoints. <strong>Startup</strong> protects slow boots (migrations check, cache warm-up) by disabling the other two until it passes, so you don't need a huge <code>initialDelaySeconds</code>. In ASP.NET Core, tag checks and map <code>/healthz/live</code> and <code>/healthz/ready</code> with different predicates.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Question each probe answers → consequence of failure → what to put in it → common mistake.</em> "The mistake I look for is a DB check in liveness — a 30-second DB failover becomes a fleet-wide restart storm."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Should readiness check the DB?</strong> Carefully — a shared dependency failing makes <em>all</em> pods unready (zero endpoints). Prefer degraded responses + circuit breakers.</li><li><strong>Does Kubernetes use Docker <code>HEALTHCHECK</code>?</strong> No.</li><li><strong>Degraded status?</strong> Maps to 200 by default; configure <code>ResultStatusCodes</code> if you want 503.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">How do you achieve zero-downtime deployments and graceful shutdown in Kubernetes?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Four pieces must line up. (1) Rolling update with <code>maxUnavailable: 0</code> and a small <code>maxSurge</code>, so capacity never drops. (2) Readiness that only passes when the pod can really serve, so new pods don't receive traffic too early. (3) On termination, endpoint removal and SIGTERM happen <em>concurrently</em>, so add a <code>preStop</code> sleep (5–10 s) to let kube-proxy/ingress stop routing, then ASP.NET Core stops accepting connections and drains in-flight requests within <code>HostOptions.ShutdownTimeout</code>. (4) <code>terminationGracePeriodSeconds</code> larger than preStop + drain, plus a <strong>PodDisruptionBudget</strong> so node drains don't evict too many replicas. Database changes must be backward-compatible (expand/contract) because v1 and v2 run side by side.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Tell it as a timeline of one old pod dying, then add the two things people forget: PDBs for voluntary disruptions, and schema compatibility during the overlap.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Where do EF Core migrations run?</strong> A Job/init step or pipeline stage before rollout — not in every pod's startup.</li><li><strong>Long-running background work?</strong> Honour the <code>stoppingToken</code>, checkpoint, and make work idempotent so a killed pod's job can be retried.</li><li><strong>Why 502s only during deploys?</strong> Classic sign of missing preStop delay / readiness.</li></ul></div></div></details></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/docker-kubernetes.md"><h3 id="7-common-interview-questions">7. Common Interview Questions</h3><h5 id="q-how-does-kubernetes-scale-your-application">Q: How does Kubernetes scale your application?<a class="anchor" href="#q-how-does-kubernetes-scale-your-application" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  Manual:   kubectl scale deployment myapi --replicas=10
+
+  HPA (Horizontal Pod Autoscaler):
+  ┌──────────────┐    metrics    ┌────────────────┐
+  │  Metrics     │───────────────► HPA Controller │
+  │  Server      │               │                │
+  └──────────────┘               └───────┬────────┘
+                                         │ adjusts
+                                  ┌──────▼──────┐
+                                  │  Deployment │
+                                  │  replicas=N │
+                                  └─────────────┘
+
+  VPA (Vertical Pod Autoscaler): adjusts CPU/memory requests
+  KEDA: event-driven autoscaling (queue depth, HTTP requests/s)</code></pre></div>
+<p><strong>Full Answer:</strong> K8s scaling works at two levels:</p>
+<ol><li><strong>Pod scaling (HPA):</strong> The HPA controller watches metrics (CPU, memory, custom via Prometheus Adapter) and adjusts <code>Deployment.spec.replicas</code>. K8s then creates/destroys Pods and the Service load-balances across all healthy Pods.</li><li><strong>Node scaling (Cluster Autoscaler):</strong> If scheduler can't place new Pods (insufficient resources), CA provisions new nodes (e.g., AWS EC2 spot instances). When nodes are under-utilised, CA drains and terminates them.</li></ol>
+<p>For .NET specifically, ensure <code>DOTNET_THREAD_POOL_QUEUE_LENGTH</code> isn't a bottleneck and the app handles <code>SIGTERM</code> for graceful shutdown (IHostApplicationLifetime).</p>
+<hr>
+<h5 id="q-what-is-the-sidecar-pattern">Q: What is the Sidecar Pattern?<a class="anchor" href="#q-what-is-the-sidecar-pattern" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  Pod with Sidecar:
+  ┌─────────────────────────────────────────┐
+  │  Pod                                    │
+  │  ┌────────────────┐  ┌───────────────┐  │
+  │  │  Main Container│  │  Sidecar      │  │
+  │  │  (ASP.NET API) │  │  Container    │  │
+  │  │                │  │               │  │
+  │  │  writes logs   │  │  Fluent Bit   │  │
+  │  │  to /var/log   │  │  ships logs   │  │
+  │  └────────┬───────┘  └───────┬───────┘  │
+  │           │  shared volume   │           │
+  │           └──────────────────┘           │
+  │  shared: network (localhost), volumes    │
+  └─────────────────────────────────────────┘</code></pre></div>
+<p><strong>Full Answer:</strong> A sidecar is a second container in the same Pod that extends the main container's functionality without modifying it. Because they share the network namespace, sidecars communicate via <code>localhost</code>. Common sidecars:</p>
+<div class="table-wrap"><table><thead><tr><th>Sidecar</th><th>Purpose</th></tr></thead><tbody><tr><td>Envoy / Istio proxy</td><td>mTLS, traffic management (service mesh)</td></tr><tr><td>Fluent Bit</td><td>Log shipping to Elasticsearch/Loki</td></tr><tr><td>Vault Agent</td><td>Inject secrets into shared volume</td></tr><tr><td>Datadog Agent</td><td>APM tracing, metrics collection</td></tr><tr><td>OpenTelemetry Collector</td><td>Telemetry aggregation</td></tr></tbody></table></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-yaml">YAML</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-yaml"># Sidecar example: Fluent Bit log shipper
+spec:
+  containers:
+    - name: myapi
+      image: myregistry.azurecr.io/myapi:1.5.0
+      volumeMounts:
+        - name: logs
+          mountPath: /var/log/app
+    - name: fluent-bit            # sidecar
+      image: fluent/fluent-bit:2.1
+      volumeMounts:
+        - name: logs
+          mountPath: /var/log/app  # shared volume
+      env:
+        - name: LOKI_URL
+          value: &quot;http://loki:3100&quot;
+  volumes:
+    - name: logs
+      emptyDir: {}</code></pre></div>
+<hr>
+<h5 id="q-how-do-you-achieve-zero-downtime-deployments-in-k8s">Q: How do you achieve zero-downtime deployments in K8s?<a class="anchor" href="#q-how-do-you-achieve-zero-downtime-deployments-in-k8s" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong> Configure rolling updates with <code>maxUnavailable: 0</code> + <code>maxSurge: 1</code>. The new version starts alongside the old; readiness probes must pass before old pods are terminated. Combine with:</p>
+<ol><li><strong>Graceful shutdown:</strong> Handle <code>SIGTERM</code> via <code>IHostApplicationLifetime.ApplicationStopping</code> to drain in-flight requests.</li><li><strong><code>preStop</code> hook:</strong> Add a short sleep before container termination to allow kube-proxy to propagate endpoint removal.</li><li><strong>PodDisruptionBudget:</strong> Guarantee minimum available replicas during voluntary disruptions (node drain).</li></ol>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Graceful shutdown in .NET
+public class GracefulShutdown : IHostedService
+{
+    private readonly IHostApplicationLifetime _lifetime;
+    public GracefulShutdown(IHostApplicationLifetime lifetime) =&gt; _lifetime = lifetime;
+
+    public Task StartAsync(CancellationToken ct)
+    {
+        _lifetime.ApplicationStopping.Register(() =&gt;
+        {
+            // Allow in-flight requests to complete
+            Thread.Sleep(5000);
+        });
+        return Task.CompletedTask;
+    }
+    public Task StopAsync(CancellationToken ct) =&gt; Task.CompletedTask;
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-yaml">YAML</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-yaml"># preStop hook — gives kube-proxy time to remove endpoint
+lifecycle:
+  preStop:
+    exec:
+      command: [&quot;/bin/sh&quot;, &quot;-c&quot;, &quot;sleep 5&quot;]</code></pre></div>
+<hr>
+<h5 id="q-how-do-you-manage-configuration-and-secrets-securely-in-k8s">Q: How do you manage configuration and secrets securely in K8s?<a class="anchor" href="#q-how-do-you-manage-configuration-and-secrets-securely-in-k8s" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong> Three-tier approach:</p>
+<ol><li><strong>ConfigMap</strong> for non-sensitive config (env, log levels, feature flags)</li><li><strong>Secret</strong> for credentials (base64 in etcd, but use etcd encryption at rest)</li><li><strong>External Secret Store</strong> for production: HashiCorp Vault + Vault Agent sidecar, or AWS Secrets Manager + External Secrets Operator — secrets never touch etcd</li></ol>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-bash">Bash</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-bash"># Create secret from literal (never commit secrets to git)
+kubectl create secret generic myapi-secrets \
+  --from-literal=db-password=supersecret \
+  --namespace myapp
+
+# Seal secrets for GitOps (Sealed Secrets controller decrypts in-cluster)
+kubeseal --format yaml &lt; secret.yaml &gt; sealed-secret.yaml
+# Sealed secret is safe to commit to git</code></pre></div>
+<hr>
+<h5 id="q-explain-the-difference-between-deployment-statefulset-and-daemonset">Q: Explain the difference between Deployment, StatefulSet, and DaemonSet.<a class="anchor" href="#q-explain-the-difference-between-deployment-statefulset-and-daemonset" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Controller</th><th>Use Case</th><th>Pod Identity</th><th>Storage</th></tr></thead><tbody><tr><td><strong>Deployment</strong></td><td>Stateless apps (APIs, workers)</td><td>Interchangeable</td><td>Shared or none</td></tr><tr><td><strong>StatefulSet</strong></td><td>Stateful apps (databases, queues)</td><td>Stable hostname (pod-0, pod-1)</td><td>Per-pod PVC</td></tr><tr><td><strong>DaemonSet</strong></td><td>One Pod per node (log agents, node exporters)</td><td>Node-bound</td><td>Node paths</td></tr></tbody></table></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  Deployment:  api-7d9f-abc  api-7d9f-xyz  api-7d9f-qrs   (any pod for any request)
+  StatefulSet: postgres-0    postgres-1    postgres-2       (stable identity, ordered)
+  DaemonSet:   node-exporter on node1, node2, node3, ...   (exactly one per node)</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/docker-kubernetes.md"><h3 id="full-interview-qa-rapid-fire">Full Interview Q&amp;A Rapid-Fire</h3><ol><li><strong>Q: What is a Kubernetes Namespace and when do you use multiple?</strong>
+A: Namespaces provide logical isolation within a cluster — separate RBAC, NetworkPolicies, resource quotas per namespace. Common pattern: one namespace per environment (dev/staging/prod) or per team/app.</li><li><strong>Q: What happens when you <code>kubectl delete pod myapi-abc123</code>?</strong>
+A: The Deployment's ReplicaSet controller detects one replica is missing and immediately creates a replacement Pod. The deleted Pod's IP is removed from Service endpoints within seconds.</li><li><strong>Q: How does K8s DNS work?</strong>
+A: CoreDNS runs in the cluster. Every Service gets a DNS entry: <code>&lt;service&gt;.&lt;namespace&gt;.svc.cluster.local</code>. Pods in the same namespace can resolve by short name (<code>myapi-svc</code>). Pods in other namespaces use the full name.</li><li><strong>Q: What is a PodDisruptionBudget?</strong>
+A: A policy that limits voluntary disruptions (node drain, upgrades). <code>minAvailable: 2</code> ensures at least 2 replicas stay running during maintenance — K8s won't drain a node if it would violate this.</li><li><strong>Q: How do you debug a CrashLoopBackOff pod?</strong>
+A: <code>kubectl describe pod &lt;pod&gt;</code> for events (OOMKilled? ImagePullBackOff?). <code>kubectl logs &lt;pod&gt; --previous</code> for last crash logs. <code>kubectl exec</code> for live inspection. Common causes: failing liveness probe, missing config, OOM, app crash on startup.</li><li><strong>Q: What is Kestrel's role in a K8s deployment?</strong>
+A: Kestrel is ASP.NET Core's embedded HTTP server. In K8s, it listens on port 80 (HTTP) inside the container. TLS termination happens at the Ingress controller (nginx/traefik) — Kestrel serves plain HTTP behind the cluster boundary. For internal mTLS, an Istio sidecar proxy handles it transparently.</li><li><strong>Q: How do you roll back a bad deployment?</strong>
+A: <code>kubectl rollout undo deployment/myapi</code> reverts to the previous ReplicaSet. K8s retains the last 10 ReplicaSets by default (<code>revisionHistoryLimit</code>). <code>kubectl rollout history deployment/myapi</code> shows versions; <code>kubectl rollout undo --to-revision=3</code> targets a specific version.</li></ol></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dependency-injection.html"><small>← Previous</small><span>Dependency Injection</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/system-design.html"><small>Next →</small><span>System Design</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

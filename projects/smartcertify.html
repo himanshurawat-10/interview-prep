@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartCertify (.NET + Angular) · Knowledge Hub</title>
+<meta name="description" content="Online **course-certification platform**: candidates take randomized 10-question exams per course, results are graded server-side; admins manage courses, questions and choices. **.NET 9 Clean Architecture** API (API → Application → Domain, Infrastructure implements Application interfaces) + **Angula">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="smartcertify">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Projects</span></nav>
+<header class="page-hero">
+  <div class="hero-kicker"><span class="type-badge t-project">Project</span></div>
+  <h1>SmartCertify (.NET + Angular)</h1>
+  <div class="tags"><a class="tag" href="../index.html?tag=dotnet">#dotnet</a><a class="tag" href="../index.html?tag=angular">#angular</a><a class="tag" href="../index.html?tag=clean-architecture">#clean-architecture</a></div>
+  <div class="sources muted small">Location: <code>fullstack-proj</code></div>
+</header>
+<nav class="jump"><a href="#summary">Summary</a><a href="#architecture">Architecture</a><a href="#tree">Directory Tree</a><a href="#entry">Entry Points &amp; Code</a><a href="#explain">Explain in Interview</a><a href="#interview">Q&amp;A (5)</a></nav>
+<section class="hub-section sec-tldr" id="summary"><div class="sec-head"><h2>📌 Executive Summary</h2></div><ul class="tldr-list"><li>Online <strong>course-certification platform</strong>: candidates take randomized 10-question exams per course, results are graded server-side; admins manage courses, questions and choices.</li><li><strong>.NET 9 Clean Architecture</strong> API (API → Application → Domain, Infrastructure implements Application interfaces) + <strong>Angular 19 standalone</strong> SPA, secured end-to-end with <strong>Azure AD B2C</strong> (MSAL + JWT scopes + custom role claims).</li><li>Cross-cutting concerns live in the pipeline: FluentValidation <strong>action filter</strong>, global <strong>exception filter</strong> with trace ids, Serilog → App Insights, and two <code>BackgroundService</code> jobs (B2C user sync, notification fan-out).</li></ul><div class="prose"><h3 id="the-problem">The problem<a class="anchor" href="#the-problem" aria-label="Link">#</a></h3>
+<p>Training providers want to <em>prove</em> that a learner knows a technology, not just that they watched videos. That needs a question bank per course, exams that cannot be memorised (randomised questions), server-side grading, a history of attempts, and an admin back-office — all behind a real identity provider.</p>
+<h3 id="what-the-system-does">What the system does<a class="anchor" href="#what-the-system-does" aria-label="Link">#</a></h3>
+<ul><li><strong>Candidates</strong> sign up / sign in through <strong>Azure AD B2C</strong> (user flows for sign-up/sign-in, password reset, profile edit), browse courses, accept an agreement page, then <strong>start an exam</strong>: the API picks <strong>10 random questions</strong> for the course (or for the whole family, e.g. every "Angular …" course), creates an <code>Exam</code> + <code>ExamQuestions</code> rows, and the SPA walks through them saving each selected choice.</li><li>On <strong>submit</strong>, feedback is stored, the exam is marked <em>Completed</em> and every <code>ExamQuestion.IsCorrect</code> is computed <strong>on the server</strong> against the <code>Choices</code> table; the candidate can view results and past exams.</li><li><strong>Admins</strong> (role carried in a custom B2C claim <code>extension_userRoles</code>) create/edit courses, questions and multi-choice answers (with code-snippet flags).</li><li><strong>Profile pictures</strong> go to <strong>Azure Blob Storage</strong>; the API hands back short-lived, read-only <strong>SAS URLs</strong>.</li><li><strong>Background jobs</strong>: a daily <code>OnboardUserBackgroundService</code> pulls B2C users via <strong>Microsoft Graph</strong> and creates missing <code>UserProfile</code> rows; an hourly <code>NotificationBackgroundService</code> fans scheduled <code>Notification</code>s out into per-user <code>UserNotifications</code> (an email sender then picks them up).</li></ul>
+<h3 id="users--scale">Users &amp; scale<a class="anchor" href="#users--scale" aria-label="Link">#</a></h3>
+<p>Public learners + a small admin team. Scale is modest (single App Service, single SQL database); the design choices (pagination-free lists, <code>ORDER BY NEWID()</code>) confirm it targets hundreds–thousands of users rather than millions. <em>(Inferred.)</em></p>
+<h3 id="my-role-inferred--be-honest-in-interviews">My role (inferred — be honest in interviews)<a class="anchor" href="#my-role-inferred--be-honest-in-interviews" aria-label="Link">#</a></h3>
+<p>The API <code>README.md</code> is the episode guide of a public <strong>"SmartCertify" build-along series</strong> (SQL basics → Clean Architecture API → Angular 19 → Azure DevOps CI/CD → B2C → Functions → Key Vault). So this is a <strong>portfolio / learning project I built end-to-end following and extending that series</strong>: database design, the four-project .NET solution, the Angular SPA, B2C integration and Azure deployment. Present it as <em>"a full-stack project I built to go deep on Clean Architecture, B2C and Azure"</em> — not as a production system I owned at a company.</p>
+<blockquote class="note-quote callout-info"><p><strong>Confirmed from code:</strong> layers &amp; references (csproj), DI and pipeline (Program.cs), filters, middlewares, background services, Blob SAS, Graph sync, Angular MSAL config, guards and interceptors. <strong>From README only:</strong> Azure DevOps pipelines, Azure Functions (B2C API connector + email alerts), Key Vault + Managed Identity — that code/YAML is <strong>not</strong> in this folder.</p></blockquote></div><h3>Tech stack</h3><div class="stack-chips"><span class="stack-chip">ASP.NET Core 9 Web API</span><span class="stack-chip">C# 13</span><span class="stack-chip">EF Core 9 (DB-first)</span><span class="stack-chip">SQL Server / Azure SQL</span><span class="stack-chip">FluentValidation</span><span class="stack-chip">AutoMapper</span><span class="stack-chip">Serilog + Application Insights</span><span class="stack-chip">Azure AD B2C + Microsoft.Identity.Web</span><span class="stack-chip">Microsoft Graph</span><span class="stack-chip">Azure Blob Storage (SAS)</span><span class="stack-chip">Scalar / NSwag / OpenAPI</span><span class="stack-chip">Angular 19 (standalone)</span><span class="stack-chip">MSAL Angular 3</span><span class="stack-chip">RxJS 7</span><span class="stack-chip">ngx-bootstrap / ngx-toastr / ngx-spinner</span><span class="stack-chip">Azure App Service + Azure DevOps CI/CD</span></div></section>
+<section class="hub-section sec-visual" id="architecture"><div class="sec-head"><h2>🏗️ Architecture</h2></div><div class="visual-wrap"><div class="viz">
+  <h3>Clean Architecture & external services</h3>
+  <p class="viz-sub">Project references point inward: API → Application → Domain; Infrastructure implements Application's interfaces. The API project is the composition root.</p>
+  <svg viewBox="0 0 880 470" role="img" aria-label="SmartCertify component diagram: Angular SPA and Azure AD B2C on the left, four .NET projects in the middle, Azure SQL, Blob, Graph and App Insights on the right">
+    <defs>
+      <marker id="smartcertify-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head"/></marker>
+      <marker id="smartcertify-arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-a"/></marker>
+      <marker id="smartcertify-arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-g"/></marker>
+      <marker id="smartcertify-arr-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-p"/></marker>
+    </defs>
+    <!-- left: clients & identity -->
+    <rect x="20" y="30" width="190" height="96" rx="10" class="s-box-c"/>
+    <text x="115" y="54" text-anchor="middle" class="s-tb">Angular 19 SPA</text>
+    <text x="115" y="74" text-anchor="middle" class="s-tm">standalone components</text>
+    <text x="115" y="92" text-anchor="middle" class="s-tm">MsalInterceptor + guards</text>
+    <text x="115" y="110" text-anchor="middle" class="s-tm">spinner / error interceptors</text>
+    <rect x="20" y="190" width="190" height="80" rx="10" class="s-box-p"/>
+    <text x="115" y="215" text-anchor="middle" class="s-tb">Azure AD B2C</text>
+    <text x="115" y="235" text-anchor="middle" class="s-tm">user flows: SUSI, reset, edit</text>
+    <text x="115" y="253" text-anchor="middle" class="s-tm">claims: userId, userRoles</text>
+    <rect x="20" y="330" width="190" height="64" rx="10" class="s-box"/>
+    <text x="115" y="355" text-anchor="middle" class="s-tb">Azure Function</text>
+    <text x="115" y="375" text-anchor="middle" class="s-tm">API connector (README only)</text>
+    <line x1="115" y1="130" x2="115" y2="186" class="s-line-p" marker-end="url(#smartcertify-arr-p)"/>
+    <text x="122" y="162" class="s-tp">login redirect</text>
+    <line x1="115" y1="326" x2="115" y2="274" class="s-line s-dash" marker-end="url(#smartcertify-arr)"/>
+    <text x="122" y="305" class="s-tm">enrich token</text>
+    <!-- middle: solution -->
+    <rect x="270" y="24" width="330" height="84" rx="10" class="s-box-a"/>
+    <text x="435" y="48" text-anchor="middle" class="s-tb">LSC.SmartCertify.API</text>
+    <text x="435" y="68" text-anchor="middle" class="s-tm">Controllers · Filters · Middlewares</text>
+    <text x="435" y="86" text-anchor="middle" class="s-tm">Program.cs = composition root (DI, auth, Serilog)</text>
+    <line x1="214" y1="70" x2="266" y2="70" class="s-line-a" marker-end="url(#smartcertify-arr-a)"/>
+    <text x="240" y="62" text-anchor="middle" class="s-ta">JWT</text>
+    <rect x="250" y="170" width="190" height="104" rx="10" class="s-box-g"/>
+    <text x="345" y="194" text-anchor="middle" class="s-tb">Application</text>
+    <text x="345" y="214" text-anchor="middle" class="s-tm">Services · DTOs · Validators</text>
+    <text x="345" y="232" text-anchor="middle" class="s-tm">I*Repository / IStorageService</text>
+    <text x="345" y="250" text-anchor="middle" class="s-tm">AutoMapper · GraphService</text>
+    <rect x="470" y="170" width="190" height="104" rx="10" class="s-box-y"/>
+    <text x="565" y="194" text-anchor="middle" class="s-tb">Infrastructure</text>
+    <text x="565" y="214" text-anchor="middle" class="s-tm">SmartCertifyContext (EF)</text>
+    <text x="565" y="232" text-anchor="middle" class="s-tm">Repositories · Blob storage</text>
+    <text x="565" y="250" text-anchor="middle" class="s-tm">BackgroundServices</text>
+    <rect x="345" y="350" width="220" height="64" rx="10" class="s-box"/>
+    <text x="455" y="376" text-anchor="middle" class="s-tb">Domain</text>
+    <text x="455" y="396" text-anchor="middle" class="s-tm">Entities (Course, Exam, Question…)</text>
+    <line x1="380" y1="112" x2="350" y2="166" class="s-line-g" marker-end="url(#smartcertify-arr-g)"/>
+    <text x="330" y="140" text-anchor="middle" class="s-tg">calls</text>
+    <line x1="500" y1="112" x2="545" y2="166" class="s-line s-dash" marker-end="url(#smartcertify-arr)"/>
+    <text x="610" y="160" text-anchor="middle" class="s-tm">DI wiring only</text>
+    <line x1="466" y1="222" x2="444" y2="222" class="s-line-g" marker-end="url(#smartcertify-arr-g)"/>
+    <text x="455" y="292" text-anchor="middle" class="s-tg">implements ⇠</text>
+    <line x1="345" y1="278" x2="410" y2="346" class="s-line" marker-end="url(#smartcertify-arr)"/>
+    <line x1="565" y1="278" x2="500" y2="346" class="s-line" marker-end="url(#smartcertify-arr)"/>
+    <!-- right: azure services -->
+    <rect x="700" y="24" width="160" height="56" rx="10" class="s-box-c"/>
+    <text x="780" y="48" text-anchor="middle" class="s-tb">App Insights</text>
+    <text x="780" y="66" text-anchor="middle" class="s-tm">Serilog sink</text>
+    <rect x="700" y="130" width="160" height="56" rx="10" class="s-box-p"/>
+    <text x="780" y="154" text-anchor="middle" class="s-tb">Microsoft Graph</text>
+    <text x="780" y="172" text-anchor="middle" class="s-tm">list B2C users</text>
+    <rect x="700" y="236" width="160" height="56" rx="10" class="s-box-a"/>
+    <text x="780" y="260" text-anchor="middle" class="s-tb">Azure SQL</text>
+    <text x="780" y="278" text-anchor="middle" class="s-tm">14 tables</text>
+    <rect x="700" y="342" width="160" height="56" rx="10" class="s-box-g"/>
+    <text x="780" y="366" text-anchor="middle" class="s-tb">Blob Storage</text>
+    <text x="780" y="384" text-anchor="middle" class="s-tm">avatars + SAS</text>
+    <line x1="604" y1="52" x2="696" y2="52" class="s-line" marker-end="url(#smartcertify-arr)"/>
+    <line x1="440" y1="196" x2="462" y2="128" class="s-line-p s-dash"/>
+    <line x1="462" y1="128" x2="696" y2="152" class="s-line-p s-dash" marker-end="url(#smartcertify-arr-p)"/>
+    <line x1="664" y1="236" x2="696" y2="260" class="s-line-a" marker-end="url(#smartcertify-arr-a)"/>
+    <line x1="664" y1="262" x2="696" y2="362" class="s-line-g" marker-end="url(#smartcertify-arr-g)"/>
+    <text x="440" y="452" text-anchor="middle" class="s-tm">csproj refs: API → Application, Domain, Infrastructure · Infrastructure → Application, Domain · Application → Domain</text>
+  </svg>
+  <p class="viz-cap">GraphService lives in <em>Application</em> (it uses HttpClient directly) — a small leak of infrastructure into the core that is worth calling out as a trade-off.</p>
+</div>
+
+<div class="viz">
+  <h3>Request flow: "Start exam" end to end</h3>
+  <p class="viz-sub">What happens between a click on <code>Start</code> and the first question appearing.</p>
+  <div class="flow">
+    <div class="node c"><b>Angular</b><small>ExamService.startExam()</small></div>
+    <div class="arrow">→</div>
+    <div class="node p"><b>Interceptors</b><small>MSAL adds Bearer for /Exam · spinner · error toast</small></div>
+    <div class="arrow">→</div>
+    <div class="node a"><b>Middleware</b><small>CORS → ExceptionHandler → 3× logging → AuthN/AuthZ</small></div>
+    <div class="arrow">→</div>
+    <div class="node y"><b>MVC filters</b><small>[AdminRole] · ValidationFilter · GlobalExceptionFilter</small></div>
+  </div>
+  <div class="flow" style="margin-top:8px">
+    <div class="node a"><b>ExamController</b><small>POST api/exam/start-exam</small></div>
+    <div class="arrow">→</div>
+    <div class="node g"><b>ExamService</b><small>10 random questions → new Exam</small></div>
+    <div class="arrow">→</div>
+    <div class="node y"><b>ExamRepository</b><small>ORDER BY NEWID() · insert Exam + ExamQuestions</small></div>
+    <div class="arrow">→</div>
+    <div class="node"><b>SQL Server</b><small>Exams / ExamQuestions</small></div>
+  </div>
+  <div class="timeline" style="margin-top:16px">
+    <div class="tl-item"><b>1 · start-exam</b>Exam row = <span class="pill y">In Progress</span>, ExamQuestions created with <code>SelectedChoiceId = NULL</code></div>
+    <div class="tl-item p"><b>2 · update-user-choice/{id}</b>one PUT per answer — progress survives a refresh</div>
+    <div class="tl-item g"><b>3 · update-exam-status/{examId}</b>feedback saved, <span class="pill g">Completed</span>, <code>UpdateExamResults()</code> grades every row against <code>Choices.IsCorrect</code></div>
+    <div class="tl-item y"><b>4 · exam-details/{examId}</b>joins Exams × Courses × ExamQuestions × Questions → result screen</div>
+  </div>
+</div>
+
+<div class="viz">
+  <h3>Deployment & CI/CD (per README episodes)</h3>
+  <p class="viz-sub">Pipelines were built in Azure DevOps (classic build + release); no YAML is committed in this folder.</p>
+  <div class="flow">
+    <div class="node"><b>git push</b><small>Azure Repos · main</small></div>
+    <div class="arrow">→</div>
+    <div class="node a"><b>Build pipeline</b><small>dotnet publish / ng build --configuration=production</small></div>
+    <div class="arrow">→</div>
+    <div class="node p"><b>Release pipeline</b><small>service principal → deploy artifact</small></div>
+    <div class="arrow">→</div>
+    <div class="node g"><b>Azure App Service ×2</b><small>API + Angular (web.config SPA rewrite)</small></div>
+  </div>
+  <div class="grid-3" style="margin-top:12px">
+    <div class="mini-card a"><h4>Config</h4>Connection strings &amp; B2C settings as App Service settings → later <b>Key Vault + Managed Identity</b></div>
+    <div class="mini-card p"><h4>Environments</h4>Angular has <code>build-prod</code>, <code>build-staging</code>, <code>build-qa</code> scripts; API has Development / Production appsettings</div>
+    <div class="mini-card g"><h4>Observability</h4>Serilog → console + <b>Application Insights</b> traces with trace/span ids</div>
+    <div class="mini-card y"><h4>Serverless</h4>Azure Functions: B2C API connector &amp; timer-triggered email alerts (separate repo)</div>
+  </div>
+</div></div></section>
+<section class="hub-section sec-notes" id="tree"><div class="sec-head"><h2>🗂️ Directory Tree (core source)</h2><div class="sec-tools"><button class="btn-sm" data-expand="#tree">Expand all</button><button class="btn-sm" data-collapse="#tree">Collapse all</button></div></div><div class="dir-tree"><div class="t-root">📦 fullstack-proj/API</div><ul><li class="t-dir"><details open><summary>📁 LSC.SmartCertify.API/</summary><ul><li class="t-dir"><details><summary>📁 Controllers/</summary><ul><li class="t-file">🟪 ChoicesController.cs</li><li class="t-file">🟪 CourseController.cs</li><li class="t-file">🟪 ExamController.cs</li><li class="t-file">🟪 QuestionsController.cs</li><li class="t-file">🟪 UserController.cs</li></ul></details></li><li class="t-dir"><details><summary>📁 Filters/</summary><ul><li class="t-file">🟪 AdminRoleAttribute.cs</li><li class="t-file">🟪 GlobalExceptionFilter.cs</li><li class="t-file">🟪 ValidationFilter.cs</li></ul></details></li><li class="t-dir"><details><summary>📁 Middlewares/</summary><ul><li class="t-file">🟪 RequestBodyLoggingMiddleware.cs</li><li class="t-file">🟪 RequestResponseLoggingMiddleware.cs</li><li class="t-file">🟪 ResponseBodyLoggingMiddleware.cs</li></ul></details></li><li class="t-file">📄 LSC.SmartCertify.API.csproj</li><li class="t-file">🟪 Program.cs</li></ul></details></li><li class="t-dir"><details open><summary>📁 LSC.SmartCertify.Application/</summary><ul><li class="t-dir"><details><summary>📁 Common/</summary><ul><li class="t-file">🟪 NotFoundException.cs</li></ul></details></li><li class="t-dir"><details><summary>📁 DTOs/</summary><ul><li class="t-file">🟪 ChoiceDto.cs</li><li class="t-file">🟪 ContactMessage.cs</li><li class="t-file">🟪 CourseDto.cs</li><li class="t-file">🟪 ExamDto.cs</li><li class="t-file">🟪 ExamResponseDto.cs</li><li class="t-file">🟪 QuestionDto.cs</li><li class="t-file">🟪 UserModel.cs</li></ul></details></li><li class="t-dir"><details><summary>📁 DTOValidations/</summary><ul><li class="t-file">🟪 ChoiceValidator.cs</li><li class="t-file">🟪 CreateCourseValidator.cs</li><li class="t-file">🟪 QuestionChoiceValidator.cs</li><li class="t-file">🟪 QuestionValidator.cs</li><li class="t-file">🟪 StartExamRequestValidator.cs</li><li class="t-file">🟪 UpdateCourseValidator.cs</li></ul></details></li><li class="t-dir"><details><summary>📁 Interfaces/</summary><ul><li class="t-dir t-more"><span>📁 Certification/</span></li><li class="t-dir t-more"><span>📁 Common/</span></li><li class="t-dir t-more"><span>📁 Courses/</span></li><li class="t-dir t-more"><span>📁 Graph/</span></li><li class="t-dir t-more"><span>📁 ManageUser/</span></li><li class="t-dir t-more"><span>📁 QuestionsChoice/</span></li><li class="t-dir t-more"><span>📁 Storage/</span></li></ul></details></li><li class="t-dir"><details><summary>📁 Services/</summary><ul><li class="t-dir t-more"><span>📁 Certification/</span></li><li class="t-dir t-more"><span>📁 Common/</span></li><li class="t-dir t-more"><span>📁 Graph/</span></li><li class="t-dir t-more"><span>📁 ManageUser/</span></li><li class="t-dir t-more"><span>📁 Storage/</span></li><li class="t-file">🟪 ChoiceService.cs</li><li class="t-file">🟪 CourseService.cs</li><li class="t-file">🟪 QuestionService.cs</li></ul></details></li><li class="t-file">📄 LSC.SmartCertify.Application.csproj</li><li class="t-file">🟪 MappingProfile.cs</li></ul></details></li><li class="t-dir"><details open><summary>📁 LSC.SmartCertify.Domain/</summary><ul><li class="t-dir"><details><summary>📁 Entities/</summary><ul><li class="t-file">🟪 BannerInfo.cs</li><li class="t-file">🟪 Choice.cs</li><li class="t-file">🟪 ContactU.cs</li><li class="t-file">🟪 Course.cs</li><li class="t-file">🟪 Exam.cs</li><li class="t-file">🟪 ExamQuestion.cs</li><li class="t-file">🟪 Notification.cs</li><li class="t-file">🟪 Question.cs</li><li class="t-file">🟪 Role.cs</li><li class="t-file">🟪 SmartApp.cs</li><li class="t-file">🟪 UserActivityLog.cs</li><li class="t-file">🟪 UserNotification.cs</li><li class="t-file">🟪 UserProfile.cs</li><li class="t-file">🟪 UserRole.cs</li></ul></details></li><li class="t-file">📄 LSC.SmartCertify.Domain.csproj</li></ul></details></li><li class="t-dir"><details open><summary>📁 LSC.SmartCertify.Infrastructure/</summary><ul><li class="t-dir"><details><summary>📁 BackgroundServices/</summary><ul><li class="t-file">🟪 NotificationBackgroundService.cs</li><li class="t-file">🟪 OnboardUserBackgroundService.cs</li></ul></details></li><li class="t-dir"><details><summary>📁 Database_Scripts/</summary><ul><li class="t-file">🗄️ SmartCertify.sql</li></ul></details></li><li class="t-dir"><details><summary>📁 Storage/</summary><ul><li class="t-file">🟪 StorageService.cs</li></ul></details></li><li class="t-file">🟪 ChoiceRepository.cs</li><li class="t-file">🟪 CourseRepository.cs</li><li class="t-file">🟪 ExamRepository.cs</li><li class="t-file">📄 LSC.SmartCertify.Infrastructure.csproj</li><li class="t-file">🟪 QuestionRepository.cs</li><li class="t-file">🟪 SmartCertifyContext.cs</li><li class="t-file">🟪 UserProfileRepository.cs</li></ul></details></li></ul></div><div class="dir-tree"><div class="t-root">📦 fullstack-proj/UI/smartcertify-ui-angular19/src/app</div><ul><li class="t-dir"><details open><summary>📁 components/</summary><ul><li class="t-dir t-more"><span>📁 admin/</span></li><li class="t-dir t-more"><span>📁 courses/</span></li><li class="t-dir t-more"><span>📁 home/</span></li><li class="t-dir t-more"><span>📁 tech-filter/</span></li><li class="t-dir t-more"><span>📁 user-test/</span></li><li class="t-dir t-more"><span>📁 users/</span></li><li class="t-dir t-more"><span>📁 video-list/</span></li><li class="t-dir t-more"><span>📁 video-scroll/</span></li></ul></details></li><li class="t-dir"><details open><summary>📁 guards/</summary><ul><li class="t-file">🟦 admin.guard.ts</li><li class="t-file">🟦 login.guard.ts</li></ul></details></li><li class="t-dir"><details open><summary>📁 interceptors/</summary><ul><li class="t-file">🟦 http-error.service.spec.ts</li><li class="t-file">🟦 http-error.service.ts</li></ul></details></li><li class="t-dir"><details open><summary>📁 models/</summary><ul><li class="t-file">🟦 claim.ts</li><li class="t-file">🟦 course.ts</li><li class="t-file">🟦 environment-configuration.ts</li><li class="t-file">🟦 exam-models.ts</li><li class="t-file">🟦 question.ts</li><li class="t-file">🟦 usermodel.ts</li></ul></details></li><li class="t-dir"><details open><summary>📁 pages/</summary><ul><li class="t-dir t-more"><span>📁 about/</span></li><li class="t-dir t-more"><span>📁 contact-us/</span></li><li class="t-dir t-more"><span>📁 footer/</span></li><li class="t-dir t-more"><span>📁 header/</span></li><li class="t-dir t-more"><span>📁 view-claims/</span></li></ul></details></li><li class="t-dir"><details open><summary>📁 services/</summary><ul><li class="t-file">🟦 courses.service.spec.ts</li><li class="t-file">🟦 courses.service.ts</li><li class="t-file">🟦 exam.service.ts</li><li class="t-file">🟦 login.service.ts</li><li class="t-file">🟦 question.service.ts</li><li class="t-file">🟦 spinner-interceptor.ts</li><li class="t-file">🟦 user-profile.service.ts</li><li class="t-file">🟦 video.service.spec.ts</li><li class="t-file">🟦 video.service.ts</li></ul></details></li><li class="t-file">🟦 app.component.spec.ts</li><li class="t-file">🟦 app.component.ts</li><li class="t-file">🟦 app.config.ts</li><li class="t-file">🟦 app.routes.ts</li><li class="t-file">🟦 claim-utils.ts</li></ul></div></section>
+<section class="hub-section sec-notes" id="entry"><div class="sec-head"><h2>🔑 Key Entry Points &amp; Code Snippets</h2></div><div class="prose"><h3 id="1-composition-root--programcs-dbcontext-filters-di">1. Composition root — <code>Program.cs</code> (DbContext, filters, DI)<a class="anchor" href="#1-composition-root--programcs-dbcontext-filters-di" aria-label="Link">#</a></h3>
+<p><strong>Why it matters:</strong> this is where Clean Architecture is actually <em>wired</em>: the API project is the only one that knows both Application interfaces and Infrastructure implementations. Note the automatic <code>[ApiController]</code> 400 is switched off so FluentValidation owns validation.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Program.cs — DbContext, MVC filters, DI registrations</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">                builder.Services.AddDbContext&lt;SmartCertifyContext&gt;(options =&gt;
+                {
+                    options.UseSqlServer(
+                    builder.Configuration.GetConnectionString(&quot;DbContext&quot;),                    
+                    providerOptions =&gt; providerOptions.EnableRetryOnFailure()
+                    ).EnableSensitiveDataLogging().EnableDetailedErrors();
+                }
+                  );
+
+                builder.Services.AddControllers(options =&gt;
+                {
+                    options.Filters.Add&lt;ValidationFilter&gt;(); // Add your custom validation filter
+                    options.Filters.Add&lt;GlobalExceptionFilter&gt;();
+                }).ConfigureApiBehaviorOptions(options =&gt;
+                {
+                    options.SuppressModelStateInvalidFilter = true; // Disable automatic validation
+                })
+                .AddJsonOptions(options =&gt;
+                {
+                    options.JsonSerializerOptions.PropertyNameCaseInsensitive = true;
+                    options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+                });
+
+                //builder.Services.AddHttpClient&lt;YouTubeService&gt;();
+                //builder.Services.Configure&lt;YouTubeOptions&gt;(builder.Configuration.GetSection(&quot;YouTube&quot;));
+
+
+                // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+                builder.Services.AddEndpointsApiExplorer();
+
+                builder.Services.AddOpenApi();
+
+
+                builder.Services.AddScoped&lt;ICourseRepository, CourseRepository&gt;();
+                builder.Services.AddScoped&lt;ICourseService, CourseService&gt;();
+                builder.Services.AddScoped&lt;IQuestionService, QuestionService&gt;();
+                builder.Services.AddScoped&lt;IChoiceService, ChoiceService&gt;();
+                builder.Services.AddScoped&lt;IQuestionRepository, QuestionRepository&gt;();
+                builder.Services.AddScoped&lt;IChoiceRepository, ChoiceRepository&gt;();
+                builder.Services.AddScoped&lt;IExamRepository, ExamRepository&gt;();
+                builder.Services.AddScoped&lt;IExamService, ExamService&gt;();
+                builder.Services.AddScoped&lt;IUserProfileService, UserProfileService&gt;();
+                builder.Services.AddScoped&lt;IUserProfileRepository, UserProfileRepository&gt;();
+                builder.Services.AddScoped&lt;IUserClaims, UserClaims&gt;();
+                builder.Services.AddTransient&lt;RequestBodyLoggingMiddleware&gt;();
+                builder.Services.AddTransient&lt;ResponseBodyLoggingMiddleware&gt;();                          
+
+                // Add FluentValidation
+                builder.Services.AddValidatorsFromAssemblyContaining&lt;CreateCourseValidator&gt;();
+                builder.Services.AddValidatorsFromAssemblyContaining&lt;UpdateCourseValidator&gt;();
+                builder.Services.AddAutoMapper(typeof(MappingProfile));</code></pre></div>
+<h3 id="2-authentication--azure-ad-b2c-jwt-bearer">2. Authentication — Azure AD B2C JWT bearer<a class="anchor" href="#2-authentication--azure-ad-b2c-jwt-bearer" aria-label="Link">#</a></h3>
+<p><strong>Why it matters:</strong> <code>AddMicrosoftIdentityWebApi</code> validates B2C-issued tokens; JWT events log scope (<code>scp</code>) presence and auth failures — invaluable when debugging "401 but the token looks fine". Settings are bound from configuration (no secrets in code).</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Program.cs — AddMicrosoftIdentityWebApi + JwtBearerEvents</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">                builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+                  .AddMicrosoftIdentityWebApi(options =&gt;
+                  {
+                      builder.Configuration.Bind(&quot;AzureAdB2C&quot;, options);
+
+                      options.Events = new JwtBearerEvents
+                      {                        
+
+                          OnTokenValidated = context =&gt;
+                          {
+                              var logger = context.HttpContext.RequestServices.GetRequiredService&lt;ILogger&lt;Program&gt;&gt;();
+
+                              // Access the scope claim (scp) directly
+                              var scopeClaim = context.Principal?.Claims.FirstOrDefault(c =&gt; c.Type == &quot;scp&quot;)?.Value;
+
+                              if (scopeClaim != null)
+                              {
+                                  logger.LogInformation(&quot;Scope found in token: {Scope}&quot;, scopeClaim);
+                              }
+                              else
+                              {
+                                  logger.LogWarning(&quot;Scope claim not found in token.&quot;);
+                              }
+
+
+                              return Task.CompletedTask;
+                          },
+                          OnAuthenticationFailed = context =&gt;
+                          {
+                              var logger = context.HttpContext.RequestServices.GetRequiredService&lt;ILogger&lt;Program&gt;&gt;();
+                              logger.LogError(&quot;Authentication failed: {Message}&quot;, context.Exception.Message);
+                              return Task.CompletedTask;
+                          },
+                          OnChallenge = context =&gt;
+                          {
+                              var logger = context.HttpContext.RequestServices.GetRequiredService&lt;ILogger&lt;Program&gt;&gt;();
+                              logger.LogError(&quot;Challenge error: {ErrorDescription}&quot;, context.ErrorDescription);
+                              return Task.CompletedTask;
+                          }
+                      };
+                  }, options =&gt; { builder.Configuration.Bind(&quot;AzureAdB2C&quot;, options); });
+
+                // The following flag can be used to get more descriptive errors in development environments
+                IdentityModelEventSource.ShowPII = true;
+                #endregion  AD B2C configuration</code></pre></div>
+<h3 id="3-validation-as-a-cross-cutting-action-filter">3. Validation as a cross-cutting action filter<a class="anchor" href="#3-validation-as-a-cross-cutting-action-filter" aria-label="Link">#</a></h3>
+<p><strong>Why it matters:</strong> one generic filter resolves <code>IValidator&lt;T&gt;</code> for <em>every</em> action argument at runtime, so controllers stay free of validation code. (Contrast with <code>ExamController.StartExam</code>, which still news up a validator by hand — an inconsistency worth mentioning.)</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">ValidationFilter.cs</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">    public class ValidationFilter : IAsyncActionFilter
+    {
+        public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
+        {
+            foreach (var argument in context.ActionArguments.Values)
+            {
+                if (argument is null) continue;
+
+                var validatorType = typeof(IValidator&lt;&gt;).MakeGenericType(argument.GetType());
+                var validator = context.HttpContext.RequestServices.GetService(validatorType) as IValidator;
+
+                if (validator is not null)
+                {
+                    var validationResult = await validator.ValidateAsync(new ValidationContext&lt;object&gt;(argument));
+                    if (!validationResult.IsValid)
+                    {
+                        var errors = validationResult.Errors.Select(e =&gt; new { e.PropertyName, e.ErrorMessage });
+                        context.Result = new BadRequestObjectResult(errors);
+                        return;
+                    }
+                }
+            }
+
+            await next();
+        }
+    }</code></pre></div>
+<h3 id="4-global-exception-filter--consistent-error-contract-with-trace-id">4. Global exception filter → consistent error contract with trace id<a class="anchor" href="#4-global-exception-filter--consistent-error-contract-with-trace-id" aria-label="Link">#</a></h3>
+<p><strong>Why it matters:</strong> maps <code>NotFoundException</code>/<code>KeyNotFoundException</code> → 404, FluentValidation → 400, everything else → 500 with <code>traceId</code>/<code>requestId</code>. The Angular <code>HttpErrorInterceptor</code> shows that request id in a sticky toast, so users can quote it to support.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">GlobalExceptionFilter.cs</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">        public void OnException(ExceptionContext context)
+        {
+            _logger.LogError(context.Exception, &quot;An unhandled exception occurred&quot;);
+            _logger.LogError(new EventId(context.Exception.HResult),
+                context.Exception,
+                context.Exception.Message);
+
+            // Capture the Trace ID (Request ID) for debugging
+            var traceId = Activity.Current?.Id ?? context.HttpContext?.TraceIdentifier;
+            var requestId = context.HttpContext?.TraceIdentifier;
+
+            // Handle specific exceptions
+            if (context.Exception is NotFoundException or KeyNotFoundException)
+            {
+                context.Result = new ObjectResult(new { message = context.Exception.Message, traceId })
+                {
+                    StatusCode = StatusCodes.Status404NotFound
+                };
+            }
+            else if (context.Exception is FluentValidation.ValidationException validationException)
+            {
+                var errors = validationException.Errors.Select(e =&gt; new { e.PropertyName, e.ErrorMessage });
+                context.Result = new BadRequestObjectResult(new { errors, traceId });
+                context.HttpContext.Response.StatusCode = (int)HttpStatusCode.BadRequest;
+            }
+            else
+            {
+                var json = new JsonErrorResponse
+                {
+                    Messages = new[] { &quot;An error occurred.&quot; },
+                    TraceId = traceId ?? string.Empty
+                };
+
+                if (env.IsDevelopment())
+                {
+                    json.DeveloperMessage = context.Exception;
+                }
+
+                // General 500 error response with Request ID
+                context.Result = new ObjectResult(new
+                {
+                    message = &quot;An error occurred while processing your request. Please contact support with the Request ID.&quot;,
+                    traceId,
+                    requestId
+                })
+                {
+                    StatusCode = StatusCodes.Status500InternalServerError
+                };
+            }
+
+            // Mark the exception as handled
+            context.ExceptionHandled = true;
+        }</code></pre></div>
+<h3 id="5-role-check-from-a-custom-b2c-claim">5. Role check from a custom B2C claim<a class="anchor" href="#5-role-check-from-a-custom-b2c-claim" aria-label="Link">#</a></h3>
+<p><strong>Why it matters:</strong> B2C has no built-in app roles, so roles arrive as a comma-separated custom claim (<code>extension_userRoles</code>, filled by an API connector). An <code>IAuthorizationFilter</code> attribute short-circuits with 403 before the action runs.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">AdminRoleAttribute.cs</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">        public class AdminRoleAttribute : Attribute, IAuthorizationFilter
+        {
+            public void OnAuthorization(AuthorizationFilterContext context)
+            {
+                var userClaims = context.HttpContext.RequestServices.GetService&lt;IUserClaims&gt;();
+                var userRoles = userClaims?.GetUserRoles();
+                if (userRoles == null || !userRoles.Contains(&quot;Admin&quot;))
+                {
+                    // Return 403 Forbidden if the user does not have the Admin role
+                    context.Result = new ForbidResult();
+                }
+            }
+        }</code></pre></div>
+<h3 id="6-exam-use-case--examservicestartexamasync">6. Exam use case — <code>ExamService.StartExamAsync</code><a class="anchor" href="#6-exam-use-case--examservicestartexamasync" aria-label="Link">#</a></h3>
+<p><strong>Why it matters:</strong> the core business flow: pick 10 random questions, create the exam aggregate, return only ids (questions are fetched one by one by the SPA).</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">ExamService.cs — StartExamAsync</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">        public async Task&lt;ExamDto&gt; StartExamAsync(int courseId, int userId)
+        {
+            // Fetch 10 random questions for the course
+            var questions = await _examRepository.GetRandomQuestionsAsync(courseId, 10);
+
+            if (!questions.Any())
+            {
+                throw new Exception(&quot;No questions found for the specified course.&quot;);
+            }
+
+            // Create a new exam
+            var exam = new Exam
+            {
+                CourseId = courseId,
+                UserId = userId,
+                Status = &quot;In Progress&quot;,
+                StartedOn = DateTime.UtcNow
+            };
+
+            // Save exam and associate questions
+            await _examRepository.CreateExamWithQuestionsAsync(exam, questions);
+
+            // Map to DTO and return
+            return new ExamDto
+            {
+                ExamId = exam.ExamId,
+                CourseId = courseId,
+                UserId = userId,
+                Status = exam.Status,
+                StartedOn = exam.StartedOn,
+                QuestionIds = questions.Select(q =&gt; q.QuestionId).ToList()
+            };
+        }</code></pre></div>
+<h3 id="7-server-side-grading--examrepositoryupdateexamresults">7. Server-side grading — <code>ExamRepository.UpdateExamResults</code><a class="anchor" href="#7-server-side-grading--examrepositoryupdateexamresults" aria-label="Link">#</a></h3>
+<p><strong>Why it matters:</strong> grading never trusts the client: two set-based queries load the exam's rows and the correct choices, a dictionary maps question → correct choice ids, then one <code>SaveChangesAsync</code> persists all <code>IsCorrect</code> flags.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">ExamRepository.cs — UpdateExamResults</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">        protected internal async Task UpdateExamResults(int examId)
+        {
+            // Fetch all exam questions for the given ExamId
+            var examQuestions = await _context.ExamQuestions
+                .Where(eq =&gt; eq.ExamId == examId)
+                .ToListAsync();
+
+            // Fetch all relevant choices for the questions in the exam
+            var questionIds = examQuestions.Select(eq =&gt; eq.QuestionId).Distinct();
+            var correctChoices = await _context.Choices
+                .Where(c =&gt; questionIds.Contains(c.QuestionId) &amp;&amp; c.IsCorrect)
+                .ToListAsync();
+
+            // Create a dictionary for quick lookup of correct choices by QuestionId
+            var correctChoiceMap = correctChoices
+                .GroupBy(c =&gt; c.QuestionId)
+                .ToDictionary(
+                    g =&gt; g.Key,
+                    g =&gt; g.Select(c =&gt; c.ChoiceId).ToList()
+                );
+
+            // Update the IsCorrect field for each ExamQuestion
+            foreach (var eq in examQuestions)
+            {
+                if (eq.SelectedChoiceId.HasValue &amp;&amp; correctChoiceMap.ContainsKey(eq.QuestionId))
+                {
+                    eq.IsCorrect = correctChoiceMap[eq.QuestionId].Contains(eq.SelectedChoiceId.Value);
+                }
+                else
+                {
+                    eq.IsCorrect = false; // No correct choice or no selection made
+                }
+            }
+
+            // Save changes to the database
+            await _context.SaveChangesAsync();</code></pre></div>
+<h3 id="8-hosted-service-with-scoped-dependencies">8. Hosted service with scoped dependencies<a class="anchor" href="#8-hosted-service-with-scoped-dependencies" aria-label="Link">#</a></h3>
+<p><strong>Why it matters:</strong> <code>BackgroundService</code> is a singleton, <code>DbContext</code> is scoped — so it creates a scope per tick via <code>IServiceScopeFactory</code>. Errors are logged and the loop continues; <code>Task.Delay(…, stoppingToken)</code> makes shutdown graceful.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">NotificationBackgroundService.cs</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+        {
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                try
+                {
+                    _logger.LogInformation(&quot;Running notification background service...&quot;);
+
+                    using (var scope = _serviceScopeFactory.CreateScope())
+                    {
+                        var dbContext = scope.ServiceProvider.GetRequiredService&lt;SmartCertifyContext&gt;();
+
+
+                        // Retrieve new notifications that are not processed
+                        var newNotifications = dbContext.Notifications
+                            .Where(n =&gt; n.IsActive &amp;&amp; n.ScheduledSendTime &gt;= DateTime.Now.AddHours(-1)
+                            &amp;&amp; n.ScheduledSendTime &lt; DateTime.Now.AddHours(1))
+                            .ToList();
+
+                        if (newNotifications.Any())
+                        {
+                            var users = dbContext.UserProfiles.ToList();
+
+                            foreach (var notification in newNotifications)
+                            {
+                                var userNotificationExists = dbContext.UserNotifications
+                                    .Any(un =&gt; un.NotificationId == notification.NotificationId);
+                                if (!userNotificationExists)
+                                {
+                                    foreach (var user in users)
+                                    {
+                                        dbContext.UserNotifications.Add(new UserNotification
+                                        {
+                                            CreatedOn = DateTime.Now,
+                                            NotificationId = notification.NotificationId,
+                                            UserId = user.UserId,
+                                            EmailContent = notification.Content,
+                                            EmailSubject = notification.Subject,
+                                            NotificationSent = false,
+                                            SentOn = null
+                                        });
+                                    }
+                                }
+
+                                notification.IsActive = false;
+
+                            }
+
+                            await dbContext.SaveChangesAsync();
+                            _logger.LogInformation($&quot;Processed {newNotifications.Count} new notifications.&quot;);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, &quot;Error in notification background service&quot;);
+                }
+
+                // Wait for an hour before next execution
+                await Task.Delay(TimeSpan.FromHours(1), stoppingToken);
+            }
+        }</code></pre></div>
+<h3 id="9-angular-bootstrap--providers-interceptors-and-msal">9. Angular bootstrap — providers, interceptors and MSAL<a class="anchor" href="#9-angular-bootstrap--providers-interceptors-and-msal" aria-label="Link">#</a></h3>
+<p><strong>Why it matters:</strong> standalone <code>ApplicationConfig</code> registers class-based interceptors via <code>withInterceptorsFromDi()</code> (needed because <code>MsalInterceptor</code> is a DI class), plus MSAL instance/guard/interceptor factories. The B2C tenant authority constants above this block are intentionally not shown.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">app.config.ts — appConfig providers</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">export const appConfig: ApplicationConfig = {
+  providers: [
+    importProvidersFrom(
+      CarouselModule.forRoot(),
+      AccordionModule.forRoot(),
+      RatingModule.forRoot(),
+      ModalModule.forRoot(),
+      PopoverModule.forRoot(),
+      BrowserModule,
+      BrowserAnimationsModule,
+      ToastrModule.forRoot({
+        timeOut: 3000,
+        positionClass: &#x27;toast-top-right&#x27;,
+        preventDuplicates: true,
+      }),
+      NgxSpinnerModule.forRoot({ type: &#x27;ball-scale-multiple&#x27; })
+    ),
+    provideZoneChangeDetection({ eventCoalescing: true }),
+    provideRouter(routes),
+    provideHttpClient(withInterceptorsFromDi()),
+    { provide: HTTP_INTERCEPTORS, useClass: HttpErrorInterceptor, multi: true },
+    {
+      provide: HTTP_INTERCEPTORS,
+      useClass: HttpRequestInterceptor,
+      multi: true,
+    },
+    //provideAnimationsAsync(),
+    provideHttpClient(withInterceptorsFromDi(), withFetch()),
+    {
+      provide: HTTP_INTERCEPTORS,
+      useClass: MsalInterceptor,
+      multi: true,
+    },
+    {
+      provide: MSAL_INSTANCE,
+      useFactory: MSALInstanceFactory,
+    },
+    {
+      provide: MSAL_GUARD_CONFIG,
+      useFactory: MSALGuardConfigFactory,
+    },
+    {
+      provide: MSAL_INTERCEPTOR_CONFIG,
+      useFactory: MSALInterceptorConfigFactory,
+    },
+    MsalService,
+    MsalGuard,
+    MsalBroadcastService,
+  ],
+};</code></pre></div></div></section>
+<section class="hub-section sec-enhanced" id="explain"><div class="sec-head"><h2>🎤 How to Explain This Project in an Interview</h2></div><div class="callout-enhanced"><h3 id="60-second-pitch">60-second pitch<a class="anchor" href="#60-second-pitch" aria-label="Link">#</a></h3>
+<p>"SmartCertify is a full-stack certification platform I built with <strong>.NET 9</strong> and <strong>Angular 19</strong> to go deep on Clean Architecture and Azure. Learners sign in through <strong>Azure AD B2C</strong>, pick a course and take a randomized 10-question exam; answers are saved one at a time and <strong>graded on the server</strong> when they submit. Admins manage the question bank behind a role check that comes from a custom B2C claim. The API is split into <strong>API, Application, Domain and Infrastructure</strong> projects; validation, error handling and logging are cross-cutting filters and middleware; two hosted services sync B2C users via Microsoft Graph and fan out notifications. It runs on Azure App Service with Azure SQL, Blob Storage for avatars via SAS URLs, Application Insights, and Azure DevOps CI/CD."</p>
+<h3 id="problem">Problem<a class="anchor" href="#problem" aria-label="Link">#</a></h3>
+<p>Prove competence, not attendance: randomized exams per course, tamper-resistant grading, attempt history, an admin back-office, and real identity (self-service sign-up, password reset) without building auth myself.</p>
+<h3 id="architecture-walkthrough">Architecture walkthrough<a class="anchor" href="#architecture-walkthrough" aria-label="Link">#</a></h3>
+<ol><li><strong>SPA</strong> — Angular 19 standalone components, lazy <code>about</code>/<code>contact-us</code> routes, functional guards (<code>canActivateGuard</code>, <code>canActivateAdminGuard</code>). MSAL handles the redirect login; <code>MsalInterceptor</code> attaches tokens only to URLs in the <code>protectedResourceMap</code> (per HTTP method).</li><li><strong>API pipeline</strong> — CORS → <code>UseExceptionHandler</code> (last-resort 500) → request/response logging middlewares → authentication (auto-added by <code>WebApplication</code>) → authorization → controllers. MVC filters: <code>[AdminRole]</code> (authorization filter), <code>ValidationFilter</code> (action filter), <code>GlobalExceptionFilter</code> (exception filter).</li><li><strong>Application</strong> — services per use case (<code>ExamService</code>, <code>CourseService</code>, …), DTOs + AutoMapper, FluentValidation validators, and the <em>interfaces</em> the core needs (<code>IExamRepository</code>, <code>IStorageService</code>).</li><li><strong>Infrastructure</strong> — DB-first <code>SmartCertifyContext</code> scaffolded from a hand-written SQL script (14 tables), repositories, Blob storage, hosted services.</li><li><strong>Azure</strong> — B2C (+ Function API connector to enrich tokens), SQL, Blob, Graph, App Insights, App Service, DevOps pipelines.</li></ol>
+<h3 id="key-design-decisions--trade-offs">Key design decisions &amp; trade-offs<a class="anchor" href="#key-design-decisions--trade-offs" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Decision</th><th>Why</th><th>Trade-off / alternative</th></tr></thead><tbody><tr><td>Clean Architecture, 4 projects</td><td>Compile-time enforcement that the core doesn't depend on EF/Azure</td><td>More ceremony for a CRUD-heavy app; Vertical Slices would be leaner</td></tr><tr><td>Repository over EF Core</td><td>Testable services, query logic in one place</td><td>EF <code>DbContext</code> is already a unit of work; some repos are thin pass-throughs</td></tr><tr><td>DB-first (SQL script → scaffold)</td><td>Explicit constraints/defaults designed in SQL first</td><td>Schema changes need re-scaffolding; no migration history</td></tr><tr><td>FluentValidation via a global action filter</td><td>Zero validation code in controllers; works for any DTO</td><td>Reflection per request; auto-validation libs are deprecated, so a filter (or endpoint filter) is the modern way</td></tr><tr><td>Azure AD B2C instead of ASP.NET Identity</td><td>Hosted sign-up, MFA, password reset, token issuance</td><td>Custom roles need claims via API connector; vendor lock-in (B2C is closed to new customers since 2025 → Entra External ID)</td></tr><tr><td>Server-side grading after submit</td><td>Client never decides correctness</td><td>Results only after submit — fine for exams</td></tr><tr><td><code>BackgroundService</code> instead of Functions for sync/fan-out</td><td>Simple, same deployment</td><td>Runs on every instance if scaled out → needs a distributed lock or move to a timer Function</td></tr><tr><td>SAS URLs for avatars</td><td>Private container, short-lived read access</td><td>Must regenerate per view; could use a CDN with user-delegation SAS</td></tr></tbody></table></div>
+<h3 id="challenges--how-they-were-solved">Challenges &amp; how they were solved<a class="anchor" href="#challenges--how-they-were-solved" aria-label="Link">#</a></h3>
+<ul><li><strong>Roles in B2C</strong> — no app roles in B2C user flows → API connector (Azure Function) injects <code>extension_userId</code> / <code>extension_userRoles</code>; API reads them through <code>IUserClaims</code>, Angular reads them from <code>idTokenClaims</code> for guards.</li><li><strong>Users who exist in B2C but not in SQL</strong> — the daily <code>OnboardUserBackgroundService</code> queries Graph and inserts missing <code>UserProfile</code> rows.</li><li><strong>Debuggable errors</strong> — exception filter returns a <code>traceId</code>, Serilog ExpressionTemplate prints trace/span ids, and Angular shows the request id in a sticky toast.</li><li><strong>Exam that cannot be memorised</strong> — random selection per attempt; family courses ("Angular" pulls from every course title starting with Angular).</li><li><strong>Scoped services in a singleton</strong> — <code>IServiceScopeFactory</code> per iteration in hosted services.</li></ul>
+<h3 id="what-id-improve-next">What I'd improve next<a class="anchor" href="#what-id-improve-next" aria-label="Link">#</a></h3>
+<ul><li><strong>Security hardening</strong>: put <code>[Authorize]</code> on <code>ExamController</code>/<code>UserController</code> (or a global <code>FallbackPolicy</code>), derive <code>userId</code> from the token instead of the request body, return a candidate DTO <strong>without <code>IsCorrect</code></strong> during an exam, restrict CORS (<code>AllowAnyOrigin</code> today) and turn off <code>ShowPII</code> / <code>EnableSensitiveDataLogging</code> outside dev.</li><li>Replace the custom <code>[AdminRole]</code> filter with <strong>policy-based authorization</strong> (<code>RequireClaim</code>/<code>RequireRole</code> after claim transformation).</li><li>Replace three body-buffering middlewares with <strong>HTTP logging</strong> (<code>AddHttpLogging</code>) with size limits and redaction.</li><li><strong>ProblemDetails</strong> (<code>IExceptionHandler</code> + <code>AddProblemDetails</code>) instead of the custom error shape.</li><li>Make the exam a proper aggregate (create Exam + ExamQuestions in <strong>one</strong> <code>SaveChanges</code>/transaction), add a time limit, and pagination for lists.</li><li>Tests: unit tests for <code>ExamService</code>, integration tests with <code>WebApplicationFactory</code> + Testcontainers SQL; commit <strong>YAML pipelines</strong> instead of classic ones.</li></ul></div></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>🎯 Project Interview Q&amp;A</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><div class="qa-list"><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">Walk me through the Clean Architecture in SmartCertify. Why does Infrastructure reference Application and not the other way round?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>There are four projects. <strong>Domain</strong> holds the entities. <strong>Application</strong> holds use-case services, DTOs, validators and the <em>interfaces</em> it needs (<code>IExamRepository</code>, <code>IStorageService</code>). <strong>Infrastructure</strong> implements those interfaces with EF Core, Azure Blob and hosted services, so it references Application and Domain. <strong>API</strong> is the composition root that registers <code>IExamRepository → ExamRepository</code> in DI. This is the Dependency Inversion Principle: the high-level policy (grading, exam creation) owns the abstraction, and the low-level detail (SQL, Azure) plugs in — so I can unit-test <code>ExamService</code> with a fake repository and swap storage without touching the core.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Draw the rings → state the dependency rule → show one concrete interface crossing the boundary → admit a deviation.</em> "Dependencies point inward. ExamService depends on IExamRepository, declared in Application; ExamRepository in Infrastructure implements it, and Program.cs wires them. One honest deviation: GraphService and UserClaims live in Application and use HttpClient/IHttpContextAccessor — I'd move them behind interfaces into Infrastructure."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why does the API project reference Infrastructure at all?</strong> Only to register implementations in DI; controllers never use Infrastructure types directly.</li><li><strong>Is a repository over EF Core redundant?</strong> Partly — DbContext is already a unit of work; I'd keep repositories only where they encapsulate real query logic (random selection, grading).</li><li><strong>Where would CQRS/MediatR fit?</strong> Replace service methods with command/query handlers; pipeline behaviours would replace the validation filter.</li></ul></div></div></details>
+<details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">How does authentication and role-based authorization work end to end with Azure AD B2C?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The SPA uses MSAL Angular with a redirect flow against the B2C sign-up/sign-in user flow. <code>MsalInterceptor</code> acquires an access token for the API scope and attaches it as a Bearer header only for URLs/methods listed in <code>protectedResourceMap</code>. The API validates the token with <code>AddMicrosoftIdentityWebApi</code> (issuer, audience, signature, lifetime); <code>[RequiredScope]</code> checks read vs write scopes. Because B2C user flows have no app roles, an <strong>API connector</strong> (Azure Function) adds <code>extension_userId</code> and <code>extension_userRoles</code> claims at sign-in; <code>IUserClaims</code> reads them, and <code>[AdminRole]</code> — an <code>IAuthorizationFilter</code> — returns 403 if <code>Admin</code> is missing. Angular guards read the same claims from the ID token for UX only.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Follow the token: <em>login → token issuance + enrichment → attach → validate → authorize</em>. Stress that client-side guards are cosmetic and the API is the real enforcement point.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>ID token vs access token?</strong> ID token is for the SPA (who the user is); the access token (audience = API, <code>scp</code>) is what the API must accept.</li><li><strong>Better than a custom attribute?</strong> Policy-based auth: <code>AddPolicy(&quot;Admin&quot;, p =&gt; p.RequireAssertion(...))</code> or claims transformation mapping <code>extension_userRoles</code> to <code>ClaimTypes.Role</code> so <code>[Authorize(Roles=&quot;Admin&quot;)]</code> works.</li><li><strong>What's B2C's future?</strong> Closed to new customers since May 2025; new builds go to Microsoft Entra External ID — same MSAL/OIDC concepts.</li></ul></div></div></details>
+<details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">Explain how validation and error handling are layered in this API.</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><code>ConfigureApiBehaviorOptions(SuppressModelStateInvalidFilter = true)</code> turns off <code>[ApiController]</code>'s automatic 400 so validation is owned by FluentValidation. A global <code>ValidationFilter</code> (an <code>IAsyncActionFilter</code>) loops over action arguments, resolves <code>IValidator&lt;T&gt;</code> from DI with <code>MakeGenericType</code>, and short-circuits with a 400 list of property errors. Exceptions thrown inside MVC are handled by <code>GlobalExceptionFilter</code> (404 for not-found, 400 for <code>ValidationException</code>, 500 with <code>traceId</code>/<code>requestId</code> otherwise). Anything that escapes MVC (middleware, serialization) hits <code>UseExceptionHandler</code> as the last resort. The SPA's <code>HttpErrorInterceptor</code> surfaces the request id to the user.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Describe the layers from inside out — <em>validator → action filter → exception filter → exception-handler middleware → client interceptor</em> — then mention what you'd modernize.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Exception filter vs middleware?</strong> Filters only see exceptions from MVC actions/filters; middleware catches everything in the pipeline.</li><li><strong>Modern .NET approach?</strong> <code>IExceptionHandler</code> + <code>AddProblemDetails()</code> for RFC 7807 responses.</li><li><strong>Why not <code>FluentValidation.AspNetCore</code> auto-validation?</strong> It is deprecated (sync-only, MVC-only); manual/filter-based validation is the recommended path.</li></ul></div></div></details>
+<details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">Your hosted services use <code>IServiceScopeFactory</code>. Why, and what breaks if you scale out to three instances?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><code>BackgroundService</code> is registered as a singleton, while <code>SmartCertifyContext</code> is scoped; injecting the DbContext directly would be a captive dependency (one context forever, not thread-safe, growing change tracker). So each iteration creates a scope, resolves the context and Graph service, does the work and disposes. If the App Service scales to three instances, <strong>each instance runs both loops</strong>: the notification fan-out could create duplicate <code>UserNotifications</code> and Graph sync would race on inserts. Fixes: a distributed lock (SQL <code>sp_getapplock</code>, blob lease), a unique constraint plus idempotent inserts, or moving the jobs to a single timer-triggered Azure Function / Hangfire / Quartz with clustering.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Lifetime mismatch → scope-per-iteration → the scale-out trap → idempotency + single-runner fix.</em> Mentioning duplicates and idempotency shows production thinking.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Graceful shutdown?</strong> Pass <code>stoppingToken</code> to <code>Task.Delay</code> and async EF calls (the code uses sync <code>ToList()</code> — I'd switch to <code>ToListAsync(stoppingToken)</code>).</li><li><strong><code>DateTime.Now</code> in the window query?</strong> Server time zone dependent — use <code>DateTime.UtcNow</code> consistently.</li><li><strong><code>PeriodicTimer</code>?</strong> The idiomatic .NET 6+ alternative to <code>while + Task.Delay</code>.</li></ul></div></div></details>
+<details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">If you had to harden this exam module for real certification, what would you change first?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>First, <strong>trust boundaries</strong>: <code>StartExam</code> takes <code>UserId</code> from the request body and <code>ExamController</code>/<code>UserController</code> have no <code>[Authorize]</code>, so a caller could start or read exams for other users — I'd add a global fallback authorization policy and always take the user id from the token, with ownership checks on every exam endpoint (only <code>exam-meta-data</code> checks today). Second, <strong>answer leakage</strong>: the exam screen loads <code>GET /questions/{id}</code>, whose <code>ChoiceDto</code> includes <code>IsCorrect</code> — I'd return a candidate DTO without it. Third, <strong>integrity</strong>: create Exam and ExamQuestions in one transaction, add a server-enforced time limit and reject answer updates after <code>Completed</code>. Finally, tighten CORS, disable <code>ShowPII</code>/sensitive-data logging, and add rate limiting.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Prioritize like a reviewer — <em>authZ / IDOR → data leakage → consistency → operational hygiene</em> — and give one concrete code-level fix for each.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>What is IDOR?</strong> Insecure Direct Object Reference: accessing another user's resource by changing an id the server doesn't authorize.</li><li><strong>How to enforce the time limit?</strong> Store <code>ExpiresOn</code> at start; reject <code>update-user-choice</code> and auto-complete after expiry (server clock, not client).</li><li><strong>Is <code>ORDER BY NEWID()</code> OK?</strong> Fine for small question banks; for large ones sample ids in memory or use <code>TABLESAMPLE</code>/precomputed random keys.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><span></span><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><span></span></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

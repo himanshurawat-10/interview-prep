@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add Two Numbers · Knowledge Hub</title>
+<meta name="description" content="Add two nonnegative integers stored as reversed digit lists.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-add-two-numbers">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Linked List</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Linked List</span></div><h1>Add Two Numbers</h1><p class="lesson-intro">Add two nonnegative integers stored as reversed digit lists.</p><p class="muted">2 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-add-two-numbers"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-2">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Add two nonnegative integers stored as reversed digit lists. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/add-two-numbers/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[2, 4], [5, 6]]
+Expected: [7, 0, 1]</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Continue while either list or the carry remains.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Digits [2,4] + [5,6]</h3><div class="dsa-state"><div class="dsa-cell">units 2+5=7</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Tens 4+6</h3><div class="dsa-state"><div class="dsa-cell">write0</div><div class="dsa-cell">carry1</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Append final carry</h3><div class="dsa-state"><div class="dsa-cell">[7,0,1], representing 107</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Each step emits one base-10 digit and carries only the excess to the next position.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Iteration. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Recursion</a><small class="dsa-role">Baseline</small></td><td><code>O(max(m, n))</code></td><td><code>O(max(m, n))</code></td></tr><tr><td><a href="#approach-2">2. Iteration</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(max(m, n))</code></td><td>- <code>O(1)</code> extra space.</td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Recursion</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>We add the two linked lists exactly like adding two numbers on paper.</p>
+<p>Each node contains one digit, and since the lists are stored in <strong>reverse order</strong>, the head contains the ones place — making addition easy.
+At every step:</p>
+<ol><li>Take a digit from <code>l1</code> (or <code>0</code> if it's finished)</li><li>Take a digit from <code>l2</code> (or <code>0</code> if it's finished)</li><li>Add them with the incoming <code>carry</code></li><li>Create a new node for the current digit (<code>sum % 10</code>)</li><li>Pass the new <code>carry</code> (<code>sum // 10</code>) forward using <strong>recursion</strong></li></ol>
+<p>The recursion naturally processes digits from left to right and stops only when:</p>
+<ul><li>both lists are fully processed <strong>and</strong></li><li>no carry remains.</li></ul>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Define a recursive function <code>add(l1, l2, carry)</code>:
+<ul><li>If <code>l1</code>, <code>l2</code> are both <code>None</code> and <code>carry</code> is <code>0</code>, return <code>None</code>.</li><li>Extract:
+<ul><li><code>v1 = l1.val</code> if <code>l1</code> exists, else <code>0</code></li><li><code>v2 = l2.val</code> if <code>l2</code> exists, else <code>0</code></li></ul></li><li>Compute:
+<ul><li><code>total = v1 + v2 + carry</code></li><li><code>carry, digit = divmod(total, 10)</code></li></ul></li><li>Recursively compute the next node using:
+<ul><li><code>l1.next</code> if exists</li><li><code>l2.next</code> if exists</li><li>updated <code>carry</code></li></ul></li><li>Return a node with value <code>digit</code> whose <code>next</code> is the recursive result.</li></ul></li><li>In <code>addTwoNumbers</code>, call:
+<ul><li><code>return add(l1, l2, 0)</code></li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/add-two-numbers/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Recursion · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/**
+ * Definition for singly-linked list.
+ * public class ListNode {
+ *     int val;
+ *     ListNode next;
+ *     ListNode() {}
+ *     ListNode(int val) { this.val = val; }
+ *     ListNode(int val, ListNode next) { this.val = val; this.next = next; }
+ * }
+ */
+
+public class Solution {
+    public ListNode add(ListNode l1, ListNode l2, int carry) {
+        if (l1 == null &amp;&amp; l2 == null &amp;&amp; carry == 0) {
+            return null;
+        }
+
+        int v1 = 0;
+        int v2 = 0;
+        if (l1 != null) {
+            v1 = l1.val;
+        }
+        if (l2 != null) {
+            v2 = l2.val;
+        }
+
+        int sum = v1 + v2 + carry;
+        int newCarry = sum / 10;
+        int nodeValue = sum % 10;
+
+        ListNode nextNode = add(
+            (l1 != null) ? l1.next : null,
+            (l2 != null) ? l2.next : null,
+            newCarry
+        );
+
+        return new ListNode(nodeValue, nextNode);
+    }
+
+    public ListNode addTwoNumbers(ListNode l1, ListNode l2) {
+        return add(l1, l2, 0);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/add-two-numbers/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Recursion · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/**
+ * Definition for singly-linked list.
+ * public class ListNode {
+ *     public int val;
+ *     public ListNode next;
+ *     public ListNode(int val=0, ListNode next=null) {
+ *         this.val = val;
+ *         this.next = next;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public ListNode Add(ListNode l1, ListNode l2, int carry) {
+        if (l1 == null &amp;&amp; l2 == null &amp;&amp; carry == 0) {
+            return null;
+        }
+
+        int v1 = 0;
+        int v2 = 0;
+        if (l1 != null) {
+            v1 = l1.val;
+        }
+        if (l2 != null) {
+            v2 = l2.val;
+        }
+
+        int sum = v1 + v2 + carry;
+        int newCarry = sum / 10;
+        int nodeValue = sum % 10;
+
+        ListNode nextNode = Add(
+            (l1 != null ? l1.next : null),
+            (l2 != null ? l2.next : null),
+            newCarry
+        );
+
+        return new ListNode(nodeValue) { next = nextNode };
+    }
+
+    public ListNode AddTwoNumbers(ListNode l1, ListNode l2) {
+        return Add(l1, l2, 0);
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(max(m, n))</code>
+<ul><li>This is asymptotically equivalent to <code>O(m + n)</code>.</li></ul></li><li>Space complexity: <code>O(max(m, n))</code>
+<ul><li><code>O(max(m, n))</code> for the recursion call stack.</li><li><code>O(max(m, n))</code> for the output list.</li></ul></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the length of <code>l1</code> and <code>n</code> is the length of <code>l2</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution" open><summary><span class="qa-num">2</span><span>Iteration · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>We simulate normal addition the same way we do on paper — digit by digit.</p>
+<p>The linked lists store numbers in <strong>reverse order</strong>, so the first nodes represent the 1’s place.
+This makes addition straightforward:</p>
+<ul><li>Add the two digits.</li><li>Add the <code>carry</code> from the previous step.</li><li>Save the resulting digit (<code>sum % 10</code>) into a new node.</li><li>Update the <code>carry</code> (<code>sum // 10</code>).</li><li>Move both pointers forward.</li></ul>
+<p>We continue until <strong>both lists are finished AND no carry remains</strong>.
+A dummy node helps us easily build and return the final linked list.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create:
+<ul><li>A <code>dummy</code> node (to build the answer)</li><li>A pointer <code>cur</code> pointing to <code>dummy</code></li><li>An integer <code>carry = 0</code></li></ul></li><li>Loop while <code>l1</code> exists, <code>l2</code> exists, or <code>carry</code> is non-zero:
+<ul><li>Read the current digit of each list (<code>0</code> if that list already ended)</li><li>Compute
+<code>sum = v1 + v2 + carry</code></li><li>Update:
+<code>carry = sum // 10</code>
+<code>digit = sum % 10</code></li><li>Append a new node containing <code>digit</code></li><li>Move the pointers <code>l1</code>, <code>l2</code>, and <code>cur</code> forward</li></ul></li><li>Return <code>dummy.next</code> (the head of the result list)</li></ol>
+<p>This ensures correct handling of:</p>
+<ul><li>different lengths of input lists  </li><li>leftover carry  </li><li>building the result in one pass</li></ul></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/add-two-numbers/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Iteration · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/**
+ * Definition for singly-linked list.
+ * public class ListNode {
+ *     int val;
+ *     ListNode next;
+ *     ListNode() {}
+ *     ListNode(int val) { this.val = val; }
+ *     ListNode(int val, ListNode next) { this.val = val; this.next = next; }
+ * }
+ */
+
+ class Solution {
+    public ListNode addTwoNumbers(ListNode l1, ListNode l2) {
+        ListNode dummy = new ListNode();
+        ListNode cur = dummy;
+
+        int carry = 0;
+        while (l1 != null || l2 != null || carry != 0) {
+            int v1 = (l1 != null) ? l1.val : 0;
+            int v2 = (l2 != null) ? l2.val : 0;
+
+            int val = v1 + v2 + carry;
+            carry = val / 10;
+            val = val % 10;
+            cur.next = new ListNode(val);
+
+            cur = cur.next;
+            l1 = (l1 != null) ? l1.next : null;
+            l2 = (l2 != null) ? l2.next : null;
+        }
+
+        return dummy.next;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/add-two-numbers/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Iteration · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/**
+ * Definition for singly-linked list.
+ * public class ListNode {
+ *     public int val;
+ *     public ListNode next;
+ *     public ListNode(int val=0, ListNode next=null) {
+ *         this.val = val;
+ *         this.next = next;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public ListNode AddTwoNumbers(ListNode l1, ListNode l2) {
+        ListNode dummy = new ListNode();
+        ListNode cur = dummy;
+
+        int carry = 0;
+        while (l1 != null || l2 != null || carry != 0) {
+            int v1 = (l1 != null) ? l1.val : 0;
+            int v2 = (l2 != null) ? l2.val : 0;
+
+            int val = v1 + v2 + carry;
+            carry = val / 10;
+            val = val % 10;
+            cur.next = new ListNode(val);
+
+            cur = cur.next;
+            l1 = (l1 != null) ? l1.next : null;
+            l2 = (l2 != null) ? l2.next : null;
+        }
+
+        return dummy.next;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(max(m, n))</code>
+<ul><li>This is asymptotically equivalent to <code>O(m + n)</code>.</li></ul></li><li>Space complexity:
+<ul><li><code>O(1)</code> extra space.</li><li><code>O(max(m, n))</code> for the output list.</li></ul></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the length of <code>l1</code> and <code>n</code> is the length of <code>l2</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Each step emits one base-10 digit and carries only the excess to the next position.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Continue while either list or the carry remains.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Iteration. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/add-two-numbers.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-copy-list-with-random-pointer.html"><small>← Previous</small><span>Copy List With Random Pointer</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-linked-list-cycle.html"><small>Next →</small><span>Linked List Cycle</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

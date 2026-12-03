@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Production Observability &amp; .NET Debugging · Knowledge Hub</title>
+<meta name="description" content="Use metrics to locate a pattern, traces to follow a request, and structured logs to explain a specific event. Diagnose CPU, allocation, queueing, database waits and dependency latency with evidence before changing capacity. Define user-facing objectives, actionable alerts and a reproducible incident">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="observability-debugging">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧪 Testing &amp; Production</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧪 Testing &amp; Production</span></div><h1>Production Observability &amp; .NET Debugging</h1><div class="tags"><a class="tag" href="../index.html?tag=dotnet">#dotnet</a><a class="tag" href="../index.html?tag=observability">#observability</a><a class="tag" href="../index.html?tag=debugging">#debugging</a><a class="tag" href="../index.html?tag=performance">#performance</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Trace context, metrics and useful event logs</a><a href="#lesson-2">Evidence-driven .NET and PostgreSQL diagnosis</a><a href="#lesson-3">SLOs, percentiles and incident communication</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Use metrics to locate a pattern, traces to follow a request, and structured logs to explain a specific event.</li><li>Diagnose CPU, allocation, queueing, database waits and dependency latency with evidence before changing capacity.</li><li>Define user-facing objectives, actionable alerts and a reproducible incident timeline.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Trace context, metrics and useful event logs</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Instrument a meaningful operation with bounded labels and propagate context through the boundaries that own the work.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="trace-context-metrics-and-useful-event-logs">Trace context, metrics and useful event logs<a class="anchor" href="#trace-context-metrics-and-useful-event-logs" aria-label="Link">#</a></h3>
+<p>Use metrics for rates, distributions and saturation, traces for a causal request path, and logs for explanatory events. Correlate them with operation and trace identity. Do not turn every user ID, URL or exception message into a metric label; unbounded cardinality can make the telemetry system expensive and unusable.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System.Diagnostics;
+using System.Diagnostics.Metrics;
+
+public static class OrderTelemetry
+{
+    public static readonly ActivitySource Traces = new(&quot;Interview.Orders&quot;);
+    public static readonly Meter Metrics = new(&quot;Interview.Orders&quot;);
+    public static readonly Histogram&lt;double&gt; Duration =
+        Metrics.CreateHistogram&lt;double&gt;(&quot;order.operation.duration&quot;, &quot;ms&quot;);
+
+    public static async Task ObserveAsync(Func&lt;Task&gt; work)
+    {
+        using var span = Traces.StartActivity(&quot;place_order&quot;);
+        long start = Stopwatch.GetTimestamp();
+        try { await work(); }
+        catch
+        {
+            span?.SetStatus(ActivityStatusCode.Error);
+            throw;
+        }
+        finally { Duration.Record(Stopwatch.GetElapsedTime(start).TotalMilliseconds); }
+    }
+}</code></pre></div>
+<p>The example creates instrumentation; a listener/provider and exporter must be configured to collect it. Activity creation may yield null when there is no interested listener. Keep tracing resources long-lived and dispose providers at application shutdown. Instrument HTTP and database boundaries with the chosen libraries and avoid recording sensitive payloads by default.</p>
+<p>Use structured log templates with stable event names and safe identifiers. Propagate standard trace context over HTTP and a defined message attribute contract for queued work. A background operation may require a new span linked to the causative work rather than pretending it still executes inside a completed request.</p>
+<blockquote class="note-quote callout-gotcha"><p>Sampling traces can hide rare failures. An unsampled trace count is not automatically the denominator for an availability metric.</p></blockquote>
+<p><strong>Exercise:</strong> trace one reservation into an outbox dispatcher and a worker. Identify where context crosses a process boundary, which metrics reveal backlog, and which log explains a rejected duplicate.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>Signals answer different questions</h3><div class="grid-3"><div class="mini-card a"><b>Metrics</b><small>How often, how slow, how saturated?</small></div><div class="mini-card p"><b>Trace</b><small>Where did this operation spend time?</small></div><div class="mini-card g"><b>Log event</b><small>What decision or failure occurred?</small></div></div><p class="viz-cap">Keep identifiers useful for correlation while bounding metric dimensions.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">How would you instrument an API without creating noisy or expensive telemetry?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Start with user-facing operation rates, errors, duration and key saturation signals. Add trace spans around meaningful boundaries and structured events for important decisions. Bound metric labels, control sensitive data, and choose collection, export and sampling policies deliberately.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>User outcome → signal → boundary → cost. Name an identifier useful in logs that would be a poor metric label.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does an ActivitySource automatically export traces?</strong> No; configure collection and export.</li><li><strong>Should each customer ID be a histogram label?</strong> Usually not; its cardinality is unbounded.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Evidence-driven .NET and PostgreSQL diagnosis</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Separate computing, waiting and queued work before choosing the tool that can test the current hypothesis.</p>
+<div class="lesson-explanation prose"><h3 id="evidence-driven-net-and-postgresql-diagnosis">Evidence-driven .NET and PostgreSQL diagnosis<a class="anchor" href="#evidence-driven-net-and-postgresql-diagnosis" aria-label="Link">#</a></h3>
+<p>A slow API can have high CPU, low CPU with blocked workers, database blocking, allocation pressure or a slow dependency. Start with the changed time window, deployment and affected route. Compare rates, latency, errors and saturation with a baseline and preserve evidence before repeated restarts erase it.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-bash">Bash</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-bash">dotnet-counters monitor --process-id &lt;application-pid&gt; --counters System.Runtime
+dotnet-trace collect --process-id &lt;application-pid&gt;</code></pre></div>
+<p>For a Linux host or container, use the appropriate read-only observations for the hypothesis:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-bash">Bash</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-bash">ps -ef          # processes visible in this namespace
+ss -lntp        # listening TCP sockets; process details need suitable permissions
+df -h          # filesystem capacity
+free -m        # host-visible memory; also inspect the container/cgroup limit</code></pre></div>
+<p>An observation inside a container can differ from its host namespace or limits. For connectivity, distinguish DNS resolution, TCP reachability, TLS and the application's HTTP response instead of treating them as one check.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT pid, state, wait_event_type, wait_event,
+       pg_blocking_pids(pid) AS blocking_pids,
+       now() - xact_start AS transaction_age
+FROM pg_stat_activity
+WHERE datname = current_database()
+ORDER BY xact_start NULLS LAST;</code></pre></div>
+<p>The CLI commands are diagnostic examples requiring the matching installed tooling and appropriate access; the placeholder is the target process ID. Captured artifacts need controlled handling because diagnostics can contain application data. The SQL focuses on waits and identities without dumping arbitrary query text.</p>
+<p>High CPU suggests inspecting hot stacks and algorithmic work. Rising queue length with blocked threads suggests investigating sync-over-async or blocking calls. Allocation and GC pressure call for allocation evidence and lifetime analysis. Database waits require separating connection acquisition, row locks, query execution and transfer/materialization. A faster database query does not fix a saturated HTTP connection pool.</p>
+<blockquote class="note-quote callout-gotcha"><p>Raising thread counts or timeouts can hide a symptom and increase downstream load. Tie the change to a demonstrated bottleneck.</p></blockquote>
+<p><strong>Incident drill:</strong> latency increased after scaling API tasks from two to ten while database connections approached their budget. State the evidence for pool pressure, blocking and query inefficiency separately; propose a bounded mitigation and a follow-up validation.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>A diagnostic decision path</h3><div class="flow"><div class="node a"><b>Scope symptom</b><small>Route, time, version and user impact</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Locate work or waits</b><small>CPU, queues, allocations and dependencies</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Validate correction</b><small>One change with comparable measurements</small></div></div><p class="viz-cap">Collect the evidence that distinguishes hypotheses instead of applying every possible fix.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">An API is slow but CPU is low. What do you investigate?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Investigate queued and blocked work, connection acquisition, database locks, dependency latency and exhausted pools. Use traces and runtime/database observations to distinguish them. Low CPU does not establish one specific cause, and adding replicas can worsen pressure on a shared dependency.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Scope → competing hypotheses → discriminating measurement → bounded correction. Explain what evidence would disprove thread-pool starvation.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does a restart prove the cause was a memory leak?</strong> No; it can temporarily reset many saturated resources.</li><li><strong>Is end-to-end duration the same as database execution time?</strong> It includes other waits and work.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. SLOs, percentiles and incident communication</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Define a user-visible success condition, measure its distribution and close an incident with evidence rather than an anecdotal improvement.</p>
+<div class="lesson-explanation prose"><h3 id="slos-percentiles-and-incident-communication">SLOs, percentiles and incident communication<a class="anchor" href="#slos-percentiles-and-incident-communication" aria-label="Link">#</a></h3>
+<p>An SLI is the measured indicator, an SLO is the objective, and an SLA is an external commitment with its defined terms. Decide which requests qualify, how errors and cancellations are counted, and how the measurement window behaves. Pair service health with user impact and data correctness.</p>
+<p>This small PostgreSQL sample illustrates a percentile computation, not a production monitoring backend:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">WITH durations(ms) AS (VALUES (50),(80),(100),(120),(1000))
+SELECT avg(ms) AS average_ms,
+       percentile_cont(0.95) WITHIN GROUP (ORDER BY ms) AS p95_ms,
+       max(ms) AS max_ms
+FROM durations;
+-- Average: 270 ms. Continuous p95: 824 ms. Maximum: 1000 ms.</code></pre></div>
+<p>The tail differs sharply from the average. A percentile computed over five observations is unstable, and averaging several instance p95 values does not reconstruct a fleet p95. Use an aggregation method suitable for the chosen histogram and exporter. Compare equivalent traffic populations before claiming an improvement.</p>
+<p>Alert on actionable user-facing failures and meaningful saturation, with an owner and runbook. An error-budget policy can connect reliability to release decisions. Avoid a dashboard full of thresholds that nobody can act on. A dependency outage needs a clear degradation or rejection contract rather than a nominally green process health check.</p>
+<blockquote class="note-quote callout-gotcha"><p>A technically successful HTTP response containing a failed business result can mislead an availability calculation if success is defined only by status family.</p></blockquote>
+<p><strong>Practice an incident update:</strong> impact, evidence, mitigation, remaining risk and next check. After recovery, record the causal chain, contributing conditions and an action that can be verified. Do not invent production figures for a project story; explain actual measured evidence or label a laboratory result explicitly.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>From an objective to a response</h3><div class="flow"><div class="node a"><b>Define success</b><small>Eligible requests and latency/error contract</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Measure and alert</b><small>Distribution, saturation and user impact</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Respond and learn</b><small>Mitigate, verify and prevent recurrence</small></div></div><p class="viz-cap">An alert needs an operational decision and evidence of recovery.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">Why can an average latency improvement be an incomplete interview performance claim?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>It can hide a worsening tail, a changed traffic mix, fewer requests or failures excluded from the calculation. State the population, percentile or distribution, window and measurement method. Compare equivalent workloads and separate a single-endpoint result from a platform-wide claim.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Metric → population → comparable baseline → result → limit. Explain how a small fast majority can hide a slow user group.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can you average p95 values into a fleet p95?</strong> Not in general.</li><li><strong>Is a green process health check a complete business SLI?</strong> No; define the user-visible outcome.</li></ul></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://opentelemetry.io/docs/languages/dotnet/" target="_blank" rel="noopener noreferrer">OpenTelemetry for .NET</a></li><li><a href="https://learn.microsoft.com/en-us/dotnet/core/diagnostics/" target="_blank" rel="noopener noreferrer">.NET diagnostics</a></li><li><a href="https://www.postgresql.org/docs/current/monitoring-stats.html" target="_blank" rel="noopener noreferrer">PostgreSQL monitoring</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/distributed-systems.html"><small>← Previous</small><span>Design Patterns &amp; Distributed-System Contracts</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/devops-delivery.html"><small>Next →</small><span>Git, CI/CD &amp; Safe Application Delivery</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

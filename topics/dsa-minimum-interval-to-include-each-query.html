@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minimum Interval to Include Each Query · Knowledge Hub</title>
+<meta name="description" content="For each query, find the length of the smallest closed interval containing it.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-minimum-interval-to-include-each-query">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Intervals</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty hard">Hard</span><span class="muted">Intervals</span></div><h1>Minimum Interval to Include Each Query</h1><p class="lesson-intro">For each query, find the length of the smallest closed interval containing it.</p><p class="muted">4 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-minimum-interval-to-include-each-query"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-3">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>For each query, find the length of the smallest closed interval containing it. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/minimum-interval-to-include-each-query/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[[1, 4], [2, 3], [5, 5]], [2, 5, 6]]
+Expected: [2, 1, -1]</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Closed integer interval length is end-start+1; restore answers to original query order.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Intervals [1,4],[2,3],[5,5] / query2</h3><div class="dsa-state"><div class="dsa-cell">candidates lengths4,2</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Choose[2,3]</h3><div class="dsa-state"><div class="dsa-cell">minimum length2</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Queries5 and6</h3><div class="dsa-state"><div class="dsa-cell">length1 for5</div><div class="dsa-cell">no covering interval for6 → -1</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>For sorted queries, add intervals whose starts qualify and lazily discard expired heap candidates.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Sorted queries plus a min-heap give an accessible offline solution; a lazy segment tree supports another useful range-query formulation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O(m * n)</code></td><td>- <code>O(1)</code> extra space.</td></tr><tr><td><a href="#approach-2">2. Sweep Line Algorithm</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O((n + m) log (n + m))</code></td><td><code>O(n + m)</code></td></tr><tr><td><a href="#approach-3">3. Min Heap</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n log n + m log m)</code></td><td><code>O(n + m)</code></td></tr><tr><td><a href="#approach-4">4. Min Segment Tree (Lazy Propagation)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O((n + m)log k)</code></td><td>- <code>O(k)</code> extra space.</td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>For each query value <code>q</code>, we want to find the <strong>smallest interval length</strong> among all intervals <code>[l, r]</code> that <strong>contain</strong> <code>q</code> (meaning <code>l &lt;= q &lt;= r</code>).
+If no interval contains <code>q</code>, we return <code>-1</code>.</p>
+<p>The brute force idea is very direct:</p>
+<ul><li>handle queries one by one</li><li>for a query, scan through every interval</li><li>whenever an interval covers the query, compute its length <code>r - l + 1</code></li><li>keep the minimum length seen</li></ul>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize an empty list <code>res</code>.</li><li>For each query <code>q</code> in <code>queries</code>:
+<ul><li>set <code>cur = -1</code> to represent "no covering interval found yet"</li></ul></li><li>Iterate through every interval <code>[l, r]</code>:
+<ul><li>if <code>l &lt;= q &lt;= r</code>, then the interval covers <code>q</code></li><li>compute its length <code>len = r - l + 1</code></li><li>update <code>cur</code> if:
+<ul><li><code>cur == -1</code> (first valid interval), or</li><li><code>len &lt; cur</code> (found a smaller covering interval)</li></ul></li></ul></li><li>Append <code>cur</code> to <code>res</code> for this query.</li><li>After all queries are processed, return <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/minimum-interval-to-include-each-query/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int[] minInterval(int[][] intervals, int[] queries) {
+        int[] res = new int[queries.length];
+        int idx = 0;
+        for (int q : queries) {
+            int cur = -1;
+            for (int[] interval : intervals) {
+                int l = interval[0], r = interval[1];
+                if (l &lt;= q &amp;&amp; q &lt;= r) {
+                    if (cur == -1 || (r - l + 1) &lt; cur) {
+                        cur = r - l + 1;
+                    }
+                }
+            }
+            res[idx++] = cur;
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/minimum-interval-to-include-each-query/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int[] MinInterval(int[][] intervals, int[] queries) {
+        int[] res = new int[queries.Length];
+        int idx = 0;
+        foreach (int q in queries) {
+            int cur = -1;
+            foreach (var interval in intervals) {
+                int l = interval[0], r = interval[1];
+                if (l &lt;= q &amp;&amp; q &lt;= r) {
+                    if (cur == -1 || (r - l + 1) &lt; cur) {
+                        cur = r - l + 1;
+                    }
+                }
+            }
+            res[idx++] = cur;
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity:
+<ul><li><code>O(1)</code> extra space.</li><li><code>O(m)</code> space for the output array.</li></ul></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the length of the array <code>queries</code> and <code>n</code> is the length of the array <code>intervals</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Sweep Line Algorithm</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>For each query value <code>q</code>, we want the length of the <strong>smallest interval</strong> <code>[l, r]</code> that contains <code>q</code> (<code>l &lt;= q &lt;= r</code>). If none exists, the answer is <code>-1</code>.</p>
+<p>A sweep line approach processes everything (interval starts, interval ends, and queries) in <strong>sorted order of time</strong>.
+While sweeping from left to right, we maintain a data structure of “currently active intervals” (intervals that have started but have not ended yet).
+For a query time <code>q</code>, the answer is simply the <strong>smallest interval length among the active intervals</strong>.</p>
+<p>To get that smallest length quickly, we use a <strong>min-heap</strong> ordered by interval size.</p>
+<p>Because intervals can end later, we also need a way to remove expired intervals:</p>
+<ul><li>when an interval ends, we mark it as inactive</li><li>when answering a query, we pop inactive intervals from the heap until the top is active</li></ul>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Build a list of events:
+<ul><li>For each interval <code>[start, end]</code>:
+<ul><li>Add a <strong>start event</strong> at <code>start</code> containing its length and index</li><li>Add an <strong>end event</strong> at <code>end</code> containing its index</li></ul></li><li>For each query <code>q</code>:
+<ul><li>Add a <strong>query event</strong> at <code>q</code> containing the query's original position</li></ul></li></ul></li><li>Sort all events by <code>(time, type)</code> so they are processed in time order.</li><li>Use:
+<ul><li>a min-heap <code>sizes</code> storing <code>(interval_length, interval_index)</code> for active intervals</li><li>an array <code>inactive</code> to mark intervals that have ended</li><li>an output array <code>ans</code> initialized with <code>-1</code></li></ul></li><li>Sweep through events in sorted order:
+<ul><li>If it is an interval start:
+<ul><li>push <code>(length, idx)</code> into the heap</li></ul></li><li>If it is an interval end:
+<ul><li>mark that interval index as inactive</li></ul></li><li>If it is a query:
+<ul><li>pop from the heap while the top interval is inactive</li><li>if heap is not empty, the top length is the smallest covering interval store it in <code>ans</code></li><li>otherwise leave <code>-1</code></li></ul></li></ul></li><li>Return <code>ans</code> in the original query order.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/minimum-interval-to-include-each-query/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Sweep Line Algorithm · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+   public int[] minInterval(int[][] intervals, int[] queries) {
+       List&lt;int[]&gt; events = new ArrayList&lt;&gt;();
+       for (int i = 0; i &lt; intervals.length; i++) {
+           events.add(new int[]{intervals[i][0], 0, intervals[i][1] - intervals[i][0] + 1, i});
+           events.add(new int[]{intervals[i][1], 2, intervals[i][1] - intervals[i][0] + 1, i});
+       }
+
+       for (int i = 0; i &lt; queries.length; i++) {
+           events.add(new int[]{queries[i], 1, i});
+       }
+
+       // Sort by time and type (end before query)
+       events.sort((a, b) -&gt; a[0] != b[0] ?
+                  Integer.compare(a[0], b[0]) :
+                  Integer.compare(a[1], b[1]));
+
+       int[] ans = new int[queries.length];
+       Arrays.fill(ans, -1);
+
+       // Min heap storing [size, index]
+       PriorityQueue&lt;int[]&gt; pq = new PriorityQueue&lt;&gt;((a, b) -&gt; Integer.compare(a[0], b[0]));
+       boolean[] inactive = new boolean[intervals.length];
+
+       for (int[] event : events) {
+           if (event[1] == 0) { // Interval start
+               pq.offer(new int[]{event[2], event[3]});
+           }
+           else if (event[1] == 2) { // Interval end
+               inactive[event[3]] = true;
+           }
+           else { // Query
+               while (!pq.isEmpty() &amp;&amp; inactive[pq.peek()[1]]) {
+                   pq.poll();
+               }
+               if (!pq.isEmpty()) {
+                   ans[event[2]] = pq.peek()[0];
+               }
+           }
+       }
+
+       return ans;
+   }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/minimum-interval-to-include-each-query/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Sweep Line Algorithm · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int[] MinInterval(int[][] intervals, int[] queries) {
+        var events = new List&lt;int[]&gt;();
+        // Create events for intervals
+        for (int i = 0; i &lt; intervals.Length; i++) {
+            events.Add(new int[] { intervals[i][0], 0, intervals[i][1] - intervals[i][0] + 1, i });
+            events.Add(new int[] { intervals[i][1], 2, intervals[i][1] - intervals[i][0] + 1, i });
+        }
+
+        // Create events for queries
+        for (int i = 0; i &lt; queries.Length; i++) {
+            events.Add(new int[] { queries[i], 1, i });
+        }
+        // Sort by time and type (end before query)
+        events.Sort((a, b) =&gt; a[0] == b[0] ? a[1].CompareTo(b[1]) : a[0].CompareTo(b[0]));
+
+        int[] ans = new int[queries.Length];
+        Array.Fill(ans, -1);
+        // Min heap storing [size, index]
+        var pq = new PriorityQueue&lt;(int size, int idx), int&gt;();
+        var inactive = new bool[intervals.Length];
+
+        foreach (var e in events) {
+            if (e[1] == 0) { // Interval start
+                pq.Enqueue((e[2], e[3]), e[2]);
+            } else if (e[1] == 2) { // Interval end
+                inactive[e[3]] = true;
+            } else {
+                int queryIdx = e[2];
+                while (pq.Count &gt; 0 &amp;&amp; inactive[pq.Peek().idx]) {
+                    pq.Dequeue();
+                }
+                if (pq.Count &gt; 0) {
+                    ans[queryIdx] = pq.Peek().size;
+                }
+            }
+        }
+
+        return ans;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O((n + m) log (n + m))</code></li><li>Space complexity: <code>O(n + m)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the length of the array <code>queries</code> and <code>n</code> is the length of the array <code>intervals</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution" open><summary><span class="qa-num">3</span><span>Min Heap · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>For each query <code>q</code>, we want the <strong>length of the smallest interval</strong> <code>[l, r]</code> such that
+<code>l ≤ q ≤ r</code>. If no interval covers <code>q</code>, the answer is <code>-1</code>.</p>
+<p>A very efficient way to do this is:</p>
+<ul><li>process queries in <strong>sorted order</strong></li><li>as queries increase, we <strong>add intervals whose start ≤ q</strong></li><li>among those active intervals, remove any that end before <code>q</code></li><li>the smallest valid interval is always at the <strong>top of a min heap</strong></li></ul>
+<p>The heap is ordered by <strong>interval length</strong>, so the smallest covering interval is easy to find.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Sort <code>intervals</code> by their start value.</li><li>Sort the <code>queries</code>, but keep their original order for the final answer.</li><li>Initialize:
+<ul><li>a min heap <code>minHeap</code> storing <code>(interval_length, interval_end)</code></li><li>an index <code>i = 0</code> to iterate through intervals</li><li>a map <code>res</code> to store answers for each query</li></ul></li><li>For each query <code>q</code> in sorted order:
+<ul><li>While there are intervals whose start <code>≤ q</code>:
+<ul><li>push <code>(r - l + 1, r)</code> into the heap</li><li>move <code>i</code> forward</li></ul></li><li>While the heap is not empty and the top interval ends before <code>q</code>:
+<ul><li>pop it from the heap</li></ul></li><li>If the heap is not empty:
+<ul><li>the top element's length is the answer for <code>q</code></li></ul></li><li>Otherwise:
+<ul><li>the answer for <code>q</code> is <code>-1</code></li></ul></li><li>Store the result for <code>q</code></li></ul></li><li>Return the answers in the original query order.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/minimum-interval-to-include-each-query/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Min Heap · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int[] minInterval(int[][] intervals, int[] queries) {
+        Arrays.sort(intervals, Comparator.comparingInt(a -&gt; a[0]));
+        PriorityQueue&lt;int[]&gt; minHeap = new PriorityQueue&lt;&gt;((a, b) -&gt; Integer.compare(a[0], b[0]));
+        Map&lt;Integer, Integer&gt; res = new HashMap&lt;&gt;();
+        int i = 0;
+        for (int q : Arrays.stream(queries).sorted().toArray()) {
+            while (i &lt; intervals.length &amp;&amp; intervals[i][0] &lt;= q) {
+                int l = intervals[i][0];
+                int r = intervals[i][1];
+                minHeap.offer(new int[]{r - l + 1, r});
+                i++;
+            }
+
+            while (!minHeap.isEmpty() &amp;&amp; minHeap.peek()[1] &lt; q) {
+                minHeap.poll();
+            }
+            res.put(q, minHeap.isEmpty() ? -1 : minHeap.peek()[0]);
+        }
+        int[] result = new int[queries.length];
+        for (int j = 0; j &lt; queries.length; j++) {
+            result[j] = res.get(queries[j]);
+        }
+        return result;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/minimum-interval-to-include-each-query/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Min Heap · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int[] MinInterval(int[][] intervals, int[] queries) {
+        Array.Sort(intervals, (a, b) =&gt; a[0].CompareTo(b[0]));
+
+        var minHeap = new PriorityQueue&lt;(int Size, int End), int&gt;();
+        var res = new Dictionary&lt;int, int&gt;();
+        int i = 0;
+
+        int[] sortedQueries = queries.OrderBy(q =&gt; q).ToArray();
+        foreach (int q in sortedQueries) {
+            while (i &lt; intervals.Length &amp;&amp; intervals[i][0] &lt;= q) {
+                int l = intervals[i][0];
+                int r = intervals[i][1];
+                minHeap.Enqueue((r - l + 1, r), r - l + 1);
+                i++;
+            }
+
+            while (minHeap.Count &gt; 0 &amp;&amp; minHeap.Peek().End &lt; q) {
+                minHeap.Dequeue();
+            }
+
+            res[q] = minHeap.Count == 0 ? -1 : minHeap.Peek().Size;
+        }
+
+        int[] result = new int[queries.Length];
+        for (int j = 0; j &lt; queries.Length; j++) {
+            result[j] = res[queries[j]];
+        }
+
+        return result;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n log n + m log m)</code></li><li>Space complexity: <code>O(n + m)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the length of the array <code>queries</code> and <code>n</code> is the length of the array <code>intervals</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution"><summary><span class="qa-num">4</span><span>Min Segment Tree (Lazy Propagation)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>For each query <code>q</code>, we need the length of the <strong>smallest interval</strong> <code>[l, r]</code> such that <code>l &lt;= q &lt;= r</code>.
+If no interval covers <code>q</code>, the answer is <code>-1</code>.</p>
+<p>This solution treats the number line as a set of <strong>discrete important points</strong> (all interval endpoints and all queries).
+Then it uses a <strong>segment tree</strong> that supports:</p>
+<ul><li><strong>Range update</strong>: “For every point covered by this interval, the best (minimum) interval length might become smaller.”</li><li><strong>Point query</strong>: “At this query point, what is the minimum interval length that covers it?”</li></ul>
+<p>Since many intervals update large ranges, we use <strong>lazy propagation</strong> to apply updates efficiently without touching every point in the range.</p>
+<p>Because coordinates can be large, we first do <strong>coordinate compression</strong>:</p>
+<ul><li>map every unique coordinate to a compact index <code>0..M-1</code></li><li>this allows the segment tree to work on a small index range</li></ul>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li><strong>Collect all important points</strong>
+<ul><li>Add every interval start and end</li><li>Add every query value</li></ul></li><li><strong>Coordinate compress</strong>
+<ul><li>Sort and deduplicate points</li><li>Create a map <code>compress[value] -&gt; index</code></li></ul></li><li><strong>Build a min segment tree with lazy propagation</strong>
+<ul><li>Each node stores the minimum interval length applied to that segment</li><li>Lazy values store “pending minimum updates” that still need to be pushed down</li></ul></li><li><strong>Apply each interval as a range update</strong>
+<ul><li>For interval <code>[l, r]</code>:
+<ul><li>convert to compressed indices <code>[L, R]</code></li><li>compute its length <code>len = r - l + 1</code></li><li>update the segment tree on range <code>[L, R]</code> with <code>len</code> using:
+<ul><li><code>tree[node] = min(tree[node], len)</code></li></ul></li><li>lazy propagation ensures this is efficient</li></ul></li></ul></li><li><strong>Answer each query with a point query</strong>
+<ul><li>Convert query <code>q</code> to compressed index <code>idx</code></li><li>Query the segment tree at <code>idx</code> to get the minimum covering length</li><li>If the value is still infinity, return <code>-1</code> (no interval covers it)</li></ul></li><li>Return answers in the original query order.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/minimum-interval-to-include-each-query/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Min Segment Tree (Lazy Propagation) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">class SegmentTree {
+    int n;
+    int[] tree;
+    int[] lazy;
+
+    SegmentTree(int N) {
+        this.n = N;
+        tree = new int[4 * N];
+        lazy = new int[4 * N];
+        Arrays.fill(tree, Integer.MAX_VALUE);
+        Arrays.fill(lazy, Integer.MAX_VALUE);
+    }
+
+    void propagate(int treeidx, int lo, int hi) {
+        if (lazy[treeidx] != Integer.MAX_VALUE) {
+            tree[treeidx] = Math.min(tree[treeidx], lazy[treeidx]);
+            if (lo != hi) {
+                lazy[2 * treeidx + 1] = Math.min(lazy[2 * treeidx + 1], lazy[treeidx]);
+                lazy[2 * treeidx + 2] = Math.min(lazy[2 * treeidx + 2], lazy[treeidx]);
+            }
+            lazy[treeidx] = Integer.MAX_VALUE;
+        }
+    }
+
+    void update(int treeidx, int lo, int hi, int left, int right, int val) {
+        propagate(treeidx, lo, hi);
+        if (lo &gt; right || hi &lt; left) return;
+        if (lo &gt;= left &amp;&amp; hi &lt;= right) {
+            lazy[treeidx] = Math.min(lazy[treeidx], val);
+            propagate(treeidx, lo, hi);
+            return;
+        }
+        int mid = (lo + hi) / 2;
+        update(2 * treeidx + 1, lo, mid, left, right, val);
+        update(2 * treeidx + 2, mid + 1, hi, left, right, val);
+        tree[treeidx] = Math.min(tree[2 * treeidx + 1], tree[2 * treeidx + 2]);
+    }
+
+    int query(int treeidx, int lo, int hi, int idx) {
+        propagate(treeidx, lo, hi);
+        if (lo == hi) return tree[treeidx];
+        int mid = (lo + hi) / 2;
+        if (idx &lt;= mid) return query(2 * treeidx + 1, lo, mid, idx);
+        else return query(2 * treeidx + 2, mid + 1, hi, idx);
+    }
+
+    void update(int left, int right, int val) {
+        update(0, 0, n - 1, left, right, val);
+    }
+
+    int query(int idx) {
+        return query(0, 0, n - 1, idx);
+    }
+}
+
+public class Solution {
+    public int[] minInterval(int[][] intervals, int[] queries) {
+        List&lt;Integer&gt; points = new ArrayList&lt;&gt;();
+        for (int[] interval : intervals) {
+            points.add(interval[0]);
+            points.add(interval[1]);
+        }
+        for (int q : queries) {
+            points.add(q);
+        }
+        points = new ArrayList&lt;&gt;(new HashSet&lt;&gt;(points));
+        Collections.sort(points);
+
+        // Compress the points to indices
+        Map&lt;Integer, Integer&gt; compress = new HashMap&lt;&gt;();
+        for (int i = 0; i &lt; points.size(); i++) {
+            compress.put(points.get(i), i);
+        }
+
+        // Create the segment tree
+        SegmentTree segTree = new SegmentTree(points.size());
+
+        // Update the segment tree with intervals
+        for (int[] interval : intervals) {
+            int start = compress.get(interval[0]);
+            int end = compress.get(interval[1]);
+            int length = interval[1] - interval[0] + 1;
+            segTree.update(start, end, length);
+        }
+
+        // Query the segment tree for each query
+        int[] ans = new int[queries.length];
+        for (int i = 0; i &lt; queries.length; i++) {
+            int idx = compress.get(queries[i]);
+            int res = segTree.query(idx);
+            ans[i] = (res == Integer.MAX_VALUE) ? -1 : res;
+        }
+
+        return ans;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/minimum-interval-to-include-each-query/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Min Segment Tree (Lazy Propagation) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class SegmentTree {
+    public int n;
+    public int[] tree;
+    public int[] lazy;
+
+    public SegmentTree(int N) {
+        this.n = N;
+        tree = new int[4 * N];
+        lazy = new int[4 * N];
+        Array.Fill(tree, int.MaxValue);
+        Array.Fill(lazy, int.MaxValue);
+    }
+
+    public void Propagate(int treeidx, int lo, int hi) {
+        if (lazy[treeidx] != int.MaxValue) {
+            tree[treeidx] = Math.Min(tree[treeidx], lazy[treeidx]);
+            if (lo != hi) {
+                lazy[2 * treeidx + 1] = Math.Min(lazy[2 * treeidx + 1], lazy[treeidx]);
+                lazy[2 * treeidx + 2] = Math.Min(lazy[2 * treeidx + 2], lazy[treeidx]);
+            }
+            lazy[treeidx] = int.MaxValue;
+        }
+    }
+
+    public void Update(int treeidx, int lo, int hi, int left, int right, int val) {
+        Propagate(treeidx, lo, hi);
+        if (lo &gt; right || hi &lt; left) return;
+        if (lo &gt;= left &amp;&amp; hi &lt;= right) {
+            lazy[treeidx] = Math.Min(lazy[treeidx], val);
+            Propagate(treeidx, lo, hi);
+            return;
+        }
+        int mid = (lo + hi) / 2;
+        Update(2 * treeidx + 1, lo, mid, left, right, val);
+        Update(2 * treeidx + 2, mid + 1, hi, left, right, val);
+        tree[treeidx] = Math.Min(tree[2 * treeidx + 1], tree[2 * treeidx + 2]);
+    }
+
+    public int Query(int treeidx, int lo, int hi, int idx) {
+        Propagate(treeidx, lo, hi);
+        if (lo == hi) return tree[treeidx];
+        int mid = (lo + hi) / 2;
+        if (idx &lt;= mid) return Query(2 * treeidx + 1, lo, mid, idx);
+        else return Query(2 * treeidx + 2, mid + 1, hi, idx);
+    }
+
+    public void Update(int left, int right, int val) {
+        Update(0, 0, n - 1, left, right, val);
+    }
+
+    public int Query(int idx) {
+        return Query(0, 0, n - 1, idx);
+    }
+}
+
+public class Solution {
+    public int[] MinInterval(int[][] intervals, int[] queries) {
+        List&lt;int&gt; points = new List&lt;int&gt;();
+        foreach (var interval in intervals) {
+            points.Add(interval[0]);
+            points.Add(interval[1]);
+        }
+        foreach (var q in queries) {
+            points.Add(q);
+        }
+        points.Sort();
+        points = new List&lt;int&gt;(new HashSet&lt;int&gt;(points));
+        Dictionary&lt;int, int&gt; compress = new Dictionary&lt;int, int&gt;();
+        for (int i = 0; i &lt; points.Count; i++) {
+            compress[points[i]] = i;
+        }
+        SegmentTree segTree = new SegmentTree(points.Count);
+        foreach (var interval in intervals) {
+            int start = compress[interval[0]];
+            int end = compress[interval[1]];
+            int length = interval[1] - interval[0] + 1;
+            segTree.Update(start, end, length);
+        }
+        int[] ans = new int[queries.Length];
+        for (int i = 0; i &lt; queries.Length; i++) {
+            int idx = compress[queries[i]];
+            int res = segTree.Query(idx);
+            ans[i] = (res == int.MaxValue) ? -1 : res;
+        }
+        return ans;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O((n + m)log k)</code></li><li>Space complexity:
+<ul><li><code>O(k)</code> extra space.</li><li><code>O(m)</code> space for the output array.</li></ul></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the length of the array <code>queries</code>, <code>n</code> is the length of the array <code>intervals</code> and <code>k</code> is the number of unique points.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>For sorted queries, add intervals whose starts qualify and lazily discard expired heap candidates.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Closed integer interval length is end-start+1; restore answers to original query order.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Sorted queries plus a min-heap give an accessible offline solution; a lazy segment tree supports another useful range-query formulation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/minimum-interval-including-query.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-meeting-rooms-ii.html"><small>← Previous</small><span>Meeting Rooms II</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-rotate-image.html"><small>Next →</small><span>Rotate Image</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

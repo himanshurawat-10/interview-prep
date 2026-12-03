@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python for .NET Developers · Knowledge Hub</title>
+<meta name="description" content="Python names refer to objects; assignment, equality, identity, shallow copying, and mutation are distinct operations. For the CPython 3.11 baseline, use async I/O for cooperative concurrency and processes or suitable native code for CPU parallelism. Use context managers, explicit cancellation, isola">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="python-for-dotnet-devs">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🎯 Interview Prep QnA</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🎯 Interview Prep QnA</span></div><h1>Python for .NET Developers</h1><div class="tags"><a class="tag" href="../index.html?tag=python">#python</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=async">#async</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Interview Prep QnA/lang.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Objects, copying and Python contracts</a><a href="#lesson-2">Concurrency, generators and owned resources</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Python names refer to objects; assignment, equality, identity, shallow copying, and mutation are distinct operations.</li><li>For the CPython 3.11 baseline, use async I/O for cooperative concurrency and processes or suitable native code for CPU parallelism.</li><li>Use context managers, explicit cancellation, isolated mutable defaults, Decimal for monetary rules, and type checking as complementary tools.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Objects, copying and Python contracts</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Translate ownership and value semantics rather than C# punctuation. Follow mutation through the copy diagram, then connect the same model to data structures and Python object protocols.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="translate-contracts-not-just-punctuation">Translate contracts, not just punctuation<a class="anchor" href="#translate-contracts-not-just-punctuation" aria-label="Link">#</a></h3>
+<p>A C# developer can recognize classes, async functions, and generators in Python, yet familiar syntax can hide different behavior. A Python name binds to an object; assignment does not clone it. Annotations support tools but do not automatically validate input at runtime. Calling an async function creates a coroutine object whose body runs when awaited or scheduled, unlike calling an ordinary C# async method, which begins executing immediately until suspension.</p>
+<p>This page uses Python 3.11 and its usual CPython runtime as the baseline. Implementation details such as reference counting, caching of immutable objects, and the GIL must not be promoted into language-wide guarantees. Keep ownership explicit even if reference counting often reclaims an object promptly. Use <code>with</code>/<code>async with</code> for resource lifetime rather than relying on when a particular interpreter runs a finalizer.</p></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/lang.md"><h3 id="comprehensive-python-interview--mastery-guide-for-senior-c--net-developers">Comprehensive Python Interview &amp; Mastery Guide (For Senior C# / .NET Developers)</h3><p>This guide provides an in-depth, production-grade breakdown of Python core concepts, memory internals, concurrency models, OOP mechanics, tricky interview scenarios, and a dedicated <strong>Python vs. C# Architectural Comparison</strong> tailored for senior software engineers.</p>
+<hr>
+<h4 id="table-of-contents">Table of Contents<a class="anchor" href="#table-of-contents" aria-label="Link">#</a></h4>
+<ol><li><a href="#topic-1-memory-management-mutability--the-object-model">Topic 1: Memory Management, Mutability &amp; The Object Model</a></li><li><a href="#topic-2-global-interpreter-lock-gil--concurrency-models">Topic 2: Global Interpreter Lock (GIL) &amp; Concurrency Models</a></li><li><a href="#topic-3-decorators-generators--context-managers">Topic 3: Decorators, Generators &amp; Context Managers</a></li><li><a href="#topic-4-oop-mechanics-dunder-methods-mro--metaclasses">Topic 4: OOP Mechanics, Dunder Methods, MRO &amp; Metaclasses</a></li><li><a href="#topic-5-data-structures-internals--dynamic-typing-mechanics">Topic 5: Data Structures Internals &amp; Dynamic Typing Mechanics</a></li><li><a href="#topic-6-python-vs-c-architectural-comparison--interview-questions">Topic 6: Python vs. C# Architectural Comparison &amp; Interview Questions</a></li></ol>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/lang.md"><h3 id="topic-1-memory-management-mutability--the-object-model">Topic 1: Memory Management, Mutability &amp; The Object Model</h3><h4 id="1-topic-explanation">1. Topic Explanation<a class="anchor" href="#1-topic-explanation" aria-label="Link">#</a></h4>
+<h5 id="what-is-the-python-object-model">What is the Python Object Model?<a class="anchor" href="#what-is-the-python-object-model" aria-label="Link">#</a></h5>
+<p>In CPython (the reference standard Python implementation written in C), <strong>everything is an object</strong>. Integers, functions, modules, classes, and strings are instances of C structures on the heap.
+At the C level, every Python object is wrapped in a <code>PyObject</code> structure (or <code>PyVarObject</code> for variable-length items like lists or strings):</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-c">C</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-c">typedef struct _object {
+    _PyObject_HEAD_EXTRA // Double linked list pointers for tracking live objects
+    Py_ssize_t ob_refcnt; // Reference Count
+    struct _typeobject *ob_type; // Pointer to type object (schema/class info)
+} PyObject;</code></pre></div>
+<h5 id="why--how-reference-counting--generational-garbage-collection">Why &amp; How: Reference Counting + Generational Garbage Collection<a class="anchor" href="#why--how-reference-counting--generational-garbage-collection" aria-label="Link">#</a></h5>
+<p>Python uses a hybrid memory management approach:</p>
+<ol><li><strong>Reference Counting (Primary)</strong>: Every time a pointer reference to an object is assigned, <code>ob_refcnt</code> is incremented. When references fall out of scope or are <code>del</code>'d, <code>ob_refcnt</code> decreases. When <code>ob_refcnt == 0</code>, CPython immediately frees the memory (calling the object's deallocator).</li><li><strong>Generational Garbage Collector (Secondary)</strong>: Reference counting alone fails when <strong>reference cycles</strong> occur (e.g., Object A references B, and B references A, but no external variable points to either). Python's cyclic GC handles cyclic references using three generations (<code>Gen 0</code>, <code>Gen 1</code>, <code>Gen 2</code>):
+<ul><li><strong>Gen 0</strong>: Newly created objects. Scanned most frequently.</li><li><strong>Gen 1</strong>: Objects surviving Gen 0 collection.</li><li><strong>Gen 2</strong>: Long-lived objects (e.g., global variables, modules). Scanned least frequently.</li></ul></li></ol>
+<h5 id="real-life-scenario-mutability--memory-overhead">Real-Life Scenario: Mutability &amp; Memory Overhead<a class="anchor" href="#real-life-scenario-mutability--memory-overhead" aria-label="Link">#</a></h5>
+<p>In Python, objects are divided into:</p>
+<ul><li><strong>Immutable</strong>: <code>int</code>, <code>float</code>, <code>str</code>, <code>tuple</code>, <code>frozenset</code>, <code>bytes</code>, <code>bool</code>. Mutating them creates a new object in memory.</li><li><strong>Mutable</strong>: <code>list</code>, <code>dict</code>, <code>set</code>, custom user classes. Mutating them modifies memory in-place.</li></ul>
+<p><strong>Small Integer Caching &amp; String Interning</strong>:
+CPython pre-allocates integers from <code>-5</code> to <code>256</code> in memory at startup. References to these integers point to identical memory addresses. Identical string literals are also interned into a global lookup hash table.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python"># Small Integer Caching
+a = 256
+b = 256
+print(a is b)  # True (Same memory address)
+
+c = 257
+d = 257
+print(c is d)  # False (Different PyObjects created in memory in standard shell)</code></pre></div>
+<hr>
+<h4 id="2-interview-questions--answers">2. Interview Questions &amp; Answers<a class="anchor" href="#2-interview-questions--answers" aria-label="Link">#</a></h4>
+<h5 id="q1-what-is-the-difference-between--and-is-in-python">Q1: What is the difference between <code>==</code> and <code>is</code> in Python?<a class="anchor" href="#q1-what-is-the-difference-between--and-is-in-python" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong></p>
+<ul><li><code>==</code> checks for <strong>value equality</strong> by invoking the <code>__eq__()</code> dunder method of the object.</li><li><code>is</code> checks for <strong>identity equality</strong> by comparing the memory addresses of two objects (<code>id(a) == id(b)</code>).</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">list1 = [1, 2, 3]
+list2 = [1, 2, 3]
+
+print(list1 == list2) # True (Values match)
+print(list1 is list2) # False (Different heap allocations)</code></pre></div>
+<h5 id="q2-how-does-pythons-garbage-collection-handle-cyclic-references">Q2: How does Python's Garbage Collection handle cyclic references?<a class="anchor" href="#q2-how-does-pythons-garbage-collection-handle-cyclic-references" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong>
+CPython maintains doubly-linked lists of objects capable of containing references (<code>PyGC_Head</code>). To detect cycles, the GC:</p>
+<ol><li>Copies the <code>ob_refcnt</code> of tracked objects into a temporary field (<code>gc_refs</code>).</li><li>Iterates over all tracked objects and decrements <code>gc_refs</code> for every object referenced by them.</li><li>If an object's <code>gc_refs</code> reaches 0, it means it is only referenced from within the candidate cycle pool (unreachable from root references).</li><li>The GC breaks the cycles, invokes finalizers (<code>__del__</code> in Python 3.4+ PEP 442), and reclaims memory.</li></ol>
+<hr>
+<h4 id="3-trickysituational-questions">3. Tricky/Situational Questions<a class="anchor" href="#3-trickysituational-questions" aria-label="Link">#</a></h4>
+<h5 id="tricky-scenario-1-mutable-default-arguments">Tricky Scenario 1: Mutable Default Arguments<a class="anchor" href="#tricky-scenario-1-mutable-default-arguments" aria-label="Link">#</a></h5>
+<p><strong>Question:</strong> What will be the output of the following code and why?</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">def append_item(element, target_list=[]):
+    target_list.append(element)
+    return target_list
+
+print(append_item(1))
+print(append_item(2))
+print(append_item(3, []))
+print(append_item(4))</code></pre></div>
+<p><strong>Answer &amp; Explanation:</strong>
+Output:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">[1]
+[1, 2]
+[3]
+[1, 2, 4]</code></pre></div>
+<p><strong>Why?</strong> In Python, default parameter expressions are evaluated <strong>once</strong> when the function is defined (at module import/parse time), NOT when the function is invoked! The default <code>target_list</code> is a single mutable list instance bound to the function object's <code>__defaults__</code> tuple.</p>
+<p><strong>Fix (Best Practice)</strong>:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">def append_item(element, target_list=None):
+    if target_list is None:
+        target_list = []
+    target_list.append(element)
+    return target_list</code></pre></div>
+<h5 id="tricky-scenario-2-tuple-mutability-paradox">Tricky Scenario 2: Tuple Mutability Paradox<a class="anchor" href="#tricky-scenario-2-tuple-mutability-paradox" aria-label="Link">#</a></h5>
+<p><strong>Question:</strong> What happens when you run this code?</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">t = (1, 2, [3, 4])
+t[2].append(5)
+print(t)
+t[2] += [6, 7]</code></pre></div>
+<p><strong>Answer &amp; Explanation:</strong></p>
+<ol><li><code>t[2].append(5)</code> executes successfully. <code>t</code> becomes <code>(1, 2, [3, 4, 5])</code>.</li><li><code>t[2] += [6, 7]</code> <strong>modifies the list in-place AND THEN raises a <code>TypeError</code>!</strong>
+<ul><li>Explanation: <code>+=</code> on a list calls <code>__iadd__()</code> which modifies the list in place (<code>[3, 4, 5, 6, 7]</code>). Then opcode <code>STORE_SUBSCR</code> attempts to assign the updated list reference back to <code>t[2]</code>. Since tuples are immutable, the assignment fails with <code>TypeError: &#x27;tuple&#x27; object does not support item assignment</code>.</li></ul></li></ol>
+<hr>
+<h4 id="4-notes--best-practices">4. Notes &amp; Best Practices<a class="anchor" href="#4-notes--best-practices" aria-label="Link">#</a></h4>
+<ul><li><strong>Memory Optimization (<code>__slots__</code>)</strong>: By default, Python instances store instance attributes in a dynamic <code>__dict__</code>. Defining <code>__slots__ = (&#x27;name&#x27;, &#x27;age&#x27;)</code> in a class replaces <code>__dict__</code> with fixed-size struct arrays, saving 60-80% memory for millions of instances.</li><li><strong>Deep vs Shallow Copy</strong>: Use <code>copy.copy()</code> for shallow copy (duplicates container, shares references) vs <code>copy.deepcopy()</code> (recursively duplicates nested objects).</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/lang.md"><h3 id="topic-4-oop-mechanics-dunder-methods-mro--metaclasses">Topic 4: OOP Mechanics, Dunder Methods, MRO &amp; Metaclasses</h3><h4 id="1-topic-explanation-2">1. Topic Explanation<a class="anchor" href="#1-topic-explanation-2" aria-label="Link">#</a></h4>
+<h5 id="method-resolution-order-mro--c3-linearization">Method Resolution Order (MRO) &amp; C3 Linearization<a class="anchor" href="#method-resolution-order-mro--c3-linearization" aria-label="Link">#</a></h5>
+<p>Python supports <strong>Multiple Inheritance</strong>. When calling a method on an instance, Python resolves method lookup using the <strong>C3 Linearization Algorithm</strong> stored in <code>Class.mro()</code>.
+Rule of C3 MRO:</p>
+<ol><li>Children precede parents.</li><li>Multiple parents are checked in the order listed in class definition.</li><li>A parent is evaluated only after all its children have been checked.</li></ol>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">class A:
+    def process(self): print(&quot;A&quot;)
+
+class B(A):
+    def process(self): print(&quot;B&quot;); super().process()
+
+class C(A):
+    def process(self): print(&quot;C&quot;); super().process()
+
+class D(B, C):
+    def process(self): print(&quot;D&quot;); super().process()
+
+d = D()
+d.process()
+# Output: D -&gt; B -&gt; C -&gt; A
+# Print MRO: [D, B, C, A, object]
+print([cls.__name__ for cls in D.mro()])</code></pre></div>
+<h5 id="metaclasses-the-class-of-a-class">Metaclasses (The Class of a Class)<a class="anchor" href="#metaclasses-the-class-of-a-class" aria-label="Link">#</a></h5>
+<p>In Python, classes are objects too. A <strong>metaclass</strong> is the class that instantiates class objects. The default metaclass is <code>type</code>.
+<code>type</code> acts as both a function and a class constructor: <code>type(name, bases, dict)</code> creates a new class dynamically!</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python"># Dynamic Class creation using type metaclass
+UserClass = type(&quot;UserClass&quot;, (object,), {&quot;role&quot;: &quot;Admin&quot;, &quot;get_role&quot;: lambda self: self.role})
+u = UserClass()
+print(u.get_role()) # Output: Admin</code></pre></div>
+<hr>
+<h4 id="2-interview-questions--answers-2">2. Interview Questions &amp; Answers<a class="anchor" href="#2-interview-questions--answers-2" aria-label="Link">#</a></h4>
+<h5 id="q1-what-is-the-difference-between-__new__-and-__init__">Q1: What is the difference between <code>__new__</code> and <code>__init__</code>?<a class="anchor" href="#q1-what-is-the-difference-between-__new__-and-__init__" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong></p>
+<ul><li><code>__new__(cls, *args, **kwargs)</code>: The <strong>allocator</strong>. It creates and returns a new uninitialized instance of <code>cls</code>. It is a static method.</li><li><code>__init__(self, *args, **kwargs)</code>: The <strong>initializer</strong>. It receives the instance created by <code>__new__</code> and sets up instance state. Returns <code>None</code>.</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">class Singleton:
+    _instance = None
+    
+    def __new__(cls, *args, **kwargs):
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+        return cls._instance</code></pre></div>
+<h5 id="q2-what-are-abstract-base-classes-abcs-vs-protocols">Q2: What are Abstract Base Classes (ABCs) vs Protocols?<a class="anchor" href="#q2-what-are-abstract-base-classes-abcs-vs-protocols" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong></p>
+<ul><li><strong>Abstract Base Classes (<code>abc.ABC</code>)</strong>: Nominal Subtyping. Subclasses must explicitly inherit from the ABC or register with it, enforcing implementation of <code>@abstractmethod</code>.</li><li><strong>Protocols (<code>typing.Protocol</code>)</strong>: Structural Subtyping (Static Duck Typing). No explicit inheritance required. Any class implementing matching methods/attributes satisfies the Protocol at static type-checking time (<code>mypy</code>).</li></ul>
+<hr>
+<h4 id="3-trickysituational-questions-2">3. Tricky/Situational Questions<a class="anchor" href="#3-trickysituational-questions-2" aria-label="Link">#</a></h4>
+<h5 id="tricky-scenario-building-an-auto-registering-plugin-metaclass">Tricky Scenario: Building an Auto-Registering Plugin Metaclass<a class="anchor" href="#tricky-scenario-building-an-auto-registering-plugin-metaclass" aria-label="Link">#</a></h5>
+<p><strong>Question:</strong> Write a metaclass <code>PluginRegistry</code> that automatically keeps track of all user-defined plugin subclasses without requiring explicit registration code.</p>
+<p><strong>Answer:</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">class PluginRegistry(type):
+    plugins = {}
+
+    def __init__(cls, name, bases, attrs):
+        super().__init__(name, bases, attrs)
+        if name != &quot;BasePlugin&quot;:
+            PluginRegistry.plugins[name] = cls
+
+class BasePlugin(metaclass=PluginRegistry):
+    pass
+
+class AudioPlugin(BasePlugin):
+    def run(self): return &quot;Processing Audio&quot;
+
+class VideoPlugin(BasePlugin):
+    def run(self): return &quot;Processing Video&quot;
+
+print(PluginRegistry.plugins) 
+# Output: {&#x27;AudioPlugin&#x27;: &lt;class &#x27;__main__.AudioPlugin&#x27;&gt;, &#x27;VideoPlugin&#x27;: &lt;class &#x27;__main__.VideoPlugin&#x27;&gt;}</code></pre></div>
+<hr>
+<h4 id="4-notes--best-practices-2">4. Notes &amp; Best Practices<a class="anchor" href="#4-notes--best-practices-2" aria-label="Link">#</a></h4>
+<ul><li>Avoid complex multiple inheritance ("diamond problem") when possible; prefer composition or Mixins.</li><li>Use Metaclasses sparingly; usually <code>__init_subclass__(cls, **kwargs)</code> introduced in Python 3.6 provides a cleaner alternative for subclass registration and validation.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/lang.md"><h3 id="topic-5-built-in-data-structures-deep-dive-list-tuple-dict-set">Topic 5: Built-in Data Structures Deep Dive (List, Tuple, Dict, Set)</h3><h4 id="1-topic-explanation-3">1. Topic Explanation<a class="anchor" href="#1-topic-explanation-3" aria-label="Link">#</a></h4>
+<h5 id="cpython-data-structure-internals">CPython Data Structure Internals<a class="anchor" href="#cpython-data-structure-internals" aria-label="Link">#</a></h5>
+<ol><li><strong><code>list</code> (Dynamic Array)</strong>:
+<ul><li>Contiguous C array of <code>PyObject*</code> pointers (<code>PyListObject</code>).</li><li><strong>Over-allocation strategy</strong>: When the list grows past capacity, CPython allocates extra memory slots (<code>0, 4, 8, 16, 25, 35, 46, 58, 72...</code>) to achieve <strong>amortized <code>O(1)</code> append</strong>.</li><li><code>append()</code> / <code>pop()</code> at end: <strong><code>O(1)</code></strong>.</li><li><code>insert(0, val)</code> / <code>pop(0)</code>: <strong><code>O(N)</code></strong> (requires moving all pointers in memory).</li></ul></li><li><strong><code>tuple</code> (Immutable Sequence)</strong>:
+<ul><li>Contiguous, fixed-size C array of <code>PyObject*</code> pointers (<code>PyTupleObject</code>).</li><li><strong>Memory &amp; Allocation Optimizations</strong>:
+<ul><li>Tuples cannot resize, so they allocate <strong>exact memory size</strong> (no over-allocation padding).</li><li><strong>Free List Caching</strong>: CPython maintains an internal free list of unused tuple objects of size 1 to 20. Creating small tuples reuses existing memory structs, avoiding heap allocation syscalls!</li></ul></li></ul></li><li><strong><code>dict</code> (Compact Open-Addressing Hash Table)</strong>:
+<ul><li>Python 3.6+ introduced a <strong>compact 2-array representation</strong>:
+<ol><li><code>indices</code> array: Sparse hashtable mapping hash slots to index numbers.</li><li><code>entries</code> array: Dense array storing <code>[hash, key_pointer, value_pointer]</code> in insertion order.</li></ol></li><li><strong>Collision Resolution</strong>: Open addressing with pseudo-random probing ($i = (5 \times i + 1 + \text{perturb}) \pmod{\text{capacity}}$).</li><li>Lookup / Insert / Delete: Amortized <strong><code>O(1)</code></strong>.</li></ul></li><li><strong><code>set</code> &amp; <code>frozenset</code> (Hash Set)</strong>:
+<ul><li>Open-addressing hashtable storing keys only (<code>PySetObject</code>).</li><li><code>set</code> is mutable (unhashable).</li><li><code>frozenset</code> is immutable and hashable, allowing it to be used as a <code>dict</code> key or stored inside another <code>set</code>.</li></ul></li></ol>
+<hr>
+<h4 id="2-interview-questions--answers-3">2. Interview Questions &amp; Answers<a class="anchor" href="#2-interview-questions--answers-3" aria-label="Link">#</a></h4>
+<h5 id="q1-why-are-tuples-faster-and-more-memory-efficient-than-lists-in-python">Q1: Why are Tuples faster and more memory-efficient than Lists in Python?<a class="anchor" href="#q1-why-are-tuples-faster-and-more-memory-efficient-than-lists-in-python" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong></p>
+<ol><li><strong>Memory Overhead</strong>: <code>list</code> requires over-allocation space for future appends, plus dynamic resizing metadata. A <code>tuple</code> is fixed at creation time, requiring less memory.</li><li><strong>Allocation Speed</strong>: Small tuples (size $\le 20$) are cached by CPython's internal free list. Recreating small tuples does not require C <code>malloc()</code> calls.</li><li><strong>Read Performance</strong>: Bytecode for loading tuples can be optimized at compile time (e.g., constant folding for immutable tuples).</li></ol>
+<h5 id="q2-why-can-a-tuple-contain-a-list-but-cannot-be-used-as-a-dict-key-if-it-does">Q2: Why can a <code>tuple</code> contain a <code>list</code>, but cannot be used as a <code>dict</code> key if it does?<a class="anchor" href="#q2-why-can-a-tuple-contain-a-list-but-cannot-be-used-as-a-dict-key-if-it-does" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong>
+A tuple's <strong>identity array</strong> of pointers is immutable (the memory addresses stored in the tuple structure cannot change). However, if one of those pointers references a <strong>mutable object</strong> (like a <code>list</code>), the contents inside the referenced list can change.
+For an object to be a <code>dict</code> key, it must implement <code>__hash__()</code> such that its hash value <strong>never changes during its lifespan</strong>. Since a list's hash changes (or is unhashable), a tuple containing a list raises <code>TypeError: unhashable type: &#x27;list&#x27;</code>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">t = (1, 2, [3, 4])  # Valid tuple creation
+# d = {t: &quot;value&quot;}   # TypeError: unhashable type: &#x27;list&#x27;</code></pre></div>
+<h5 id="q3-how-do-dictget-setdefault-and-collectionsdefaultdict-differ">Q3: How do <code>dict.get()</code>, <code>setdefault()</code>, and <code>collections.defaultdict</code> differ?<a class="anchor" href="#q3-how-do-dictget-setdefault-and-collectionsdefaultdict-differ" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong></p>
+<ul><li><code>dict.get(key, default)</code>: Safely fetches value without modifying dictionary if key is missing.</li><li><code>dict.setdefault(key, default)</code>: Fetches value if key exists; if key is missing, <strong>inserts <code>key: default</code> into dict</strong> and returns <code>default</code>.</li><li><code>collections.defaultdict(factory)</code>: Subclass of <code>dict</code> that automatically computes and inserts missing keys when accessed via <code>d[key]</code> using a factory function (e.g., <code>list</code>, <code>int</code>).</li></ul>
+<h5 id="q4-how-do-you-merge-two-dictionaries-in-python-python-39-vs-older">Q4: How do you merge two dictionaries in Python (Python 3.9+ vs older)?<a class="anchor" href="#q4-how-do-you-merge-two-dictionaries-in-python-python-39-vs-older" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong></p>
+<ul><li><strong>Python 3.9+ (Merge Operator <code>|</code>)</strong>: <code>merged = dict1 | dict2</code> (returns new dict) or <code>dict1 |= dict2</code> (in-place update).</li><li><strong>Unpacking (Python 3.5+)</strong>: <code>merged = {**dict1, **dict2}</code> (dict2 keys overwrite dict1 keys).</li><li><strong><code>dict.update()</code></strong>: <code>dict1.update(dict2)</code> (modifies <code>dict1</code> in place).</li></ul>
+<hr>
+<h4 id="3-trickysituational-questions-3">3. Tricky/Situational Questions<a class="anchor" href="#3-trickysituational-questions-3" aria-label="Link">#</a></h4>
+<h5 id="tricky-scenario-1-key-collision-with-integers-floats-and-booleans">Tricky Scenario 1: Key Collision with Integers, Floats, and Booleans<a class="anchor" href="#tricky-scenario-1-key-collision-with-integers-floats-and-booleans" aria-label="Link">#</a></h5>
+<p><strong>Question:</strong> What will be the length and output of dictionary <code>d</code> in the following snippet?</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">d = {}
+d[1] = &quot;Integer&quot;
+d[1.0] = &quot;Float&quot;
+d[True] = &quot;Boolean&quot;
+
+print(len(d))
+print(d)</code></pre></div>
+<p><strong>Answer &amp; Explanation:</strong>
+Output:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">1
+{1: &#x27;Boolean&#x27;}</code></pre></div>
+<p><strong>Why?</strong> In Python:</p>
+<ol><li><code>1 == 1.0 == True</code> evaluates to <code>True</code> (Value equality).</li><li><code>hash(1) == hash(1.0) == hash(True)</code> (Hash equality).
+In Python dictionaries, if <code>hash(k1) == hash(k2)</code> AND <code>k1 == k2</code>, CPython considers them <strong>the exact same hashtable key</strong>. Thus, <code>1.0</code> overwrites the value of <code>1</code>, and <code>True</code> overwrites <code>1.0</code>! The key <code>1</code> (original key inserted) retains its numeric key position, but its value becomes <code>&#x27;Boolean&#x27;</code>.</li></ol>
+<hr>
+<h5 id="tricky-scenario-2-modifying-a-list-while-iterating-over-it">Tricky Scenario 2: Modifying a List While Iterating Over It<a class="anchor" href="#tricky-scenario-2-modifying-a-list-while-iterating-over-it" aria-label="Link">#</a></h5>
+<p><strong>Question:</strong> What will the following code print and why?</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">numbers = [10, 20, 30, 40, 50]
+for num in numbers:
+    if num == 20 or num == 30:
+        numbers.remove(num)
+
+print(numbers)</code></pre></div>
+<p><strong>Answer &amp; Explanation:</strong>
+Output:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">[10, 30, 40, 50]</code></pre></div>
+<p><strong>Why wasn't <code>30</code> removed?</strong>
+The <code>for</code> loop uses an internal index counter (<code>0, 1, 2...</code>).</p>
+<ol><li>Index 0: <code>num = 10</code>.</li><li>Index 1: <code>num = 20</code>. <code>20</code> matches condition and is removed. The list shifts left: <code>[10, 30, 40, 50]</code>.</li><li>Index 2: The loop advances to index 2! But index 2 now holds <code>40</code> (because <code>30</code> shifted to index 1!). <code>30</code> was skipped completely!</li></ol>
+<p><strong>Fix (Best Practice)</strong>: Iterate over a slice copy <code>for num in numbers[:]</code> or use a list comprehension <code>[x for x in numbers if x not in (20, 30)]</code>.</p>
+<hr>
+<h5 id="tricky-scenario-3-late-binding-in-list-comprehensions--lambdas">Tricky Scenario 3: Late Binding in List Comprehensions &amp; Lambdas<a class="anchor" href="#tricky-scenario-3-late-binding-in-list-comprehensions--lambdas" aria-label="Link">#</a></h5>
+<p><strong>Question:</strong> What does this code print, and how do you fix it?</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">multipliers = [lambda x: x * i for i in range(4)]
+print([m(2) for m in multipliers])</code></pre></div>
+<p><strong>Answer &amp; Explanation:</strong>
+Output:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">[6, 6, 6, 6]</code></pre></div>
+<p><strong>Why?</strong> Python functions bind variables by <strong>reference</strong>, not value (Late Binding). All lambdas look up <code>i</code> in the enclosing scope when called. By the time <code>m(2)</code> is invoked, the loop has completed and <code>i == 3</code>. Thus, <code>2 * 3 = 6</code> for all functions.</p>
+<p><strong>Fix (Default Argument Binding)</strong>:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">multipliers = [lambda x, i=i: x * i for i in range(4)]
+print([m(2) for m in multipliers]) # Output: [0, 2, 4, 6]</code></pre></div>
+<hr>
+<h5 id="tricky-scenario-4-shallow-copy-vs-deep-copy-with-nested-data-structures">Tricky Scenario 4: Shallow Copy vs Deep Copy with Nested Data Structures<a class="anchor" href="#tricky-scenario-4-shallow-copy-vs-deep-copy-with-nested-data-structures" aria-label="Link">#</a></h5>
+<p><strong>Question:</strong> What will <code>original</code> contain after running this code?</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">import copy
+
+original = [[1, 2], {&quot;a&quot;: 3}]
+shallow = original.copy()
+deep = copy.deepcopy(original)
+
+shallow[0].append(99)
+shallow[1][&quot;a&quot;] = 999
+
+print(original)</code></pre></div>
+<p><strong>Answer &amp; Explanation:</strong>
+Output:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">[[1, 2, 99], {&#x27;a&#x27;: 999}]</code></pre></div>
+<p><strong>Why?</strong> <code>shallow.copy()</code> creates a new outer list container, but <strong>copies references</strong> to the internal list and dictionary. Modifying nested objects in <code>shallow</code> mutates the exact same objects referenced by <code>original</code>. <code>deep.copy()</code> recursively duplicates all nested objects, preserving the original.</p>
+<hr>
+<h4 id="4-notes--best-practices-3">4. Notes &amp; Best Practices<a class="anchor" href="#4-notes--best-practices-3" aria-label="Link">#</a></h4>
+<ul><li><strong><code>tuple</code> syntax trap</strong>: <code>x = (1)</code> is an <code>int</code> in parentheses. <code>x = (1,)</code> is a 1-element <code>tuple</code>.</li><li><strong>Set operations</strong>: Use set algebra (<code>set1 &amp; set2</code> for intersection, <code>set1 | set2</code> for union, <code>set1 - set2</code> for difference) for fast $O(\min(N, M))$ operations.</li><li><strong>Queue/Stack choices</strong>:
+<ul><li>Stack: Standard <code>list</code> with <code>append()</code> and <code>pop()</code>.</li><li>Queue: <code>collections.deque</code> with <code>append()</code> and <code>popleft()</code> for $O(1)$ operations (avoid <code>list.pop(0)</code> which is $O(N)$).</li></ul></li><li><strong>Priority Queue</strong>: Use <code>heapq</code> module over <code>list.sort()</code> when continuously inserting elements.</li></ul>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-1-isolate-mutable-order-data-and-preserve-monetary-intent">Example 1: isolate mutable order data and preserve monetary intent<a class="anchor" href="#example-1-isolate-mutable-order-data-and-preserve-monetary-intent" aria-label="Link">#</a></h3>
+<p>Dataclasses reduce boilerplate but do not turn a mutable object graph into an immutable value. Use a factory for each instance's list, Decimal constructed from strings for money, and validation at the boundary.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">from dataclasses import dataclass, field
+from decimal import Decimal
+
+@dataclass(frozen=True)
+class OrderLine:
+    sku: str
+    quantity: int
+    unit_price: Decimal
+
+    def __post_init__(self) -&gt; None:
+        if self.quantity &lt;= 0 or self.unit_price &lt; 0:
+            raise ValueError(&quot;Invalid quantity or price&quot;)
+
+@dataclass
+class OrderDraft:
+    lines: list[OrderLine] = field(default_factory=list)
+
+    def total(self) -&gt; Decimal:
+        return sum((line.unit_price * line.quantity for line in self.lines), Decimal(&quot;0&quot;))
+
+first = OrderDraft()
+second = OrderDraft()
+first.lines.append(OrderLine(&quot;BOOK&quot;, 2, Decimal(&quot;12.50&quot;)))
+assert second.lines == []
+assert first.total() == Decimal(&quot;25.00&quot;)</code></pre></div>
+<p>The model assumes already-parsed trusted field types; annotations alone would not reject every incorrect value supplied from JSON. Real monetary code also defines currency, permitted precision, rounding, and bounds. <code>frozen=True</code> prevents ordinary attribute assignment but does not recursively freeze referenced mutable objects. Here the fields are immutable values by the intended contract.</p>
+<blockquote class="note-quote callout-gotcha"><p>Function default expressions are evaluated when the function definition executes, not on each call. A default <code>items=[]</code> can therefore share state across requests. Use None and create a list inside the function, or use a dataclass default_factory for per-instance values.</p></blockquote>
+<p>Copying an outer list or dictionary still shares nested objects. If a snapshot must not change, choose immutable nested values or copy the necessary structure deliberately. <code>deepcopy</code> is not a universal answer for resources, service objects, or identity-sensitive domain entities.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>Copying a container does not copy every member</h3><p class="viz-sub">A shallow copy creates another outer container pointing to shared nested objects.</p><div class="flow"><div class="node a"><b>Original list</b><small>Reference to nested order data</small></div><div class="arrow">→</div><div class="node y"><b>Shared inner object</b><small>Mutation visible from both</small></div><div class="arrow">←</div><div class="node p"><b>Shallow copy</b><small>Different outer container</small></div></div></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">Why are mutable defaults, shallow copies, and identity common traps?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A function default object is reused across calls because its expression is evaluated at definition time. A shallow copy duplicates the outer container but retains nested references. Identity tests ask whether objects are the same, not whether their values compare equal. These distinctions can leak state between otherwise independent requests or models.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Shared object → independent lifetime → correct operation.</em> "I use a factory for each draft's list and immutable line values. I use equality for values and identity for None." Draw the two-container/shared-child path.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does a tuple deeply freeze its members?</strong> No.</li><li><strong>Does frozen dataclass recursively freeze everything?</strong> No.</li><li><strong>Is deepcopy appropriate for a database connection?</strong> No; ownership/resources require a specific design.</li></ul></div></div></details></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/lang.md"><h3 id="topic-6-python-vs-c-architectural-comparison--interview-questions">Topic 6: Python vs. C# Architectural Comparison &amp; Interview Questions</h3><p>As a developer with deep C#/.NET experience, interviewers will often ask you to contrast Python and C# to gauge your depth of understanding in software architecture, runtime execution, and design tradeoffs.</p>
+<hr>
+<h4 id="1-architectural--runtime-breakdown">1. Architectural &amp; Runtime Breakdown<a class="anchor" href="#1-architectural--runtime-breakdown" aria-label="Link">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Feature / Domain</th><th>Python (CPython)</th><th>C# (.NET Core / 8+)</th></tr></thead><tbody><tr><td><strong>Execution Model</strong></td><td>Interpreted / Bytecode compiled to <code>.pyc</code> -&gt; Python Virtual Machine (PVM).</td><td>Compiled to CIL (Common Intermediate Language) -&gt; JIT compiled to native code by CLR / Native AOT.</td></tr><tr><td><strong>Type System</strong></td><td>Dynamic &amp; Strong Typing + Duck Typing + Type Hints (<code>typing</code>).</td><td>Static &amp; Strong Typing + Generic Type Safety + <code>var</code> (type inference).</td></tr><tr><td><strong>Memory &amp; GC</strong></td><td>Reference Counting + 3-Generation Cyclic GC.</td><td>Mark-and-Sweep 3-Generation GC (Gen 0, Gen 1, Gen 2, LOH, POH) with compacting.</td></tr><tr><td><strong>Concurrency</strong></td><td>Single-threaded execution due to GIL. <code>asyncio</code> for non-blocking I/O, <code>multiprocessing</code> for CPU parallelism.</td><td>Real OS Multithreading. Task Parallel Library (TPL), <code>async</code>/<code>await</code> backed by ThreadPool work stealing.</td></tr><tr><td><strong>Object Creation</strong></td><td><code>__new__</code> (allocates memory) + <code>__init__</code> (initializes state).</td><td>Constructor <code>ctor</code> handles allocation &amp; initialization via CLR allocation routines.</td></tr><tr><td><strong>Interface / Polymorphism</strong></td><td>Duck typing ("If it walks like a duck...") &amp; Protocols (<code>typing.Protocol</code>).</td><td>Nominal Interfaces (<code>interface IRepository</code>) &amp; Explicit polymorphism.</td></tr></tbody></table></div>
+<hr>
+<h4 id="2-python-vs-c-key-interview-questions--answers">2. Python vs C# Key Interview Questions &amp; Answers<a class="anchor" href="#2-python-vs-c-key-interview-questions--answers" aria-label="Link">#</a></h4>
+<h5 id="q1-compare-memory-management--garbage-collection-in-python-vs-c-net">Q1: Compare Memory Management &amp; Garbage Collection in Python vs C# (.NET).<a class="anchor" href="#q1-compare-memory-management--garbage-collection-in-python-vs-c-net" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong></p>
+<ul><li><strong>Python (CPython)</strong> uses <strong>Reference Counting</strong> as its primary mechanism. Memory is freed immediately when reference count drops to 0. It uses a secondary <strong>Generational Cyclic GC</strong> (Gen 0, 1, 2) specifically to catch circular references.</li><li><strong>C# (.NET)</strong> uses a <strong>Tracing Mark-and-Sweep Generational GC</strong>. Objects are allocated continuously on the managed heap. The GC runs periodically when generation thresholds are met, tracing root references (stack, CPU registers, static fields), compacting memory to reduce fragmentation, and dividing objects into Gen 0 (short-lived), Gen 1 (buffer), Gen 2 (long-lived), LOH (Large Object Heap &gt; 85KB), and POH (Pinned Object Heap).</li></ul>
+<hr>
+<h5 id="q2-compare-asyncawait-in-python-asyncio-vs-c-task--tpl">Q2: Compare <code>async/await</code> in Python (<code>asyncio</code>) vs C# (<code>Task</code> / TPL).<a class="anchor" href="#q2-compare-asyncawait-in-python-asyncio-vs-c-task--tpl" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong></p>
+<ul><li><strong>Python <code>asyncio</code></strong>: Driven by a <strong>single-threaded Event Loop</strong>. A coroutine yields control when encountering <code>await</code>. There are no thread switches or race conditions between coroutines (unless using multi-threading explicitly).</li><li><strong>C# <code>async/await</code></strong>: Driven by the <strong>Common Language Runtime (CLR) ThreadPool</strong>. When a C# <code>Task</code> is awaited, the thread executing it can be returned to the ThreadPool. Upon completion, a ThreadPool thread (or context captured by <code>SynchronizationContext</code>) picks up continuation code. C# async operations run across native CPU threads concurrently!</li></ul>
+<hr>
+<h5 id="q3-what-is-duck-typing-in-python-and-how-does-it-compare-to-c-dynamic-and-interfaces">Q3: What is "Duck Typing" in Python and how does it compare to C# <code>dynamic</code> and Interfaces?<a class="anchor" href="#q3-what-is-duck-typing-in-python-and-how-does-it-compare-to-c-dynamic-and-interfaces" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong></p>
+<ul><li><strong>Python Duck Typing</strong>: "If it walks like a duck and quacks like a duck, it's a duck." Python does not check object type declarations at compile-time. If an object has a <code>.quack()</code> method, calling <code>obj.quack()</code> succeeds regardless of object class.</li><li><strong>C# Interfaces</strong>: Require explicit nominal declaration (<code>class Duck : IDuck</code>).</li><li><strong>C# <code>dynamic</code> keyword</strong>: Introduced in C# 4 (via DLR - Dynamic Language Runtime), defers method binding to runtime, behaving similarly to Python's dynamic lookup, but incurs DLR call site caching overhead and loses compile-time safety.</li></ul>
+<hr>
+<h5 id="q4-how-do-python-decorators-compare-to-c-attributes">Q4: How do Python Decorators compare to C# Attributes?<a class="anchor" href="#q4-how-do-python-decorators-compare-to-c-attributes" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong></p>
+<ul><li><strong>C# Attributes</strong> are <strong>passive metadata annotations</strong> attached to classes, methods, or properties. They do not alter code execution by themselves; an external inspector (via Reflection or Source Generators) must inspect the attribute metadata at runtime or compile-time to take action.</li><li><strong>Python Decorators</strong> are <strong>active higher-order executable code wrappers</strong>. They wrap and execute function/class definitions when the module is imported, replacing or decorating the target function directly in memory.</li></ul>
+<hr>
+<h5 id="q5-how-do-python-generators-yield-compare-to-c-ienumerable-with-yield-return">Q5: How do Python Generators (<code>yield</code>) compare to C# <code>IEnumerable</code> with <code>yield return</code>?<a class="anchor" href="#q5-how-do-python-generators-yield-compare-to-c-ienumerable-with-yield-return" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong>
+Both Python and C# implement lazy sequence generation using state machines under the hood:</p>
+<ul><li><strong>C#</strong>: <code>yield return</code> generates a compiler-generated class implementing <code>IEnumerable&lt;T&gt;</code> and <code>IEnumerator&lt;T&gt;</code> state machine.</li><li><strong>Python</strong>: <code>yield</code> transforms a standard function into a generator object implementing the Iterator Protocol (<code>__iter__()</code> and <code>__next__()</code>).</li></ul>
+<hr>
+<h4 id="3-summary-cheat-sheet-for-interviews">3. Summary Cheat Sheet for Interviews<a class="anchor" href="#3-summary-cheat-sheet-for-interviews" aria-label="Link">#</a></h4>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">       Feature              Python (CPython)                      C# (.NET 8)
+┌────────────────────┬─────────────────────────────┬─────────────────────────────────┐
+│ Primary Compiler   │ Bytecode (.pyc) Interpreter │ CIL JIT / Native AOT            │
+│ Global Lock        │ GIL (1 Thread per process)  │ None (True Parallelism)         │
+│ Data Classes       │ @dataclass(slots=True)      │ record / record struct          │
+│ Interface Concept  │ Protocol / Duck Typing      │ interface / Explicit Contract   │
+│ Resource Management│ with statement (__exit__)   │ using statement (IDisposable)   │
+│ Meta Programming   │ Metaclasses, __init_subclass│ Reflection, Source Generators   │
+└────────────────────┴─────────────────────────────┴─────────────────────────────────┘</code></pre></div></div>
+<div class="lesson-explanation prose"><h3 id="corrections-to-the-original-notes">Corrections to the original notes<a class="anchor" href="#corrections-to-the-original-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> The notes' “no race conditions between coroutines” claim is false; shared state can change while an await yields control. C# await also does not inherently schedule CPU work or require a new pool thread.</li><li><strong>Correction:</strong> <code>is</code> is identity, not numeric/string equality. Whether separately written 257 literals are the same object can depend on compilation and interning. Use == for values and <code>is None</code> for the singleton sentinel.</li><li><strong>Correction:</strong> An immutable tuple can contain mutable members. It is hashable only if all members are hashable; lists are unhashable, not lists with a changing supported hash.</li><li><strong>Correction:</strong> The shown retry decorator retries every Exception and blocks with time.sleep. Restrict transient failures, validate positive attempt counts, preserve traceback with bare raise, use async-aware sleep for async work, and protect non-idempotent side effects.</li><li><strong>Correction:</strong> <code>functools.wraps</code> preserves metadata and a <strong>wrapped</strong> link used by inspection; it does not change the wrapper's actual <code>*args, **kwargs</code> calling implementation into the original signature.</li><li><strong>Correction:</strong> ABC virtual registration does not enforce abstract implementations on the registered type. Protocol annotations are primarily a static structural contract, not automatic runtime data validation.</li><li><strong>Correction:</strong> Generator memory is bounded by retained state and item sizes, not universally O(1) regardless of pipeline behavior. Collection operation complexity and <strong>slots</strong> savings depend on the operation, implementation, and object layout.</li></ul>
+<div class="table-wrap"><table><thead><tr><th>C# habit</th><th>Python translation</th><th>Watch for</th></tr></thead><tbody><tr><td>using / await using</td><td>with / async with</td><td>Context managers can choose to suppress exceptions</td></tr><tr><td>Task-returning method call starts work</td><td>async def call returns a coroutine</td><td>Await/schedule it and own completion</td></tr><tr><td>Interface declaration</td><td>Protocol or ABC</td><td>Static checks versus runtime enforcement</td></tr><tr><td>Decimal monetary model</td><td>decimal.Decimal</td><td>Construct from strings and define rounding</td></tr><tr><td>IEnumerable pipeline</td><td>Iterator/generator pipeline</td><td>One-shot consumption and retained resources</td></tr></tbody></table></div></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Concurrency, generators and owned resources</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Choose a concurrency model for the workload and make resource lifetime explicit. The bounded async example and TaskGroup visual connect cooperative cancellation to context-manager cleanup.</p>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/lang.md"><h3 id="topic-2-global-interpreter-lock-gil--concurrency-models">Topic 2: Global Interpreter Lock (GIL) &amp; Concurrency Models</h3><h4 id="1-topic-explanation-4">1. Topic Explanation<a class="anchor" href="#1-topic-explanation-4" aria-label="Link">#</a></h4>
+<h5 id="what-is-the-gil">What is the GIL?<a class="anchor" href="#what-is-the-gil" aria-label="Link">#</a></h5>
+<p>The <strong>Global Interpreter Lock (GIL)</strong> is a mutex (mutual exclusion lock) used by CPython to ensure that <strong>only one native thread executes Python bytecode at any given moment</strong>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">[ Thread 1 ] ---&gt; Acquires GIL ---&gt; Executes Bytecode ---&gt; Releases GIL (I/O or Tick)
+[ Thread 2 ] ---&gt; Waiting for GIL -----------------------&gt; Acquires GIL ---&gt; Executes Bytecode</code></pre></div>
+<h5 id="why-does-the-gil-exist">Why does the GIL exist?<a class="anchor" href="#why-does-the-gil-exist" aria-label="Link">#</a></h5>
+<p>CPython's memory management (<code>ob_refcnt</code>) is <strong>not thread-safe</strong>. Without the GIL, concurrent operations on Python objects from multiple threads would cause race conditions, corrupting memory or reference counts. The GIL was implemented because it is simple, makes single-threaded performance blazingly fast, and makes integrating C C-extensions easy.</p>
+<h5 id="how-to-achieve-true-concurrency-in-python">How to achieve true concurrency in Python?<a class="anchor" href="#how-to-achieve-true-concurrency-in-python" aria-label="Link">#</a></h5>
+<ol><li><strong>I/O-Bound Workloads</strong> (Network requests, DB queries, File operations): Python threads work great! When a thread initiates an I/O call (e.g., <code>socket.recv()</code>), CPython <strong>releases the GIL</strong> while waiting for kernel response. <code>asyncio</code> is also ideal.</li><li><strong>CPU-Bound Workloads</strong> (Data crunching, image processing, ML): Python threads <strong>do NOT speed up execution</strong> due to GIL contention context switching overhead. Use <code>multiprocessing</code> (which spawns separate OS processes with independent memory spaces and independent GILs) or C-extensions (NumPy, CFFI, Cython) that release the GIL.</li><li><strong>Python 3.13+ Free Threading (PEP 703)</strong>: Experimental feature allowing Python binaries built with <code>--disable-gil</code> to run without a GIL using biased locking and lock-free data structures.</li></ol>
+<hr>
+<h4 id="2-interview-questions--answers-4">2. Interview Questions &amp; Answers<a class="anchor" href="#2-interview-questions--answers-4" aria-label="Link">#</a></h4>
+<h5 id="q1-why-doesnt-multithreading-in-python-speed-up-cpu-bound-operations">Q1: Why doesn't multithreading in Python speed up CPU-bound operations?<a class="anchor" href="#q1-why-doesnt-multithreading-in-python-speed-up-cpu-bound-operations" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong>
+Because of the GIL, only one thread can acquire the lock and execute bytecode at a time. Multiple CPU cores sit idle while native threads contend for the single interpreter lock. In fact, due to OS thread scheduling overhead and lock acquisition signaling (condvars), multithreaded CPU-bound code in CPython is often <strong>slower</strong> than single-threaded code.</p>
+<h5 id="q2-compare-threading-multiprocessing-and-asyncio">Q2: Compare <code>threading</code>, <code>multiprocessing</code>, and <code>asyncio</code>.<a class="anchor" href="#q2-compare-threading-multiprocessing-and-asyncio" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Model</th><th>Execution Unit</th><th>Memory</th><th>Best Used For</th><th>GIL Bottleneck?</th></tr></thead><tbody><tr><td><strong><code>threading</code></strong></td><td>OS Threads</td><td>Shared memory</td><td>I/O-bound (blocking I/O)</td><td>Yes (for CPU tasks)</td></tr><tr><td><strong><code>multiprocessing</code></strong></td><td>OS Processes</td><td>Separate memory (IPC needed)</td><td>CPU-bound computation</td><td>No (Independent GILs)</td></tr><tr><td><strong><code>asyncio</code></strong></td><td>Single-threaded Coroutines</td><td>Shared memory</td><td>High-concurrency non-blocking I/O</td><td>No (Single thread event loop)</td></tr></tbody></table></div>
+<hr>
+<h4 id="3-trickysituational-questions-4">3. Tricky/Situational Questions<a class="anchor" href="#3-trickysituational-questions-4" aria-label="Link">#</a></h4>
+<h5 id="tricky-scenario-1-deadlocks--race-conditions-with-the-gil">Tricky Scenario 1: Deadlocks &amp; Race Conditions with the GIL<a class="anchor" href="#tricky-scenario-1-deadlocks--race-conditions-with-the-gil" aria-label="Link">#</a></h5>
+<p><strong>Question:</strong> If the GIL allows only one thread to execute Python code at a time, why do we still need Thread Locks (<code>threading.Lock</code>) when modifying shared Python data structures?</p>
+<p><strong>Answer:</strong>
+The GIL guarantees atomic operations at the <strong>bytecode level</strong>, NOT at the <strong>application code level</strong>.
+CPython thread switching can occur between any two bytecode instructions (or after a fixed bytecode check interval / timeout).</p>
+<p>Consider this non-atomic Python line: <code>count += 1</code>
+Bytecode generated:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">LOAD_FAST     0 (count)
+LOAD_CONST    1 (1)
+BINARY_ADD
+STORE_FAST    0 (count)</code></pre></div>
+<p>If Thread 1 executes <code>LOAD_FAST</code> and <code>BINARY_ADD</code>, and the interpreter switches GIL ownership to Thread 2 before <code>STORE_FAST</code>, Thread 2 reads the old <code>count</code> value. Both threads overwrite each other's increments. Therefore, application-level synchronization (<code>threading.Lock</code>) is still mandatory!</p>
+<hr>
+<h4 id="4-notes--best-practices-4">4. Notes &amp; Best Practices<a class="anchor" href="#4-notes--best-practices-4" aria-label="Link">#</a></h4>
+<ul><li><strong>CPU-Bound Best Practice</strong>: Use <code>concurrent.futures.ProcessPoolExecutor</code> to easily scale CPU work across CPU cores.</li><li><strong>I/O-Bound Best Practice</strong>: Use <code>asyncio</code> (<code>aiohttp</code>, <code>httpx</code>, <code>asyncpg</code>) for maximum throughput without OS context switching overhead.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/lang.md"><h3 id="topic-3-decorators-generators--context-managers">Topic 3: Decorators, Generators &amp; Context Managers</h3><h4 id="1-topic-explanation-5">1. Topic Explanation<a class="anchor" href="#1-topic-explanation-5" aria-label="Link">#</a></h4>
+<h5 id="1-decorators">1. Decorators<a class="anchor" href="#1-decorators" aria-label="Link">#</a></h5>
+<p>A decorator is a Higher-Order Function that accepts a function as an argument, wraps it with additional behavior, and returns a new function without modifying the original source code.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">import functools
+import time
+
+def execution_logger(func):
+    @functools.wraps(func) # Preserves __name__, __doc__, and function signature
+    def wrapper(*args, **kwargs):
+        start_time = time.perf_counter()
+        result = func(*args, **kwargs)
+        duration = time.perf_counter() - start_time
+        print(f&quot;[LOG] {func.__name__} executed in {duration:.6f}s&quot;)
+        return result
+    return wrapper
+
+@execution_logger
+def compute_sum(n):
+    return sum(range(n))
+
+print(compute_sum(1_000_000))</code></pre></div>
+<h5 id="2-generators--yield">2. Generators &amp; Yield<a class="anchor" href="#2-generators--yield" aria-label="Link">#</a></h5>
+<p>Generators are special functions that return an <strong>iterator</strong>. Instead of <code>return</code>ing a completed result and destroying stack memory, a generator uses <code>yield</code> to return intermediate values lazily while saving its execution state (frame, local variables, instruction pointer).</p>
+<p><strong>Why use Generators?</strong> Memory efficiency! Loading a 10GB log file into a Python list creates a 10GB memory footprint. Generator streams it line-by-line using <code>O(1)</code> memory.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">def read_large_log(file_path):
+    with open(file_path, &#x27;r&#x27;) as file:
+        for line in file:
+            if &quot;ERROR&quot; in line:
+                yield line.strip()
+
+# Lazy evaluation
+for error_line in read_large_log(&quot;app.log&quot;):
+    print(f&quot;Processing error: {error_line}&quot;)</code></pre></div>
+<h5 id="3-context-managers-with-statement">3. Context Managers (<code>with</code> statement)<a class="anchor" href="#3-context-managers-with-statement" aria-label="Link">#</a></h5>
+<p>Context managers guarantee resource acquisition and cleanup (DB connections, locks, file handles), ensuring resources are released even if exceptions occur.
+They implement two dunder methods: <code>__enter__()</code> and <code>__exit__(exc_type, exc_val, exc_tb)</code>.</p>
+<hr>
+<h4 id="2-interview-questions--answers-5">2. Interview Questions &amp; Answers<a class="anchor" href="#2-interview-questions--answers-5" aria-label="Link">#</a></h4>
+<h5 id="q1-what-does-functoolswrapsfunc-do-inside-a-custom-decorator">Q1: What does <code>@functools.wraps(func)</code> do inside a custom decorator?<a class="anchor" href="#q1-what-does-functoolswrapsfunc-do-inside-a-custom-decorator" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong>
+When a function is decorated, the original function is replaced by the wrapper function. Without <code>@functools.wraps(func)</code>, metadata of the original function (such as <code>__name__</code>, <code>__doc__</code>, <code>__annotations__</code>, and <code>__module__</code>) is lost and replaced by the wrapper's metadata. <code>@functools.wraps</code> copies original metadata back to the wrapper, which is critical for debugging, logging, and inspection tools.</p>
+<h5 id="q2-how-does-yield-from-differ-from-yield">Q2: How does <code>yield from</code> differ from <code>yield</code>?<a class="anchor" href="#q2-how-does-yield-from-differ-from-yield" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong>
+<code>yield from &lt;iterable&gt;</code> is used to delegate generator execution to a sub-generator or iterable. It avoids manual loops and handles bidirectional communication (<code>send()</code>, <code>throw()</code>, <code>close()</code>) between caller and nested generator.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python"># Without yield from
+def combine_lists(a, b):
+    for item in a: yield item
+    for item in b: yield item
+
+# With yield from
+def combine_lists_clean(a, b):
+    yield from a
+    yield from b</code></pre></div>
+<hr>
+<h4 id="3-trickysituational-questions-5">3. Tricky/Situational Questions<a class="anchor" href="#3-trickysituational-questions-5" aria-label="Link">#</a></h4>
+<h5 id="tricky-scenario-parameterized-decorator-with-optional-arguments">Tricky Scenario: Parameterized Decorator with Optional Arguments<a class="anchor" href="#tricky-scenario-parameterized-decorator-with-optional-arguments" aria-label="Link">#</a></h5>
+<p><strong>Question:</strong> How would you write a decorator <code>@retry(retries=3, delay=1)</code> that can be used both with arguments <code>@retry(retries=5)</code> and without arguments <code>@retry</code>?</p>
+<p><strong>Answer:</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">import functools
+import time
+
+def retry(_func=None, *, retries=3, delay=0.5):
+    def decorator_retry(func):
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            attempts = 0
+            while attempts &lt; retries:
+                try:
+                    return func(*args, **kwargs)
+                except Exception as e:
+                    attempts += 1
+                    if attempts == retries:
+                        raise e
+                    time.sleep(delay)
+        return wrapper
+
+    if _func is None:
+        return decorator_retry # Called with arguments @retry(retries=5)
+    else:
+        return decorator_retry(_func) # Called without arguments @retry
+
+@retry(retries=3, delay=0.1)
+def unstable_api():
+    print(&quot;Calling API...&quot;)
+    raise ValueError(&quot;Network issue&quot;)</code></pre></div>
+<hr>
+<h4 id="4-notes--best-practices-5">4. Notes &amp; Best Practices<a class="anchor" href="#4-notes--best-practices-5" aria-label="Link">#</a></h4>
+<ul><li><strong>Generator Expressions</strong>: Use <code>(x for x in range(1000))</code> instead of list comprehension <code>[x for x in range(1000)]</code> when consuming data once to keep memory constant <code>O(1)</code>.</li><li><strong><code>contextlib</code> Utility</strong>: Create context managers quickly using <code>@contextlib.contextmanager</code> with <code>yield</code> instead of writing class <code>__enter__</code>/<code>__exit__</code>.</li></ul>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-2-bound-async-supplier-calls-and-own-their-lifetime">Example 2: bound async supplier calls and own their lifetime<a class="anchor" href="#example-2-bound-async-supplier-calls-and-own-their-lifetime" aria-label="Link">#</a></h3>
+<p>Python 3.11 TaskGroup provides a structured scope for child tasks. This helper caps both total batch size and simultaneous active lookups. The injected lookup must use a nonblocking async client and return an int for each requested SKU.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">import asyncio
+from collections.abc import Awaitable, Callable, Sequence
+
+async def fetch_stock(
+    skus: Sequence[str],
+    lookup: Callable[[str], Awaitable[int]],
+) -&gt; dict[str, int]:
+    if len(skus) &gt; 1000:
+        raise ValueError(&quot;Batch too large&quot;)
+    gate = asyncio.Semaphore(8)
+
+    async def one(sku: str) -&gt; int:
+        async with gate:
+            async with asyncio.timeout(3):
+                return await lookup(sku)
+
+    async with asyncio.TaskGroup() as group:
+        tasks = {sku: group.create_task(one(sku)) for sku in dict.fromkeys(skus)}
+    return {sku: task.result() for sku, task in tasks.items()}</code></pre></div>
+<p>The timeout starts after the concurrency slot is acquired, so it bounds lookup time, not total queued time. Add an outer deadline if the entire batch needs a limit. When one child fails with a normal exception, TaskGroup cancels its remaining children, waits for them, and raises grouped failures. Unlike .NET Task.WhenAll by itself, this scope actively coordinates sibling cancellation. The batch cap matters because a semaphore alone does not cap the number of created waiting tasks.</p>
+<blockquote class="note-quote callout-gotcha"><p>A blocking library call or <code>time.sleep</code> inside async code blocks the event-loop thread. Use an appropriate async client or move suitable blocking I/O through <code>asyncio.to_thread</code>. Do not assume threads make pure-Python CPU work parallel under the CPython 3.11 GIL.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="concurrency-and-error-boundaries">Concurrency and error boundaries<a class="anchor" href="#concurrency-and-error-boundaries" aria-label="Link">#</a></h3>
+<p>Single-threaded cooperative scheduling still permits logical races across awaits. Two coroutines can read the same balance, each suspend, and then overwrite each other's updates. Use an asyncio lock for appropriate in-process state or enforce the invariant in the authoritative database. The GIL is not an application transaction and does not remove the need for synchronization in threaded code.</p>
+<p>In Python 3.11, asyncio.CancelledError directly derives from BaseException, so an ordinary <code>except Exception</code> does not catch it. Use finally for cleanup and normally re-raise cancellation if handled explicitly. A catch-all BaseException handler can also intercept process-control signals such as KeyboardInterrupt; it is rarely the intended business-error boundary. Preserve traceback with bare <code>raise</code> inside an except block, and use <code>raise DomainError(...) from exc</code> for explicit causal translation.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>TaskGroup is an owned async scope</h3><p class="viz-sub">The helper bounds the batch and permits eight active lookups at a time.</p><div class="timeline"><div class="tl-item a"><b>Create tasks within the group</b>Waiting tasks still consume resources, so batch size is capped.</div><div class="tl-item g"><b>All succeed</b>Group exits; results can be read safely.</div><div class="tl-item r"><b>A child fails</b>Remaining children are cancelled and awaited; grouped errors propagate.</div></div></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">What changes when a C# developer moves an async workflow to Python?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Calling async def creates a coroutine that must be awaited or scheduled. Asyncio runs cooperative tasks on an event loop, so blocking work stalls that loop and shared-state races can occur across awaits. TaskGroup owns child completion and cancels siblings after a normal child failure. Type hints and concurrency controls need explicit enforcement at their relevant boundaries.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Call semantics → scheduling → lifetime.</em> "I first make task ownership explicit, then bound concurrency and avoid blocking the loop. I compare TaskGroup with WhenAll rather than assuming the names imply identical failure behavior." Explain the supplier batch.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does async create CPU parallelism?</strong> No.</li><li><strong>Does a semaphore cap total waiting tasks?</strong> No; cap the batch or use a bounded worker queue.</li><li><strong>Can coroutines race on one thread?</strong> Yes, when an invariant spans suspension points.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">Which concurrency model fits CPython 3.11 workloads?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Asyncio fits nonblocking I/O with async-aware libraries; threads can handle suitable blocking I/O. Pure-Python CPU work generally needs processes or native code that releases the GIL for parallel speedup. The usual CPython 3.11 GIL does not guarantee application-level atomicity. Interpreter/build differences must be stated when discussing newer runtimes.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Workload → backend → measurement.</em> "I distinguish waiting from CPU execution. I choose the model around the library and deployment, then measure throughput and serialization/IPC costs." Avoid a universal fastest-model claim.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does to_thread accelerate pure-Python CPU work?</strong> Generally not by bypassing the 3.11 GIL.</li><li><strong>Do processes share normal Python objects directly?</strong> No; data exchange/ownership must be designed.</li><li><strong>Does the GIL replace a lock around a compound invariant?</strong> No.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">How should Python code handle resources, cancellation, and abstraction boundaries?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Use context managers for owned resources and finally for cleanup. Normally propagate asyncio cancellation; it derives from BaseException in the 3.11 baseline. Use explicit causal exception chaining for translated failures and validate untrusted data independently of annotations. Protocols help tools check capabilities without requiring nominal inheritance.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Ownership → cancellation → contract.</em> "I keep file/client lifetime in a context manager and let cancellation leave the operation cleanly. At the boundary I validate data and translate only failures the contract owns." Compare with using and interface-based C# design.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can <code>__exit__</code> suppress an error?</strong> Yes, by returning a truthy result.</li><li><strong>Does except Exception catch CancelledError?</strong> Not asyncio.CancelledError in Python 3.11.</li><li><strong>Do annotations reject invalid JSON automatically?</strong> No; a validator/parser must enforce the schema.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/angular-qna.html"><small>← Previous</small><span>Angular Interview Q&amp;A</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/cqrs-mediatr.html"><small>Next →</small><span>CQRS &amp; MediatR</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

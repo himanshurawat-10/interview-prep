@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cache, Messaging &amp; Deployment Failures · Knowledge Hub</title>
+<meta name="description" content="Cache, Messaging &amp; Deployment Failure Scenarios through concrete constraints, failure paths and measurable outcomes. Practice clarifying assumptions, selecting a bounded design, proving correctness and handling recovery.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="production-failure-scenarios">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🔎 Real Project Scenarios</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🔎 Real Project Scenarios</span></div><h1>Cache, Messaging &amp; Deployment Failures</h1><div class="tags"><a class="tag" href="../index.html?tag=system-design">#system-design</a><a class="tag" href="../index.html?tag=devops">#devops</a><a class="tag" href="../index.html?tag=aws">#aws</a><a class="tag" href="../index.html?tag=reliability">#reliability</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">A popular cache entry expires and overwhelms the database</a><a href="#lesson-2">A background message is delivered twice or out of order</a><a href="#lesson-3">Deploy a schema change without breaking old API replicas</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Cache, Messaging &amp; Deployment Failure Scenarios through concrete constraints, failure paths and measurable outcomes.</li><li>Practice clarifying assumptions, selecting a bounded design, proving correctness and handling recovery.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. A popular cache entry expires and overwhelms the database</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Work through the problem, answer, code, expected outcome and visual before practicing the follow-ups aloud.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="a-popular-cache-entry-expires-and-overwhelms-the-database">A popular cache entry expires and overwhelms the database<a class="anchor" href="#a-popular-cache-entry-expires-and-overwhelms-the-database" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> Thousands of requests miss the same expired cache key at once. Every API replica reloads the same expensive database result, and latency spikes.</p>
+<p><strong>Interview answer.</strong> Measure hot-key concentration, cache hit/miss rates, refresh duration and database load. Coalesce concurrent fills within each process, bound refresh concurrency and consider stale-while-revalidate when the freshness contract allows it. A per-process lock does not coordinate all replicas.</p>
+<p>Use TTL jitter to avoid synchronized expiry across different keys. For cross-process coordination, a distributed ownership lease requires unique tokens, expiry and safe release; a crashed owner must not block refresh forever. Permit a bounded stale response only for data where that is acceptable, never silently for authorization or balances. Protect the database with admission control even when the cache is unavailable.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Conceptual bounded single-flight contract, not a full lock library:
+// 1. Read cache. If fresh, return it.
+// 2. Join/create one refresh task for this key.
+// 3. Refresh owner loads authoritative state with a deadline.
+// 4. Publish a versioned result and release ownership in finally.
+// 5. Waiters either await within budget or use explicitly allowed stale data.
+// Cross-replica leases must check an ownership token on release;
+// deleting a lock key blindly can release a newer owner&#x27;s lease.</code></pre></div>
+<p><strong>Expected outcome and verification.</strong> For a single process and one key, concurrent misses should coalesce into one refresh instead ofN loads. Across replicas the permitted refresh count follows the chosen coordination design. Test owner failure, slow fill, lease expiry, waiter cancellation and cache outage; the comments are a protocol outline, not a compiled implementation.</p>
+<p><strong>Trade-offs and failure handling.</strong> Caching changes consistency, invalidation and operational behavior. It is useful when the workload has reuse and a defined freshness budget; it does not make incorrect SQL or an overloaded writer disappear.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>A popular cache entry expires and overwhelms the database</h3><div class="grid-3"><div class="mini-card a"><h4>1. Expiry storm</h4><p>N misses<br>N identical DB loads</p></div><div class="mini-card p"><h4>2. Coalesce and bound</h4><p>one owner per chosen scope<br>waiters +deadline</p></div><div class="mini-card g"><h4>3. Publish version</h4><p>fresh or explicitly allowed stale<br>recover owner failure</p></div></div></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">Thousands of requests miss the same expired cache key at once. Every API replica reloads the same expensive database result, and latency spikes.</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Measure hot-key concentration, cache hit/miss rates, refresh duration and database load. Coalesce concurrent fills within each process, bound refresh concurrency and consider stale-while-revalidate when the freshness contract allows it. A per-process lock does not coordinate all replicas.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Clarify the contract and capacity, name the important failure mode, explain the code/diagram, then state the expected measurable result and recovery behavior.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>What if refresh takes longer than the lease? What if values are tenant-specific? What if stale data is forbidden? How does a hot key differ from many different keys?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. A background message is delivered twice or out of order</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Work through the problem, answer, code, expected outcome and visual before practicing the follow-ups aloud.</p>
+<div class="lesson-explanation prose"><h3 id="a-background-message-is-delivered-twice-or-out-of-order">A background message is delivered twice or out of order<a class="anchor" href="#a-background-message-is-delivered-twice-or-out-of-order" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> An SQS consumer receives a duplicate message, then an older update after a newer one. How do you avoid double effects and state regression?</p>
+<p><strong>Interview answer.</strong> Assume delivery can repeat according to the queue’s contract. Use a stable message/business operation ID, make the local effect and dedup record atomic, and protect order-sensitive state with an explicit version or sequence policy. Acknowledgement comes after the durable effect commits.</p>
+<p>A transaction can insert a unique inbox message ID and conditionally update the aggregate. If the message was already processed, replay/no-op without repeating the effect. An older aggregate version must not overwrite a newer one. External effects require their own idempotency/reconciliation protocol; local inbox storage does not atomically commit a third-party HTTP request.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">BEGIN;
+INSERT INTO inbox(message_id) VALUES($1) ON CONFLICT DO NOTHING;
+-- The application checks whether it inserted a new inbox row.
+-- Only the new owner applies the conditional business change:
+UPDATE projections SET value=$2,version=$3
+WHERE aggregate_id=$4 AND version&lt;$3;
+COMMIT;
+-- Acknowledge only after commit. Define whether skipped versions are
+-- allowed; event deltas may require strict sequencing or replay instead.</code></pre></div>
+<p><strong>Expected outcome and verification.</strong> A repeated message does not repeat its local business effect. Version9 arriving after version10 cannot regress an overwrite-style projection to9. For delta events such as increments, simply discarding older versions may lose required effects; the event contract must define sequencing and recovery.</p>
+<p><strong>Trade-offs and failure handling.</strong> Set visibility timeouts and renewals for measured job duration, bound retries, track receive attempts and DLQ age, and support replay with the same IDs. FIFO grouping/deduplication features can help specific workloads but do not replace end-to-end business idempotency.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>A background message is delivered twice or out of order</h3><div class="grid-3"><div class="mini-card a"><h4>1. Delivery reality</h4><p>duplicate IDs<br>out-of-order versions</p></div><div class="mini-card p"><h4>2. Atomic local handling</h4><p>inbox unique key +effect<br>version policy</p></div><div class="mini-card g"><h4>3. Commit then acknowledge</h4><p>safe duplicate replay<br>DLQ/reconciliation path</p></div></div></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">An SQS consumer receives a duplicate message, then an older update after a newer one. How do you avoid double effects and state regression?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Assume delivery can repeat according to the queue’s contract. Use a stable message/business operation ID, make the local effect and dedup record atomic, and protect order-sensitive state with an explicit version or sequence policy. Acknowledgement comes after the durable effect commits.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Clarify the contract and capacity, name the important failure mode, explain the code/diagram, then state the expected measurable result and recovery behavior.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>What if the worker commits but crashes before acknowledgement? What if a poison message never succeeds? What if one aggregate needs ordering but others should run in parallel?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Deploy a schema change without breaking old API replicas</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Work through the problem, answer, code, expected outcome and visual before practicing the follow-ups aloud.</p>
+<div class="lesson-explanation prose"><h3 id="deploy-a-schema-change-without-breaking-old-api-replicas">Deploy a schema change without breaking old API replicas<a class="anchor" href="#deploy-a-schema-change-without-breaking-old-api-replicas" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> A rolling deployment introduces a new required column while old API replicas are still serving requests. A direct rename/drop or immediate NOT NULL change could break them.</p>
+<p><strong>Interview answer.</strong> Use expand-and-contract: add a compatible representation, deploy readers/writers that tolerate both forms, backfill in bounded batches, validate constraints and only then remove the old representation after every dependent version has moved. Coordinate background workers, reports and rollback versions too.</p>
+<p>Avoid performing an unbounded backfill in a startup migration on every replica. Assign one migration owner, monitor lock waits and progress, set appropriate budgets and make data migration restartable. PostgreSQL supports staged constraint validation for selected constraints, but each operation’s locking and rewrite behavior must be checked for the target version and table.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- Example staging sequence; inspect locks and plan per deployment:
+ALTER TABLE customers ADD COLUMN display_name text;
+-- Deploy compatible code, then backfill bounded primary-key ranges:
+UPDATE customers SET display_name=name
+WHERE id&gt;$1 AND id&lt;=$2 AND display_name IS NULL;
+-- Validate completeness and compatibility before enforcing/removing.
+-- Do not drop name until old API/worker/report versions and rollback
+-- procedures no longer depend on it.</code></pre></div>
+<p><strong>Expected outcome and verification.</strong> Old replicas continue to function during expansion. Backfill retries do not overwrite a newer explicitly written display_name because only null rows are filled. The final contract change happens after compatibility checks, not merely after one application deployment succeeds.</p>
+<p><strong>Trade-offs and failure handling.</strong> Separate application rollback from data rollback. A rollback binary cannot recreate dropped data or undo every schema change. Test restore/recovery and the mixed-version window in a representative environment; add an observable completion gate before contracting.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Deploy a schema change without breaking old API replicas</h3><div class="grid-3"><div class="mini-card a"><h4>1. Expand</h4><p>add compatible column<br>old/new code coexist</p></div><div class="mini-card p"><h4>2. Migrate safely</h4><p>bounded restartable backfill<br>validate invariants</p></div><div class="mini-card g"><h4>3. Contract</h4><p>all dependencies moved<br>remove old shape with recovery plan</p></div></div></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">A rolling deployment introduces a new required column while old API replicas are still serving requests. A direct rename/drop or immediate NOT NULL change could break them.</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Use expand-and-contract: add a compatible representation, deploy readers/writers that tolerate both forms, backfill in bounded batches, validate constraints and only then remove the old representation after every dependent version has moved. Coordinate background workers, reports and rollback versions too.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Clarify the contract and capacity, name the important failure mode, explain the code/diagram, then state the expected measurable result and recovery behavior.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>What if old writers continue changing name during the backfill? How do dual-write consistency and a cutover gate work? What if validation takes hours? What is the rollback plan after data loss?</p></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues-at-least-once-delivery.html" target="_blank" rel="noopener noreferrer">SQS at-least-once delivery</a></li><li><a href="https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying" target="_blank" rel="noopener noreferrer">EF migrations</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/api-incident-scenarios.html"><small>← Previous</small><span>Slow APIs, Timeouts &amp; Production Diagnostics</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><span></span></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

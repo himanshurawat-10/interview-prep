@@ -1,0 +1,1366 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Senior Technical Scenarios · Knowledge Hub</title>
+<meta name="description" content="Answer every scenario with one loop: **Clarify → Measure → Hypothesize → Fix → Verify → Prevent**. Say *mitigate first, root-cause second* for production incidents. Low CPU + timeouts = something is **waiting** (thread-pool starvation, DB/HTTP connection pool, locks); high CPU = something is **worki">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="tech-scenarios">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🎯 Interview Prep QnA</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🎯 Interview Prep QnA</span></div><h1>Senior Technical Scenarios</h1><div class="tags"><a class="tag" href="../index.html?tag=dotnet">#dotnet</a><a class="tag" href="../index.html?tag=angular">#angular</a><a class="tag" href="../index.html?tag=architecture">#architecture</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=performance">#performance</a><a class="tag" href="../index.html?tag=security">#security</a><a class="tag" href="../index.html?tag=caching">#caching</a><a class="tag" href="../index.html?tag=aspnet-core">#aspnet-core</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Interview Prep QnA/tech-scenario.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Production diagnosis and capacity</a><a href="#lesson-2">Authentication, authorization and tenant isolation</a><a href="#lesson-3">Race-safe operations and reliable processing</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Answer every scenario with one loop: <strong>Clarify → Measure → Hypothesize → Fix → Verify → Prevent</strong>. Say <em>mitigate first, root-cause second</em> for production incidents.</li><li>Low CPU + timeouts = something is <strong>waiting</strong> (thread-pool starvation, DB/HTTP connection pool, locks); high CPU = something is <strong>working</strong> (hot loop, GC, serialization).</li><li>Duplicates and stale state are race conditions: use <strong>atomic reservation</strong> (<code>SET NX</code>, unique index, rowversion), never check-then-act.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Production diagnosis and capacity</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Start with a bounded symptom and evidence that can disprove a hypothesis. Apply that process to deployment regressions, data access, cache load and frontend or infrastructure bottlenecks.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-every-scenario-is-a-mini-incident-review">The mental model: every scenario is a mini incident review<a class="anchor" href="#the-mental-model-every-scenario-is-a-mini-incident-review" aria-label="Link">#</a></h3>
+<p><strong>Practical gap drills.</strong> <a href="incident-correctness-scenarios.html">Production Privacy, Fencing &amp; Fairness</a>, <a href="incident-integration-scenarios.html">Webhooks, Reconnects &amp; Network Incidents</a>. See the <a href="../coverage-audit.html">six-track coverage audit</a> for runnable code, checked outcomes and verification limits.
+For the newer constraint-driven practice, work through <a href="large-data-scenarios.html">5GB files and limited RAM</a>, <a href="database-choice-scenarios.html">PostgreSQL versus MySQL and connection budgets</a>, <a href="api-incident-scenarios.html">slow APIs and timeout incidents</a>, and <a href="production-failure-scenarios.html">cache, message and deployment failures</a>. These add twelve integrated scenarios with explicit problem statements, sample answers, code, expected outcomes, visuals and follow-ups.</p>
+<p>Interviewers asking "the API is slow after a deploy — what do you do?" are not testing whether you know <code>dotnet-dump</code>. They are testing whether you have a <strong>repeatable method</strong> under pressure. The notes give 26 good answer scripts; this section gives you the <em>skeleton</em> that turns any of them (or a scenario you have never seen) into a structured senior answer.</p>
+<div class="table-wrap"><table><thead><tr><th>Step</th><th>What you say</th><th>Typical evidence / tools</th></tr></thead><tbody><tr><td><strong>1. Clarify</strong></td><td>Scope and blast radius: all endpoints or one? all tenants? since when? what changed?</td><td>Deploy log, feature-flag history, status of dependencies</td></tr><tr><td><strong>2. Measure</strong></td><td>Compare <em>before vs after</em> on p95/p99, error rate, saturation (CPU, threads, pools)</td><td>App Insights / Grafana, <code>dotnet-counters</code>, Query Store</td></tr><tr><td><strong>3. Hypothesize</strong></td><td>Name 2–3 candidate causes that <strong>fit the symptom pattern</strong>, rank them</td><td>"Low CPU + queueing ⇒ waiting, not working"</td></tr><tr><td><strong>4. Fix</strong></td><td><em>Mitigate first</em> (rollback, flag off, scale), then the real fix</td><td>Slot swap, feature flag, hotfix PR</td></tr><tr><td><strong>5. Verify</strong></td><td>Same dashboard, same percentile, same load — prove it</td><td>Load test, canary metrics</td></tr><tr><td><strong>6. Prevent</strong></td><td>Guardrail so it can't recur silently</td><td>CI perf test, analyzer, alert, runbook</td></tr></tbody></table></div>
+<blockquote class="note-quote callout-tip"><p>Spend ~20 seconds on <strong>Clarify</strong> out loud. Asking "did anything change — deploy, config, traffic, data volume?" signals production experience more than any tool name does.</p></blockquote></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="senior-c--net--angular-technical-scenarios---comprehensive-interview-guide">Senior C# / .NET / Angular Technical Scenarios - Comprehensive Interview Guide<a class="anchor" href="#senior-c--net--angular-technical-scenarios---comprehensive-interview-guide" aria-label="Link">#</a></h3>
+<p>This guide covers 25 real-world technical scenarios, architecture patterns, and troubleshooting strategies commonly encountered in Senior C# / .NET / Angular developer interviews.</p>
+<hr></details><h3 id="table-of-contents">Table of Contents</h3><ol><li><a href="#1-web-api-slowdown-post-deployment">Web API Slowdown Post-Deployment</a></li><li><a href="#2-concurrency-control-in-entity-framework-core">Concurrency Control in Entity Framework Core</a></li><li><a href="#3-high-throughput-scalability-thousands-reqmin">High-Throughput Scalability (Thousands Req/Min)</a></li><li><a href="#4-identifying-10-second-api-bottlenecks">Identifying 10+ Second API Bottlenecks</a></li><li><a href="#5-optimizing-sql-queries-on-millions-of-records">Optimizing SQL Queries on Millions of Records</a></li><li><a href="#6-spa-authentication-jwt-vs-cookies">SPA Authentication: JWT vs Cookies</a></li><li><a href="#7-secure-jwt-expiration--refresh-token-rotation">Secure JWT Expiration &amp; Refresh Token Rotation</a></li><li><a href="#8-protecting-rest-apis-sqli-xss-and-csrf">Protecting REST APIs: SQLi, XSS, and CSRF</a></li><li><a href="#9-debugging--fixing-file-upload-corruption">Debugging &amp; Fixing File Upload Corruption</a></li><li><a href="#10-high-volume-asynchronous-email-processing">High-Volume Asynchronous Email Processing</a></li><li><a href="#11-multi-level-caching-strategies">Multi-Level Caching Strategies</a></li><li><a href="#12-troubleshooting-unreproducible-production-bugs">Troubleshooting Unreproducible Production Bugs</a></li><li><a href="#13-multi-tenant-database-architecture">Multi-Tenant Database Architecture</a></li><li><a href="#14-role-based-access-control-rbac--policy-authorization">Role-Based Access Control (RBAC) &amp; Policy Authorization</a></li><li><a href="#15-securing-secrets-in-azure--managed-identity">Securing Secrets in Azure &amp; Managed Identity</a></li><li><a href="#16-angular-frontend-performance-optimization">Angular Frontend Performance Optimization</a></li><li><a href="#17-angular-lazy-loading--preloading-strategies">Angular Lazy Loading &amp; Preloading Strategies</a></li><li><a href="#18-state-management-in-angular-rxjs--signals">State Management in Angular (RxJS &amp; Signals)</a></li><li><a href="#19-preventing-duplicate-request-submissions-idempotency">Preventing Duplicate Request Submissions (Idempotency)</a></li><li><a href="#20-real-time-notifications-with-signalr">Real-Time Notifications with SignalR</a></li><li><a href="#21-production-logging-tracing--monitoring-strategy">Production Logging, Tracing &amp; Monitoring Strategy</a></li><li><a href="#22-cicd-pipelines-with-azure-devops--github-actions">CI/CD Pipelines with Azure DevOps / GitHub Actions</a></li><li><a href="#23-zero-downtime-rollback-strategies">Zero-Downtime Rollback Strategies</a></li><li><a href="#24-microservices-secure-communication--service-mesh">Microservices Secure Communication &amp; Service Mesh</a></li><li><a href="#25-star-production-issue-resolution-walkthrough">STAR Production Issue Resolution Walkthrough</a></li></ol>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="1-web-api-slowdown-post-deployment">1. Web API Slowdown Post-Deployment</h3><h5 id="topic-explanation">Topic Explanation<a class="anchor" href="#topic-explanation" aria-label="Link">#</a></h5>
+<p>A sudden drop in API performance immediately following a deployment points to specific execution changes introduced in the latest release. Common root causes include <strong>thread pool starvation</strong> (due to sync-over-async code), <strong>missing database indexes</strong> (or un-applied DB migration scripts), <strong>unindexed ORM query changes</strong>, <strong>memory leaks/excessive GC pressure</strong>, or <strong>degraded external dependencies</strong>.</p>
+<h6 id="real-project-scenario">Real Project Scenario<a class="anchor" href="#real-project-scenario" aria-label="Link">#</a></h6>
+<p>After deploying an e-commerce checkout update, response times jumped from 150ms to 4.5 seconds under standard traffic. Investigation revealed a developer introduced <code>.Result</code> on an async gRPC inventory call inside a loops context, causing thread pool exhaustion on worker nodes.</p>
+<h5 id="interview-questions--answers">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers" aria-label="Link">#</a></h5>
+<p><strong>Q1: How do you systematically investigate an API performance degradation post-deployment?</strong></p>
+<ul><li><strong>Answer:</strong>
+<ol><li><strong>Check Telemetry &amp; APM:</strong> Inspect Azure Application Insights, Datadog, or Grafana dashboards to compare APM metrics (p95/p99 latency, request rates, error rates) before and after deployment.</li><li><strong>Isolate Latency Sources:</strong> Determine whether the bottleneck is CPU, Memory, Database (lock waits/slow queries), Network, or External Dependencies via APM dependency maps.</li><li><strong>Inspect Release Diff:</strong> Review <code>git diff</code> of the release tag to pinpoint modified DB queries, HTTP calls, or middleware.</li><li><strong>Evaluate Infrastructure Metrics:</strong> Check CPU usage, Memory (GC pause frequency), and Thread Pool Queue Length (<code>ThreadPool.GetAvailableThreads</code>).</li><li><strong>Triage Strategy:</strong> If the degradation impacts revenue or core workflows, trigger an immediate blue/green slot swap rollback while analyzing logs in parallel.</li></ol></li></ul>
+<h5 id="tricky--situational-questions">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions" aria-label="Link">#</a></h5>
+<p><strong>Q: CPU usage is low (15%), but requests are queuing and timing out after deployment. What could be happening?</strong></p>
+<ul><li><strong>Answer:</strong> This classic symptom indicates <strong>Thread Pool Starvation</strong> or <strong>Database Connection Pool Exhaustion</strong>.
+<ul><li><strong>Thread Pool Starvation:</strong> Caused by sync-over-async calls (<code>.Result</code>, <code>.Wait()</code>, <code>.GetAwaiter().GetResult()</code>). Threads block waiting for I/O completion tasks, consuming available worker threads while CPU stays idle.</li><li><strong>Connection Pool Exhaustion:</strong> DB connections are not being disposed, or long-running transactions lock connections, blocking incoming HTTP threads from acquiring a DB connection from <code>Microsoft.Data.SqlClient</code> connection pool.</li></ul></li></ul>
+<h5 id="notes--best-practices">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices" aria-label="Link">#</a></h5>
+<ul><li>Never use blocking sync-over-async calls (<code>Task.Wait()</code>, <code>Task.Result</code>). Always propagate <code>async/await</code> up the call stack.</li><li>Implement health checks and automated blue/green deployment rollbacks if p99 latency breaches thresholds.</li><li>Use APM tool profiling (e.g., Application Insights Profiler or dotTrace) to obtain method-level flame graphs under load.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"A Web API suddenly becomes slow after deployment. How would you investigate and resolve the issue?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"My immediate triage strategy follows a 4-step diagnostic path:</em>
+<em>First, I check APM dashboards (Azure Application Insights / Datadog) to compare p95/p99 latency, CPU, and DB dependency spans before and after the release.</em>
+<em>Second, if CPU is low but latency is high, I check for <strong>Thread Pool Starvation</strong> caused by sync-over-async code (<code>.Result</code> or <code>.Wait()</code>) or <strong>Database Connection Pool Exhaustion</strong>.</em>
+<em>Third, I review the <code>git diff</code> of the release to identify unindexed ORM queries or modified middleware.</em>
+<em>Fourth, if it's a critical production outage, I trigger an instant blue/green slot swap rollback while inspecting thread dumps (<code>dotnet-dump</code>) in parallel."</em></p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="3-high-throughput-scalability-thousands-reqmin">3. High-Throughput Scalability (Thousands Req/Min)</h3><h5 id="topic-explanation-2">Topic Explanation<a class="anchor" href="#topic-explanation-2" aria-label="Link">#</a></h5>
+<p>Handling high throughput (10,000+ requests per minute) requires addressing bottlenecks across all application tiers: Compute, Network, Data Access, and Messaging.</p>
+<p>Key Scalability Pillars:</p>
+<ul><li><strong>Stateless Application Tier:</strong> Allows horizontal autoscaling (Scale-Out) across multiple app instances behind a Layer 7 Load Balancer (Azure Application Gateway / NGINX).</li><li><strong>Asynchronous Non-Blocking I/O:</strong> <code>async</code>/<code>await</code> unlocks worker threads during network/file/DB I/O operations.</li><li><strong>Distributed Caching:</strong> Redis mitigates database read pressure.</li><li><strong>Database Optimization:</strong> Read Replicas, Connection Pooling, CQRS pattern.</li><li><strong>Asynchronous Offloading:</strong> Message queues (RabbitMQ / Azure Service Bus) process non-critical operations out-of-band.</li></ul>
+<h6 id="real-project-scenario-2">Real Project Scenario<a class="anchor" href="#real-project-scenario-2" aria-label="Link">#</a></h6>
+<p>A black-friday ticketing platform scales to handle 50,000 requests/min by serving seating availability from Redis clusters, queuing ticket purchase requests to RabbitMQ, and dynamically autoscaling Kubernetes PODs based on HTTP queue depth metrics.</p>
+<h5 id="interview-questions--answers-2">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-2" aria-label="Link">#</a></h5>
+<p><strong>Q1: What architecting decisions ensure an ASP.NET Core application scales horizontally?</strong></p>
+<ul><li><strong>Answer:</strong>
+<ol><li><strong>Stateless Web Nodes:</strong> Store session state in Redis or external tokens (JWT), never in-memory (<code>SessionState</code>).</li><li><strong>Distributed Caching:</strong> Use <code>IDistributedCache</code> backed by Redis cluster.</li><li><strong>Connection Management:</strong> Inject <code>HttpClient</code> via <code>IHttpClientFactory</code> to avoid socket exhaustion. Ensure EF Core uses <code>DbContextPool</code> (<code>services.AddDbContextPool&lt;AppDbContext&gt;()</code>) to reuse context instances.</li><li><strong>Asynchronous Architecture:</strong> End-to-end <code>async</code>/<code>await</code> across controllers, services, and repositories.</li></ol></li></ul>
+<h5 id="tricky--situational-questions-2">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-2" aria-label="Link">#</a></h5>
+<p><strong>Q: You scaled your Web API horizontally from 2 to 20 instances, but overall throughput stopped increasing and latency increased. Why?</strong></p>
+<ul><li><strong>Answer:</strong> The bottleneck shifted down the stack—most commonly to the <strong>Database Connection Limits</strong> or <strong>Shared Resource Contention</strong>.
+<ul><li>Each app instance opens its own connection pool. 20 instances can saturate max allowed connections on the database server, leading to connection timeout queues.</li><li>Solution: Implement DB Read Replicas, PgBouncer/Azure SQL Data API builder connection poolers, and aggressive distributed caching.</li></ul></li></ul>
+<h5 id="notes--best-practices-2">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-2" aria-label="Link">#</a></h5>
+<ul><li>Use <code>AddDbContextPool</code> for high-throughput EF Core apps to eliminate instantiation overhead.</li><li>Offload heavy writes asynchronously via MassTransit / Azure Service Bus.</li><li>Configure Rate Limiting middleware (<code>Microsoft.AspNetCore.RateLimiting</code>) to safeguard endpoints against DDoS spikes.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-2">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-2" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"Your application receives thousands of requests per minute. How would you improve scalability?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"I scale high-throughput .NET applications across 4 layers:</em></p>
+<ol><li><strong><em>Stateless Web Tier:</strong> Ensure no session state lives in-memory, enabling horizontal autoscaling behind a Load Balancer.</em></li><li><strong><em>Async &amp; DB Pooling:</strong> Enforce end-to-end <code>async/await</code> non-blocking I/O and use <code>AddDbContextPool</code> to eliminate EF Core context allocation overhead.</em></li><li><strong><em>Caching Layer:</strong> Implement Redis distributed caching for read-heavy operations to shield the database.</em></li><li><strong><em>Asynchronous Offloading:</strong> Use message queues (RabbitMQ or Azure Service Bus via MassTransit) to handle heavy write operations out-of-band."</em></li></ol></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="4-identifying-10-second-api-bottlenecks">4. Identifying 10+ Second API Bottlenecks</h3><h5 id="topic-explanation-3">Topic Explanation<a class="anchor" href="#topic-explanation-3" aria-label="Link">#</a></h5>
+<p>An API call taking &gt; 10 seconds is usually stuck in one of four categories:</p>
+<ol><li><strong>Long-running Database Queries</strong> (Missing indexes, full table scans, deadlocks).</li><li><strong>Sequential External HTTP / Remote Calls</strong> (Waterfall network requests).</li><li><strong>Thread Blockage / Deadlocks</strong> (Sync-over-async, heavy CPU lock contention).</li><li><strong>N+1 ORM Query Execution</strong> (Lazy loading in loops).</li></ol>
+<h6 id="diagnostic-workflow">Diagnostic Workflow<a class="anchor" href="#diagnostic-workflow" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">[User Request] 
+      │
+      ▼
+[APM / OpenTelemetry Trace]
+      │
+      ├─► DB Span (&gt; 8s) ────► Analyze Execution Plan / Query Store
+      ├─► External HTTP (&gt; 7s)► Parallelize (Task.WhenAll) / Circuit Breaker
+      ├─► N+1 Query Spikes ──► Replace with .Include() / Explicit Joins
+      └─► CPU/Thread Lock ───► Collect Thread Dump (dotnet-dump)</code></pre></div>
+<h5 id="interview-questions--answers-3">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-3" aria-label="Link">#</a></h5>
+<p><strong>Q1: What tools and techniques do you use to locate a 10-second delay in ASP.NET Core?</strong></p>
+<ul><li><strong>Answer:</strong>
+<ol><li><strong>Distributed Tracing:</strong> Use OpenTelemetry / Application Insights to view the full waterfall request timeline across microservices and DB calls.</li><li><strong>Database Diagnostics:</strong> Enable EF Core Sensitive Data Logging / Command logging or query SQL Server <code>sys.dm_exec_requests</code> and Query Store for long-running execution plans.</li><li><strong>Process Profiling:</strong> In production, capture a process dump using <code>dotnet-dump collect -p &lt;PID&gt;</code> and analyze thread call stacks using <code>dotnet-dump analyze</code> (<code>clrstack -all</code>).</li></ol></li></ul>
+<h5 id="tricky--situational-questions-3">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-3" aria-label="Link">#</a></h5>
+<p><strong>Q: A controller method calls 4 independent third-party APIs. Each API takes 2.5 seconds. Total API execution time is 10 seconds. How do you reduce it to ~2.5 seconds?</strong></p>
+<ul><li><p><strong>Answer:</strong> Execute calls in parallel using <code>Task.WhenAll</code> instead of awaiting them sequentially.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// BAD: Sequential execution (2.5s * 4 = 10s)
+var res1 = await _serviceA.GetDataAsync();
+var res2 = await _serviceB.GetDataAsync();
+
+// GOOD: Parallel execution (~2.5s total)
+var task1 = _serviceA.GetDataAsync();
+var task2 = _serviceB.GetDataAsync();
+var task3 = _serviceC.GetDataAsync();
+var task4 = _serviceD.GetDataAsync();
+
+await Task.WhenAll(task1, task2, task3, task4);</code></pre></div></li></ul>
+<h5 id="notes--best-practices-3">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-3" aria-label="Link">#</a></h5>
+<ul><li>Set strict <code>HttpClient.Timeout</code> thresholds (e.g., 3 seconds) with Polly retry/circuit breaker policies.</li><li>Never run lazy-loaded EF Core queries inside <code>foreach</code> loops.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-3">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-3" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"An API call takes more than 10 seconds to respond. What steps would you take to identify the bottleneck?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"I use OpenTelemetry or Application Insights distributed tracing to pinpoint the exact latency waterfall span.</em>
+<em>If the delay is in the database, I check SQL Server Query Store for missing indexes or unindexed ORM N+1 queries in loops.</em>
+<em>If the delay is from multiple external HTTP calls, I refactor sequential <code>await</code> statements into parallel execution using <code>Task.WhenAll</code>.</em>
+<em>If the CPU is locked, I collect a thread dump using <code>dotnet-dump</code> to check for thread lock contention or sync-over-async blocking calls."</em></p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="5-optimizing-sql-queries-on-millions-of-records">5. Optimizing SQL Queries on Millions of Records</h3><h5 id="topic-explanation-4">Topic Explanation<a class="anchor" href="#topic-explanation-4" aria-label="Link">#</a></h5>
+<p>Optimizing queries on tables containing millions or tens of millions of rows requires minimizing Disk I/O, CPU cycles, and memory allocation.</p>
+<p>Key Database Optimization Strategies:</p>
+<ul><li><strong>Execution Plan Analysis:</strong> Look for <code>Index Scan</code> vs <code>Index Seek</code>, <code>Implicit Conversion</code>, and <code>Key Lookup</code>.</li><li><strong>Covering Indexes:</strong> Include queried columns in <code>INCLUDE (...)</code> clause to avoid key lookups.</li><li><strong>SARGable Queries:</strong> Avoid wrapping indexed columns in functions (e.g., <code>WHERE YEAR(CreatedDate) = 2024</code> prevents index usage; use <code>WHERE CreatedDate &gt;= &#x27;2024-01-01&#x27; AND CreatedDate &lt; &#x27;2025-01-01&#x27;</code>).</li><li><strong>Table Partitioning:</strong> Partition large historic data tables by range (e.g., Date by Month/Year).</li><li><strong>Columnstore Indexes:</strong> Ideal for analytical / reporting queries across massive datasets.</li></ul>
+<h6 id="real-project-scenario-3">Real Project Scenario<a class="anchor" href="#real-project-scenario-3" aria-label="Link">#</a></h6>
+<p>A financial audit log table containing 45 million rows took 14 seconds to display customer transaction history. Adding a non-clustered composite index on <code>(CustomerId, TransactionDate DESC)</code> with <code>INCLUDE (Amount, Status)</code> reduced response time to 12ms by enabling a <strong>Covering Index Seek</strong>.</p>
+<h5 id="interview-questions--answers-4">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-4" aria-label="Link">#</a></h5>
+<p><strong>Q1: How do you identify why a SQL query is running slowly on a 10M record table?</strong></p>
+<ul><li><strong>Answer:</strong>
+<ol><li>Generate the <strong>Actual Execution Plan</strong> (<code>SET STATISTICS IO, TIME ON</code> or SSMS execution plan).</li><li>Inspect high-cost operators (e.g., Clustered Index Scans, Sorts, Hash Matches).</li><li>Check for missing index recommendations or warning flags (e.g., implicit datatype conversions).</li><li>Evaluate table statistics freshness using <code>DBCC SHOW_STATISTICS</code>. Update out-of-date stats via <code>UPDATE STATISTICS TableName</code>.</li></ol></li></ul>
+<h5 id="tricky--situational-questions-4">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-4" aria-label="Link">#</a></h5>
+<p><strong>Q: What is "Parameter Sniffing" in SQL Server and how do you fix it?</strong></p>
+<ul><li><strong>Answer:</strong> Parameter Sniffing occurs when SQL Server compiles an execution plan tailored to parameters passed during initial execution. If subsequent parameters have vastly different data distributions (e.g., 1 row vs 500,000 rows), the cached plan becomes inefficient.
+<ul><li><strong>Fixes:</strong>
+<ol><li>Use <code>OPTION (RECOMPILE)</code> query hint for variable distribution queries.</li><li>Use <code>OPTION (OPTIMIZE FOR (@Param = value))</code> or assign parameters to local variables inside stored procedures.</li></ol></li></ul></li></ul>
+<h5 id="notes--best-practices-4">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-4" aria-label="Link">#</a></h5>
+<ul><li>Eliminate <code>SELECT *</code>. Select only required columns.</li><li>Avoid non-SARGable operators like <code>LIKE &#x27;%search%&#x27;</code> (leading wildcards force full table scans). Use Full-Text Search instead.</li><li>Utilize <code>AsNoTracking()</code> in EF Core for read-only queries.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-4">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-4" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"Your SQL query is performing poorly on a table with millions of records. How would you optimize it?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"I start by analyzing the <strong>Actual Execution Plan</strong> and <code>SET STATISTICS IO, TIME ON</code> to find high-cost operations like Clustered Index Scans or Key Lookups.</em>
+<em>First, I create a non-clustered composite <strong>Covering Index</strong> with <code>INCLUDE (...)</code> columns to satisfy the query directly from the index.</em>
+<em>Second, I verify query SARGability, removing functions from indexed columns (e.g. replacing <code>WHERE YEAR(Date) = 2024</code> with date range boundaries).</em>
+<em>Third, if Parameter Sniffing is skewing the plan, I use <code>OPTION (RECOMPILE)</code> hints or optimize table statistics."</em></p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="11-multi-level-caching-strategies">11. Multi-Level Caching Strategies</h3><h5 id="topic-explanation-5">Topic Explanation<a class="anchor" href="#topic-explanation-5" aria-label="Link">#</a></h5>
+<p>Caching reduces database load and speeds up response times by storing frequently accessed, slow-changing data in fast-access memory tiers.</p>
+<h6 id="multi-level-caching-topology-l1--l2">Multi-Level Caching Topology (L1 + L2)<a class="anchor" href="#multi-level-caching-topology-l1--l2" aria-label="Link">#</a></h6>
+<ul><li><strong>L1 Cache (In-Memory <code>IMemoryCache</code>):</strong> Extremely fast sub-millisecond access directly inside app process memory. Non-shared across nodes.</li><li><strong>L2 Cache (Distributed <code>IDistributedCache</code> / Redis):</strong> Shared across all horizontally scaled API instances. Maintains consistency.</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">[Request] ──► [L1: In-Memory Cache] ──(Hit)──► Return Data
+                     │ (Miss)
+                     ▼
+              [L2: Distributed Redis Cache] ──(Hit)──► Populate L1 ──► Return
+                     │ (Miss)
+                     ▼
+              [Database Query] ──► Populate L2 &amp; L1 ──► Return</code></pre></div>
+<h5 id="interview-questions--answers-5">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-5" aria-label="Link">#</a></h5>
+<p><strong>Q1: What is the "Cache Stampede" (Thundering Herd) problem, and how do you prevent it?</strong></p>
+<ul><li><strong>Answer:</strong> Cache Stampede occurs when a high-traffic cache key expires. Hundreds of concurrent requests simultaneously hit a cache miss and execute the expensive database query at the exact same moment, overloading the DB.
+<ul><li><strong>Solution:</strong> Use <strong>Semaphore Locks</strong> (<code>SemaphoreSlim</code>) or double-checked locking patterns to ensure only <em>one</em> thread fetches data from DB on cache miss while others await result.</li></ul></li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">private static readonly SemaphoreSlim _semaphore = new SemaphoreSlim(1, 1);
+
+public async Task&lt;ProductDto&gt; GetProductAsync(int productId)
+{
+    string cacheKey = $&quot;product:{productId}&quot;;
+    if (_memoryCache.TryGetValue(cacheKey, out ProductDto product)) return product;
+
+    await _semaphore.WaitAsync();
+    try
+    {
+        // Double-check cache inside lock
+        if (_memoryCache.TryGetValue(cacheKey, out product)) return product;
+
+        product = await _dbContext.Products.Where(p =&gt; p.Id == productId).Select(p =&gt; new ProductDto(...)).FirstOrDefaultAsync();
+        _memoryCache.Set(cacheKey, product, TimeSpan.FromMinutes(10));
+        return product;
+    }
+    finally
+    {
+        _semaphore.Release();
+    }
+}</code></pre></div>
+<h5 id="tricky--situational-questions-5">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-5" aria-label="Link">#</a></h5>
+<p><strong>Q: How do you handle cache invalidation across 10 API nodes when DB data is updated?</strong></p>
+<ul><li><strong>Answer:</strong> Use <strong>Redis Pub/Sub</strong> or <strong>MassTransit Bus Events</strong>. When an update occurs on Node A, publish a <code>CacheInvalidatedEvent(key)</code> to Redis Pub/Sub. All 10 API instances subscribed to the channel clear their local L1 memory cache for that key.</li></ul>
+<h5 id="notes--best-practices-5">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-5" aria-label="Link">#</a></h5>
+<ul><li>Apply <strong>Cache-Aside Pattern</strong> as standard practice.</li><li>Always set Absolute and Sliding Expiration timeouts to prevent stale memory bloat.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-5">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-5" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"How would you implement caching to reduce database load?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"I implement a <strong>Multi-Level Cache (L1 + L2)</strong> using the <strong>Cache-Aside Pattern</strong>.</em>
+<em>L1 is in-memory (<code>IMemoryCache</code>) for sub-millisecond local node reads, while L2 is a shared Redis cluster (<code>IDistributedCache</code>) across all API nodes.</em>
+<em>To prevent <strong>Cache Stampedes</strong> (Thundering Herd), I use <code>SemaphoreSlim</code> locks to ensure only one thread queries the database on a cache miss while others await.</em>
+<em>For cache invalidation, I publish invalidation events over Redis Pub/Sub when data updates occur."</em></p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="12-troubleshooting-unreproducible-production-bugs">12. Troubleshooting Unreproducible Production Bugs</h3><h5 id="topic-explanation-6">Topic Explanation<a class="anchor" href="#topic-explanation-6" aria-label="Link">#</a></h5>
+<p>Bugs that occur strictly in production are usually driven by <strong>concurrency contention</strong>, <strong>environment/data differences</strong>, <strong>network latency edge cases</strong>, or <strong>unhandled race conditions</strong>.</p>
+<h6 id="systematic-troubleshooting-framework">Systematic Troubleshooting Framework<a class="anchor" href="#systematic-troubleshooting-framework" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text"> 1. Telemetry Analysis     ──► Correlate CorrelationId in Log Aggregator (Seq / App Insights)
+ 2. Memory / Process Dumps ──► Capture dotnet-dump or dotnet-gcdump for state inspection
+ 3. Data Auditing          ──► Compare production schema/data edge cases vs local seed data
+ 4. Traffic Replay         ──► Reconstruct exact HTTP payload sequence in staging sandbox</code></pre></div>
+<h5 id="interview-questions--answers-6">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-6" aria-label="Link">#</a></h5>
+<p><strong>Q1: How do Correlation IDs help debug issues across microservices?</strong></p>
+<ul><li><strong>Answer:</strong> A Correlation ID is a unique GUID generated at the API Gateway or entry point and passed down via HTTP Headers (<code>X-Correlation-ID</code>) across every downstream HTTP call, message queue, and DB span. When an error occurs, searching for the Correlation ID in centralized logging (Seq, Kibana, App Insights) displays the entire end-to-end execution trace across all services.</li></ul>
+<h5 id="tricky--situational-questions-6">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-6" aria-label="Link">#</a></h5>
+<p><strong>Q: A production bug occurs only during peak traffic hours once every few days. Logs show <code>NullReferenceException</code> without clear stack context. How do you catch it?</strong></p>
+<ul><li><strong>Answer:</strong>
+<ol><li>Enable structured log capturing with contextual metadata (enrich loggers with User ID, Request Body, State Parameters via Serilog <code>LogContext.PushProperty</code>).</li><li>Attach conditional diagnostic counters or <code>EventSource</code> listeners to log when null states are encountered.</li><li>Enable <strong>First Chance Exception logging</strong> in Application Insights or capture dump files automatically on crash via <code>dotnet-monitor</code> / <code>createdump</code>.</li></ol></li></ul>
+<h5 id="notes--best-practices-6">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-6" aria-label="Link">#</a></h5>
+<ul><li>Enforce <strong>Structured Logging</strong> (JSON) instead of unstructured string formatting.</li><li>Never swallow exceptions in empty <code>catch</code> blocks.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-6">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-6" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"A production bug occurs that you can't reproduce locally. How would you troubleshoot it?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"I follow a structured production diagnostic workflow:</em>
+<em>First, I trace the end-to-end request timeline using <strong>Correlation IDs</strong> (<code>X-Correlation-ID</code>) in Serilog and Seq/Application Insights.</em>
+<em>Second, if the issue is a crash or memory leak, I capture a production process dump using <code>dotnet-dump collect</code> and inspect call stacks and object heaps using <code>dotnet-dump analyze</code>.</em>
+<em>Third, I audit data differences between production and local databases and use Serilog <code>LogContext</code> to enrich contextual metadata around edge cases."</em></p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="16-angular-frontend-performance-optimization">16. Angular Frontend Performance Optimization</h3><h5 id="topic-explanation-7">Topic Explanation<a class="anchor" href="#topic-explanation-7" aria-label="Link">#</a></h5>
+<p>As Angular applications grow, bundle sizes expand and default change detection execution can degrade frame rates, leading to UI lag.</p>
+<h6 id="core-optimization-techniques">Core Optimization Techniques<a class="anchor" href="#core-optimization-techniques" aria-label="Link">#</a></h6>
+<ol><li><strong><code>ChangeDetectionStrategy.OnPush</code>:</strong> Disables automatic top-down change detection checks for components. Re-evaluates views only when <code>@Input()</code> references change or Signals / Observables emit values.</li><li><strong><code>trackBy</code> (or new <code>@for</code> block):</strong> Prevents DOM node re-rendering when updating arrays in template loops.</li><li><strong>Lazy Loading Routes:</strong> Splits application bundles into feature chunks loaded on-demand.</li><li><strong>Deferrable Views (<code>@defer</code>):</strong> Lazy-loads template dependencies (components, directives) directly inside templates based on triggers (e.g., <code>on viewport</code>).</li><li><strong>Unsubscribing Observables:</strong> Prevents memory leaks using <code>takeUntilDestroyed()</code>, <code>AsyncPipe</code>, or <code>rxResource</code>.</li></ol>
+<h5 id="code-example-onpush--defer">Code Example: OnPush + Defer<a class="anchor" href="#code-example-onpush--defer" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">@Component({
+  selector: &#x27;app-analytics-dashboard&#x27;,
+  standalone: true,
+  imports: [CommonModule, HeavyChartComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    &lt;h2&gt;Analytics&lt;/h2&gt;
+    @defer (on viewport) {
+      &lt;app-heavy-chart [data]=&quot;chartData()&quot; /&gt;
+    } @placeholder {
+      &lt;div class=&quot;skeleton-loader&quot;&gt;Loading Chart...&lt;/div&gt;
+    }
+  `
+})
+public class AnalyticsDashboardComponent {
+  chartData = input.required&lt;ChartData[]&gt;();
+}</code></pre></div>
+<h5 id="interview-questions--answers-7">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-7" aria-label="Link">#</a></h5>
+<p><strong>Q1: How does <code>ChangeDetectionStrategy.OnPush</code> improve Angular performance?</strong></p>
+<ul><li><strong>Answer:</strong> By default, Angular runs change detection across the <em>entire</em> component tree on any async event (clicks, timers, HTTP responses). <code>OnPush</code> instructs Angular to skip checking component subtrees unless:
+<ul><li>An <code>@Input()</code> reference changes.</li><li>An event handler bound in the component's template fires.</li><li>A Signal / <code>AsyncPipe</code> bound in the template updates.</li></ul></li></ul>
+<h5 id="tricky--situational-questions-7">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-7" aria-label="Link">#</a></h5>
+<p><strong>Q: An array of 5,000 items in an Angular list is updated by appending 1 new item. The UI freezes for 2 seconds. How do you fix it?</strong></p>
+<ul><li><strong>Answer:</strong>
+<ol><li>Upgrade to Angular's modern template loop syntax <code>@for (item of items(); track item.id)</code> or use <code>trackBy: trackById</code> with <code>*ngFor</code>.</li><li>Implement <strong>Virtual Scrolling</strong> (<code>CdkVirtualScrollViewport</code> from <code>@angular/cdk/scrolling</code>) to render only the ~20 items currently visible in the DOM viewport.</li></ol></li></ul>
+<h5 id="notes--best-practices-7">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-7" aria-label="Link">#</a></h5>
+<ul><li>Set <code>OnPush</code> change detection globally by default.</li><li>Analyze bundle compositions using <code>webpack-bundle-analyzer</code> or Source Map Explorer.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-7">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-7" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"Your Angular application becomes slow as it grows. What optimization techniques would you apply?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"I apply 5 core Angular optimization strategies:</em></p>
+<ol><li><em>Set <code>ChangeDetectionStrategy.OnPush</code> across all components to eliminate unnecessary Zone.js change detection sweeps.</em></li><li><em>Use <code>@defer (on viewport)</code> to lazy-load heavy sub-components directly inside templates.</em></li><li><em>Use <code>@for (item of items; track item.id)</code> and CDK Virtual Scrolling to render long lists efficiently.</em></li><li><em>Prevent memory leaks by auto-unsubscribing using <code>takeUntilDestroyed()</code> or <code>AsyncPipe</code>.</em></li><li><em>Enforce route-level lazy loading to keep the main JavaScript bundle small."</em></li></ol></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="17-angular-lazy-loading--preloading-strategies">17. Angular Lazy Loading &amp; Preloading Strategies</h3><h5 id="topic-explanation-8">Topic Explanation<a class="anchor" href="#topic-explanation-8" aria-label="Link">#</a></h5>
+<p>Lazy loading defers loading non-critical route module JavaScript files until the user navigates to that path, drastically reducing initial load time (FCP / LCP).</p>
+<h6 id="preloading-strategies">Preloading Strategies<a class="anchor" href="#preloading-strategies" aria-label="Link">#</a></h6>
+<ul><li><strong>NoPreloading (Default):</strong> Modules loaded strictly on navigation request.</li><li><strong>PreloadAllModules:</strong> Lazy modules loaded in the background immediately after initial app load completes.</li><li><strong>Custom / Quicklink Strategy:</strong> Preloads routes dynamically when links enter the user's viewport.</li></ul>
+<h5 id="implementation-standalone-components-syntax">Implementation (Standalone Components Syntax)<a class="anchor" href="#implementation-standalone-components-syntax" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">// app.routes.ts
+export const routes: Routes = [
+  {
+    path: &#x27;dashboard&#x27;,
+    loadComponent: () =&gt; import(&#x27;./features/dashboard/dashboard.component&#x27;).then(m =&gt; m.DashboardComponent)
+  },
+  {
+    path: &#x27;admin&#x27;,
+    loadChildren: () =&gt; import(&#x27;./features/admin/admin.routes&#x27;).then(m =&gt; m.ADMIN_ROUTES)
+  }
+];
+
+// app.config.ts
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideRouter(routes, withPreloading(PreloadAllModules))
+  ]
+};</code></pre></div>
+<h5 id="interview-questions--answers-8">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-8" aria-label="Link">#</a></h5>
+<p><strong>Q1: How do you build a custom preloading strategy in Angular?</strong></p>
+<ul><li><strong>Answer:</strong> Implement <code>PreloadingStrategy</code> interface and check custom route <code>data</code> flags to selectively preload high-priority routes:</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">@Injectable({ providedIn: &#x27;root&#x27; })
+public class SelectivePreloadStrategy implements PreloadingStrategy {
+  preload(route: Route, load: () =&gt; Observable&lt;any&gt;): Observable&lt;any&gt; {
+    return route.data &amp;&amp; route.data[&#x27;preload&#x27;] === true ? load() : of(null);
+  }
+}</code></pre></div>
+<h5 id="tricky--situational-questions-8">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-8" aria-label="Link">#</a></h5>
+<p><strong>Q: Can a lazy-loaded route module be injected into the root <code>AppComponent</code> directly? What happens if you do?</strong></p>
+<ul><li><strong>Answer:</strong> If <code>AppComponent</code> imports a component directly from a lazy feature directory, Webpack bundles that component into the <code>main.js</code> bundle, completely breaking lazy chunk isolation.</li></ul>
+<h5 id="notes--best-practices-8">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-8" aria-label="Link">#</a></h5>
+<ul><li>Use standalone components (<code>loadComponent</code>) in modern Angular (v14+).</li><li>Enforce chunk budget limits in <code>angular.json</code> (<code>maximumWarning: &quot;500kb&quot;</code>).</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-8">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-8" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"How would you implement lazy loading in Angular to improve performance?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"In modern Angular, I use standalone component routing with <code>loadComponent: () =&gt; import(&#x27;./feature&#x27;).then(m =&gt; m.FeatureComponent)</code>.</em>
+<em>To optimize user experience after initial page render, I configure background preloading using <code>withPreloading(PreloadAllModules)</code> or a custom <code>PreloadingStrategy</code> that checks route metadata.</em>
+<em>I also set bundle budget warnings in <code>angular.json</code> to prevent oversized initial chunks during CI builds."</em></p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="18-state-management-in-angular-rxjs--signals">18. State Management in Angular (RxJS &amp; Signals)</h3><h5 id="topic-explanation-9">Topic Explanation<a class="anchor" href="#topic-explanation-9" aria-label="Link">#</a></h5>
+<p>State management handles data flow across disconnected Angular components.</p>
+<h6 id="evolution-of-angular-state-management">Evolution of Angular State Management<a class="anchor" href="#evolution-of-angular-state-management" aria-label="Link">#</a></h6>
+<ol><li><strong>RxJS Service-with-a-Store Pattern:</strong> Manages state locally via <code>BehaviorSubject</code> and <code>asObservable()</code>.</li><li><strong>Signals (Angular 16+ Fine-Grained Reactive State):</strong> Synchronous reactivity primitives (<code>signal</code>, <code>computed</code>, <code>effect</code>) that eliminate Zone.js overhead for template updates.</li><li><strong>NgRx / SignalStore:</strong> Enterprise-scale unidirectional state management pattern (Actions, Reducers, Effects, Selectors).</li></ol>
+<h5 id="modern-signalstore--service-pattern-example">Modern SignalStore / Service Pattern Example<a class="anchor" href="#modern-signalstore--service-pattern-example" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">@Injectable({ providedIn: &#x27;root&#x27; })
+public class UserStateService {
+  // 1. Writable State Signal
+  private _users = signal&lt;User[]&gt;([]);
+
+  // 2. Readonly Computed Signals
+  public readonly users = this._users.asReadonly();
+  public readonly activeUserCount = computed(() =&gt; this._users().filter(u =&gt; u.isActive).length);
+
+  // 3. Actions
+  public addUser(user: User): void {
+    this._users.update(current =&gt; [...current, user]);
+  }
+}</code></pre></div>
+<h5 id="interview-questions--answers-9">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-9" aria-label="Link">#</a></h5>
+<p><strong>Q1: What are the key advantages of Angular Signals over RxJS Observables for UI state?</strong></p>
+<ul><li><strong>Answer:</strong>
+<ul><li><strong>No Memory Leaks:</strong> Signals do not require manual unsubscription.</li><li><strong>Synchronous Access:</strong> Read values directly via <code>mySignal()</code> without subscribing.</li><li><strong>Fine-Grained Reactivity:</strong> Updates target specific DOM nodes directly without triggering global change detection cycles.</li></ul></li></ul>
+<h5 id="tricky--situational-questions-9">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-9" aria-label="Link">#</a></h5>
+<p><strong>Q: When would you still choose RxJS Observables over Angular Signals?</strong></p>
+<ul><li><strong>Answer:</strong> Choose RxJS for <strong>Asynchronous &amp; Event Stream Data Operations</strong>—such as handling HTTP request pipelines, WebSocket real-time feeds, debouncing user search keystrokes (<code>debounceTime</code>), or cancelling out-of-order requests (<code>switchMap</code>). Signals are designed for <strong>State Storage</strong>, while RxJS handles <strong>Asynchronous Data Streams</strong>.</li></ul>
+<h5 id="notes--best-practices-9">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-9" aria-label="Link">#</a></h5>
+<ul><li>Use Signals for UI State and RxJS for Async Operations. Convert using <code>toSignal()</code> and <code>toObservable()</code>.</li><li>Keep state immutable when updating Signals (<code>signal.update()</code>).</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-9">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-9" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"How would you manage state across multiple Angular components?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"I use a hybrid approach tailored to reactivity needs:</em>
+<em>For <strong>UI &amp; Local Component State</strong>, I use <strong>Angular Signals</strong> (<code>signal</code>, <code>computed</code>, <code>effect</code>) because they provide fine-grained, synchronous reactivity without memory leak overhead.</em>
+<em>For <strong>Async Event Streams &amp; HTTP Pipelines</strong>, I use <strong>RxJS Observables</strong> (<code>switchMap</code>, <code>debounceTime</code>).</em>
+<em>For large enterprise applications, I organize global state using <strong>NgRx SignalStore</strong>."</em></p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="21-production-logging-tracing--monitoring-strategy">21. Production Logging, Tracing &amp; Monitoring Strategy</h3><h5 id="topic-explanation-10">Topic Explanation<a class="anchor" href="#topic-explanation-10" aria-label="Link">#</a></h5>
+<p>A robust production observability strategy rests on three core pillars: <strong>Logs</strong>, <strong>Metrics</strong>, and <strong>Traces</strong>.</p>
+<h6 id="observability-stack">Observability Stack<a class="anchor" href="#observability-stack" aria-label="Link">#</a></h6>
+<ul><li><strong>Structured Logging:</strong> Serilog writing JSON payloads to Seq or ELK (Elasticsearch, Logstash, Kibana).</li><li><strong>Distributed Tracing:</strong> OpenTelemetry propagation across microservice HTTP/gRPC spans.</li><li><strong>Metrics &amp; Health Checks:</strong> <code>Microsoft.Extensions.Diagnostics.HealthChecks</code> exposed to Prometheus / Azure Monitor.</li></ul>
+<h5 id="serilog-structured-logging-setup">Serilog Structured Logging Setup<a class="anchor" href="#serilog-structured-logging-setup" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">Log.Logger = new LoggerConfiguration()
+    .MinimumLevel.Information()
+    .Enrich.FromLogContext()
+    .Enrich.WithMachineName()
+    .Enrich.WithCorrelationId()
+    .WriteTo.Console(new JsonFormatter())
+    .WriteTo.Seq(&quot;http://seq-server:5341&quot;)
+    .CreateLogger();
+
+builder.Host.UseSerilog();</code></pre></div>
+<h5 id="interview-questions--answers-10">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-10" aria-label="Link">#</a></h5>
+<p><strong>Q1: What are Health Checks in ASP.NET Core, and how are they used in Kubernetes?</strong></p>
+<ul><li><strong>Answer:</strong> Health checks expose <code>/healthz/live</code> (Liveness probe - is app process alive?) and <code>/healthz/ready</code> (Readiness probe - can app reach DB and Redis?). Kubernetes polls these endpoints to decide whether to restart containers or route traffic to pods.</li></ul>
+<h5 id="tricky--situational-questions-10">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-10" aria-label="Link">#</a></h5>
+<p><strong>Q: High log volume in production is driving storage costs up and degrading application performance. How do you address this without losing critical error context?</strong></p>
+<ul><li><strong>Answer:</strong>
+<ol><li>Configure <strong>Dynamic Log Level Filtering</strong> without app restarts (e.g., set default to <code>Warning</code>, override specific namespaces to <code>Information</code>).</li><li>Implement <strong>Log Sampling</strong> for high-volume success logs.</li><li>Use Serilog <code>Destructure</code> filter to redact sensitive PII payload data (credit cards, passwords).</li></ol></li></ul>
+<h5 id="notes--best-practices-10">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-10" aria-label="Link">#</a></h5>
+<ul><li>Include <code>CorrelationId</code>, <code>TenantId</code>, and <code>UserId</code> in Serilog <code>LogContext</code>.</li><li>Monitor Garbage Collection pauses and Thread Pool Queue metrics.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-10">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-10" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"How would you design a logging and monitoring strategy for a production application?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"I design observability around <strong>Structured JSON Logging, Correlation IDs, and Health Probes</strong>.</em>
+<em>I use <strong>Serilog</strong> configured to output JSON enriched with <code>CorrelationId</code>, <code>TenantId</code>, and <code>MachineName</code> to Seq or Application Insights.</em>
+<em>I expose Kubernetes <strong>Liveness and Readiness Health Checks</strong> (<code>/healthz/live</code>, <code>/healthz/ready</code>) to monitor DB and Redis dependencies.</em>
+<em>I configure dynamic log-level filtering so we can enable verbose debugging on-demand without redeploying."</em></p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="22-cicd-pipelines-with-azure-devops--github-actions">22. CI/CD Pipelines with Azure DevOps / GitHub Actions</h3><h5 id="topic-explanation-11">Topic Explanation<a class="anchor" href="#topic-explanation-11" aria-label="Link">#</a></h5>
+<p>Automated CI/CD pipelines compile code, execute unit/integration test suites, run security audits, produce immutable artifacts, and perform zero-downtime deployments.</p>
+<h6 id="multi-stage-pipeline-structure">Multi-Stage Pipeline Structure<a class="anchor" href="#multi-stage-pipeline-structure" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text"> [Source Push] ──► [Stage 1: CI Build &amp; Test] ──► [Stage 2: Staging Deploy] ──► [Stage 3: Prod Deployment]
+                         │                              │                              │
+                         ├─► dotnet build               ├─► Run EF Migrations         ├─► Slot Swap Deploy
+                         ├─► dotnet test                └─► Integration Tests          └─► Health Check Gate
+                         └─► Vulnerability Scan</code></pre></div>
+<h5 id="github-actions-cicd-pipeline-githubworkflowsdeployyml">GitHub Actions CI/CD Pipeline (<code>.github/workflows/deploy.yml</code>)<a class="anchor" href="#github-actions-cicd-pipeline-githubworkflowsdeployyml" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-yaml">YAML</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-yaml">name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v3
+      with:
+        dotnet-version: &#x27;8.0.x&#x27;
+
+    - name: Restore Dependencies
+      run: dotnet restore
+
+    - name: Build
+      run: dotnet build --configuration Release --no-restore
+
+    - name: Run Tests
+      run: dotnet test --configuration Release --no-build --verbosity normal /p:CollectCoverage=true
+
+    - name: Publish Artifacts
+      run: dotnet publish -c Release -o ./publish
+
+    - name: Deploy to Azure App Service Staging Slot
+      uses: azure/webapps-deploy@v2
+      with:
+        app-name: &#x27;my-api-prod&#x27;
+        slot-name: &#x27;staging&#x27;
+        package: &#x27;./publish&#x27;
+
+    - name: Swap Staging to Production Slot
+      run: az webapp deployment slot swap --name my-api-prod --resource-group my-rg --slot staging --target-slot production</code></pre></div>
+<h5 id="interview-questions--answers-11">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-11" aria-label="Link">#</a></h5>
+<p><strong>Q1: How do you execute EF Core database migrations inside a CI/CD pipeline safely?</strong></p>
+<ul><li><strong>Answer:</strong> Do <strong>not</strong> execute <code>dbContext.Database.Migrate()</code> on app startup in production. Instead, generate idempotent SQL scripts in CI via <code>dotnet ef migrations script --idempotent -o migrate.sql</code> and run them against the DB using pipeline release tasks <em>before</em> swapping app code slots.</li></ul>
+<h5 id="tricky--situational-questions-11">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-11" aria-label="Link">#</a></h5>
+<p><strong>Q: A CI/CD deployment swaps the production slot, but post-swap health checks fail. How does the pipeline recover automatically?</strong></p>
+<ul><li><strong>Answer:</strong> Configure Azure App Service <strong>Auto-Swap with Health Check Enablement</strong> or pipeline post-deployment verification steps. If <code>/healthz</code> returns non-200 within 2 minutes post-swap, the CLI task automatically issues an instant slot swap reversal (<code>az webapp deployment slot swap</code>), restoring the previous operational build.</li></ul>
+<h5 id="notes--best-practices-11">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-11" aria-label="Link">#</a></h5>
+<ul><li>Store secrets in Azure Key Vault / Pipeline Secrets.</li><li>Never check in compiled binaries or local config secrets.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-11">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-11" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"How would you implement a CI/CD pipeline for an ASP.NET Core application using Azure DevOps or GitHub Actions?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"I structure pipelines into automated build, test, and release stages:</em>
+<em>The <strong>CI Stage</strong> restores dependencies, compiles code, runs unit tests with coverage thresholds, and performs NuGet vulnerability scans.</em>
+<em>Before deployment, I execute idempotent EF Core SQL scripts (<code>dotnet ef migrations script --idempotent</code>) against the staging database.</em>
+<em>The <strong>CD Stage</strong> deploys to an Azure App Service Staging Slot, executes automated health checks, and performs an instant <strong>Zero-Downtime Slot Swap</strong> to production."</em></p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="23-zero-downtime-rollback-strategies">23. Zero-Downtime Rollback Strategies</h3><h5 id="topic-explanation-12">Topic Explanation<a class="anchor" href="#topic-explanation-12" aria-label="Link">#</a></h5>
+<p>Rollbacks must be executed without service interruption or data loss.</p>
+<h6 id="key-strategies">Key Strategies<a class="anchor" href="#key-strategies" aria-label="Link">#</a></h6>
+<ol><li><strong>Blue/Green Deployment (App Service Deployment Slots):</strong> Running two identical production environments. Traffic is routed via instantaneous virtual network IP swap.</li><li><strong>Canary Deployments:</strong> Shifting 5% of user traffic to the new build; gradually scaling to 100% if error rates remain nominal.</li><li><strong>Feature Flags (LaunchDarkly / Azure App Configuration):</strong> Decouples code deployment from feature exposure. Instantly disable broken features without redeploying code.</li></ol>
+<h6 id="database-backward-compatibility-expand-contract-pattern">Database Backward Compatibility (Expand-Contract Pattern)<a class="anchor" href="#database-backward-compatibility-expand-contract-pattern" aria-label="Link">#</a></h6>
+<p>Database schema changes must be split across releases to ensure old and new app versions operate concurrently without breaking:</p>
+<ul><li><strong>Step 1 (Expand):</strong> Add new column <code>FullName</code> alongside <code>FirstName</code> and <code>LastName</code>. Deploy code that writes to both.</li><li><strong>Step 2 (Migrate):</strong> Backfill historical data.</li><li><strong>Step 3 (Contract):</strong> Remove old columns in a subsequent release.</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">       Expand Phase                     Migrate Phase                    Contract Phase
+ ┌──────────────────────┐         ┌──────────────────────┐         ┌──────────────────────┐
+ │ FirstName, LastName  │  ───►   │  FullName (Populated)│  ───►   │  FullName (Only)     │
+ │ FullName (Null/New)  │         │  FirstName, LastName │         │  (Old columns dropped│
+ └──────────────────────┘         └──────────────────────┘         └──────────────────────┘</code></pre></div>
+<h5 id="interview-questions--answers-12">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-12" aria-label="Link">#</a></h5>
+<p><strong>Q1: What is the Expand-Contract (Parallel Change) database design pattern?</strong></p>
+<ul><li><strong>Answer:</strong> A pattern that breaks breaking DB migrations into non-breaking, incremental phases (Expand data model, Migrate data, Contract old model), allowing previous and new application code versions to run concurrently during blue/green deployments.</li></ul>
+<h5 id="tricky--situational-questions-12">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-12" aria-label="Link">#</a></h5>
+<p><strong>Q: You performed a slot swap rollback due to a bug, but the new code version had already modified table column data structures. How do you recover?</strong></p>
+<ul><li><strong>Answer:</strong> If the DB migration followed the <strong>Expand-Contract pattern</strong>, the old code version continues reading its original columns uninterrupted. If non-backward-compatible scripts were forced, recovery requires restoring point-in-time DB snapshots (<code>PITR</code>) or executing compensating migration scripts.</li></ul>
+<h5 id="notes--best-practices-12">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-12" aria-label="Link">#</a></h5>
+<ul><li>Always implement Expand-Contract pattern for database schema modifications.</li><li>Utilize Feature Flags for high-risk release items.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-12">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-12" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"A deployment fails after reaching production. How would you perform a rollback with minimal downtime?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"I design deployments so rollbacks require zero downtime:</em>
+<em>First, using <strong>Azure App Service Deployment Slots</strong>, I perform an instant slot swap reversal (<code>az webapp deployment slot swap</code>) to restore the previous known-good web build in under 5 seconds.</em>
+<em>Second, for feature-specific issues, I use <strong>Feature Flags</strong> (LaunchDarkly / Azure App Configuration) to turn off problematic features without redeploying code.</em>
+<em>Third, for database changes, I enforce the <strong>Expand-Contract (Parallel Change) Pattern</strong>, ensuring DB schema updates are backward-compatible with previous code versions."</em></p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="25-star-production-issue-resolution-walkthrough">25. STAR Production Issue Resolution Walkthrough</h3><h5 id="situation">Situation<a class="anchor" href="#situation" aria-label="Link">#</a></h5>
+<p>During a high-profile marketing event, our production e-commerce API experienced catastrophic slowdowns: HTTP 504 Gateway Timeouts surged to 35%, API response times degraded from 120ms to over 15 seconds, and worker nodes triggered CPU throttling alarms.</p>
+<h5 id="task">Task<a class="anchor" href="#task" aria-label="Link">#</a></h5>
+<p>As the Senior .NET Lead, I was responsible for immediately stabilizing the application, identifying the root cause under high-pressure conditions, deploying a fix with zero data loss, and establishing safeguards against recurrence.</p>
+<h5 id="action">Action<a class="anchor" href="#action" aria-label="Link">#</a></h5>
+<h6 id="phase-1-triage--immediate-mitigation">Phase 1: Triage &amp; Immediate Mitigation<a class="anchor" href="#phase-1-triage--immediate-mitigation" aria-label="Link">#</a></h6>
+<ol><li><strong>Mitigation:</strong> Examined APM dashboards; identified Azure SQL Database DTU utilization reached 100%. Spun up additional read-replica database capacity immediately to reduce lock pressure.</li><li><strong>Diagnostics:</strong> Pulled process dumps using <code>dotnet-dump</code> and queried SQL Server <code>sys.dm_exec_requests</code>.</li><li><strong>Root Cause Discovery:</strong> Discovered a recent PR introduced un-indexed LINQ queries inside an un-cached loop:
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// UNOPTIMIZED CODE: Caused N+1 full table scans on 12M row table
+foreach (var item in orderItems)
+{
+    var status = await _context.InventoryStatuses.FirstOrDefaultAsync(i =&gt; i.SKU == item.SKU);
+}</code></pre></div></li></ol>
+<h6 id="phase-2-hotfix--verification">Phase 2: Hotfix &amp; Verification<a class="anchor" href="#phase-2-hotfix--verification" aria-label="Link">#</a></h6>
+<ol><li>Replaced the loop query with a bulk parameterized <code>Contains()</code> LINQ query and wrapped lookup results in Redis distributed cache.</li><li>Created a targeted composite index <code>IX_InventoryStatuses_SKU</code> via non-blocking <code>CREATE INDEX CONCURRENTLY</code> script.</li><li>Deployed the fix through staging via blue/green deployment slots.</li></ol>
+<h5 id="result">Result<a class="anchor" href="#result" aria-label="Link">#</a></h5>
+<ul><li><strong>Performance Restoration:</strong> Response times dropped from <strong>15,000ms back to 45ms</strong> (a <strong>99.7% reduction</strong>).</li><li><strong>System Stability:</strong> HTTP 504 errors dropped to 0%. SQL DTU utilization stabilized at 18%.</li><li><strong>Preventive Governance:</strong> Implemented EF Core query logging interceptors in CI integration test suites to reject queries executing full table scans prior to merging code.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-13">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-13" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"Tell us about the most challenging production issue you've solved and explain your approach from investigation to resolution."</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"During a high-traffic event, our API response times spiked to 15s with 35% 504 timeouts, and Azure SQL DTU hit 100%.</em>
+<em>I immediately analyzed APM metrics and captured a process dump using <code>dotnet-dump</code>, discovering a recent PR introduced an unindexed LINQ query executed inside an uncached <code>foreach</code> loop (N+1 query scanning 12M rows).</em>
+<em>I replaced the loop with a bulk <code>Contains()</code> query, added a non-clustered composite index, and cached lookup data in Redis.</em>
+<em>Response times dropped from <strong>15,000ms to 45ms</strong>, and I added a CI interceptor to block unindexed full table scans from being merged in future PRs."</em></p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="framework-applied-1--api-slow-right-after-a-deployment">Framework applied 1 — "API slow right after a deployment"<a class="anchor" href="#framework-applied-1--api-slow-right-after-a-deployment" aria-label="Link">#</a></h3>
+<ol><li><strong>Clarify:</strong> all endpoints slow → shared resource (thread pool, DB, cache); one endpoint → code/query in that release.</li><li><strong>Measure:</strong> p95 4.5 s vs 150 ms, CPU 15 %, thread count climbing, <code>threadpool-queue-length</code> &gt; 0 for long periods.</li><li><strong>Hypothesize:</strong> low CPU + rising threads + queue ⇒ <strong>thread-pool starvation</strong> (sync-over-async) or <strong>connection-pool exhaustion</strong>.</li><li><strong>Fix:</strong> swap slots back <em>now</em>; then find the blocking call in the release diff.</li><li><strong>Verify / Prevent:</strong> p95 back to baseline under the same load; add an analyzer guardrail (<code>VSTHRD002</code> from Microsoft.VisualStudio.Threading.Analyzers, or a <code>BannedSymbols.txt</code> entry for <code>Task.Result</code>/<code>Task.Wait</code>), and a load test gate in the pipeline.</li></ol>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-bash">Bash</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-bash"># Live triage on the box (no restart, no debugger)
+dotnet-counters monitor -p &lt;pid&gt; --counters System.Runtime
+#   threadpool-thread-count  ↑ steadily   threadpool-queue-length  &gt; 0   cpu-usage  low  → starvation
+dotnet-dump collect -p &lt;pid&gt;          # then: dotnet-dump analyze → clrstack -all / pstacks</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ What the dump shows hundreds of threads blocked in
+public IActionResult Checkout(CartDto cart)
+{
+    foreach (var line in cart.Lines)
+        _inventory.ReserveAsync(line.Sku, line.Qty).Wait();   // blocks a pool thread per call
+    return Ok();
+}
+
+// ✅ Async all the way + bounded parallelism instead of a serial loop
+public async Task&lt;IActionResult&gt; Checkout(CartDto cart, CancellationToken ct)
+{
+    await Parallel.ForEachAsync(cart.Lines, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct },
+        async (line, token) =&gt; await _inventory.ReserveAsync(line.Sku, line.Qty, token));
+    return Ok();
+}</code></pre></div></div>
+<div class="lesson-explanation prose"><h3 id="when-to-reach-for-which-mitigation">When to reach for which mitigation<a class="anchor" href="#when-to-reach-for-which-mitigation" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>First lever (minutes)</th><th>Then (hours/days)</th></tr></thead><tbody><tr><td>Regression right after a deploy</td><td>Slot swap / roll back</td><td>Diff the release, fix forward with a test</td></tr><tr><td>One risky feature misbehaving</td><td>Feature flag <strong>off</strong></td><td>Fix behind the flag, re-enable gradually</td></tr><tr><td>Traffic spike, healthy code</td><td>Scale out + rate-limit</td><td>Cache, queue writes, capacity plan</td></tr><tr><td>DB saturated (DTU / CPU 100 %)</td><td>Kill runaway query, scale tier</td><td>Index / plan fix, Query Store forced plan</td></tr><tr><td>Data corrupted by new code</td><td>Stop writes (flag), keep evidence</td><td>Compensating script / PITR restore</td></tr><tr><td><strong>Don't</strong> roll back when…</td><td>the release ran a non-backward-compatible migration</td><td>Use expand–contract so you always can</td></tr></tbody></table></div></div>
+<div class="lesson-explanation prose"><h3 id="rapid-fire-revision-scenario--first-3-checks--go-to-fix">Rapid-fire revision: scenario → first 3 checks → go-to fix<a class="anchor" href="#rapid-fire-revision-scenario--first-3-checks--go-to-fix" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Scenario</th><th>First 3 things to check</th><th>Go-to fix</th></tr></thead><tbody><tr><td><strong>1.</strong> Slow after deploy</td><td>p95 before/after · CPU vs thread count · release diff</td><td>Roll back, remove sync-over-async / bad query</td></tr><tr><td><strong>2.</strong> Concurrent edits</td><td>Lost updates? · contention level · retry cost</td><td><code>[Timestamp]</code> rowversion + handle <code>DbUpdateConcurrencyException</code></td></tr><tr><td><strong>3.</strong> 1000s req/min</td><td>Statefulness · DB connection count · cache hit ratio</td><td>Stateless scale-out, Redis, queue heavy writes</td></tr><tr><td><strong>4.</strong> 10 s endpoint</td><td>Trace waterfall · DB span vs HTTP span · N+1 count</td><td><code>Task.WhenAll</code>, projection, index</td></tr><tr><td><strong>5.</strong> Slow SQL on 10M rows</td><td>Actual plan · <code>STATISTICS IO</code> reads · SARGability</td><td>Covering index, rewrite predicate, fix sniffing</td></tr><tr><td><strong>6.</strong> SPA auth choice</td><td>XSS exposure · same-site deploy? · revocation need</td><td>BFF + <code>HttpOnly</code> <code>SameSite</code> cookies</td></tr><tr><td><strong>7.</strong> JWT expiry mid-session</td><td>Token lifetimes · storage location · multi-tab</td><td>Interceptor + rotation + reuse detection</td></tr><tr><td><strong>8.</strong> SQLi/XSS/CSRF</td><td>Raw SQL usage · <code>innerHTML</code>/bypass calls · cookie auth</td><td>Parameters, CSP, antiforgery + SameSite</td></tr><tr><td><strong>9.</strong> Corrupt uploads</td><td>Byte count vs original · stream position · text decoding</td><td>Rewind/copy streams, hash check, stream to blob</td></tr><tr><td><strong>10.</strong> Bulk email</td><td>Sync in request? · provider 429s · duplicate sends</td><td>Queue + worker + backoff + idempotency key</td></tr><tr><td><strong>11.</strong> DB overloaded by reads</td><td>Hot keys · hit ratio · invalidation path</td><td>Cache-aside L1/L2, per-key stampede lock</td></tr><tr><td><strong>12.</strong> Prod-only bug</td><td>Correlation id trail · data shape diff · timing/load</td><td>Enriched logs, dump on crash, replay in staging</td></tr><tr><td><strong>13.</strong> Multi-tenant data</td><td>Isolation requirement · tenant resolution · bypass paths</td><td>Global query filter + analyzer + tests</td></tr><tr><td><strong>14.</strong> RBAC</td><td>Role vs resource rules · token staleness · test coverage</td><td>Policies + handlers, short tokens / security stamp</td></tr><tr><td><strong>15.</strong> Secrets in Azure</td><td>Secrets in config/repo? · identity type · pipeline logs</td><td>Managed Identity + Key Vault</td></tr><tr><td><strong>16.</strong> Angular sluggish</td><td>Change-detection count · list sizes · bundle size</td><td><code>OnPush</code>/signals, <code>@for track</code>, virtual scroll, <code>@defer</code></td></tr><tr><td><strong>17.</strong> Big initial bundle</td><td>Eager imports · route config · budgets</td><td><code>loadComponent</code>/<code>loadChildren</code>, preloading strategy</td></tr><tr><td><strong>18.</strong> Shared state mess</td><td>Who mutates? · async vs sync data · scale of app</td><td>Signals for state, RxJS for streams, SignalStore</td></tr><tr><td><strong>19.</strong> Duplicate submits</td><td>UI double-click · client retries · DB constraint</td><td><code>exhaustMap</code> + <code>Idempotency-Key</code> (SET NX) + unique index</td></tr><tr><td><strong>20.</strong> Real-time notify</td><td>Instance count · auth on WebSocket · reconnect</td><td>SignalR + backplane/Azure SignalR, auto-reconnect</td></tr><tr><td><strong>21.</strong> Observability</td><td>Correlation across services · log volume · probes</td><td>OpenTelemetry + structured logs + health checks</td></tr><tr><td><strong>22.</strong> CI/CD</td><td>Test gates · migration strategy · secrets</td><td>Build once, idempotent SQL script, slot swap</td></tr><tr><td><strong>23.</strong> Rollback</td><td>Schema compatibility · flags · data written</td><td>Blue/green + expand–contract + flags</td></tr><tr><td><strong>24.</strong> Service-to-service security</td><td>Transport trust · token audience · cascading failure</td><td>mTLS/mesh, client credentials, timeouts + breaker</td></tr><tr><td><strong>25.</strong> STAR incident story</td><td>Numbers (before/after) · your actions · prevention</td><td>Tell it with the six-step framework above</td></tr><tr><td><strong>26.</strong> GET/POST misuse</td><td>Side effects on GET? · URL length · caching need</td><td>Safe GET; POST <code>/search</code> for large filters</td></tr></tbody></table></div></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>Decision tree: "the API is slow"</h3>
+  <p class="viz-sub">Mitigate first, then let the symptom pattern (CPU, threads, trace shape) pick the hypothesis.</p>
+  <svg viewBox="0 0 900 540" role="img" aria-label="Troubleshooting decision tree for a slow API: check if it started after a deploy, then CPU, then the shape of a slow trace">
+    <defs>
+      <marker id="tech-scenarios-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head"/></marker>
+      <marker id="tech-scenarios-arr-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-r"/></marker>
+      <marker id="tech-scenarios-arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-g"/></marker>
+    </defs>
+    <rect x="330" y="10" width="240" height="44" rx="10" class="s-box-a"/>
+    <text x="450" y="37" text-anchor="middle" class="s-tb">API slow — p95 / p99 up</text>
+    <line x1="450" y1="54" x2="450" y2="78" class="s-line" marker-end="url(#tech-scenarios-arr)"/>
+
+    <rect x="330" y="80" width="240" height="44" rx="22" class="s-box-y"/>
+    <text x="450" y="107" text-anchor="middle" class="s-tb">Started right after a deploy?</text>
+    <line x1="570" y1="102" x2="646" y2="102" class="s-line-r" marker-end="url(#tech-scenarios-arr-r)"/>
+    <text x="608" y="95" text-anchor="middle" class="s-tr">yes</text>
+    <rect x="650" y="76" width="235" height="52" rx="10" class="s-box-r"/>
+    <text x="767" y="98" text-anchor="middle" class="s-tb">Mitigate: slot swap / flag off</text>
+    <text x="767" y="117" text-anchor="middle" class="s-tm">keep a dump + metrics as evidence</text>
+    <polyline points="767,128 767,182 574,182" class="s-line s-dash" marker-end="url(#tech-scenarios-arr)"/>
+    <text x="675" y="176" text-anchor="middle" class="s-tm">then root-cause</text>
+
+    <line x1="450" y1="124" x2="450" y2="158" class="s-line" marker-end="url(#tech-scenarios-arr)"/>
+    <text x="462" y="146" class="s-tm">no</text>
+    <rect x="330" y="160" width="240" height="44" rx="22" class="s-box-y"/>
+    <text x="450" y="187" text-anchor="middle" class="s-tb">CPU high on app nodes?</text>
+    <line x1="330" y1="182" x2="278" y2="182" class="s-line" marker-end="url(#tech-scenarios-arr)"/>
+    <text x="304" y="175" text-anchor="middle" class="s-tm">yes</text>
+    <rect x="15" y="156" width="260" height="52" rx="10" class="s-box-p"/>
+    <text x="145" y="178" text-anchor="middle" class="s-tb">Working: dotnet-trace flame graph</text>
+    <text x="145" y="197" text-anchor="middle" class="s-tm">hot loop, regex, JSON, GC alloc rate</text>
+
+    <line x1="450" y1="204" x2="450" y2="238" class="s-line" marker-end="url(#tech-scenarios-arr)"/>
+    <text x="462" y="226" class="s-tm">no → it is waiting</text>
+    <rect x="290" y="240" width="320" height="44" rx="10" class="s-box-a"/>
+    <text x="450" y="267" text-anchor="middle" class="s-tb">Open one slow trace: where is the time?</text>
+
+    <line x1="450" y1="284" x2="115" y2="346" class="s-line" marker-end="url(#tech-scenarios-arr)"/>
+    <line x1="450" y1="284" x2="340" y2="346" class="s-line" marker-end="url(#tech-scenarios-arr)"/>
+    <line x1="450" y1="284" x2="565" y2="346" class="s-line" marker-end="url(#tech-scenarios-arr)"/>
+    <line x1="450" y1="284" x2="790" y2="346" class="s-line" marker-end="url(#tech-scenarios-arr)"/>
+
+    <rect x="15" y="350" width="200" height="112" rx="10" class="s-box-c"/>
+    <text x="115" y="373" text-anchor="middle" class="s-tb">Gaps, no child spans</text>
+    <text x="115" y="394" text-anchor="middle" class="s-tm">thread-pool queue ↑, threads ↑</text>
+    <text x="115" y="416" text-anchor="middle" class="s-ta">→ sync-over-async</text>
+    <text x="115" y="436" text-anchor="middle" class="s-tm">.Result / .Wait() in the diff</text>
+    <text x="115" y="453" text-anchor="middle" class="s-tm">fix: async all the way</text>
+
+    <rect x="240" y="350" width="200" height="112" rx="10" class="s-box-p"/>
+    <text x="340" y="373" text-anchor="middle" class="s-tb">One long DB span</text>
+    <text x="340" y="394" text-anchor="middle" class="s-tm">plan: scan, key lookup, sniffing</text>
+    <text x="340" y="416" text-anchor="middle" class="s-tp">→ index / query plan</text>
+    <text x="340" y="436" text-anchor="middle" class="s-tm">blocking? check waits + locks</text>
+    <text x="340" y="453" text-anchor="middle" class="s-tm">fix: covering index, SARGable</text>
+
+    <rect x="465" y="350" width="200" height="112" rx="10" class="s-box-y"/>
+    <text x="565" y="373" text-anchor="middle" class="s-tb">Many short DB spans</text>
+    <text x="565" y="394" text-anchor="middle" class="s-tm">same query × N rows</text>
+    <text x="565" y="416" text-anchor="middle" class="s-ty">→ N+1 / lazy loading</text>
+    <text x="565" y="436" text-anchor="middle" class="s-tm">fix: projection, Include,</text>
+    <text x="565" y="453" text-anchor="middle" class="s-tm">one Contains() batch query</text>
+
+    <rect x="690" y="350" width="200" height="112" rx="10" class="s-box-g"/>
+    <text x="790" y="373" text-anchor="middle" class="s-tb">External HTTP spans</text>
+    <text x="790" y="394" text-anchor="middle" class="s-tm">sequential, slow, or retrying</text>
+    <text x="790" y="416" text-anchor="middle" class="s-tg">→ waterfall calls</text>
+    <text x="790" y="436" text-anchor="middle" class="s-tm">fix: Task.WhenAll, timeout,</text>
+    <text x="790" y="453" text-anchor="middle" class="s-tm">circuit breaker, cache</text>
+
+    <rect x="15" y="484" width="875" height="44" rx="10" class="s-box-g"/>
+    <text x="452" y="511" text-anchor="middle" class="s-tb">Verify on the same dashboard &amp; percentile  →  Prevent: load-test gate, analyzer rule, alert on p95</text>
+  </svg>
+  <p class="viz-cap">Low CPU with rising latency almost always means requests are queued behind something — threads, connections or locks.</p>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">How do you structure your answer to an open-ended production scenario like "the API is slow after a release"?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>I use a fixed loop: <strong>Clarify</strong> scope and what changed, <strong>Measure</strong> before/after on p95/p99, error rate and saturation, <strong>Hypothesize</strong> causes that fit the symptom pattern, <strong>Fix</strong> by mitigating first (slot swap, feature flag) and then root-causing, <strong>Verify</strong> on the same dashboard and load, and <strong>Prevent</strong> recurrence with a guardrail (analyzer, load-test gate, alert). For "slow after deploy" the symptom pattern decides the path: low CPU with rising thread count points to thread-pool starvation or pool exhaustion; high CPU points to a hot path or GC.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Name the framework in one sentence, then walk it with concrete numbers. Opener: "First I'd stop the bleeding — if it correlates with the deploy I swap the slot back and keep a dump. Then I compare p95, CPU and thread-pool queue before and after; low CPU with queuing tells me requests are waiting, not working…"</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why roll back before you know the cause?</strong> Mean time to recovery matters more than elegance; the dump and metrics preserve the evidence.</li><li><strong>What if you can't roll back?</strong> A non-backward-compatible migration ran — feature-flag the path off, scale out, and hotfix forward; then adopt expand–contract.</li><li><strong>How do you prove the fix?</strong> Same percentile, same load profile, side-by-side on one dashboard, ideally via a canary.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">You scaled the API from 2 to 20 instances, but throughput flattened and timeouts increased. Why?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The bottleneck moved down the stack. Each instance has its own ADO.NET connection pool (default <code>Max Pool Size</code> 100), so 20 instances can open up to 2,000 connections — more than the database's worker/session limit — and requests start waiting for connections or for DB workers. Shared resources (a hot row/lock, Redis single-threaded commands, an external API quota) behave the same way. Fix it by doing pool math (<code>instances × pool size &lt; DB limit</code>), caching reads, moving reads to replicas, queuing writes, and scaling the database tier rather than the web tier.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Use the "bottleneck moves" principle: scaling stateless compute just shifts load to the shared tier. Mention the concrete numbers (pool per instance, DB worker limit) and the metric you'd look at (DB sessions, <code>Timeout expired… obtaining a connection from the pool</code>).</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is PgBouncer the answer?</strong> Only for PostgreSQL; for Azure SQL tune pool sizes, use read replicas and caching.</li><li><strong>Does <code>AddDbContextPool</code> reduce DB connections?</strong> No — it pools <code>DbContext</code> objects, not connections; connection pooling is ADO.NET's job.</li><li><strong>How do you find the hot row?</strong> Wait stats and blocking chains (<code>sys.dm_exec_requests</code>, <code>blocking_session_id</code>).</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">A hot cache key expires and the database spikes. How do you prevent a cache stampede on a 10-node cluster?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Make sure only one caller recomputes a given key: per-key locking in-process (or .NET 9 <code>HybridCache</code>, which coalesces concurrent misses per key), plus TTL jitter so many keys don't expire together, plus early/background refresh for the hottest keys so they never actually expire under load. Across 10 nodes, in-process locks still allow up to 10 concurrent rebuilds — usually acceptable; if not, add a short-lived Redis lock (<code>SET lock NX PX</code>) and let losers serve stale data. A single global <code>SemaphoreSlim</code> is the wrong tool because it serializes misses for unrelated keys.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Define stampede in one line, then layer the defenses from cheapest to most complex: jitter → per-key single-flight → stale-while-revalidate → distributed lock. Mention invalidation across nodes (Redis pub/sub or HybridCache tags) as the companion problem.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why not lock across all nodes by default?</strong> A distributed lock adds latency and a failure mode for every miss; per-node coalescing is usually enough.</li><li><strong>What if Redis is down?</strong> Fail open to the database with a circuit breaker and short connect timeouts so every request doesn't wait seconds for Redis.</li><li><strong>How do you invalidate L1 on all nodes?</strong> Publish an invalidation message (Redis pub/sub) or use <code>HybridCache.RemoveByTagAsync</code>.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Authentication, authorization and tenant isolation</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Trace the caller, credential lifetime and resource boundary together. Use refresh-token rotation to reason about replay, concurrency and secure recovery.</p>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="6-spa-authentication-jwt-vs-cookies">6. SPA Authentication: JWT vs Cookies</h3><h5 id="topic-explanation-13">Topic Explanation<a class="anchor" href="#topic-explanation-13" aria-label="Link">#</a></h5>
+<p>When connecting an Angular SPA to an ASP.NET Core Web API, choosing between <strong>JSON Web Tokens (JWT)</strong> and <strong>HTTP-Only Cookies</strong> is a critical security decision.</p>
+<div class="table-wrap"><table><thead><tr><th>Security / Architecture Dimension</th><th>JWT (Stored in LocalStorage/Memory)</th><th>HTTP-Only SameSite Cookies (BFF Pattern)</th></tr></thead><tbody><tr><td><strong>XSS Vulnerability</strong></td><td><strong>High Risk</strong> (Script can read <code>localStorage</code>)</td><td><strong>Protected</strong> (JavaScript cannot read HttpOnly cookie)</td></tr><tr><td><strong>CSRF Vulnerability</strong></td><td><strong>Protected</strong> (Tokens sent via Authorization header)</td><td><strong>Risk</strong> (Requires Anti-Forgery tokens + SameSite=Strict/Lax)</td></tr><tr><td><strong>Cross-Domain APIs</strong></td><td>Native support across microservices</td><td>Requires CORS credentials &amp; matching domain/subdomain setup</td></tr><tr><td><strong>Revocation</strong></td><td>Difficult (requires blacklist in Redis)</td><td>Simple (Clear session on server)</td></tr></tbody></table></div>
+<h6 id="recommended-modern-architecture-backend-for-frontend-bff-pattern">Recommended Modern Architecture: Backend-For-Frontend (BFF) Pattern<a class="anchor" href="#recommended-modern-architecture-backend-for-frontend-bff-pattern" aria-label="Link">#</a></h6>
+<p>The Angular SPA communicates with a BFF proxy (or ASP.NET Core server) using <strong>HTTP-Only SameSite Cookies</strong>. The BFF manages OAuth2/OIDC tokens securely server-side, protecting tokens from browser access.</p>
+<h5 id="interview-questions--answers-13">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-13" aria-label="Link">#</a></h5>
+<p><strong>Q1: Why is storing JWT tokens in <code>localStorage</code> considered a security risk for SPAs?</strong></p>
+<ul><li><strong>Answer:</strong> Any JavaScript running in the browser context (including third-party npm libraries or malicious code injected via Cross-Site Scripting - XSS) can access <code>window.localStorage</code>. If a JWT is compromised, an attacker can impersonate the user until the token expires.</li></ul>
+<h5 id="tricky--situational-questions-13">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-13" aria-label="Link">#</a></h5>
+<p><strong>Q: If you use HTTP-Only Cookies for authentication between Angular and Web API, how do you mitigate CSRF attacks?</strong></p>
+<ul><li><strong>Answer:</strong>
+<ol><li>Set Cookie properties: <code>HttpOnly = true</code>, <code>Secure = true</code>, <code>SameSite = SameSiteMode.Strict</code> (or <code>Lax</code>).</li><li>Implement Anti-Forgery CSRF Tokens: ASP.NET Core sends an Anti-Forgery token in an unreadable header or readable cookie (<code>XSRF-TOKEN</code>), which Angular automatically reads and echoes back in the <code>X-XSRF-TOKEN</code> header on mutation requests (<code>POST</code>, <code>PUT</code>, <code>DELETE</code>). The server verifies matching tokens.</li></ol></li></ul>
+<h5 id="notes--best-practices-13">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-13" aria-label="Link">#</a></h5>
+<ul><li>Use the <strong>BFF Pattern</strong> (Backend-for-Frontend) for sensitive enterprise applications.</li><li>If using pure JWTs, store tokens in memory (<code>BehaviorSubject</code> in an Angular service) rather than <code>localStorage</code> to reduce XSS exposure window.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-14">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-14" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"You need to implement authentication for a SPA (Angular + ASP.NET Core). Would you choose JWT or Cookies, and why?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"For enterprise production SPAs, I recommend the <strong>Backend-For-Frontend (BFF) pattern using HTTP-Only, SameSite=Strict Cookies</strong>.</em>
+<em>Storing JWT tokens in browser <code>localStorage</code> leaves them exposed to XSS attacks because any injected script can steal the token.</em>
+<em>With HttpOnly cookies, JavaScript cannot read the session cookie. To mitigate CSRF risks, I pair HttpOnly cookies with Anti-Forgery CSRF headers (<code>X-XSRF-TOKEN</code>) and <code>SameSite</code> cookie attributes."</em></p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="7-secure-jwt-expiration--refresh-token-rotation">7. Secure JWT Expiration &amp; Refresh Token Rotation</h3><h5 id="topic-explanation-14">Topic Explanation<a class="anchor" href="#topic-explanation-14" aria-label="Link">#</a></h5>
+<p>Access tokens are kept short-lived (e.g., 15 minutes) to minimize damage if intercepted. To prevent disrupting user experience, <strong>Refresh Tokens</strong> allow acquiring new access tokens transparently without requiring re-login.</p>
+<h6 id="refresh-token-rotation-pattern">Refresh Token Rotation Pattern<a class="anchor" href="#refresh-token-rotation-pattern" aria-label="Link">#</a></h6>
+<p>Every time a refresh token is used, a <strong>new refresh token</strong> and <strong>new access token</strong> are issued, and the old refresh token is immediately invalidated. If an invalidated refresh token is reused, the system detects a potential token theft and revokes the <strong>entire token family</strong> (all tokens issued for that session).</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">[Angular HttpInterceptor] ──► API Request (401 Unauthorized)
+          │
+          ├─► Holds failed request in queue
+          ├─► Sends POST /api/auth/refresh-token
+          │         │
+          │         ▼
+          │   [ASP.NET Core API]
+          │   1. Validates Refresh Token in DB
+          │   2. Marks old Refresh Token as REUSED
+          │   3. Generates NEW Access + Refresh Token
+          │   4. Updates DB &amp; Returns new pair
+          │
+          └─► Retries failed API Request with NEW Access Token</code></pre></div>
+<h5 id="interview-questions--answers-14">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-14" aria-label="Link">#</a></h5>
+<p><strong>Q1: How do you implement automated token refreshing in Angular?</strong></p>
+<ul><li><strong>Answer:</strong> Implement an <code>HttpInterceptor</code> that intercepts 401 response errors, locks concurrent requests, calls the refresh token endpoint, updates the stored access token, and retries original requests using RxJS <code>switchMap</code>.</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">@Injectable()
+export class AuthInterceptor implements HttpInterceptor {
+  private isRefreshing = false;
+  private refreshTokenSubject = new BehaviorSubject&lt;string | null&gt;(null);
+
+  constructor(private authService: AuthService) {}
+
+  intercept(req: HttpRequest&lt;any&gt;, next: HttpHandler): Observable&lt;HttpEvent&lt;any&gt;&gt; {
+    return next.handle(req).pipe(
+      catchError((error) =&gt; {
+        if (error instanceof HttpErrorResponse &amp;&amp; error.status === 401) {
+          return this.handle401Error(req, next);
+        }
+        return throwError(() =&gt; error);
+      })
+    );
+  }
+
+  private handle401Error(req: HttpRequest&lt;any&gt;, next: HttpHandler) {
+    if (!this.isRefreshing) {
+      this.isRefreshing = true;
+      this.refreshTokenSubject.next(null);
+
+      return this.authService.refreshToken().pipe(
+        switchMap((tokenResponse: any) =&gt; {
+          this.isRefreshing = false;
+          this.refreshTokenSubject.next(tokenResponse.accessToken);
+          return next.handle(this.addTokenHeader(req, tokenResponse.accessToken));
+        }),
+        catchError((err) =&gt; {
+          this.isRefreshing = false;
+          this.authService.logout();
+          return throwError(() =&gt; err);
+        })
+      );
+    } else {
+      return this.refreshTokenSubject.pipe(
+        filter((token) =&gt; token !== null),
+        take(1),
+        switchMap((jwt) =&gt; next.handle(this.addTokenHeader(req, jwt!)))
+      );
+    }
+  }
+
+  private addTokenHeader(request: HttpRequest&lt;any&gt;, token: string) {
+    return request.clone({ headers: request.headers.set(&#x27;Authorization&#x27;, `Bearer ${token}`) });
+  }
+}</code></pre></div>
+<h5 id="tricky--situational-questions-14">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-14" aria-label="Link">#</a></h5>
+<p><strong>Q: What happens if an attacker steals a refresh token from a user's cookie/storage?</strong></p>
+<ul><li><strong>Answer:</strong> With <strong>Refresh Token Rotation</strong>, if either the attacker or legitimate user uses the stolen refresh token first, the subsequent attempt by the other party uses an already-invalidated token. The server flags this as <strong>Token Reuse Detection</strong>, revokes all active tokens for that user ID, and forces an immediate re-authentication globally.</li></ul>
+<h5 id="notes--best-practices-14">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-14" aria-label="Link">#</a></h5>
+<ul><li>Store Refresh Tokens in <code>HttpOnly</code>, <code>SameSite=Strict</code>, <code>Secure</code> cookies.</li><li>Always enforce Refresh Token Rotation and reuse detection.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-15">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-15" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"A JWT token expires while the user is actively using the application. How would you implement refresh tokens securely?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"I handle token expiration silently on the frontend using an Angular <code>HttpInterceptor</code> that catches <code>401 Unauthorized</code> responses, pauses queued requests, calls <code>POST /api/auth/refresh</code>, and retries.</em>
+<em>On the backend, I enforce <strong>Refresh Token Rotation</strong>: every time a refresh token is used, I issue a brand-new refresh token and invalidate the old one.</em>
+<em>If an invalidated refresh token is reused, I flag <strong>Token Theft Detection</strong>, revoke all active tokens in that user family, and force re-authentication."</em></p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="8-protecting-rest-apis-sql-injection-xss-and-csrf">8. Protecting REST APIs: SQL Injection, XSS, and CSRF</h3><h5 id="topic-explanation-15">Topic Explanation<a class="anchor" href="#topic-explanation-15" aria-label="Link">#</a></h5>
+<p>Web applications face critical threats defined by OWASP Top 10. Securing ASP.NET Core APIs requires defense-in-depth across input, processing, and output layers.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text"> Threat        Primary Attack Vector                       Defense Mechanism
+───────       ──────────────────────                      ───────────────────
+SQLi          Raw string concatenation in SQL             Parameterized Queries / EF Core LINQ
+XSS           Injecting &lt;script&gt; into UI/DB               DomSanitizer, Output Encoding, CSP Headers
+CSRF          Forced browser requests with cookies        SameSite=Strict, Anti-Forgery Tokens</code></pre></div>
+<h5 id="interview-questions--answers-15">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-15" aria-label="Link">#</a></h5>
+<p><strong>Q1: Does using EF Core make an application 100% immune to SQL Injection?</strong></p>
+<ul><li><p><strong>Answer:</strong> No. EF Core parameterizes LINQ queries automatically (<code>_context.Users.Where(u =&gt; u.Name == input)</code>). However, SQL Injection vulnerabilities can still be introduced if developers use raw SQL methods incorrectly with string interpolation:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// VULNERABLE to SQL Injection:
+var users = await _context.Users.FromSqlRaw($&quot;SELECT * FROM Users WHERE Name = &#x27;{userInput}&#x27;&quot;).ToListAsync();
+
+// SECURE: Parameterized raw SQL
+var users = await _context.Users.FromSqlInterpolated($&quot;SELECT * FROM Users WHERE Name = {userInput}&quot;).ToListAsync();</code></pre></div></li></ul>
+<h5 id="tricky--situational-questions-15">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-15" aria-label="Link">#</a></h5>
+<p><strong>Q: How do Content Security Policy (CSP) headers protect Angular applications against XSS?</strong></p>
+<ul><li><strong>Answer:</strong> A CSP HTTP header (e.g., <code>Content-Security-Policy: default-src &#x27;self&#x27;; script-src &#x27;self&#x27; https://trustedscripts.com</code>) tells the browser which dynamic scripts, styles, and image domains are authorized to execute. Even if an attacker succeeds in injecting <code>&lt;script src=&quot;http://evil.com/hack.js&quot;&gt;</code> into the DOM, the browser refuses to fetch or execute scripts from unauthorized domains.</li></ul>
+<h5 id="notes--best-practices-15">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-15" aria-label="Link">#</a></h5>
+<ul><li>Use FluentValidation or Data Annotations to enforce strict input validation schemas.</li><li>Set security response headers: <code>X-Content-Type-Options: nosniff</code>, <code>X-Frame-Options: DENY</code>, <code>Content-Security-Policy</code>.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-16">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-16" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"How would you protect a REST API from SQL Injection, XSS, and CSRF attacks?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"I enforce defense-in-depth across three layers:</em>
+<em>For <strong>SQL Injection</strong>, I use EF Core parameterized LINQ queries and avoid string-interpolated raw SQL (<code>FromSqlInterpolated</code> instead of <code>FromSqlRaw</code>).</em>
+<em>For <strong>XSS</strong>, I rely on Angular's built-in <code>DomSanitizer</code>, strict Content Security Policy (CSP) headers, and server-side HTML encoding.</em>
+<em>For <strong>CSRF</strong>, I use <code>SameSite=Strict</code> HTTP-Only cookies combined with ASP.NET Core Anti-Forgery Tokens validated on all HTTP mutation endpoints (<code>POST</code>, <code>PUT</code>, <code>DELETE</code>)."</em></p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="13-multi-tenant-database-architecture">13. Multi-Tenant Database Architecture</h3><h5 id="topic-explanation-16">Topic Explanation<a class="anchor" href="#topic-explanation-16" aria-label="Link">#</a></h5>
+<p>Multi-tenancy allows a single application instance to serve multiple distinct customer organizations (tenants) while isolating their data securely.</p>
+<h6 id="architecture-approaches">Architecture Approaches<a class="anchor" href="#architecture-approaches" aria-label="Link">#</a></h6>
+<ol><li><strong>Database per Tenant:</strong> Maximum isolation &amp; security. Higher infrastructure cost.</li><li><strong>Schema per Tenant:</strong> Separate SQL schemas (<code>tenant_a.Orders</code>, <code>tenant_b.Orders</code>) in one DB. Moderate cost.</li><li><strong>Discriminator Column (Shared DB, Shared Schema):</strong> Every table includes <code>TenantId</code>. Lowest cost, highly scalable. Requires strict query filtering.</li></ol>
+<h5 id="implementation-in-ef-core-discriminator-pattern">Implementation in EF Core (Discriminator Pattern)<a class="anchor" href="#implementation-in-ef-core-discriminator-pattern" aria-label="Link">#</a></h5>
+<p>Use <strong>EF Core Global Query Filters</strong> to automatically inject <code>WHERE TenantId = @CurrentTenantId</code> into every query executed across the app.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class AppDbContext : DbContext
+{
+    private readonly ITenantService _tenantService;
+
+    public AppDbContext(DbContextOptions&lt;AppDbContext&gt; options, ITenantService tenantService) 
+        : base(options)
+    {
+        _tenantService = tenantService;
+    }
+
+    public DbSet&lt;Order&gt; Orders { get; set; }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        // Apply global filter for multi-tenancy
+        modelBuilder.Entity&lt;Order&gt;().HasQueryFilter(o =&gt; o.TenantId == _tenantService.CurrentTenantId);
+    }
+}</code></pre></div>
+<h5 id="interview-questions--answers-16">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-16" aria-label="Link">#</a></h5>
+<p><strong>Q1: How do you resolve the current tenant per HTTP request in ASP.NET Core?</strong></p>
+<ul><li><strong>Answer:</strong> Implement custom <code>TenantResolverMiddleware</code> early in the pipeline. Resolve Tenant ID from:
+<ol><li>Subdomain (<code>tenantA.myapp.com</code>)</li><li>HTTP Header (<code>X-Tenant-ID</code>)</li><li>JWT Claim (<code>tenant_id</code>)
+Store the resolved tenant context in a scoped service (<code>ITenantService</code>).</li></ol></li></ul>
+<h5 id="tricky--situational-questions-16">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-16" aria-label="Link">#</a></h5>
+<p><strong>Q: How do you prevent developers from accidentally running <code>IgnoreQueryFilters()</code> and leaking cross-tenant data in EF Core?</strong></p>
+<ul><li><strong>Answer:</strong> Enforce code analysis (Roslyn Analyzers) or architectural unit tests using <code>NetArchTest</code> that fail the build if <code>IgnoreQueryFilters()</code> is detected in production repositories without explicit security review approval.</li></ul>
+<h5 id="notes--best-practices-16">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-16" aria-label="Link">#</a></h5>
+<ul><li>Combine <code>TenantId</code> with composite primary keys/indexes <code>(TenantId, Id)</code> for fast indexing.</li><li>Ensure automated DB migrations run across all tenant databases/schemas seamlessly.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-17">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-17" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"Your application must support multiple tenants (companies) using the same database. How would you design it?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"I use a <strong>Shared Database with Discriminator Column (<code>TenantId</code>)</strong> combined with <strong>EF Core Global Query Filters</strong>.</em>
+<em>I configure <code>modelBuilder.Entity&lt;T&gt;().HasQueryFilter(e =&gt; e.TenantId == _currentTenantId)</code> in <code>DbContext</code>, which automatically injects <code>WHERE TenantId = @TenantId</code> into every LINQ query across the app.</em>
+<em>The Tenant ID is resolved early in custom HTTP middleware from the JWT claim or request subdomain.</em>
+<em>To safeguard against data leaks, I use Roslyn analyzers to flag any unauthorized use of <code>IgnoreQueryFilters()</code>."</em></p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="14-role-based-access-control-rbac--policy-authorization">14. Role-Based Access Control (RBAC) &amp; Policy Authorization</h3><h5 id="topic-explanation-17">Topic Explanation<a class="anchor" href="#topic-explanation-17" aria-label="Link">#</a></h5>
+<p>RBAC grants permissions based on assigned roles (e.g., <code>Admin</code>, <code>Manager</code>, <code>Auditor</code>). ASP.NET Core supports simple Role checks as well as advanced <strong>Policy-Based Authorization</strong> using Claims and Requirements.</p>
+<h6 id="policy-based-architecture">Policy-Based Architecture<a class="anchor" href="#policy-based-architecture" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">[Controller Endpoint: [Authorize(Policy = &quot;CanModifyOrder&quot;)]]
+                    │
+                    ▼
+      [Authorization Service]
+                    │
+                    ▼
+     [Custom Authorization Handler]
+  1. Inspects User Claims
+  2. Inspects Resource Data (e.g., Order.CreatedBy)
+  3. Context.Succeed() or Context.Fail()</code></pre></div>
+<h5 id="implementation-example">Implementation Example<a class="anchor" href="#implementation-example" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// 1. Define Requirement
+public class MinimumTenureRequirement : IAuthorizationRequirement
+{
+    public int MonthsRequired { get; }
+    public MinimumTenureRequirement(int monthsRequired) =&gt; MonthsRequired = monthsRequired;
+}
+
+// 2. Custom Handler
+public class MinimumTenureHandler : AuthorizationHandler&lt;MinimumTenureRequirement&gt;
+{
+    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, MinimumTenureRequirement requirement)
+    {
+        var tenureClaim = context.User.FindFirst(c =&gt; c.Type == &quot;EmploymentDate&quot;);
+        if (tenureClaim != null &amp;&amp; DateTime.TryParse(tenureClaim.Value, out DateTime empDate))
+        {
+            if ((DateTime.Now - empDate).TotalDays / 30 &gt;= requirement.MonthsRequired)
+            {
+                context.Succeed(requirement);
+            }
+        }
+        return Task.CompletedTask;
+    }
+}</code></pre></div>
+<h5 id="interview-questions--answers-17">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-17" aria-label="Link">#</a></h5>
+<p><strong>Q1: What is the difference between Role-Based Access Control (RBAC) and Attribute-Based / Policy-Based Access Control (ABAC)?</strong></p>
+<ul><li><strong>Answer:</strong> RBAC checks coarse-grained static roles (<code>[Authorize(Roles = &quot;Admin&quot;)]</code>). ABAC / Policy-Based authorization evaluates dynamic attributes (user claims, request IP, resource ownership, time of day) via custom handlers (<code>[Authorize(Policy = &quot;MustBeOwner&quot;)]</code>), allowing granular security controls.</li></ul>
+<h5 id="tricky--situational-questions-17">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-17" aria-label="Link">#</a></h5>
+<p><strong>Q: A user's role is updated in the database from "Manager" to "Employee". However, they can still access Manager endpoints because their existing JWT token hasn't expired. How do you fix this?</strong></p>
+<ul><li><strong>Answer:</strong>
+<ol><li>Keep access token lifetimes short (e.g., 5-10 minutes).</li><li>Maintain a <strong>Security Stamp</strong> claim inside the token. On sensitive authorization checks, validate the token's security stamp against Redis/DB state or implement a token blacklist.</li></ol></li></ul>
+<h5 id="notes--best-practices-17">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-17" aria-label="Link">#</a></h5>
+<ul><li>Prefer Policy-Based Authorization over hardcoded string roles in controllers.</li><li>Test authorization policies using <code>TestServer</code> integration tests.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-18">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-18" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"How would you implement Role-Based Access Control (RBAC) in an ASP.NET Core application?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"Rather than hardcoding static role strings in controllers, I implement <strong>Policy-Based Authorization</strong> using custom Requirements and Handlers (<code>IAuthorizationHandler</code>).</em>
+<em>I define policies like <code>[Authorize(Policy = &quot;CanModifyOrder&quot;)]</code> where the handler dynamically evaluates user claims, employment tenure, and resource ownership (e.g. <code>Order.CreatedBy == UserId</code>).</em>
+<em>To address role changes immediately, I embed a Security Stamp in tokens and validate it against Redis on sensitive operations."</em></p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="15-securing-secrets-in-azure--managed-identity">15. Securing Secrets in Azure &amp; Managed Identity</h3><h5 id="topic-explanation-18">Topic Explanation<a class="anchor" href="#topic-explanation-18" aria-label="Link">#</a></h5>
+<p>Hardcoding connection strings, API keys, or certificates in source code or <code>appsettings.json</code> is a major security vulnerability.</p>
+<h6 id="zero-secret-architecture-azure-key-vault--managed-identity">Zero-Secret Architecture: Azure Key Vault + Managed Identity<a class="anchor" href="#zero-secret-architecture-azure-key-vault--managed-identity" aria-label="Link">#</a></h6>
+<ul><li><strong>Managed Identity:</strong> Eliminates credentials completely. Azure provisions an Identity for the App Service / AKS pod in Azure Active Directory (Entra ID).</li><li><strong>Azure Key Vault:</strong> Centralized secure vault holding application secrets, certificates, and keys.</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">[Azure App Service] ──(Authenticates via Managed Identity)──► [Azure Key Vault]
+         │                                                            │
+         └──────(Accesses DB using Entra Token - Zero Secret!)───────► [Azure SQL DB]</code></pre></div>
+<h5 id="implementation-in-aspnet-core-programcs">Implementation in ASP.NET Core <code>Program.cs</code><a class="anchor" href="#implementation-in-aspnet-core-programcs" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">var builder = WebApplication.CreateBuilder(args);
+
+if (builder.Environment.IsProduction())
+{
+    var keyVaultUri = new Uri(builder.Configuration[&quot;KeyVaultUri&quot;]!);
+    builder.Configuration.AddAzureKeyVault(keyVaultUri, new DefaultAzureCredential());
+}</code></pre></div>
+<h5 id="interview-questions--answers-18">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-18" aria-label="Link">#</a></h5>
+<p><strong>Q1: How does <code>DefaultAzureCredential</code> work in <code>.NET</code>?</strong></p>
+<ul><li><strong>Answer:</strong> <code>DefaultAzureCredential</code> provides a simplified authentication sequence across environments without code changes:
+<ol><li>In Production: Authenticates via <strong>Managed Identity</strong> (Environment / Workload / User-Assigned).</li><li>In Local Development: Automatically falls back to <strong>Visual Studio credentials</strong>, <strong>Azure CLI</strong>, or <strong>Environment variables</strong>.</li></ol></li></ul>
+<h5 id="tricky--situational-questions-18">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-18" aria-label="Link">#</a></h5>
+<p><strong>Q: How do you prevent sensitive app secrets from being logged into CI/CD build artifacts or console output?</strong></p>
+<ul><li><strong>Answer:</strong> Use secret masking features in GitHub Actions / Azure Pipelines (<code>::add-mask::</code> syntax). Store pipeline parameters in Secret Variables / Azure Key Vault variable groups, and audit <code>.gitignore</code> to block local <code>appsettings.Development.json</code> commits.</li></ul>
+<h5 id="notes--best-practices-18">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-18" aria-label="Link">#</a></h5>
+<ul><li>Use <strong>User Secrets</strong> (<code>dotnet user-secrets</code>) during local development.</li><li>Use Azure AD Managed Identities for Azure SQL connections to remove password strings entirely.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-19">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-19" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"How would you secure sensitive information like connection strings and API keys in Azure?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"I enforce a <strong>Zero-Secret Architecture using Azure Key Vault and Managed Identities</strong>.</em>
+<em>In production, the App Service authenticates to Key Vault and Azure SQL DB using its Azure Active Directory (Entra ID) System-Assigned Managed Identity—eliminating passwords and connection strings entirely from config files.</em>
+<em>In <code>Program.cs</code>, I configure <code>AddAzureKeyVault</code> with <code>DefaultAzureCredential()</code>, which seamlessly falls back to User Secrets during local development."</em></p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="24-microservices-secure-communication--service-mesh">24. Microservices Secure Communication &amp; Service Mesh</h3><h5 id="topic-explanation-19">Topic Explanation<a class="anchor" href="#topic-explanation-19" aria-label="Link">#</a></h5>
+<p>Microservice architectures require secure service-to-service communication (<strong>East-West Traffic</strong>), strong authorization boundaries, and resilience against network partitioning.</p>
+<h6 id="security-principles">Security Principles<a class="anchor" href="#security-principles" aria-label="Link">#</a></h6>
+<ol><li><strong>Mutual TLS (mTLS):</strong> Encrypts transport traffic and enforces two-way identity validation between services.</li><li><strong>OAuth2 / OIDC Client Credentials Flow:</strong> Services request access tokens from an Identity Provider (e.g. Duende IdentityServer / Azure Entra ID) to authenticate service-to-service calls.</li><li><strong>Service Mesh (Istio / Linkerd / YARP):</strong> Offloads mTLS, telemetry, routing, and traffic control to proxy sidecars without modifying app code.</li></ol>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">[Service A Container] ──► [Sidecar Proxy (mTLS)] ══════(Encrypted mTLS)══════► [Sidecar Proxy] ──► [Service B Container]</code></pre></div>
+<h5 id="interview-questions--answers-19">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-19" aria-label="Link">#</a></h5>
+<p><strong>Q1: How does OAuth2 Client Credentials Flow secure inter-service API calls?</strong></p>
+<ul><li><strong>Answer:</strong> Service A sends its <code>client_id</code> and <code>client_secret</code> to IdentityServer (<code>POST /connect/token</code>). IdentityServer returns a scoped JWT token. Service A includes this token in the <code>Authorization: Bearer</code> header when calling Service B. Service B validates the token signature and claims.</li></ul>
+<h5 id="tricky--situational-questions-19">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-19" aria-label="Link">#</a></h5>
+<p><strong>Q: Service A calls Service B, which calls Service C. Service C fails. How do you prevent cascading failures across the entire cluster?</strong></p>
+<ul><li><strong>Answer:</strong> Use <strong>Circuit Breaker</strong> and <strong>Timeout</strong> patterns via <strong>Polly</strong> or Service Mesh proxies. If Service C fails repeatedly, the circuit trips immediately, returning cached/fallback responses without exhausting Service A and B worker thread pools.</li></ul>
+<h5 id="notes--best-practices-19">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-19" aria-label="Link">#</a></h5>
+<ul><li>Enforce mTLS for all East-West microservice communication.</li><li>Never pass user JWT tokens directly across backend services without explicit scope validation.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-20">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-20" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"How would you design a microservices-based application that needs secure communication between services?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"I secure East-West service-to-service communication using <strong>Mutual TLS (mTLS) and OAuth2 Client Credentials Flow</strong>.</em>
+<em>A <strong>Service Mesh</strong> (Istio/Linkerd) handles two-way mTLS encryption and sidecar proxy telemetry transparently.</em>
+<em>For authorization, Service A requests a JWT access token from IdentityServer using its Client ID &amp; Secret, passing it in the <code>Authorization: Bearer</code> header to Service B.</em>
+<em>To prevent cascading failures, I configure <strong>Polly Circuit Breakers</strong> on inter-service HTTP calls."</em></p></blockquote>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="framework-applied-3--refresh-token-rotation-with-reuse-detection">Framework applied 3 — refresh-token rotation with reuse detection<a class="anchor" href="#framework-applied-3--refresh-token-rotation-with-reuse-detection" aria-label="Link">#</a></h3>
+<p>The notes describe rotation correctly; here is the part interviewers probe — the server side, stored safely and race-proof:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public async Task&lt;TokenPair&gt; RefreshAsync(string presented, CancellationToken ct)
+{
+    var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(presented)));  // store hashes, never raw tokens
+    var token = await _db.RefreshTokens.SingleOrDefaultAsync(t =&gt; t.TokenHash == hash, ct)
+                ?? throw new SecurityTokenException(&quot;Unknown refresh token&quot;);
+
+    if (token.ConsumedAt is not null || token.RevokedAt is not null)
+    {
+        // A rotated token came back ⇒ assume theft and kill the whole family (this login session)
+        await _db.RefreshTokens.Where(t =&gt; t.FamilyId == token.FamilyId &amp;&amp; t.RevokedAt == null)
+                 .ExecuteUpdateAsync(s =&gt; s.SetProperty(t =&gt; t.RevokedAt, DateTime.UtcNow), ct);
+        throw new SecurityTokenException(&quot;Refresh token reuse detected&quot;);
+    }
+    if (token.ExpiresAt &lt;= DateTime.UtcNow) throw new SecurityTokenExpiredException(&quot;Refresh token expired&quot;);
+
+    token.ConsumedAt = DateTime.UtcNow;                  // entity has a [Timestamp] rowversion…
+    var (raw, successor) = RefreshToken.IssueSuccessor(token);
+    _db.RefreshTokens.Add(successor);
+    await _db.SaveChangesAsync(ct);                      // …so two parallel refreshes can&#x27;t both win
+    return new TokenPair(_jwt.CreateAccessToken(token.UserId), raw);
+}</code></pre></div>
+<blockquote class="note-quote callout-gotcha"><p><strong>Multi-tab logout storm:</strong> two browser tabs hit 401 together and both send the <em>same</em> refresh token. The second one looks exactly like theft and revokes the family. The notes' <code>isRefreshing</code> flag only de-duplicates <em>within one tab</em>. Fix it with a short grace window (return the already-issued successor for ~10–30 s) or coordinate tabs with the Web Locks API / <code>BroadcastChannel</code>. Also exclude the <code>/auth/refresh</code> call itself from the 401 interceptor, or a failed refresh loops forever.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="corrections-to-the-notes">Corrections to the notes<a class="anchor" href="#corrections-to-the-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> <code>CREATE INDEX CONCURRENTLY</code> (scenario 25) is <strong>PostgreSQL</strong> syntax. On SQL Server / Azure SQL the online equivalent is <code>CREATE INDEX … WITH (ONLINE = ON)</code> (Enterprise / Azure SQL tiers).</li><li><strong>Correction:</strong> Azure SQL <em>Data API builder</em> is a REST/GraphQL generator, <strong>not a connection pooler</strong>, and PgBouncer only applies to PostgreSQL. For SQL Server the fix is pool math: <code>instances × Max Pool Size</code> must stay under the DB's worker limit — lower <code>Max Pool Size</code>, cache reads, route reads to replicas (<code>ApplicationIntent=ReadOnly</code>), or scale the tier.</li><li><strong>Correction:</strong> <code>public class …</code> in the Angular snippets is not valid TypeScript — it is <code>export class …</code>. In Angular 19 also prefer a functional <code>HttpInterceptorFn</code> registered via <code>provideHttpClient(withInterceptors([...]))</code>.</li><li><strong>Correction:</strong> "POST for reads triggers an unnecessary CORS preflight" is imprecise — preflight is triggered by non-simple headers/content types (<code>Content-Type: application/json</code>, <code>Authorization</code>), so an authenticated GET is preflighted too. The real costs of POST-for-read are lost HTTP caching and non-idempotent retry semantics.</li><li><strong>Correction:</strong> Angular 17+ builds with <strong>esbuild</strong>, not webpack — use <code>ng build --stats-json</code> with esbuild's analyzer or <code>source-map-explorer</code> instead of <code>webpack-bundle-analyzer</code>.</li></ul></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Refresh-token rotation &amp; reuse detection</h3>
+  <p class="viz-sub">Every refresh consumes the old token and issues a successor in the same family. A consumed token coming back means theft.</p>
+  <svg viewBox="0 0 900 560" role="img" aria-label="Sequence diagram: Angular gets 401, refreshes with RT1, receives RT2, retries; later an attacker replays RT1 and the whole token family is revoked">
+    <defs>
+      <marker id="tech-scenarios-sq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-a"/></marker>
+      <marker id="tech-scenarios-sq-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-g"/></marker>
+      <marker id="tech-scenarios-sq-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-r"/></marker>
+    </defs>
+    <rect x="30" y="10" width="170" height="44" rx="8" class="s-box-a"/>
+    <text x="115" y="37" text-anchor="middle" class="s-tb">Angular (interceptor)</text>
+    <rect x="260" y="10" width="160" height="44" rx="8" class="s-box-p"/>
+    <text x="340" y="37" text-anchor="middle" class="s-tb">Resource API</text>
+    <rect x="480" y="10" width="180" height="44" rx="8" class="s-box-g"/>
+    <text x="570" y="37" text-anchor="middle" class="s-tb">Auth server + token DB</text>
+    <rect x="720" y="10" width="160" height="44" rx="8" class="s-box-r"/>
+    <text x="800" y="37" text-anchor="middle" class="s-tb">Attacker</text>
+    <line x1="115" y1="54" x2="115" y2="545" class="s-line s-dash"/>
+    <line x1="340" y1="54" x2="340" y2="545" class="s-line s-dash"/>
+    <line x1="570" y1="54" x2="570" y2="545" class="s-line s-dash"/>
+    <line x1="800" y1="54" x2="800" y2="545" class="s-line s-dash"/>
+
+    <line x1="115" y1="90" x2="336" y2="90" class="s-line-a" marker-end="url(#tech-scenarios-sq)"/>
+    <text x="227" y="83" text-anchor="middle" class="s-t">1  GET /orders  (expired AT)</text>
+    <line x1="340" y1="122" x2="119" y2="122" class="s-line-r" marker-end="url(#tech-scenarios-sq-r)"/>
+    <text x="227" y="115" text-anchor="middle" class="s-tr">2  401 Unauthorized</text>
+    <text x="124" y="146" class="s-tm">queue other 401s, refresh once</text>
+    <line x1="115" y1="166" x2="566" y2="166" class="s-line-a" marker-end="url(#tech-scenarios-sq)"/>
+    <text x="340" y="159" text-anchor="middle" class="s-t">3  POST /auth/refresh   (HttpOnly cookie: RT1)</text>
+    <rect x="580" y="180" width="208" height="70" rx="8" class="s-box-g"/>
+    <text x="684" y="201" text-anchor="middle" class="s-tb">4  RT1 valid &amp; unused</text>
+    <text x="684" y="220" text-anchor="middle" class="s-tm">mark RT1 consumed (rowversion)</text>
+    <text x="684" y="238" text-anchor="middle" class="s-tm">issue RT2, same FamilyId</text>
+    <line x1="570" y1="272" x2="119" y2="272" class="s-line-g" marker-end="url(#tech-scenarios-sq-g)"/>
+    <text x="340" y="265" text-anchor="middle" class="s-tg">5  new AT (body) + Set-Cookie RT2</text>
+    <line x1="115" y1="306" x2="336" y2="306" class="s-line-a" marker-end="url(#tech-scenarios-sq)"/>
+    <text x="227" y="299" text-anchor="middle" class="s-t">6  retry GET /orders (new AT)</text>
+    <line x1="340" y1="336" x2="119" y2="336" class="s-line-g" marker-end="url(#tech-scenarios-sq-g)"/>
+    <text x="227" y="329" text-anchor="middle" class="s-tg">200 OK</text>
+
+    <rect x="20" y="356" width="865" height="26" rx="6" class="s-box-r"/>
+    <text x="452" y="374" text-anchor="middle" class="s-tr">later — RT1 was stolen (XSS, malware, leaked log) and is replayed</text>
+    <line x1="800" y1="412" x2="574" y2="412" class="s-line-r" marker-end="url(#tech-scenarios-sq-r)"/>
+    <text x="687" y="405" text-anchor="middle" class="s-tr">7  POST /auth/refresh (RT1)</text>
+    <rect x="345" y="426" width="210" height="52" rx="8" class="s-box-r"/>
+    <text x="450" y="447" text-anchor="middle" class="s-tb">8  RT1 already consumed</text>
+    <text x="450" y="466" text-anchor="middle" class="s-tm">⇒ revoke whole family (RT2 too)</text>
+    <line x1="570" y1="500" x2="796" y2="500" class="s-line-r" marker-end="url(#tech-scenarios-sq-r)"/>
+    <text x="687" y="493" text-anchor="middle" class="s-tr">9  401 — no tokens</text>
+    <line x1="570" y1="532" x2="119" y2="532" class="s-line" marker-end="url(#tech-scenarios-arr)"/>
+    <text x="340" y="525" text-anchor="middle" class="s-tm">10  user's next refresh with RT2 fails → re-login (session contained)</text>
+  </svg>
+  <p class="viz-cap">Keep the access token in memory (short-lived, ~5–15 min) and the refresh token in an <code>HttpOnly; Secure; SameSite</code> cookie scoped to the refresh path.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">With refresh-token rotation, how do you avoid logging users out when two tabs refresh at the same time?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Two tabs presenting the same refresh token is indistinguishable from theft under strict rotation, so the second request would revoke the family. Mitigate on both sides: in the browser, make refresh single-flight across tabs (Web Locks API or <code>BroadcastChannel</code>, not just an in-memory <code>isRefreshing</code> flag); on the server, allow a short grace period (10–30 s) where a just-consumed token returns the already-issued successor instead of triggering reuse detection. Keep reuse detection strict after the grace window.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>State the trade-off explicitly: security (strict reuse detection) vs usability (concurrent refreshes). Then give both mitigations and say which you'd ship first (client single-flight is cheap; server grace window covers flaky networks too).</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Where do you store the refresh token?</strong> <code>HttpOnly; Secure; SameSite=Strict</code> cookie, path-scoped to <code>/auth/refresh</code>; store only its hash server-side.</li><li><strong>What about a BFF?</strong> With a BFF the browser never sees tokens at all — the multi-tab problem moves to the server session.</li><li><strong>Why does the interceptor need to skip <code>/auth/refresh</code>?</strong> A 401 from the refresh call would trigger another refresh — infinite loop.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Race-safe operations and reliable processing</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">A timeout or retry must not turn into duplicate effects or a false success. Connect optimistic concurrency, ingestion and notifications to the idempotency workflow.</p>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="2-concurrency-control-in-entity-framework-core">2. Concurrency Control in Entity Framework Core</h3><h5 id="topic-explanation-20">Topic Explanation<a class="anchor" href="#topic-explanation-20" aria-label="Link">#</a></h5>
+<p>When multiple users update the same DB record simultaneously, race conditions occur. Without concurrency handling, the last write overwrites earlier updates silently (<strong>Lost Update Problem</strong>).</p>
+<p>EF Core supports two concurrency management strategies:</p>
+<ol><li><strong>Optimistic Concurrency (Recommended):</strong> Assumes conflicts are rare. Checks if data has changed in the DB since it was read. If changed, an exception is thrown (<code>DbUpdateConcurrencyException</code>).</li><li><strong>Pessimistic Concurrency:</strong> Locks the record in the database using SQL locks (<code>UPDLOCK</code>, <code>XLOCK</code>) during read, preventing other transactions from modifying it until completion.</li></ol>
+<h6 id="real-project-scenario-4">Real Project Scenario<a class="anchor" href="#real-project-scenario-4" aria-label="Link">#</a></h6>
+<p>In a hotel booking app, two users attempt to book the last available suite at the exact same second. Optimistic concurrency detects that the status changed from <code>Available</code> to <code>Booked</code> before the second transaction committed, throwing <code>DbUpdateConcurrencyException</code> and notifying the second user gracefully.</p>
+<h5 id="interview-questions--answers-20">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-20" aria-label="Link">#</a></h5>
+<p><strong>Q1: How do you implement Optimistic Concurrency in EF Core?</strong></p>
+<ul><li><p><strong>Answer:</strong></p>
+<ol><li><p>Add a concurrency token column to the entity, typically a <code>byte[]</code> timestamp/rowversion column (SQL Server <code>rowversion</code>/<code>timestamp</code>).</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class InventoryItem
+{
+    public int Id { get; set; }
+    public string Name { get; set; }
+    public int Quantity { get; set; }
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; }
+}</code></pre></div></li><li>Fluent API configuration alternative: <code>builder.Entity&lt;InventoryItem&gt;().Property(x =&gt; x.RowVersion).IsRowVersion();</code>.</li><li>When EF Core updates the entity, it generates SQL with a <code>WHERE RowVersion = @OriginalRowVersion</code> clause. If zero rows are modified, EF Core throws <code>DbUpdateConcurrencyException</code>.</li></ol></li></ul>
+<p><strong>Q2: How do you handle <code>DbUpdateConcurrencyException</code>?</strong></p>
+<ul><li><strong>Answer:</strong> Catch the exception, reload original database values, apply business resolution logic (e.g., client-wins, database-wins, or prompt user to resolve differences), and retry the operation.
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">try
+{
+    await _context.SaveChangesAsync();
+}
+catch (DbUpdateConcurrencyException ex)
+{
+    foreach (var entry in ex.Entries)
+    {
+        var databaseValues = await entry.GetDatabaseValuesAsync();
+        if (databaseValues == null)
+        {
+            // Entity was deleted by another user
+            throw new Exception(&quot;The entity was deleted by another user.&quot;);
+        }
+        // Refresh original values to match DB and retry or inform user
+        entry.OriginalValues.SetProperties(databaseValues);
+    }
+}</code></pre></div></li></ul>
+<h5 id="tricky--situational-questions-20">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-20" aria-label="Link">#</a></h5>
+<p><strong>Q: When would you choose Pessimistic Concurrency over Optimistic Concurrency in EF Core?</strong></p>
+<ul><li><strong>Answer:</strong> Choose Pessimistic Concurrency when high contention is expected (e.g., high-frequency financial ledger updates or ticket flash sales) where conflict retry costs are higher than lock overhead. In EF Core, apply pessimistic locks via raw SQL or transaction isolation levels (<code>IsolationLevel.RepeatableRead</code> / <code>Serializable</code> or <code>FromSqlRaw(&quot;SELECT * FROM Inventory WITH (UPDLOCK, HOLDLOCK) WHERE Id = {0}&quot;, id)</code>).</li></ul>
+<h5 id="notes--best-practices-20">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-20" aria-label="Link">#</a></h5>
+<ul><li>Use Optimistic Concurrency by default for web applications.</li><li>Use <code>rowversion</code> / <code>byte[]</code> in SQL Server for automatic DB-managed concurrency tokens.</li><li>Combine optimistic concurrency with Idempotency Keys to safeguard external API integrations.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-21">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-21" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"Multiple users update the same record simultaneously. How would you handle concurrency in Entity Framework Core?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"By default, I implement <strong>Optimistic Concurrency</strong> using a <code>[Timestamp]</code> (<code>rowversion</code>/<code>byte[]</code>) column on the entity. When EF Core updates a record, it appends a <code>WHERE RowVersion = @Original</code> clause.</em>
+<em>If another transaction updated the row first, EF Core throws a <code>DbUpdateConcurrencyException</code>. I catch this exception, reload the latest database values, resolve conflicts using business rules (or prompt the user), and retry.</em>
+<em>For rare, high-contention operations like ticket flash sales, I switch to <strong>Pessimistic Locking</strong> using SQL <code>UPDLOCK</code> hints or serializable isolation levels to lock records during read."</em></p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="9-debugging--fixing-file-upload-corruption">9. Debugging &amp; Fixing File Upload Corruption</h3><h5 id="topic-explanation-21">Topic Explanation<a class="anchor" href="#topic-explanation-21" aria-label="Link">#</a></h5>
+<p>File upload corruption usually occurs due to stream encoding mismatches, payload size truncation, incomplete buffer reads, or missing stream rewind operations.</p>
+<p>Common Root Causes:</p>
+<ol><li><strong>String Conversion of Binary Streams:</strong> Reading binary file streams into string formats (e.g. <code>Encoding.UTF8.GetString(...)</code>) corrupts non-text byte structures (e.g., PDF, PNG, ZIP).</li><li><strong>Incomplete Stream Reads:</strong> Assuming <code>stream.Read(buffer, 0, buffer.Length)</code> fills the entire buffer in one call.</li><li><strong>Stream Position Offset:</strong> Reading a stream without resetting <code>stream.Position = 0</code> before saving to storage (S3/Azure Blob).</li><li><strong>Max Request Body Truncation:</strong> Web server (Kestrel/IIS) terminating requests mid-stream due to max body size configuration limits.</li></ol>
+<h6 id="real-project-scenario-5">Real Project Scenario<a class="anchor" href="#real-project-scenario-5" aria-label="Link">#</a></h6>
+<p>Users reported uploaded PDF contracts were unopenable (0 KB or corrupted pages). Debugging revealed the controller read <code>IFormFile.OpenReadStream()</code> for virus scanning, but failed to reset <code>stream.Seek(0, SeekOrigin.Begin)</code> before uploading to Azure Blob Storage, resulting in 0-byte written files.</p>
+<h5 id="interview-questions--answers-21">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-21" aria-label="Link">#</a></h5>
+<p><strong>Q1: How do you verify file integrity during client-to-server uploads?</strong></p>
+<ul><li><strong>Answer:</strong>
+<ol><li>Compute a <strong>SHA-256 or MD5 Checksum</strong> on the client (Angular) using <code>CryptoJS</code> before starting the upload.</li><li>Send the hash in an HTTP header (<code>Content-MD5</code> or <code>X-File-Hash</code>).</li><li>On the backend, compute the SHA-256 hash while streaming bytes to destination storage.</li><li>Compare computed hash with client hash. If mismatch occurs, abort transaction and notify client.</li></ol></li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">[HttpPost(&quot;upload&quot;)]
+public async Task&lt;IActionResult&gt; UploadFile(IFormFile file, [FromHeader(Name = &quot;X-File-SHA256&quot;)] string clientHash)
+{
+    if (file == null || file.Length == 0) return BadRequest(&quot;Invalid file.&quot;);
+
+    using var sha256 = SHA256.Create();
+    using var stream = file.OpenReadStream();
+    
+    var hashBytes = await sha256.ComputeHashAsync(stream);
+    var serverHash = BitConverter.ToString(hashBytes).Replace(&quot;-&quot;, &quot;&quot;).ToLowerInvariant();
+
+    if (!string.Equals(serverHash, clientHash, StringComparison.OrdinalIgnoreCase))
+    {
+        return BadRequest(&quot;File integrity check failed. Corruption detected during transfer.&quot;);
+    }
+
+    // Reset stream position before storing
+    stream.Position = 0;
+    await _blobStorage.UploadAsync(file.FileName, stream);
+    return Ok();
+}</code></pre></div>
+<h5 id="tricky--situational-questions-21">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-21" aria-label="Link">#</a></h5>
+<p><strong>Q: How do you handle multi-gigabyte file uploads in ASP.NET Core without exhausting server memory?</strong></p>
+<ul><li><strong>Answer:</strong> Never load the file into memory via <code>IFormFile</code> buffers. Use <strong>Streaming with <code>MultipartReader</code></strong> directly to disk/blob storage, or issue <strong>Presigned SAS URLs</strong> allowing the Angular client to upload directly to Azure Blob Storage / AWS S3, completely bypassing Web API memory overhead.</li></ul>
+<h5 id="notes--best-practices-21">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-21" aria-label="Link">#</a></h5>
+<ul><li>Always reset stream position <code>stream.Seek(0, SeekOrigin.Begin)</code> when re-reading streams.</li><li>Configure Kestrel <code>MaxRequestBodySize</code> and Multipart limits explicitly in <code>Program.cs</code>.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-22">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-22" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"Users report that uploaded files are occasionally corrupted. How would you debug and fix the issue?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"File corruption usually stems from stream encoding errors, missing stream rewinds, or partial reads.</em>
+<em>First, I implement <strong>SHA-256 Checksum Validation</strong>: the client computes a hash before uploading and sends it in an <code>X-File-Hash</code> header, which the backend verifies against the uploaded stream.</em>
+<em>Second, I ensure streams are never converted to string types (which corrupts binary bytes) and verify <code>stream.Seek(0, SeekOrigin.Begin)</code> is called before saving.</em>
+<em>Third, for large multi-gigabyte uploads, I stream directly via <code>MultipartReader</code> or issue presigned SAS URLs to Azure Blob Storage."</em></p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="10-high-volume-asynchronous-email-processing">10. High-Volume Asynchronous Email Processing</h3><h5 id="topic-explanation-22">Topic Explanation<a class="anchor" href="#topic-explanation-22" aria-label="Link">#</a></h5>
+<p>Sending thousands of emails synchronously inside an API HTTP request cycle blocks execution threads, causes request timeouts, and leads to failures if the SMTP provider throttles requests.</p>
+<h6 id="recommended-architecture-producer-consumer-pattern">Recommended Architecture: Producer-Consumer Pattern<a class="anchor" href="#recommended-architecture-producer-consumer-pattern" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">[Web API / App] ──► Enqueue Email Job ──► [Message Queue: RabbitMQ / Azure Service Bus]
+                                                      │
+                                                      ▼
+                                           [Background Worker Service]
+                                           1. Consumes Queue Messages
+                                           2. Handles Rate Limits &amp; Retries (Polly)
+                                           3. Uses SendGrid / Mailgun API</code></pre></div>
+<h5 id="key-components">Key Components<a class="anchor" href="#key-components" aria-label="Link">#</a></h5>
+<ol><li><strong>Producer:</strong> Web API enqueues a lightweight message (e.g., <code>{ UserId, TemplateId, Model }</code>) into a Message Broker (Azure Service Bus, RabbitMQ, or Hangfire).</li><li><strong>Broker:</strong> Ensures message persistence and durability.</li><li><strong>Consumer:</strong> An ASP.NET Core <code>BackgroundService</code> or Azure Function processes messages asynchronously with rate-limiting and exponential backoff retry policies.</li></ol>
+<h5 id="interview-questions--answers-22">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-22" aria-label="Link">#</a></h5>
+<p><strong>Q1: How do you guarantee email delivery idempotency so users don't receive duplicate emails during background processing retries?</strong></p>
+<ul><li><strong>Answer:</strong>
+<ol><li>Generate a unique <code>IdempotencyKey</code> / <code>MessageId</code> (e.g., <code>email_welcome_user_12345</code>).</li><li>Before sending, the worker checks Redis / DB to see if <code>IdempotencyKey</code> has been processed.</li><li>Atomically set status to <code>In-Progress</code> using distributed locks.</li><li>Upon successful SMTP dispatch, set key expiration (e.g., 24 hours). If worker retries a failed batch, duplicate messages are discarded.</li></ol></li></ul>
+<h5 id="tricky--situational-questions-22">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-22" aria-label="Link">#</a></h5>
+<p><strong>Q: What happens if the email vendor (e.g., SendGrid) returns HTTP 429 (Too Many Requests)? How does your background worker handle it?</strong></p>
+<ul><li><strong>Answer:</strong> Implement a <strong>Rate-Limiting Retry Policy with Exponential Backoff and Jitter</strong> using <strong>Polly</strong>. When 429 occurs, parse the <code>Retry-After</code> header, delay consumption, and re-enqueue the message to a Dead-Letter Queue (DLQ) or retry delay queue.</li></ul>
+<h5 id="notes--best-practices-22">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-22" aria-label="Link">#</a></h5>
+<ul><li>Use MassTransit with RabbitMQ / Azure Service Bus for enterprise messaging.</li><li>For simpler workloads, use <strong>Hangfire</strong> backed by SQL Server or Redis.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-23">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-23" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"Your application needs to send thousands of emails without affecting response time. What architecture would you use?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"I use an asynchronous <strong>Producer-Consumer Architecture</strong>.</em>
+<em>The Web API (Producer) enqueues a lightweight message (<code>{ UserId, TemplateId }</code>) into a durable message queue like Azure Service Bus or RabbitMQ and immediately returns a 202 Accepted response.</em>
+<em>An ASP.NET Core <code>BackgroundService</code> or MassTransit consumer reads messages asynchronously, applies Polly exponential backoff retries to handle SMTP rate limits (HTTP 429), and uses Redis Idempotency Keys to prevent duplicate email sends."</em></p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="19-preventing-duplicate-request-submissions-idempotency">19. Preventing Duplicate Request Submissions (Idempotency)</h3><h5 id="topic-explanation-23">Topic Explanation<a class="anchor" href="#topic-explanation-23" aria-label="Link">#</a></h5>
+<p>Duplicate form submissions (double-clicks on payment buttons, network retries) can cause duplicate DB records or unauthorized multi-charging.</p>
+<h6 id="multi-tier-defense-strategy">Multi-Tier Defense Strategy<a class="anchor" href="#multi-tier-defense-strategy" aria-label="Link">#</a></h6>
+<ol><li><strong>Client-Side (Angular):</strong> Disable buttons immediately upon submit; use RxJS <code>exhaustMap</code> or <code>debounceTime</code>.</li><li><strong>Network Tier:</strong> HTTP <code>Idempotency-Key</code> header handling in Web API middleware backed by Redis.</li><li><strong>Database Tier:</strong> Unique Constraints / Indexes on natural key fields (<code>TransactionId</code>, <code>PaymentReference</code>).</li></ol>
+<h5 id="backend-idempotency-middleware-architecture">Backend Idempotency Middleware Architecture<a class="anchor" href="#backend-idempotency-middleware-architecture" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class IdempotencyMiddleware
+{
+    private readonly RequestDelegate _next;
+    private readonly IDistributedCache _cache;
+
+    public IdempotencyMiddleware(RequestDelegate next, IDistributedCache cache)
+    {
+        _next = next;
+        _cache = cache;
+    }
+
+    public async Task InvokeAsync(HttpContext context)
+    {
+        if (context.Request.Headers.TryGetValue(&quot;Idempotency-Key&quot;, out var key))
+        {
+            string cacheKey = $&quot;idempotency:{key}&quot;;
+            var cachedResponse = await _cache.GetStringAsync(cacheKey);
+
+            if (cachedResponse != null)
+            {
+                context.Response.ContentType = &quot;application/json&quot;;
+                await context.Response.WriteAsync(cachedResponse);
+                return;
+            }
+
+            // Capture response stream and cache result upon completion
+            // ...
+        }
+        await _next(context);
+    }
+}</code></pre></div>
+<h5 id="interview-questions--answers-23">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-23" aria-label="Link">#</a></h5>
+<p><strong>Q1: How does RxJS <code>exhaustMap</code> prevent duplicate request submissions in Angular?</strong></p>
+<ul><li><strong>Answer:</strong> <code>exhaustMap</code> ignores all new source emissions (subsequent button clicks) while the inner Observable (HTTP request task) is still pending execution.</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">this.submitSubject.pipe(
+  exhaustMap(formData =&gt; this.apiService.processPayment(formData))
+).subscribe();</code></pre></div>
+<h5 id="tricky--situational-questions-23">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-23" aria-label="Link">#</a></h5>
+<p><strong>Q: What is the difference between <code>switchMap</code>, <code>mergeMap</code>, <code>concatMap</code>, and <code>exhaustMap</code>?</strong></p>
+<ul><li><strong>Answer:</strong>
+<ul><li><code>switchMap</code>: Cancels previous active request, uses newest. (Ideal for search autocomplete).</li><li><code>mergeMap</code>: Runs all requests in parallel. (Ideal for concurrent independent fetches).</li><li><code>concatMap</code>: Queues requests, runs sequentially. (Ideal for ordered sequence tasks).</li><li><code>exhaustMap</code>: Ignores new requests until active completes. (Ideal for payment buttons).</li></ul></li></ul>
+<h5 id="notes--best-practices-23">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-23" aria-label="Link">#</a></h5>
+<ul><li>Enforce Unique Constraints at the DB level as the ultimate source of truth.</li><li>Use <code>Idempotency-Key</code> headers for all financial <code>POST</code> operations.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-24">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-24" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"A user accidentally submits the same request multiple times. How would you prevent duplicate data?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"I implement defense-in-depth across frontend, network, and database layers:</em>
+<em>On the <strong>Frontend</strong>, I disable submit buttons immediately and pipe click events through RxJS <code>exhaustMap</code> to ignore subsequent clicks while requests are pending.</em>
+<em>On the <strong>Backend</strong>, I build HTTP <code>Idempotency-Key</code> middleware backed by Redis that caches response payloads for key GUIDs.</em>
+<em>At the <strong>Database Layer</strong>, I enforce unique index constraints on business natural keys as the ultimate source of truth."</em></p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="20-real-time-notifications-with-signalr">20. Real-Time Notifications with SignalR</h3><h5 id="topic-explanation-24">Topic Explanation<a class="anchor" href="#topic-explanation-24" aria-label="Link">#</a></h5>
+<p><strong>ASP.NET Core SignalR</strong> enables bi-directional real-time communication between server and connected clients.</p>
+<h6 id="underlying-transports-automatic-fallback-sequence">Underlying Transports (Automatic Fallback Sequence)<a class="anchor" href="#underlying-transports-automatic-fallback-sequence" aria-label="Link">#</a></h6>
+<ol><li><strong>WebSockets:</strong> Full-duplex, persistent connection (Highest performance).</li><li><strong>Server-Sent Events (SSE):</strong> Persistent HTTP read connection.</li><li><strong>Long Polling:</strong> Repeated HTTP poll requests (Fallback for legacy proxies).</li></ol>
+<h6 id="multi-server-scaling-redis-backplane">Multi-Server Scaling: Redis Backplane<a class="anchor" href="#multi-server-scaling-redis-backplane" aria-label="Link">#</a></h6>
+<p>When scaling out Web APIs across multiple nodes, Client A on Node 1 cannot send messages directly to Client B on Node 2. A <strong>Redis Backplane</strong> broadcasts SignalR messages across nodes.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">[Client A] ──► [API Server Node 1] ──► [Redis Backplane Pub/Sub]
+                                                 │
+                                                 ▼
+[Client B] ◄── [API Server Node 2] ◄─────────────┘</code></pre></div>
+<h5 id="implementation-highlights">Implementation Highlights<a class="anchor" href="#implementation-highlights" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Backend Hub Definition
+public class NotificationHub : Hub&lt;INotificationClient&gt;
+{
+    public async Task JoinGroup(string groupName) =&gt; await Groups.AddToGroupAsync(Context.ConnectionId, groupName);
+}
+
+public interface INotificationClient
+{
+    Task ReceiveNotification(string title, string message);
+}</code></pre></div>
+<h5 id="interview-questions--answers-24">Interview Questions &amp; Answers<a class="anchor" href="#interview-questions--answers-24" aria-label="Link">#</a></h5>
+<p><strong>Q1: How do you handle SignalR connection drops gracefully in Angular?</strong></p>
+<ul><li><strong>Answer:</strong> Configure automatic reconnect policies on <code>HubConnectionBuilder</code>:</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">this.hubConnection = new HubConnectionBuilder()
+  .withUrl(&#x27;/hubs/notifications&#x27;, { accessTokenFactory: () =&gt; this.getJwtToken() })
+  .withAutomaticReconnect([0, 2000, 10000, 30000]) // Retry intervals in ms
+  .build();
+
+this.hubConnection.onreconnecting((error) =&gt; this.updateUiState(&#x27;Reconnecting...&#x27;));
+this.hubConnection.onreconnected((connectionId) =&gt; this.resubscribeUserGroups());</code></pre></div>
+<h5 id="tricky--situational-questions-24">Tricky / Situational Questions<a class="anchor" href="#tricky--situational-questions-24" aria-label="Link">#</a></h5>
+<p><strong>Q: How do you pass JWT tokens to SignalR during WebSocket handshake from Angular?</strong></p>
+<ul><li><strong>Answer:</strong> Browser WebSocket APIs do not support setting custom HTTP headers. Pass the JWT token as an explicit Query String parameter in <code>accessTokenFactory</code>. In ASP.NET Core <code>Program.cs</code>, capture the token from <code>context.Request.Query[&quot;access_token&quot;]</code> inside the <code>OnMessageReceived</code> JwtBearer event handler.</li></ul>
+<h5 id="notes--best-practices-24">Notes &amp; Best Practices<a class="anchor" href="#notes--best-practices-24" aria-label="Link">#</a></h5>
+<ul><li>Always scale SignalR across multi-instance APIs using <strong>Azure SignalR Service</strong> or <strong>Redis Backplane</strong>.</li><li>Strongly type Hub contracts using interface definitions (<code>Hub&lt;T&gt;</code>).</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-25">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-25" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"Your application needs real-time notifications. Which technology would you use and why?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"I choose <strong>ASP.NET Core SignalR</strong>.</em>
+<em>SignalR defaults to full-duplex <strong>WebSockets</strong> and automatically falls back to Server-Sent Events or Long Polling if legacy proxies block WebSockets.</em>
+<em>I define strongly typed Hub interfaces (<code>Hub&lt;INotificationClient&gt;</code>) for clean contracts.</em>
+<em>To scale across horizontally scaled API nodes, I connect servers to an <strong>Azure SignalR Service</strong> or <strong>Redis Backplane</strong> to broadcast messages seamlessly across nodes."</em></p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="26-can-you-put-post-logic-in-get-and-get-logic-in-post-http-verb-interchangeability">26. Can you put POST logic in GET and GET logic in POST? (HTTP Verb Interchangeability)</h3><h5 id="topic-explanation-25">Topic Explanation<a class="anchor" href="#topic-explanation-25" aria-label="Link">#</a></h5>
+<p>In ASP.NET Core Web API, developers often ask if it is technically possible to perform <strong>POST operations (data creation/deletion/state changes or body processing) inside a GET endpoint</strong>, or perform <strong>GET operations (read-only data fetching) inside a POST endpoint</strong>.</p>
+<p>The short technical answer is <strong>YES, it is technically possible</strong> because the C# backend server executes whatever C# code you put in the controller method regardless of the HTTP attribute (<code>[HttpGet]</code> vs <code>[HttpPost]</code>). However, from an <strong>HTTP Specification (RFC 7231), Security, Caching, and REST Architecture</strong> standpoint, doing so carelessly introduces major production risks.</p>
+<hr>
+<h5 id="part-1-using-get-to-perform-post-work-state-modification--body-in-get">Part 1: Using GET to perform POST Work (State Modification / Body in GET)<a class="anchor" href="#part-1-using-get-to-perform-post-work-state-modification--body-in-get" aria-label="Link">#</a></h5>
+<h6 id="what-what-is-being-attempted">WHAT (What is being attempted?)<a class="anchor" href="#what-what-is-being-attempted" aria-label="Link">#</a></h6>
+<ol><li><strong>Executing Data Modifications on GET:</strong> Triggering <code>INSERT</code>, <code>UPDATE</code>, or <code>DELETE</code> operations inside a <code>[HttpGet]</code> action (e.g., <code>GET /api/users/delete?id=10</code>).</li><li><strong>Sending an HTTP Request Body on GET:</strong> Passing a JSON payload inside a <code>GET</code> request.</li></ol>
+<h6 id="how-code-example--misuse">HOW (Code Example &amp; Misuse)<a class="anchor" href="#how-code-example--misuse" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// BAD PRACTICE: Modifying database state inside a GET request
+[HttpGet(&quot;delete-user&quot;)]
+public async Task&lt;IActionResult&gt; DeleteUser([FromQuery] int id)
+{
+    var user = await _context.Users.FindAsync(id);
+    if (user != null)
+    {
+        _context.Users.Remove(user);
+        await _context.SaveChangesAsync(); // ❌ DANGER: Database state modified on GET!
+    }
+    return Ok(new { message = &quot;User deleted successfully&quot; });
+}</code></pre></div>
+<h6 id="why-why-is-get-for-post-dangerous-in-production">WHY (Why is GET for POST dangerous in production?)<a class="anchor" href="#why-why-is-get-for-post-dangerous-in-production" aria-label="Link">#</a></h6>
+<ol><li><strong>Web Crawlers &amp; Browser Prefetching (Data Destruction Risk):</strong>
+<ul><li>Search Engine bots (Googlebot) and browser pre-fetch engines automatically follow and crawl <code>GET</code> links. If a <code>GET</code> URL modifies DB state, a search crawler indexing your application will automatically trigger record deletion across your entire database!</li></ul></li><li><strong>CDN &amp; Browser Cache Corruptions:</strong>
+<ul><li>Browsers, reverse proxies (NGINX), and CDNs (Cloudflare) cache <code>GET</code> requests by default. If <code>GET /api/account/transfer-funds?amount=100</code> is cached, subsequent requests will return a cached <code>200 OK</code> response from Cloudflare without ever executing the C# backend code!</li></ul></li><li><strong>HTTP Body on GET is Undefined &amp; Stripped:</strong>
+<ul><li>According to HTTP/1.1 spec (RFC 7231), <code>GET</code> requests have no defined body semantics. Most API Gateways, load balancers, and HTTP clients (<code>HttpClient</code>, Axios) <strong>silently strip or reject HTTP bodies</strong> sent with <code>GET</code> requests.</li></ul></li><li><strong>Security &amp; PII Exposure in Logs:</strong>
+<ul><li><code>GET</code> parameters live in the URL query string (<code>?ssn=123456789</code>). URLs are recorded in plain text across browser histories, IIS/Kestrel access logs, proxy logs, and APM tools.</li></ul></li></ol>
+<hr>
+<h5 id="part-2-using-post-to-perform-get-work-fetching-data-via-post">Part 2: Using POST to perform GET Work (Fetching Data via POST)<a class="anchor" href="#part-2-using-post-to-perform-get-work-fetching-data-via-post" aria-label="Link">#</a></h5>
+<h6 id="what-what-is-being-attempted-2">WHAT (What is being attempted?)<a class="anchor" href="#what-what-is-being-attempted-2" aria-label="Link">#</a></h6>
+<p>Creating a <code>[HttpPost]</code> action that <strong>only reads data</strong> from the database without creating or modifying any database records.</p>
+<h6 id="how-valid-production-code-example">HOW (Valid Production Code Example)<a class="anchor" href="#how-valid-production-code-example" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// VALID REAL-WORLD SCENARIO: Complex Multi-Criteria Search Filter via POST
+[HttpPost(&quot;search&quot;)]
+public async Task&lt;IActionResult&gt; SearchProducts([FromBody] ProductSearchFilterDto filter)
+{
+    // Executing read-only query using POST payload
+    var query = _context.Products.AsNoTracking().AsQueryable();
+
+    if (filter.CategoryIds != null &amp;&amp; filter.CategoryIds.Any())
+        query = query.Where(p =&gt; filter.CategoryIds.Contains(p.CategoryId));
+
+    if (filter.PriceRange != null)
+        query = query.Where(p =&gt; p.Price &gt;= filter.PriceRange.Min &amp;&amp; p.Price &lt;= filter.PriceRange.Max);
+
+    if (filter.Attributes != null &amp;&amp; filter.Attributes.Any())
+    {
+        // Complex nested filter matching
+    }
+
+    var results = await query.ToListAsync();
+    return Ok(results); // ✅ Read-only data fetched via POST
+}</code></pre></div>
+<h6 id="why-when--why-is-post-for-get-acceptable-and-recommended">WHY (When &amp; Why is POST for GET acceptable and recommended?)<a class="anchor" href="#why-when--why-is-post-for-get-acceptable-and-recommended" aria-label="Link">#</a></h6>
+<ol><li><strong>Complex Search Filters &amp; Large Payloads (Overcoming URL Length Limits):</strong>
+<ul><li>Web browsers, HTTP clients, and servers enforce maximum URL length limits (typically 2,048 to 8,192 characters).</li><li>If a search query requires passing 50 filter parameters, nested objects, or hundreds of selected item IDs, putting them into a <code>GET</code> query string results in <strong>HTTP 414 (URI Too Long)</strong>. Using a <code>POST</code> body allows sending arbitrarily large JSON filter payloads cleanly.</li></ul></li><li><strong>Protecting Sensitive PII Parameters:</strong>
+<ul><li>When querying by sensitive parameters (e.g., Social Security Numbers, Tax IDs, Credit Card ranges), passing them via <code>POST</code> body keeps the data encrypted inside the HTTPS payload rather than exposing it in plain text URL server logs.</li></ul></li><li><strong>GraphQL &amp; RPC Framework Standards:</strong>
+<ul><li>GraphQL executes <strong>all</strong> queries and mutations over <code>POST /graphql</code>.</li></ul></li></ol>
+<h6 id="trade-offs-of-using-post-for-get">Trade-offs of using POST for GET:<a class="anchor" href="#trade-offs-of-using-post-for-get" aria-label="Link">#</a></h6>
+<ul><li><strong>No Default HTTP Caching:</strong> Responses from <code>POST</code> are not cached automatically by CDNs or browser caches.</li><li><strong>Non-Idempotent Semantics:</strong> Browsers warn users with "Form Resubmission" alerts upon page refresh because <code>POST</code> is treated as non-idempotent by default.</li></ul>
+<h5 id="recommended-senior-interview-script-verbatim-answer-formula-26">Recommended Senior Interview Script (Verbatim Answer Formula)<a class="anchor" href="#recommended-senior-interview-script-verbatim-answer-formula-26" aria-label="Link">#</a></h5>
+<blockquote class="note-quote"><p><strong>Interviewer Question:</strong> <em>"Can you send a GET call with a POST method and vice versa?"</em></p>
+<p><strong>Senior Developer Pitch / Answer:</strong>
+<em>"Technically, <strong>yes</strong>, because HTTP methods are just text tokens in the HTTP protocol stream, and backend frameworks like ASP.NET Core will execute whatever C# code is inside the controller method regardless of the attribute.</em></p>
+<p><em>However, architecturally and semantically, doing so violates the <strong>HTTP/1.1 specification (RFC 7231)</strong>:</em></p>
+<ol><li><em>Using <strong><code>GET</code> for state changes</strong> breaks idempotency, causes data destruction when search crawlers follow links, and causes CDN/browser cache corruption.</em></li><li><em>Sending a <strong>body in <code>GET</code></strong> is undefined—most load balancers, proxies, and API gateways will strip the body before it hits the server.</em></li><li><em>Using <strong><code>POST</code> for simple reads</strong> loses automatic browser/CDN caching and triggers unnecessary CORS <code>OPTIONS</code> preflight round-trips.</em></li></ol>
+<p><em>The only standard exception where using <code>POST</code> for read operations is acceptable is for <strong>complex search endpoints</strong> with large JSON payloads (bypassing URL length limits) or for <strong>protecting sensitive PII fields</strong> from leaking into web server access logs."</em></p></blockquote>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/tech-scenario.md"><h3 id="summary-cheat-sheet-for-candidate-revision">Summary Cheat Sheet for Candidate Revision</h3><div class="table-wrap"><table><thead><tr><th>Scenario Category</th><th>Primary Architectural Target / Solution</th></tr></thead><tbody><tr><td><strong>1. Web API Slowdown</strong></td><td>APM tracing, check thread pool starvation (<code>.Result</code>), inspect SQL Query Store.</td></tr><tr><td><strong>2. EF Core Concurrency</strong></td><td>Optimistic concurrency (<code>[Timestamp]</code>), catch <code>DbUpdateConcurrencyException</code>.</td></tr><tr><td><strong>3. High Scalability</strong></td><td>Stateless API, <code>AddDbContextPool</code>, Redis caching, RabbitMQ offloading.</td></tr><tr><td><strong>4. 10s Bottleneck</strong></td><td>OpenTelemetry tracing, parallelize HTTP calls (<code>Task.WhenAll</code>), resolve N+1 queries.</td></tr><tr><td><strong>5. SQL Optimization</strong></td><td>Execution Plan analysis, Covering Indexes (<code>INCLUDE</code>), SARGable queries.</td></tr><tr><td><strong>6. SPA Auth</strong></td><td>Backend-For-Frontend (BFF) pattern with <code>HttpOnly</code>, <code>SameSite=Strict</code> cookies.</td></tr><tr><td><strong>7. Refresh Tokens</strong></td><td>Refresh Token Rotation, HTTP Interceptor retry queue, reuse revocation families.</td></tr><tr><td><strong>8. Web Security</strong></td><td>Parameterized LINQ, Angular <code>DomSanitizer</code>, CSP headers, Anti-Forgery tokens.</td></tr><tr><td><strong>9. File Upload Corruption</strong></td><td>Checksum validation (SHA-256), stream position reset (<code>Seek(0)</code>), streaming reader.</td></tr><tr><td><strong>10. Async Emails</strong></td><td>Producer-Consumer pattern (Azure Service Bus/RabbitMQ + Worker Services), Polly retry.</td></tr><tr><td><strong>11. Caching Strategy</strong></td><td>L1 In-Memory + L2 Redis Distributed Cache, <code>SemaphoreSlim</code> stampede locks.</td></tr><tr><td><strong>12. Production Troubleshooting</strong></td><td>Correlation IDs, structured logging (Serilog/Seq), <code>dotnet-dump</code> process dumps.</td></tr><tr><td><strong>13. Multi-Tenancy</strong></td><td>EF Core Global Query Filters (<code>HasQueryFilter</code>), Tenant resolution middleware.</td></tr><tr><td><strong>14. RBAC Authorization</strong></td><td>Policy-Based Authorization (<code>IAuthorizationHandler</code>), custom user claims.</td></tr><tr><td><strong>15. Azure Secrets</strong></td><td>Managed Identity + Azure Key Vault via <code>DefaultAzureCredential</code>.</td></tr><tr><td><strong>16. Angular Performance</strong></td><td><code>OnPush</code> Change Detection, <code>@defer</code> view blocks, CDK Virtual Scrolling.</td></tr><tr><td><strong>17. Angular Lazy Loading</strong></td><td>Route <code>loadComponent</code>, <code>PreloadAllModules</code> / Selective preloading strategies.</td></tr><tr><td><strong>18. Angular State</strong></td><td>Signals (<code>signal</code>, <code>computed</code>) for local/UI state, RxJS for async event streams.</td></tr><tr><td><strong>19. Idempotency</strong></td><td>Angular <code>exhaustMap</code>, HTTP <code>Idempotency-Key</code> header with Redis middleware.</td></tr><tr><td><strong>20. Real-Time SignalR</strong></td><td>SignalR Hubs with WebSocket fallback, scaled out via Redis Backplane.</td></tr><tr><td><strong>21. Production Observability</strong></td><td>Serilog JSON logs, OpenTelemetry spans, <code>/healthz</code> readiness probes.</td></tr><tr><td><strong>22. CI/CD Pipelines</strong></td><td>Idempotent EF Core SQL migration scripts, slot swap automated deployments.</td></tr><tr><td><strong>23. Rollback Strategy</strong></td><td>Blue/Green slot swaps, Feature Flags, Expand-Contract database pattern.</td></tr><tr><td><strong>24. Microservices Security</strong></td><td>Service Mesh mTLS, Client Credentials OAuth2 flow, Polly Circuit Breakers.</td></tr><tr><td><strong>25. STAR Resolution</strong></td><td>Systematic triage (APM -&gt; Process Dump -&gt; Hotfix -&gt; CI Enforcement).</td></tr><tr><td><strong>26. GET vs POST Misuse</strong></td><td>GET = Safe/Idempotent (No state changes, no body). POST = Can be used for complex GET queries to bypass URL length limits or protect PII in logs.</td></tr></tbody></table></div></div>
+<div class="lesson-explanation prose"><h3 id="framework-applied-2--users-get-charged-twice-idempotency-done-right">Framework applied 2 — "Users get charged twice" (idempotency done right)<a class="anchor" href="#framework-applied-2--users-get-charged-twice-idempotency-done-right" aria-label="Link">#</a></h3>
+<p>The notes' middleware checks the cache, then runs the handler, then stores the response. Two concurrent retries both see "no entry" and <strong>both execute</strong> — a classic check-then-act race. The fix is an <strong>atomic reservation</strong> that only one request can win:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">app.MapPost(&quot;/payments&quot;, CreatePaymentAsync).AddEndpointFilter&lt;IdempotencyFilter&gt;();
+
+public sealed record StoredResponse(int Status, object? Body);
+
+public sealed class IdempotencyFilter(IConnectionMultiplexer mux) : IEndpointFilter
+{
+    private static readonly TimeSpan Ttl = TimeSpan.FromHours(24);
+
+    public async ValueTask&lt;object?&gt; InvokeAsync(EndpointFilterInvocationContext ctx, EndpointFilterDelegate next)
+    {
+        var http = ctx.HttpContext;
+        if (!Guid.TryParse(http.Request.Headers[&quot;Idempotency-Key&quot;], out var key))
+            return Results.Problem(&quot;Idempotency-Key (GUID) header is required&quot;, statusCode: 400);
+
+        var caller = http.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? &quot;anon&quot;;
+        var redisKey = $&quot;idem:{caller}:{key}&quot;;                 // scope per caller: keys are not secrets
+        var db = mux.GetDatabase();
+
+        // Atomic: exactly one request wins the reservation
+        if (!await db.StringSetAsync(redisKey, &quot;IN_PROGRESS&quot;, Ttl, When.NotExists))
+        {
+            var stored = (string?)await db.StringGetAsync(redisKey);
+            if (stored is null or &quot;IN_PROGRESS&quot;)
+                return Results.Conflict(new { error = &quot;A request with this key is still being processed&quot; });
+            var replay = JsonSerializer.Deserialize&lt;StoredResponse&gt;(stored)!;
+            return Results.Json(replay.Body, statusCode: replay.Status);   // same answer as the first call
+        }
+
+        try
+        {
+            var result = await next(ctx);
+            var status = (result as IStatusCodeHttpResult)?.StatusCode ?? 200;
+            var body = result is IValueHttpResult v ? v.Value : result;
+            if (status &lt; 500)   // remember business outcomes (incl. 4xx); let 5xx be retried
+                await db.StringSetAsync(redisKey, JsonSerializer.Serialize(new StoredResponse(status, body)), Ttl);
+            else
+                await db.KeyDeleteAsync(redisKey);
+            return result;
+        }
+        catch
+        {
+            await db.KeyDeleteAsync(redisKey);                  // release the reservation so a retry can run
+            throw;
+        }
+    }
+}</code></pre></div>
+<p>The database still needs a <strong>unique index</strong> on the business key (e.g. <code>PaymentReference</code>) — Redis can be flushed or fail over; the constraint is the last line of defence.</p>
+<blockquote class="note-quote callout-gotcha"><p>An idempotency key must be bound to the <strong>request content</strong>. If a client reuses key <code>K</code> with a <em>different</em> amount, replaying the old response silently hides a bug. Store a SHA-256 of the body next to the response and return <strong>422</strong> when it differs (this is what Stripe does).</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="cross-cutting-gotchas-the-notes-dont-flag">Cross-cutting gotchas the notes don't flag<a class="anchor" href="#cross-cutting-gotchas-the-notes-dont-flag" aria-label="Link">#</a></h3>
+<blockquote class="note-quote callout-gotcha"><p><strong>One static <code>SemaphoreSlim</code> for the whole cache</strong> (scenario 11) prevents stampedes by serializing <em>every</em> cache miss for <em>every</em> product through one gate — under load that becomes the bottleneck. Lock <strong>per key</strong> (e.g. a <code>ConcurrentDictionary&lt;string, Lazy&lt;Task&lt;T&gt;&gt;&gt;</code>), or on .NET 9+ use <code>HybridCache.GetOrCreateAsync</code>, which gives L1 + L2 and per-key stampede protection out of the box. Add TTL jitter so hot keys don't all expire together.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong><code>AddDbContextPool</code> + a tenant-aware <code>DbContext</code> (scenarios 3 + 13 combined) leaks data.</strong> A pooled context is created once and reused, so an <code>ITenantService</code> injected in its constructor is captured from the <em>first</em> request. Either don't pool tenant-scoped contexts, or use <code>AddPooledDbContextFactory</code> and set the tenant id on the context each time you rent it.</p></blockquote></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Idempotency-Key request flow (race-safe)</h3>
+  <p class="viz-sub">The reservation is a single atomic <code>SET NX</code>; everything else is just bookkeeping around it.</p>
+  <svg viewBox="0 0 900 400" role="img" aria-label="Idempotency key flow: atomic SET NX reservation; winner runs the handler and stores the response; losers either get 409 while in progress or a replay of the stored response">
+    <defs>
+      <marker id="tech-scenarios-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head"/></marker>
+    </defs>
+    <rect x="20" y="20" width="200" height="56" rx="10" class="s-box-a"/>
+    <text x="120" y="43" text-anchor="middle" class="s-tb">POST /payments</text>
+    <text x="120" y="62" text-anchor="middle" class="s-mono">Idempotency-Key: K</text>
+    <line x1="220" y1="48" x2="276" y2="48" class="s-line" marker-end="url(#tech-scenarios-fl)"/>
+    <rect x="280" y="20" width="330" height="56" rx="10" class="s-box-p"/>
+    <text x="445" y="43" text-anchor="middle" class="s-tb">Redis: SET idem:{user}:K IN_PROGRESS</text>
+    <text x="445" y="62" text-anchor="middle" class="s-mono">NX  EX 86400   (atomic)</text>
+    <line x1="445" y1="76" x2="445" y2="106" class="s-line" marker-end="url(#tech-scenarios-fl)"/>
+    <rect x="345" y="108" width="200" height="40" rx="20" class="s-box-y"/>
+    <text x="445" y="133" text-anchor="middle" class="s-tb">Won the reservation?</text>
+
+    <line x1="345" y1="128" x2="180" y2="128" class="s-line-g"/>
+    <line x1="180" y1="128" x2="180" y2="172" class="s-line-g" marker-end="url(#tech-scenarios-fl)"/>
+    <text x="262" y="121" text-anchor="middle" class="s-tg">yes (first request)</text>
+    <rect x="40" y="175" width="280" height="56" rx="10" class="s-box-g"/>
+    <text x="180" y="198" text-anchor="middle" class="s-tb">Run handler</text>
+    <text x="180" y="217" text-anchor="middle" class="s-tm">DB unique index = last line of defence</text>
+    <line x1="180" y1="231" x2="180" y2="263" class="s-line" marker-end="url(#tech-scenarios-fl)"/>
+    <rect x="40" y="265" width="280" height="56" rx="10" class="s-box-g"/>
+    <text x="180" y="288" text-anchor="middle" class="s-tb">Store {status, body, bodyHash}</text>
+    <text x="180" y="307" text-anchor="middle" class="s-tm">5xx / exception → DEL key (retryable)</text>
+    <line x1="180" y1="321" x2="180" y2="345" class="s-line" marker-end="url(#tech-scenarios-fl)"/>
+    <rect x="80" y="347" width="200" height="36" rx="18" class="s-box-g"/>
+    <text x="180" y="370" text-anchor="middle" class="s-tg">201 Created</text>
+
+    <line x1="545" y1="128" x2="710" y2="128" class="s-line-r"/>
+    <line x1="710" y1="128" x2="710" y2="172" class="s-line-r" marker-end="url(#tech-scenarios-fl)"/>
+    <text x="628" y="121" text-anchor="middle" class="s-tr">no (retry / double click)</text>
+    <rect x="570" y="175" width="280" height="56" rx="10" class="s-box-r"/>
+    <text x="710" y="198" text-anchor="middle" class="s-tb">GET idem:{user}:K</text>
+    <text x="710" y="217" text-anchor="middle" class="s-tm">compare body hash with stored one</text>
+    <line x1="625" y1="231" x2="520" y2="290" class="s-line" marker-end="url(#tech-scenarios-fl)"/>
+    <line x1="710" y1="231" x2="710" y2="286" class="s-line" marker-end="url(#tech-scenarios-fl)"/>
+    <line x1="800" y1="231" x2="840" y2="286" class="s-line" marker-end="url(#tech-scenarios-fl)"/>
+    <rect x="395" y="290" width="150" height="62" rx="10" class="s-box-y"/>
+    <text x="470" y="313" text-anchor="middle" class="s-tb">IN_PROGRESS</text>
+    <text x="470" y="333" text-anchor="middle" class="s-ty">409 retry later</text>
+    <rect x="610" y="290" width="160" height="62" rx="10" class="s-box-g"/>
+    <text x="690" y="313" text-anchor="middle" class="s-tb">Completed</text>
+    <text x="690" y="333" text-anchor="middle" class="s-tg">replay same 201</text>
+    <rect x="780" y="290" width="110" height="62" rx="10" class="s-box-r"/>
+    <text x="835" y="313" text-anchor="middle" class="s-tb">Hash differs</text>
+    <text x="835" y="333" text-anchor="middle" class="s-tr">422</text>
+  </svg>
+  <p class="viz-cap">Frontend <code>exhaustMap</code> stops double clicks; the key stops network retries; the unique index stops everything else.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">How do you make a payment endpoint idempotent across multiple API instances?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The client sends a unique <code>Idempotency-Key</code> per logical operation. The server performs an <strong>atomic reservation</strong> — Redis <code>SET key IN_PROGRESS NX EX 86400</code>, scoped by caller — so only one request executes the handler. The winner stores the status code, body and a hash of the request; retries with the same key get the stored response replayed, retries while it is still running get 409, and a different payload with the same key gets 422. A unique index on the business reference in the database is the final guarantee, because the cache can lose data.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Show you know why the naive version fails: "check cache → run → store" is check-then-act and races. Then give the three layers: UI (<code>exhaustMap</code>, disabled button), API (atomic key), DB (unique constraint).</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>What if the handler crashes after charging the card?</strong> Pass the same key to the payment provider (Stripe supports it) so their side is idempotent too; reconcile via outbox/webhook.</li><li><strong>How long do you keep keys?</strong> At least the client's maximum retry window — commonly 24 h.</li><li><strong>Why scope keys per user?</strong> Keys come from clients; without scoping one user could replay another user's response.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/system-design.html"><small>← Previous</small><span>System Design</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/resume-project-qna.html"><small>Next →</small><span>Resume Project Deep-Dive</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

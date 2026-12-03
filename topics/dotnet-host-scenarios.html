@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>.NET Worker Lifetimes, Resilience &amp; Configuration · Knowledge Hub</title>
+<meta name="description" content=".NET Worker Lifetimes, Resilience &amp; Configuration through real-project constraints, exact code and checked expected outcomes. Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="dotnet-host-scenarios">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧪 Interview Lab: .NET</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧪 Interview Lab: .NET</span></div><h1>.NET Worker Lifetimes, Resilience &amp; Configuration</h1><div class="tags"><a class="tag" href="../index.html?tag=dotnet">#dotnet</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=scenario">#scenario</a><a class="tag" href="../index.html?tag=verified">#verified</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">A singleton worker captures a scoped DbContext</a><a href="#lesson-2">Retries turn one order into several orders</a><a href="#lesson-3">A bad batch size deploys and a clock test flakes</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>.NET Worker Lifetimes, Resilience &amp; Configuration through real-project constraints, exact code and checked expected outcomes.</li><li>Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. A singleton worker captures a scoped DbContext</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Scenario dotnet-worker-scope · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="a-singleton-worker-captures-a-scoped-dbcontext">A singleton worker captures a scoped DbContext<a class="anchor" href="#a-singleton-worker-captures-a-scoped-dbcontext" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> A hosted worker processes many messages with one injected scoped context. It retains tracking state and sometimes throws concurrency errors. How should the lifetime work?</p>
+<p><strong>Interview answer.</strong> A hosted service is singleton-like. Create an async DI scope per unit of work and resolve scoped dependencies within it, or use an appropriate context factory. Await all use before disposing the scope; never share a DbContext across concurrent jobs.</p>
+<p><strong>Why this works.</strong> Scope validation rejects root resolution. Three separate scopes produce three unique sessions and three disposals. These fake sessions prove DI ownership, not EF concurrency behavior. In a real worker, bound concurrency, pass the stopping token, acknowledge only after a durable commit and define retry/DLQ behavior. A fresh scope does not itself make a retried business action idempotent.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/WebCases.cs">dotnet/WebCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">    static async Task&lt;object&gt; WorkerCase() {
+        var counts=new ScopeCounts();var services=new ServiceCollection();services.AddSingleton(counts);services.AddScoped&lt;JobSession&gt;();
+        await using var root=services.BuildServiceProvider(new ServiceProviderOptions{ValidateScopes=true,ValidateOnBuild=true});
+        bool rootRejected=false;try{_=root.GetRequiredService&lt;JobSession&gt;();}catch(InvalidOperationException){rootRejected=true;}
+        var ids=new List&lt;int&gt;();
+        for(int job=0;job&lt;3;job++) { await using var scope=root.CreateAsyncScope();var session=scope.ServiceProvider.GetRequiredService&lt;JobSession&gt;();ids.Add(session.Id);await Task.Yield(); }
+        return new { root_rejected=rootRejected,unique_scopes=ids.Distinct().Count(),disposed=counts.Disposed };
+    }
+
+public sealed class ScopeCounts{public int Created,Disposed;}
+
+public sealed class JobSession:IAsyncDisposable {readonly ScopeCounts counts;public int Id;public JobSession(ScopeCounts counts){this.counts=counts;Id=++counts.Created;}public ValueTask DisposeAsync(){counts.Disposed++;return ValueTask.CompletedTask;}}</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;root_rejected&quot;: true,
+  &quot;unique_scopes&quot;: 3,
+  &quot;disposed&quot;: 3
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Executed Microsoft DI scopes with disposable stand-ins; no EF context in this fixture. <a href="../coverage-audit.html#dotnet">See the six-track audit and evidence</a>.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz" data-case="dotnet-worker-scope"><h3>A singleton worker captures a scoped DbContext</h3><div class="grid-3"><div class="mini-card a"><h4>1. Worker root</h4><p>scoped service from root<br>validation rejects</p></div><div class="mini-card p"><h4>2. Per message</h4><p>CreateAsyncScope<br>3 unique sessions</p></div><div class="mini-card g"><h4>3. Finish</h4><p>await work then dispose<br>3 releases</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">A hosted worker processes many messages with one injected scoped context. It retains tracking state and sometimes throws concurrency errors. How should the lifetime work?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A hosted service is singleton-like. Create an async DI scope per unit of work and resolve scoped dependencies within it, or use an appropriate context factory. Await all use before disposing the scope; never share a DbContext across concurrent jobs.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Scope validation rejects root resolution. Three separate scopes produce three unique sessions and three disposals. These fake sessions prove DI ownership, not EF concurrency behavior. In a real worker, bound concurrency, pass the stopping token, acknowledge only after a durable commit and define retry/DLQ behavior. A fresh scope does not itself make a retried business action idempotent.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>What if you start fire-and-forget work inside the scope? Should a message batch share a transaction? When is IDbContextFactory preferable?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Retries turn one order into several orders</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Scenario dotnet-http-resilience · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="retries-turn-one-order-into-several-orders">Retries turn one order into several orders<a class="anchor" href="#retries-turn-one-order-into-several-orders" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> A dependency returns 503 for two calls. Retrying reads may help, but retrying POST could duplicate a purchase. How do you configure and prove the difference?</p>
+<p><strong>Interview answer.</strong> Use a named HttpClient and a bounded resilience policy with explicit attempt/time budgets. Disable retries for unsafe HTTP methods unless the business operation supports a durable idempotency/reconciliation contract.</p>
+<p><strong>Why this works.</strong> The real standard resilience handler receives a stub transport: GET sees 503,503,200 over three attempts; POST sees one 503 and one attempt. A pre-cancelled request produces no additional transport call. Production retries need jitter, deadlines, rate/concurrency limits and consideration of retry amplification at every layer. Circuit breakers protect a dependency but are not a substitute for failure handling. The fixture turns jitter off only to make the test deterministic.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/WebCases.cs">dotnet/WebCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">    static async Task&lt;object&gt; HttpCase() {
+        var fake=new TransientHandler();var services=new ServiceCollection();services.AddLogging();
+        services.AddHttpClient(&quot;inventory&quot;).ConfigurePrimaryHttpMessageHandler(()=&gt;fake).AddStandardResilienceHandler(o=&gt;{
+            o.Retry.MaxRetryAttempts=2;o.Retry.Delay=TimeSpan.FromMilliseconds(1);o.Retry.UseJitter=false;
+            o.Retry.DisableForUnsafeHttpMethods();
+        });
+        await using var root=services.BuildServiceProvider();using var client=root.GetRequiredService&lt;IHttpClientFactory&gt;().CreateClient(&quot;inventory&quot;);
+        using var read=await client.GetAsync(&quot;https://fixture.example.invalid/read&quot;);
+        using var write=await client.PostAsync(&quot;https://fixture.example.invalid/write&quot;,null);
+        using var cts=new CancellationTokenSource();cts.Cancel();bool cancelled=false;
+        try{await client.GetAsync(&quot;https://fixture.example.invalid/read&quot;,cts.Token);}catch(OperationCanceledException){cancelled=true;}
+        return new { read_status=(int)read.StatusCode,get_attempts=fake.Gets,post_status=(int)write.StatusCode,post_attempts=fake.Posts,cancelled };
+    }
+
+public sealed class TransientHandler:HttpMessageHandler {
+    public int Gets,Posts;
+    protected override Task&lt;HttpResponseMessage&gt; SendAsync(HttpRequestMessage request,CancellationToken token){token.ThrowIfCancellationRequested();if(request.Method==HttpMethod.Post){Posts++;return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));}Gets++;return Task.FromResult(new HttpResponseMessage(Gets&lt;=2?HttpStatusCode.ServiceUnavailable:HttpStatusCode.OK));}
+}</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;read_status&quot;: 200,
+  &quot;get_attempts&quot;: 3,
+  &quot;post_status&quot;: 503,
+  &quot;post_attempts&quot;: 1,
+  &quot;cancelled&quot;: true
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Actual .NET resilience pipeline with a stub HttpMessageHandler; no external service called. <a href="../coverage-audit.html#dotnet">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="dotnet-http-resilience"><h3>Retries turn one order into several orders</h3><div class="grid-3"><div class="mini-card a"><h4>1. Read</h4><p>503 → 503 → 200<br>3 GET attempts</p></div><div class="mini-card p"><h4>2. Unsafe write</h4><p>503<br>1 POST attempt</p></div><div class="mini-card g"><h4>3. Cancel</h4><p>caller already cancelled<br>no extra send</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">A dependency returns 503 for two calls. Retrying reads may help, but retrying POST could duplicate a purchase. How do you configure and prove the difference?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Use a named HttpClient and a bounded resilience policy with explicit attempt/time budgets. Disable retries for unsafe HTTP methods unless the business operation supports a durable idempotency/reconciliation contract.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>The real standard resilience handler receives a stub transport: GET sees 503,503,200 over three attempts; POST sees one 503 and one attempt. A pre-cancelled request produces no additional transport call. Production retries need jitter, deadlines, rate/concurrency limits and consideration of retry amplification at every layer. Circuit breakers protect a dependency but are not a substitute for failure handling. The fixture turns jitter off only to make the test deterministic.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>Is every GET safe in a poorly designed API? What if the first POST commits before timing out? How do total versus per-attempt timeouts interact?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. A bad batch size deploys and a clock test flakes</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Scenario dotnet-options-time · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="a-bad-batch-size-deploys-and-a-clock-test-flakes">A bad batch size deploys and a clock test flakes<a class="anchor" href="#a-bad-batch-size-deploys-and-a-clock-test-flakes" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> An import service starts with batch size zero and fails later. A token-expiry test sleeps five minutes and is unreliable. How do you improve both boundaries?</p>
+<p><strong>Interview answer.</strong> Bind and validate operational options at startup so an invalid instance never becomes ready. Inject TimeProvider for expiry rules and test exact boundaries by advancing a controlled clock rather than sleeping.</p>
+<p><strong>Why this works.</strong> ValidateOnStart rejects batch size zero. A manual clock starts with a five-minute validity window and advances directly to the expiry instant, where the token is invalid under the chosen now &lt; expires rule. Also validate missing credentials/URLs through secret-safe checks and validate changes if using reloadable options. Clock injection does not remove distributed clock skew or replace monotonic elapsed-time measurement for durations.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/WebCases.cs">dotnet/WebCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">    static async Task&lt;object&gt; OptionsCase() {
+        var builder=Host.CreateApplicationBuilder();builder.Logging.ClearProviders();
+        builder.Services.AddOptions&lt;ImportOptions&gt;().Configure(o=&gt;o.BatchSize=0).Validate(o=&gt;o.BatchSize is &gt;0 and &lt;=1000,&quot;Batch size outside supported range&quot;).ValidateOnStart();
+        using var host=builder.Build();bool rejected=false;
+        try{await host.StartAsync();}catch(OptionsValidationException){rejected=true;}
+        var clock=new ManualClock(DateTimeOffset.Parse(&quot;2026-01-01T00:00:00Z&quot;));var expires=clock.GetUtcNow().AddMinutes(5);
+        bool before=clock.GetUtcNow()&lt;expires;clock.Advance(TimeSpan.FromMinutes(5));bool atBoundary=clock.GetUtcNow()&lt;expires;
+        return new { startup_rejected=rejected,before_expiry=before,valid_at_expiry=atBoundary };
+    }
+
+public sealed class ImportOptions{public int BatchSize{get;set;}=100;}
+
+public sealed class ManualClock(DateTimeOffset now):TimeProvider{DateTimeOffset current=now;public override DateTimeOffset GetUtcNow()=&gt;current;public void Advance(TimeSpan amount)=&gt;current+=amount;}</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;startup_rejected&quot;: true,
+  &quot;before_expiry&quot;: true,
+  &quot;valid_at_expiry&quot;: false
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Actual host startup validation and a deterministic TimeProvider fixture. <a href="../coverage-audit.html#dotnet">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="dotnet-options-time"><h3>A bad batch size deploys and a clock test flakes</h3><div class="grid-3"><div class="mini-card a"><h4>1. Startup</h4><p>BatchSize = 0<br>reject before serving</p></div><div class="mini-card p"><h4>2. Before expiry</h4><p>now &lt; expires<br>valid</p></div><div class="mini-card g"><h4>3. At boundary</h4><p>now == expires<br>invalid; no sleep</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">An import service starts with batch size zero and fails later. A token-expiry test sleeps five minutes and is unreliable. How do you improve both boundaries?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Bind and validate operational options at startup so an invalid instance never becomes ready. Inject TimeProvider for expiry rules and test exact boundaries by advancing a controlled clock rather than sleeping.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>ValidateOnStart rejects batch size zero. A manual clock starts with a five-minute validity window and advances directly to the expiry instant, where the token is invalid under the chosen now &lt; expires rule. Also validate missing credentials/URLs through secret-safe checks and validate changes if using reloadable options. Clock injection does not remove distributed clock skew or replace monotonic elapsed-time measurement for durations.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>What happens when configuration reloads? Which settings should require restart? What is the difference between wall-clock expiry and elapsed-time measurement?</p></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://learn.microsoft.com/en-us/aspnet/core/security/authorization/resource-based?view=aspnetcore-10.0" target="_blank" rel="noopener noreferrer">Resource authorization</a></li><li><a href="https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery?view=aspnetcore-10.0" target="_blank" rel="noopener noreferrer">Antiforgery</a></li><li><a href="https://learn.microsoft.com/en-us/dotnet/core/resilience/http-resilience" target="_blank" rel="noopener noreferrer">HTTP resilience</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dotnet-http-scenarios.html"><small>← Previous</small><span>ASP.NET Core HTTP &amp; Security Contracts</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/design-distributed-scenarios.html"><small>Next →</small><span>Tenant Isolation, Partitioning &amp; Sagas</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

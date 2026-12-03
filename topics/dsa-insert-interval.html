@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Insert Interval · Knowledge Hub</title>
+<meta name="description" content="Insert one interval into sorted nonoverlapping intervals and merge overlaps.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-insert-interval">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Intervals</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Intervals</span></div><h1>Insert Interval</h1><p class="lesson-intro">Insert one interval into sorted nonoverlapping intervals and merge overlaps.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-insert-interval"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-3">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Insert one interval into sorted nonoverlapping intervals and merge overlaps. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/insert-interval/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[[1, 2], [5, 6]], [2, 5]]
+Expected: [[1, 6]]</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>These intervals are closed, so touching endpoints merge.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Intervals [1,2],[5,6] / insert[2,5]</h3><div class="dsa-state"><div class="dsa-cell">first interval touches insertion</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Merge left</h3><div class="dsa-state"><div class="dsa-cell">new range[1,5]</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Merge right</h3><div class="dsa-state"><div class="dsa-cell">range[1,6]</div><div class="dsa-cell">output [[1,6]]</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Intervals before the merge range are finalized; overlap only expands the current range.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Greedy. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Linear Search</a><small class="dsa-role">Baseline</small></td><td><code>O(n)</code></td><td>- <code>O(1)</code> extra space.</td></tr><tr><td><a href="#approach-2">2. Binary Search</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td>- <code>O(1)</code> extra space.</td></tr><tr><td><a href="#approach-3">3. Greedy</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n)</code></td><td>- <code>O(1)</code> extra space.</td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Linear Search</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>We are given a list of <strong>non-overlapping intervals sorted by start time</strong>, and we need to insert <code>newInterval</code> into the list while keeping the result sorted and non-overlapping.</p>
+<p>Since the intervals are already sorted, we can process them in one pass and split the work into three simple parts:</p>
+<ol><li><strong>Intervals completely before</strong> <code>newInterval</code>
+<ul><li>These do not overlap, so we can add them directly to the result.</li></ul></li><li><strong>Intervals that overlap</strong> with <code>newInterval</code>
+<ul><li>While there is overlap, we merge them by expanding <code>newInterval</code>:
+<ul><li>new start = minimum of starts</li><li>new end = maximum of ends</li></ul></li></ul></li><li><strong>Intervals completely after</strong> the merged <code>newInterval</code>
+<ul><li>These also do not overlap, so we add them directly.</li></ul></li></ol>
+<p>This way, we only scan the list once and merge exactly when needed.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize an empty result list <code>res</code> and index <code>i = 0</code>.</li><li>Add all intervals that end before <code>newInterval</code> starts:
+<ul><li>while <code>intervals[i].end &lt; newInterval.start</code>, append <code>intervals[i]</code> to <code>res</code></li></ul></li><li>Merge all intervals that overlap with <code>newInterval</code>:
+<ul><li>while <code>intervals[i].start &lt;= newInterval.end</code>, update:
+<ul><li><code>newInterval.start = min(newInterval.start, intervals[i].start)</code></li><li><code>newInterval.end = max(newInterval.end, intervals[i].end)</code></li></ul></li></ul></li><li>Append the merged <code>newInterval</code> to <code>res</code>.</li><li>Append all remaining intervals (which must come after) to <code>res</code>.</li><li>Return <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/insert-interval/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Linear Search · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int[][] insert(int[][] intervals, int[] newInterval) {
+        int n = intervals.length, i = 0;
+        List&lt;int[]&gt; res = new ArrayList&lt;&gt;();
+
+        while (i &lt; n &amp;&amp; intervals[i][1] &lt; newInterval[0]) {
+            res.add(intervals[i]);
+            i++;
+        }
+
+        while (i &lt; n &amp;&amp; newInterval[1] &gt;= intervals[i][0]) {
+            newInterval[0] = Math.min(newInterval[0], intervals[i][0]);
+            newInterval[1] = Math.max(newInterval[1], intervals[i][1]);
+            i++;
+        }
+        res.add(newInterval);
+
+        while (i &lt; n) {
+            res.add(intervals[i]);
+            i++;
+        }
+
+        return res.toArray(new int[res.size()][]);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/insert-interval/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Linear Search · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int[][] Insert(int[][] intervals, int[] newInterval) {
+        var result = new List&lt;int[]&gt;();
+
+        for(var i = 0; i &lt; intervals.Length; i++) {
+            if(newInterval[1] &lt; intervals[i][0]) {
+                result.Add(newInterval);
+                result.AddRange(
+                    intervals.AsEnumerable().Skip(i).ToArray());
+
+                return result.ToArray();
+            }
+            else if(newInterval[0] &gt; intervals[i][1]) {
+                result.Add(intervals[i]);
+            } else {
+                newInterval[0] = Math.Min(intervals[i][0], newInterval[0]);
+                newInterval[1] = Math.Max(intervals[i][1], newInterval[1]);
+            }
+        }
+
+        result.Add(newInterval);
+
+        return result.ToArray();
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity:
+<ul><li><code>O(1)</code> extra space.</li><li><code>O(n)</code> space for the output list.</li></ul></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Binary Search</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>We are given a list of <strong>non-overlapping intervals sorted by start time</strong>, and we want to insert <code>newInterval</code> while keeping the final list sorted and merged.</p>
+<p>A simple idea is:</p>
+<ol><li>Use <strong>binary search</strong> to find the correct position where <code>newInterval</code> should be inserted based on its start time.</li><li>After inserting, the list is still sorted by start time.</li><li>Then we do a normal <strong>merge intervals</strong> pass:
+<ul><li>if the current interval does not overlap the last interval in the result, append it</li><li>otherwise merge them by extending the end</li></ul></li></ol>
+<p>Binary search helps us avoid scanning from the beginning just to find the insertion position.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>If the list is empty, return <code>[newInterval]</code>.</li><li>Use binary search to find the first index <code>left</code> where:
+<ul><li><code>intervals[left].start &gt;= newInterval.start</code></li><li>this is the position where <code>newInterval</code> should be inserted</li></ul></li><li>Insert <code>newInterval</code> into <code>intervals</code> at index <code>left</code>.</li><li>Initialize an empty list <code>res</code>.</li><li>Iterate through the (now sorted) <code>intervals</code>:
+<ul><li>If <code>res</code> is empty or the current interval starts after the last interval in <code>res</code> ends:
+<ul><li>append the current interval to <code>res</code></li></ul></li><li>Otherwise (overlap exists):
+<ul><li>merge by updating the last interval’s end:
+<ul><li><code>res[-1].end = max(res[-1].end, current.end)</code></li></ul></li></ul></li></ul></li><li>Return <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/insert-interval/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Binary Search · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int[][] insert(int[][] intervals, int[] newInterval) {
+        if (intervals.length == 0) {
+            return new int[][] { newInterval };
+        }
+
+        int n = intervals.length;
+        int target = newInterval[0];
+        int left = 0, right = n - 1;
+
+        while (left &lt;= right) {
+            int mid = (left + right) / 2;
+            if (intervals[mid][0] &lt; target) {
+                left = mid + 1;
+            } else {
+                right = mid - 1;
+            }
+        }
+
+        List&lt;int[]&gt; result = new ArrayList&lt;&gt;();
+        for (int i = 0; i &lt; left; i++) {
+            result.add(intervals[i]);
+        }
+        result.add(newInterval);
+        for (int i = left; i &lt; n; i++) {
+            result.add(intervals[i]);
+        }
+
+        List&lt;int[]&gt; merged = new ArrayList&lt;&gt;();
+        for (int[] interval : result) {
+            if (merged.isEmpty() ||
+                merged.get(merged.size() - 1)[1] &lt; interval[0]) {
+                merged.add(interval);
+            } else {
+                merged.get(merged.size() - 1)[1] = Math.max(
+                    merged.get(merged.size() - 1)[1],
+                    interval[1]
+                );
+            }
+        }
+
+        return merged.toArray(new int[0][]);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/insert-interval/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Binary Search · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int[][] Insert(int[][] intervals, int[] newInterval) {
+        if (intervals.Length == 0) {
+            return new int[][] { newInterval };
+        }
+
+        int n = intervals.Length;
+        int target = newInterval[0];
+        int left = 0, right = n - 1;
+
+        while (left &lt;= right) {
+            int mid = (left + right) / 2;
+            if (intervals[mid][0] &lt; target) {
+                left = mid + 1;
+            } else {
+                right = mid - 1;
+            }
+        }
+
+        List&lt;int[]&gt; result = new List&lt;int[]&gt;();
+        for (int i = 0; i &lt; left; i++) {
+            result.Add(intervals[i]);
+        }
+
+        result.Add(newInterval);
+        for (int i = left; i &lt; n; i++) {
+            result.Add(intervals[i]);
+        }
+
+        List&lt;int[]&gt; merged = new List&lt;int[]&gt;();
+        foreach (int[] interval in result) {
+            if (merged.Count == 0 ||
+                merged[merged.Count - 1][1] &lt; interval[0]) {
+                merged.Add(interval);
+            } else {
+                merged[merged.Count - 1][1] =
+                    Math.Max(merged[merged.Count - 1][1], interval[1]);
+            }
+        }
+
+        return merged.ToArray();
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity:
+<ul><li><code>O(1)</code> extra space.</li><li><code>O(n)</code> space for the output list.</li></ul></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution" open><summary><span class="qa-num">3</span><span>Greedy · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We are inserting <code>newInterval</code> into a list of <strong>sorted, non-overlapping intervals</strong> and want the final result to remain sorted and non-overlapping.</p>
+<p>A greedy approach works because as we scan from left to right, every interval falls into one of three cases relative to <code>newInterval</code>:</p>
+<ol><li><strong>Completely after <code>newInterval</code></strong>
+<ul><li>If <code>newInterval</code> ends before the current interval starts, there will be no overlap with any later interval either.</li><li>So we can safely place <code>newInterval</code> here and return the answer immediately.</li></ul></li><li><strong>Completely before <code>newInterval</code></strong>
+<ul><li>If the current interval ends before <code>newInterval</code> starts, it can be added to the result unchanged.</li></ul></li><li><strong>Overlapping with <code>newInterval</code></strong>
+<ul><li>If they overlap, we merge them by expanding <code>newInterval</code> to cover both ranges.</li></ul></li></ol>
+<p>By continuously merging when needed and stopping early when <code>newInterval</code> is placed, we solve it in one pass.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize an empty list <code>res</code>.</li><li>Iterate through each interval in <code>intervals</code>:</li><li>If <code>newInterval</code> ends before the current interval starts:
+<ul><li>Append <code>newInterval</code> to <code>res</code></li><li>Return <code>res</code> plus the remaining intervals (since everything after is already sorted and non-overlapping)</li></ul></li><li>Else if <code>newInterval</code> starts after the current interval ends:
+<ul><li>Append the current interval to <code>res</code> (it is safely before <code>newInterval</code>)</li></ul></li><li>Else (they overlap):
+<ul><li>Merge by updating <code>newInterval</code>:
+<ul><li><code>newInterval.start = min(newInterval.start, interval.start)</code></li><li><code>newInterval.end = max(newInterval.end, interval.end)</code></li></ul></li></ul></li><li>If the loop ends, it means <code>newInterval</code> belongs at the end:
+<ul><li>Append <code>newInterval</code> to <code>res</code></li></ul></li><li>Return <code>res</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/insert-interval/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Greedy · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int[][] insert(int[][] intervals, int[] newInterval) {
+        List&lt;int[]&gt; res = new ArrayList&lt;&gt;();
+        for (int[] interval : intervals) {
+            if (newInterval == null || interval[1] &lt; newInterval[0]) {
+                res.add(interval);
+            } else if (interval[0] &gt; newInterval[1]) {
+                res.add(newInterval);
+                res.add(interval);
+                newInterval = null;
+            } else {
+                newInterval[0] = Math.min(interval[0], newInterval[0]);
+                newInterval[1] = Math.max(interval[1], newInterval[1]);
+            }
+        }
+        if (newInterval != null) res.add(newInterval);
+        return res.toArray(new int[res.size()][]);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/insert-interval/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Greedy · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int[][] Insert(int[][] intervals, int[] newInterval) {
+        var result = new List&lt;int[]&gt;();
+
+        for(var i = 0; i &lt; intervals.Length; i++) {
+            if(newInterval[1] &lt; intervals[i][0]) {
+                result.Add(newInterval);
+                result.AddRange(intervals.AsEnumerable().Skip(i).ToArray());
+                return result.ToArray();
+            } else if(newInterval[0] &gt; intervals[i][1]) {
+                result.Add(intervals[i]);
+            } else {
+                newInterval[0] = Math.Min(intervals[i][0], newInterval[0]);
+                newInterval[1] = Math.Max(intervals[i][1], newInterval[1]);
+            }
+        }
+
+        result.Add(newInterval);
+        return result.ToArray();
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity:
+<ul><li><code>O(1)</code> extra space.</li><li><code>O(n)</code> space for the output list.</li></ul></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Intervals before the merge range are finalized; overlap only expands the current range.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>These intervals are closed, so touching endpoints merge.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Greedy. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/insert-new-interval.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-valid-parenthesis-string.html"><small>← Previous</small><span>Valid Parenthesis String</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-merge-intervals.html"><small>Next →</small><span>Merge Intervals</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

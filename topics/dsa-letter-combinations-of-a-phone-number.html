@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Letter Combinations of a Phone Number · Knowledge Hub</title>
+<meta name="description" content="Generate all letter strings represented by telephone digits.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-letter-combinations-of-a-phone-number">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Backtracking</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Backtracking</span></div><h1>Letter Combinations of a Phone Number</h1><p class="lesson-intro">Generate all letter strings represented by telephone digits.</p><p class="muted">2 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-letter-combinations-of-a-phone-number"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-1">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Generate all letter strings represented by telephone digits. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/letter-combinations-of-a-phone-number/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [&quot;23&quot;]
+Expected: [&quot;ad&quot;, &quot;ae&quot;, &quot;af&quot;, &quot;bd&quot;, &quot;be&quot;, &quot;bf&quot;, &quot;cd&quot;, &quot;ce&quot;, &quot;cf&quot;]</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>An empty digit string returns no combinations under the judge contract, rather than one empty word.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Digits23</h3><div class="dsa-state"><div class="dsa-cell">2 maps abc</div><div class="dsa-cell">3 maps def</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Choose a</h3><div class="dsa-state"><div class="dsa-cell">ad,ae,af</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Repeat b and c</h3><div class="dsa-state"><div class="dsa-cell">bd,be,bf,cd,ce,cf</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>The path has one letter per processed digit.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Backtracking. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Backtracking</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n * 4 ^ n)</code></td><td>- <code>O(n)</code> extra space.</td></tr><tr><td><a href="#approach-2">2. Iteration</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n * 4 ^ n)</code></td><td>- <code>O(n)</code> extra space.</td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution" open><summary><span class="qa-num">1</span><span>Backtracking · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>Each digit maps to a set of characters (like on a phone keypad).
+The task is to <strong>choose one character per digit</strong>, in order, and generate <strong>all possible combinations</strong>.</p>
+<p>Think of it as building a string <strong>step by step</strong>:</p>
+<ul><li>At index <code>i</code>, pick <strong>one character</strong> from the mapping of <code>digits[i]</code></li><li>Move to the next digit</li><li>When the length of the built string equals the number of digits, we have formed <strong>one valid combination</strong></li></ul>
+<p>This is a classic <strong>decision tree</strong> problem:</p>
+<ul><li>Each level - one digit</li><li>Each branch - one possible character for that digit</li></ul>
+<p>Backtracking lets us explore all branches efficiently.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>If the input string is empty, return an empty list.</li><li>Create a mapping from digits (<code>2-9</code>) to their corresponding letters.</li><li>Use a recursive function <code>backtrack(index, currentString)</code>:
+<ul><li>If <code>currentString</code> length equals the number of digits:
+<ul><li>Add it to the result.</li><li>Return.</li></ul></li><li>Otherwise:
+<ul><li>For each character mapped from <code>digits[index]</code>:
+<ul><li>Append the character to <code>currentString</code></li><li>Recurse to the next index.</li></ul></li></ul></li></ul></li><li>Start backtracking from index <code>0</code> with an empty string.</li><li>Return all collected combinations.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/letter-combinations-of-a-phone-number/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Backtracking · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+
+    private List&lt;String&gt; res = new ArrayList&lt;&gt;();
+    private String[] digitToChar = {
+        &quot;&quot;, &quot;&quot;, &quot;abc&quot;, &quot;def&quot;, &quot;ghi&quot;, &quot;jkl&quot;, &quot;mno&quot;, &quot;qprs&quot;, &quot;tuv&quot;, &quot;wxyz&quot;
+    };
+
+    public List&lt;String&gt; letterCombinations(String digits) {
+        if (digits.isEmpty()) return res;
+        backtrack(0, &quot;&quot;, digits);
+        return res;
+    }
+
+    private void backtrack(int i, String curStr, String digits) {
+        if (curStr.length() == digits.length()) {
+            res.add(curStr);
+            return;
+        }
+        String chars = digitToChar[digits.charAt(i) - &#x27;0&#x27;];
+        for (char c : chars.toCharArray()) {
+            backtrack(i + 1, curStr + c, digits);
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/letter-combinations-of-a-phone-number/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Backtracking · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+
+    private List&lt;string&gt; res = new List&lt;string&gt;();
+    private Dictionary&lt;char, string&gt; digitToChar = new Dictionary&lt;char, string&gt; {
+        {&#x27;2&#x27;, &quot;abc&quot;}, {&#x27;3&#x27;, &quot;def&quot;}, {&#x27;4&#x27;, &quot;ghi&quot;}, {&#x27;5&#x27;, &quot;jkl&quot;},
+        {&#x27;6&#x27;, &quot;mno&quot;}, {&#x27;7&#x27;, &quot;qprs&quot;}, {&#x27;8&#x27;, &quot;tuv&quot;}, {&#x27;9&#x27;, &quot;wxyz&quot;}
+    };
+
+    public List&lt;string&gt; LetterCombinations(string digits) {
+        if (digits.Length == 0) return res;
+        Backtrack(0, &quot;&quot;, digits);
+        return res;
+    }
+
+    private void Backtrack(int i, string curStr, string digits) {
+        if (curStr.Length == digits.Length) {
+            res.Add(curStr);
+            return;
+        }
+        foreach (char c in digitToChar[digits[i]]) {
+            Backtrack(i + 1, curStr + c, digits);
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n * 4 ^ n)</code></li><li>Space complexity:
+<ul><li><code>O(n)</code> extra space.</li><li><code>O(n * 4 ^ n)</code> space for the output list.</li></ul></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Iteration</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>Instead of using recursion, we <strong>build combinations level by level</strong>.</p>
+<p>Start with an empty string.
+For each digit:</p>
+<ul><li>Take all combinations built so far</li><li>Append every possible character mapped to the current digit</li><li>This creates a new list of combinations</li></ul>
+<p>This is similar to <strong>BFS / level-wise expansion</strong>:</p>
+<ul><li>Each digit adds a new "layer" of characters</li><li>Combinations grow step by step until all digits are processed</li></ul>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>If the input string is empty, return an empty list.</li><li>Initialize the result list with one empty string: <code>[&quot;&quot;]</code>.</li><li>Create a digit-to-characters mapping (phone keypad).</li><li>For each digit in the input:
+<ul><li>Create a temporary list.</li><li>For every existing string in the result:
+<ul><li>Append each possible character of the current digit.</li><li>Store the new strings in the temporary list.</li></ul></li><li>Replace the result list with the temporary list.</li></ul></li><li>After processing all digits, return the result list.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/letter-combinations-of-a-phone-number/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Iteration · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+
+    public List&lt;String&gt; letterCombinations(String digits) {
+        if (digits.isEmpty()) return new ArrayList&lt;&gt;();
+
+        List&lt;String&gt; res = new ArrayList&lt;&gt;();
+        res.add(&quot;&quot;);
+        String[] digitToChar = {
+            &quot;&quot;, &quot;&quot;, &quot;abc&quot;, &quot;def&quot;, &quot;ghi&quot;, &quot;jkl&quot;,
+            &quot;mno&quot;, &quot;qprs&quot;, &quot;tuv&quot;, &quot;wxyz&quot;
+        };
+
+        for (char digit : digits.toCharArray()) {
+            List&lt;String&gt; tmp = new ArrayList&lt;&gt;();
+            for (String curStr : res) {
+                for (char c : digitToChar[digit - &#x27;0&#x27;].toCharArray()) {
+                    tmp.add(curStr + c);
+                }
+            }
+            res = tmp;
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/letter-combinations-of-a-phone-number/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Iteration · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+
+    public List&lt;string&gt; LetterCombinations(string digits) {
+        if (digits.Length == 0) return new List&lt;string&gt;();
+
+        List&lt;string&gt; res = new List&lt;string&gt; { &quot;&quot; };
+        Dictionary&lt;char, string&gt; digitToChar = new Dictionary&lt;char, string&gt; {
+            { &#x27;2&#x27;, &quot;abc&quot; }, { &#x27;3&#x27;, &quot;def&quot; }, { &#x27;4&#x27;, &quot;ghi&quot; }, { &#x27;5&#x27;, &quot;jkl&quot; },
+            { &#x27;6&#x27;, &quot;mno&quot; }, { &#x27;7&#x27;, &quot;qprs&quot; }, { &#x27;8&#x27;, &quot;tuv&quot; }, { &#x27;9&#x27;, &quot;wxyz&quot; }
+        };
+
+        foreach (char digit in digits) {
+            List&lt;string&gt; tmp = new List&lt;string&gt;();
+            foreach (string curStr in res) {
+                foreach (char c in digitToChar[digit]) {
+                    tmp.Add(curStr + c);
+                }
+            }
+            res = tmp;
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n * 4 ^ n)</code></li><li>Space complexity:
+<ul><li><code>O(n)</code> extra space.</li><li><code>O(n * 4 ^ n)</code> space for the output list.</li></ul></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>The path has one letter per processed digit.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>An empty digit string returns no combinations under the judge contract, rather than one empty word.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Backtracking. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/combinations-of-a-phone-number.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-palindrome-partitioning.html"><small>← Previous</small><span>Palindrome Partitioning</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-n-queens.html"><small>Next →</small><span>N Queens</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

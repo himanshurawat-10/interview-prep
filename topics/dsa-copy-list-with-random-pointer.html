@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copy List With Random Pointer · Knowledge Hub</title>
+<meta name="description" content="Deep-copy a linked list with next and random pointers.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-copy-list-with-random-pointer">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Linked List</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Linked List</span></div><h1>Copy List With Random Pointer</h1><p class="lesson-intro">Deep-copy a linked list with next and random pointers.</p><p class="muted">5 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-copy-list-with-random-pointer"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-2">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Deep-copy a linked list with next and random pointers. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/copy-list-with-random-pointer/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [{&quot;values&quot;: [7, 8], &quot;random&quot;: [1, 0]}]
+Expected: {&quot;values&quot;: [7, 8], &quot;random&quot;: [1, 0]}</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Equal values do not imply equal node identities; random may be null or point backward.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Original 7→8</h3><div class="dsa-state"><div class="dsa-cell">random(7)=8</div><div class="dsa-cell">random(8)=7</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Create copies 7&#x27; and 8&#x27;</h3><div class="dsa-state"><div class="dsa-cell">map each original identity to its copy</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Wire copied links</h3><div class="dsa-state"><div class="dsa-cell">7&#x27;→8&#x27;</div><div class="dsa-cell">random links stay inside copies</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Every original node maps to exactly one independent copied node.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>The two-pass identity map is straightforward and leaves the input untouched; interleaving alternatives reduce auxiliary space but temporarily mutate links.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Recursion + Hash Map</a><small class="dsa-role">Baseline</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-2">2. Hash Map (Two Pass)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-3">3. Hash Map (One Pass)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-4">4. Space Optimized - I</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td>- <code>O(1)</code> extra space.</td></tr><tr><td><a href="#approach-5">5. Space Optimized - II</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td>- <code>O(1)</code> extra space.</td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Recursion + Hash Map</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>We must create a deep copy of a linked list where each node has both <code>next</code> and <code>random</code> pointers.
+The main difficulty: multiple nodes may point to the same <code>random</code> node, so we must ensure each original node is copied <strong>exactly once</strong>.</p>
+<p>A hash map helps us remember the copied version of each original node.
+Using recursion, we:</p>
+<ul><li>copy the current node,</li><li>store it in the map,</li><li>recursively copy its <code>next</code>,</li><li>link its <code>random</code> using the map.</li></ul>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>If the current node is <code>null</code>, return <code>null</code>.</li><li>If the node is already copied (exists in the map), return the stored copy.</li><li>Create a new copy node and store it in the map.</li><li>Recursively copy the <code>next</code> pointer.</li><li>Set the <code>random</code> pointer using the map.</li><li>Return the copied node.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/copy-list-with-random-pointer/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Recursion + Hash Map · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/*
+// Definition for a Node.
+class Node {
+    int val;
+    Node next;
+    Node random;
+
+    public Node(int val) {
+        this.val = val;
+        this.next = null;
+        this.random = null;
+    }
+}
+*/
+
+public class Solution {
+    HashMap&lt;Node, Node&gt; map = new HashMap&lt;&gt;();
+
+    public Node copyRandomList(Node head) {
+        if (head == null) return null;
+        if (map.containsKey(head)) return map.get(head);
+
+        Node copy = new Node(head.val);
+        map.put(head, copy);
+        copy.next = copyRandomList(head.next);
+        copy.random = map.get(head.random);
+        return copy;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/copy-list-with-random-pointer/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Recursion + Hash Map · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/*
+// Definition for a Node.
+public class Node {
+    public int val;
+    public Node next;
+    public Node random;
+
+    public Node(int _val) {
+        val = _val;
+        next = null;
+        random = null;
+    }
+}
+*/
+
+public class Solution {
+    private Dictionary&lt;Node, Node&gt; map = new Dictionary&lt;Node, Node&gt;();
+
+    public Node copyRandomList(Node head) {
+        if (head == null) return null;
+        if (map.ContainsKey(head)) return map[head];
+
+        Node copy = new Node(head.val);
+        map[head] = copy;
+        copy.next = copyRandomList(head.next);
+
+        if (head.random != null) {
+            copy.random = copyRandomList(head.random);
+        } else {
+            copy.random = null;
+        }
+
+        return copy;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution" open><summary><span class="qa-num">2</span><span>Hash Map (Two Pass) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>We want to copy a linked list where each node has both <code>next</code> and <code>random</code> pointers.
+The challenge is that the <code>random</code> pointer can point anywhere — forward, backward, or even <code>None</code>.
+So we must ensure every original node is copied <strong>exactly once</strong>, and all pointers are reconnected correctly.</p>
+<p>A simple solution:</p>
+<ul><li><strong>Pass 1:</strong> Create a copy of every node (just values), and store the mapping:
+<code>original_node → copied_node</code></li><li><strong>Pass 2:</strong> Use this map to connect <code>next</code> and <code>random</code> pointers for each copied node.</li></ul>
+<p>This guarantees all pointers are valid and no node is duplicated.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create a hash map <code>oldToCopy</code>, mapping each original node to its copied node.
+Include <code>null -&gt; null</code> for convenience.</li><li>First pass: iterate through the original list
+<ul><li>Create a copy of each node.</li><li>Store the mapping in <code>oldToCopy</code>.</li></ul></li><li>Second pass: iterate again
+<ul><li>Set <code>copy.next</code> using <code>oldToCopy[original.next]</code>.</li><li>Set <code>copy.random</code> using <code>oldToCopy[original.random]</code>.</li></ul></li><li>Return the copied version of the head using <code>oldToCopy[head]</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/copy-list-with-random-pointer/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Hash Map (Two Pass) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/*
+// Definition for a Node.
+class Node {
+    int val;
+    Node next;
+    Node random;
+
+    public Node(int val) {
+        this.val = val;
+        this.next = null;
+        this.random = null;
+    }
+}
+*/
+
+class Solution {
+    public Node copyRandomList(Node head) {
+        Map&lt;Node, Node&gt; oldToCopy = new HashMap&lt;&gt;();
+        oldToCopy.put(null, null);
+
+        Node cur = head;
+        while (cur != null) {
+            Node copy = new Node(cur.val);
+            oldToCopy.put(cur, copy);
+            cur = cur.next;
+        }
+
+        cur = head;
+        while (cur != null) {
+            Node copy = oldToCopy.get(cur);
+            copy.next = oldToCopy.get(cur.next);
+            copy.random = oldToCopy.get(cur.random);
+            cur = cur.next;
+        }
+
+        return oldToCopy.get(head);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/copy-list-with-random-pointer/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Hash Map (Two Pass) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/*
+// Definition for a Node.
+public class Node {
+    public int val;
+    public Node next;
+    public Node random;
+
+    public Node(int _val) {
+        val = _val;
+        next = null;
+        random = null;
+    }
+}
+*/
+
+public class Solution {
+    public Node copyRandomList(Node head) {
+        Dictionary&lt;Node, Node&gt; oldToCopy = new Dictionary&lt;Node, Node&gt;();
+
+        Node cur = head;
+        while (cur != null) {
+            Node copy = new Node(cur.val);
+            oldToCopy[cur] = copy;
+            cur = cur.next;
+        }
+
+        cur = head;
+        while (cur != null) {
+            Node copy = oldToCopy[cur];
+            copy.next = cur.next != null ? oldToCopy[cur.next] : null;
+            copy.random = cur.random != null ? oldToCopy[cur.random] : null;
+            cur = cur.next;
+        }
+
+        return head != null ? oldToCopy[head] : null;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Hash Map (One Pass)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We want to copy a linked list where every node has a <code>next</code> pointer and a <code>random</code> pointer.
+Normally we need two passes: one to create nodes, and another to connect pointers.
+But we can actually do both at the same time by using a hash map that <strong>automatically creates a copy node whenever we access it</strong>.</p>
+<p>So when we say:</p>
+<ul><li><code>oldToCopy[cur]</code> → gives the copied node</li><li><code>oldToCopy[cur.next]</code> → gives the copy of <code>cur.next</code> (created if not present)</li><li><code>oldToCopy[cur.random]</code> → gives the copy of <code>cur.random</code></li></ul>
+<p>This lets us fill <code>val</code>, <code>next</code>, and <code>random</code> in <strong>one single pass</strong>.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create a hash map <code>oldToCopy</code> that returns a new empty node whenever we access a key that doesn't exist yet.</li><li>Set <code>oldToCopy[null] = null</code> so <code>next</code> or <code>random</code> can safely point to <code>null</code>.</li><li>Traverse the list once:
+<ul><li>Set the copied node's value.</li><li>Link its <code>next</code> pointer using the map.</li><li>Link its <code>random</code> pointer using the map.</li></ul></li><li>Return the copied head from the hash map.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/copy-list-with-random-pointer/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Hash Map (One Pass) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/*
+// Definition for a Node.
+class Node {
+    int val;
+    Node next;
+    Node random;
+
+    public Node(int val) {
+        this.val = val;
+        this.next = null;
+        this.random = null;
+    }
+}
+*/
+
+public class Solution {
+    public Node copyRandomList(Node head) {
+        HashMap&lt;Node, Node&gt; oldToCopy = new HashMap&lt;&gt;();
+        oldToCopy.put(null, null);
+
+        Node cur = head;
+        while (cur != null) {
+            if (!oldToCopy.containsKey(cur)) {
+                oldToCopy.put(cur, new Node(0));
+            }
+            oldToCopy.get(cur).val = cur.val;
+
+            if (!oldToCopy.containsKey(cur.next)) {
+                oldToCopy.put(cur.next, new Node(0));
+            }
+            oldToCopy.get(cur).next = oldToCopy.get(cur.next);
+
+            if (!oldToCopy.containsKey(cur.random)) {
+                oldToCopy.put(cur.random, new Node(0));
+            }
+            oldToCopy.get(cur).random = oldToCopy.get(cur.random);
+            cur = cur.next;
+        }
+        return oldToCopy.get(head);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/copy-list-with-random-pointer/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Hash Map (One Pass) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/*
+// Definition for a Node.
+public class Node {
+    public int val;
+    public Node next;
+    public Node random;
+
+    public Node(int _val) {
+        val = _val;
+        next = null;
+        random = null;
+    }
+}
+*/
+
+public class Solution {
+    public Node copyRandomList(Node head) {
+        if (head == null) return null;
+        Dictionary&lt;Node, Node&gt; oldToCopy = new Dictionary&lt;Node, Node&gt;();
+
+        Node cur = head;
+        while (cur != null) {
+            if (!oldToCopy.ContainsKey(cur)) {
+                oldToCopy[cur] = new Node(cur.val);
+            } else {
+                oldToCopy[cur].val = cur.val;
+            }
+
+            if (cur.next != null) {
+                if (!oldToCopy.ContainsKey(cur.next)) {
+                    oldToCopy[cur.next] = new Node(0);
+                }
+                oldToCopy[cur].next = oldToCopy[cur.next];
+            } else {
+                oldToCopy[cur].next = null;
+            }
+
+            if (cur.random != null) {
+                if (!oldToCopy.ContainsKey(cur.random)) {
+                    oldToCopy[cur.random] = new Node(0);
+                }
+                oldToCopy[cur].random = oldToCopy[cur.random];
+            } else {
+                oldToCopy[cur].random = null;
+            }
+            cur = cur.next;
+        }
+        return oldToCopy[head];
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution"><summary><span class="qa-num">4</span><span>Space Optimized - I</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>We want to copy the list without using extra space like a hash map.
+The trick is to <strong>interleave copied nodes inside the original list</strong>:</p>
+<p>Original:
+<strong>A → B → C</strong></p>
+<p>After interleaving:
+<strong>A → A' → B → B' → C → C'</strong></p>
+<p>Now every copied node (<code>A&#x27;</code>, <code>B&#x27;</code>, <code>C&#x27;</code>) is right next to the original node, so we can easily:</p>
+<ul><li>Set <code>random</code> of the copied node: <code>A&#x27;.random = A.random.next</code></li><li>Finally separate the two lists again.</li></ul>
+<p>This gives a perfect clone using <strong>O(1) extra space</strong>.</p>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li><strong>Interleave copy nodes</strong>
+<ul><li>For each original node <code>A</code>, create a copy <code>A&#x27;</code> and insert it right after <code>A</code>.</li></ul></li><li><strong>Assign random pointers</strong>
+<ul><li>For each original node <code>A</code>, if <code>A.random</code> exists, then set <code>A&#x27;.random = A.random.next</code>.</li></ul></li><li><strong>Unweave the lists</strong>
+<ul><li>Restore the original list.</li><li>Extract all the copy nodes into a separate new list.</li></ul></li><li>Return the head of the copied list.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/copy-list-with-random-pointer/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Space Optimized - I · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/*
+// Definition for a Node.
+class Node {
+    int val;
+    Node next;
+    Node random;
+
+    public Node(int val) {
+        this.val = val;
+        this.next = null;
+        this.random = null;
+    }
+}
+*/
+
+public class Solution {
+    public Node copyRandomList(Node head) {
+        if (head == null) {
+            return null;
+        }
+
+        Node l1 = head;
+        while (l1 != null) {
+            Node l2 = new Node(l1.val);
+            l2.next = l1.next;
+            l1.next = l2;
+            l1 = l2.next;
+        }
+
+        Node newHead = head.next;
+
+        l1 = head;
+        while (l1 != null) {
+            if (l1.random != null) {
+                l1.next.random = l1.random.next;
+            }
+            l1 = l1.next.next;
+        }
+
+        l1 = head;
+        while (l1 != null) {
+            Node l2 = l1.next;
+            l1.next = l2.next;
+            if (l2.next != null) {
+                l2.next = l2.next.next;
+            }
+            l1 = l1.next;
+        }
+
+        return newHead;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/copy-list-with-random-pointer/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Space Optimized - I · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/*
+// Definition for a Node.
+public class Node {
+    public int val;
+    public Node next;
+    public Node random;
+
+    public Node(int _val) {
+        val = _val;
+        next = null;
+        random = null;
+    }
+}
+*/
+
+public class Solution {
+    public Node copyRandomList(Node head) {
+        if (head == null) {
+            return null;
+        }
+
+        Node l1 = head;
+        while (l1 != null) {
+            Node l2 = new Node(l1.val);
+            l2.next = l1.next;
+            l1.next = l2;
+            l1 = l2.next;
+        }
+
+        Node newHead = head.next;
+
+        l1 = head;
+        while (l1 != null) {
+            if (l1.random != null) {
+                l1.next.random = l1.random.next;
+            }
+            l1 = l1.next.next;
+        }
+
+        l1 = head;
+        while (l1 != null) {
+            Node l2 = l1.next;
+            l1.next = l2.next;
+            if (l2.next != null) {
+                l2.next = l2.next.next;
+            }
+            l1 = l1.next;
+        }
+
+        return newHead;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity:
+<ul><li><code>O(1)</code> extra space.</li><li><code>O(n)</code> for the output.</li></ul></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-5"><details class="dsa-solution"><summary><span class="qa-num">5</span><span>Space Optimized - II</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a4-intuition">Intuition<a class="anchor" href="#a4-intuition" aria-label="Link">#</a></h3>
+<p>This method also avoids extra space like a hash map, but instead of inserting copied nodes into the <strong>next</strong> pointer chain, we temporarily use the <strong>random</strong> pointer to store the copied nodes.</p>
+<p>For every original node:</p>
+<ul><li>We create its copy and store it in the original node’s <code>random</code> pointer.</li><li>The copy’s <code>next</code> pointer initially points to whatever the original node’s <code>random</code> was pointing to.</li></ul>
+<p>This allows us to:</p>
+<ol><li><strong>Create all copies without extra memory.</strong></li><li><strong>Fix the random pointers</strong> of the copied nodes using the original structure.</li><li><strong>Reconnect the next pointers</strong> to build the final deep-copy list.</li><li><strong>Restore the original list.</strong></li></ol>
+<p>Everything happens using only pointer manipulations — no extra arrays, no hash map.</p>
+<h3 id="a4-algorithm">Algorithm<a class="anchor" href="#a4-algorithm" aria-label="Link">#</a></h3>
+<ol><li><strong>Create all copied nodes</strong>
+<ul><li>For each original node <code>A</code>, create a copy <code>A&#x27;</code>.</li><li>Store this copy inside <code>A.random</code>.</li><li>Set <code>A&#x27;.next = A.random_old</code>.</li></ul></li><li><strong>Fix random pointers of copies</strong>
+<ul><li>For each original node <code>A</code>, set <code>A&#x27;.random = A.random_old.random&#x27;</code> (if exists).</li></ul></li><li><strong>Extract the copied list and restore original list</strong>
+<ul><li>For each original node <code>A</code>:
+<ul><li>Restore <code>A.random = original_random</code>.</li><li>Connect <code>A&#x27;.next</code> to the next copied node.</li></ul></li></ul></li><li>Return the head of the copied list (which is <code>head.random</code>).</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/copy-list-with-random-pointer/4/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Space Optimized - II · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/*
+// Definition for a Node.
+class Node {
+    int val;
+    Node next;
+    Node random;
+
+    public Node(int val) {
+        this.val = val;
+        this.next = null;
+        this.random = null;
+    }
+}
+*/
+
+public class Solution {
+    public Node copyRandomList(Node head) {
+        if (head == null) {
+            return null;
+        }
+
+        Node l1 = head;
+        while (l1 != null) {
+            Node l2 = new Node(l1.val);
+            l2.next = l1.random;
+            l1.random = l2;
+            l1 = l1.next;
+        }
+
+        Node newHead = head.random;
+
+        l1 = head;
+        while (l1 != null) {
+            Node l2 = l1.random;
+            l2.random = (l2.next != null) ? l2.next.random : null;
+            l1 = l1.next;
+        }
+
+        l1 = head;
+        while (l1 != null) {
+            Node l2 = l1.random;
+            l1.random = l2.next;
+            l2.next = (l1.next != null) ? l1.next.random : null;
+            l1 = l1.next;
+        }
+
+        return newHead;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/copy-list-with-random-pointer/4/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Space Optimized - II · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/*
+// Definition for a Node.
+public class Node {
+    public int val;
+    public Node next;
+    public Node random;
+
+    public Node(int _val) {
+        val = _val;
+        next = null;
+        random = null;
+    }
+}
+*/
+
+public class Solution {
+    public Node copyRandomList(Node head) {
+        if (head == null) {
+            return null;
+        }
+
+        Node l1 = head;
+        while (l1 != null) {
+            Node l2 = new Node(l1.val);
+            l2.next = l1.random;
+            l1.random = l2;
+            l1 = l1.next;
+        }
+
+        Node newHead = head.random;
+
+        l1 = head;
+        while (l1 != null) {
+            Node l2 = l1.random;
+            l2.random = (l2.next != null) ? l2.next.random : null;
+            l1 = l1.next;
+        }
+
+        l1 = head;
+        while (l1 != null) {
+            Node l2 = l1.random;
+            l1.random = l2.next;
+            l2.next = (l1.next != null) ? l1.next.random : null;
+            l1 = l1.next;
+        }
+
+        return newHead;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity:
+<ul><li><code>O(1)</code> extra space.</li><li><code>O(n)</code> for the output.</li></ul></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Every original node maps to exactly one independent copied node.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Equal values do not imply equal node identities; random may be null or point backward.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>The two-pass identity map is straightforward and leaves the input untouched; interleaving alternatives reduce auxiliary space but temporarily mutate links.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/copy-linked-list-with-random-pointer.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-remove-nth-node-from-end-of-list.html"><small>← Previous</small><span>Remove Nth Node From End of List</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-add-two-numbers.html"><small>Next →</small><span>Add Two Numbers</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

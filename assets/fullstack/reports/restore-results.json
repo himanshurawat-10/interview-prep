@@ -1,0 +1,9 @@
+{
+  "design-recovery": {
+    "restored_rows": 3,
+    "restored_total": 600,
+    "source_rows_after_backup": 4,
+    "restored_contents": "1:100,2:200,3:300",
+    "post_backup_row_present": false
+  }
+}

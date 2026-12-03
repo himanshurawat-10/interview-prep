@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find Median From Data Stream · Knowledge Hub</title>
+<meta name="description" content="Maintain the median of a stream of numbers.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-find-median-from-data-stream">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Heap / Priority Queue</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty hard">Hard</span><span class="muted">Heap / Priority Queue</span></div><h1>Find Median From Data Stream</h1><p class="lesson-intro">Maintain the median of a stream of numbers.</p><p class="muted">2 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-find-median-from-data-stream"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-2">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Maintain the median of a stream of numbers. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/find-median-from-data-stream/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">constructor: []
+addNum(1) → null
+findMedian() → 1.0
+addNum(7) → null
+findMedian() → 4.0
+addNum(3) → null
+findMedian() → 3.0</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Average the two central values using a type that cannot overflow their sum.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Add1</h3><div class="dsa-state"><div class="dsa-cell">lower half [1]</div><div class="dsa-cell">median1</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Add7</h3><div class="dsa-state"><div class="dsa-cell">lower[1]</div><div class="dsa-cell">upper[7]</div><div class="dsa-cell">median4</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Add3</h3><div class="dsa-state"><div class="dsa-cell">lower[1,3]</div><div class="dsa-cell">upper[7]</div><div class="dsa-cell">median3</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>All lower-half values are ≤ all upper-half values and heap sizes differ by at most one.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Heap. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Sorting</a><small class="dsa-role">Baseline</small></td><td><code>O(m)</code> for <code>addNum()</code>, <code>O(m * n log n)</code> for <code>findMedian()</code>.</td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-2">2. Heap</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(m * log n)</code> for <code>addNum()</code>, <code>O(m)</code> for <code>findMedian()</code>.</td><td><code>O(n)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Sorting</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>The simplest way to find the median is to keep all numbers in a list and
+sort them whenever we need the median. After sorting, the numbers are in
+increasing order, making it easy to pick the "middle" value(s).</p>
+<ul><li>If we have an <strong>odd</strong> number of elements, the median is the <strong>middle</strong> element.</li><li>If we have an <strong>even</strong> number of elements, the median is the <strong>average</strong>
+of the two middle elements.</li></ul>
+<p>This approach is slow because sorting happens every time we query the median,
+but it is the easiest to understand and implement.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li><strong>Initialize</strong>
+<ul><li>Create an empty list <code>data</code>.</li></ul></li><li><strong>addNum(x)</strong>
+<ul><li>Append <code>x</code> to the list.</li></ul></li><li><strong>findMedian()</strong>
+<ul><li>Sort the list.</li><li>Let <code>n = length of data</code>.</li><li>If <code>n</code> is odd:
+<ul><li>Return <code>data[n // 2]</code>.</li></ul></li><li>Else:
+<ul><li>Return <code>(data[n // 2] + data[n // 2 - 1]) / 2</code>.</li></ul></li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/find-median-from-data-stream/0/MedianFinder.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Sorting · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class MedianFinder {
+    private ArrayList&lt;Integer&gt; data;
+
+    public MedianFinder() {
+        data = new ArrayList&lt;&gt;();
+    }
+
+    public void addNum(int num) {
+        data.add(num);
+    }
+
+    public double findMedian() {
+        Collections.sort(data);
+        int n = data.size();
+        if ((n &amp; 1) == 1) {
+            return data.get(n / 2);
+        } else {
+            return (data.get(n / 2) + data.get(n / 2 - 1)) / 2.0;
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/find-median-from-data-stream/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Sorting · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">class MedianFinder {
+    private List&lt;int&gt; data;
+
+    public MedianFinder() {
+        data = new List&lt;int&gt;();
+    }
+
+    public void AddNum(int num) {
+        data.Add(num);
+    }
+
+    public double FindMedian() {
+        data.Sort();
+        int n = data.Count;
+        if ((n &amp; 1) == 1) {
+            return data[n / 2];
+        } else {
+            return (data[n / 2] + data[n / 2 - 1]) / 2.0;
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m)</code> for <code>addNum()</code>, <code>O(m * n log n)</code> for <code>findMedian()</code>.</li><li>Space complexity: <code>O(n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of function calls and <code>n</code> is the length of the array.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution" open><summary><span class="qa-num">2</span><span>Heap · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>To efficiently find the median while numbers keep coming, we split the
+stream into two halves:</p>
+<ul><li>A <strong>max-heap</strong> (<code>small</code>) that stores the <em>smaller half</em> of the numbers.
+<ul><li>The largest number of this half is on top.</li></ul></li><li>A <strong>min-heap</strong> (<code>large</code>) that stores the <em>larger half</em> of the numbers.
+<ul><li>The smallest number of this half is on top.</li></ul></li></ul>
+<p>The goal:</p>
+<ul><li>Ensure both heaps are balanced in size (difference at most 1).</li><li>Ensure all numbers in <code>small</code> are ≤ all numbers in <code>large</code>.</li></ul>
+<p>This setup allows:</p>
+<ul><li>Median = top of the bigger heap (if odd count)</li><li>Median = average of both tops (if even count)</li></ul>
+<p>This gives <strong>O(log n)</strong> insert and <strong>O(1)</strong> median lookup.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li><strong>Initialize</strong>
+<ul><li>Create two heaps:
+<ul><li><code>small</code> -&gt; max-heap for lower half</li><li><code>large</code> -&gt; min-heap for upper half</li></ul></li></ul></li><li><strong>addNum(x)</strong>
+<ul><li>If <code>large</code> is not empty and <code>x</code> is greater than the smallest element in <code>large</code>,
+insert into <code>large</code>.</li><li>Otherwise insert into <code>small</code>.</li><li>Rebalance:
+<ul><li>If one heap becomes larger than the other by more than <code>1</code>,
+move the top element to the other heap.</li></ul></li></ul></li><li><strong>findMedian()</strong>
+<ul><li>If one heap has more elements:
+<ul><li>Median = top of that heap.</li></ul></li><li>If both heaps have equal elements:
+<ul><li>Median = average of both heap tops.</li></ul></li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/find-median-from-data-stream/1/MedianFinder.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Heap · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class MedianFinder {
+
+    private Queue&lt;Integer&gt; smallHeap; //small elements - maxHeap
+    private Queue&lt;Integer&gt; largeHeap; //large elements - minHeap
+
+    public MedianFinder() {
+        smallHeap = new PriorityQueue&lt;&gt;((a, b) -&gt; b - a);
+        largeHeap = new PriorityQueue&lt;&gt;((a, b) -&gt; a - b);
+    }
+
+    public void addNum(int num) {
+        smallHeap.add(num);
+        if (
+            smallHeap.size() - largeHeap.size() &gt; 1 ||
+            !largeHeap.isEmpty() &amp;&amp;
+            smallHeap.peek() &gt; largeHeap.peek()
+        ) {
+            largeHeap.add(smallHeap.poll());
+        }
+        if (largeHeap.size() - smallHeap.size() &gt; 1) {
+            smallHeap.add(largeHeap.poll());
+        }
+    }
+
+    public double findMedian() {
+        if (smallHeap.size() == largeHeap.size()) {
+            return (double) (largeHeap.peek() + smallHeap.peek()) / 2;
+        } else if (smallHeap.size() &gt; largeHeap.size()) {
+            return (double) smallHeap.peek();
+        } else {
+            return (double) largeHeap.peek();
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/find-median-from-data-stream/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Heap · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class MedianFinder {
+
+    private PriorityQueue&lt;int, int&gt; small; // Max heap for the smaller half
+    private PriorityQueue&lt;int, int&gt; large; // Min heap for the larger half
+
+    public MedianFinder() {
+        small = new PriorityQueue&lt;int, int&gt;(Comparer&lt;int&gt;.Create((a, b) =&gt; b.CompareTo(a)));
+        large = new PriorityQueue&lt;int, int&gt;();
+    }
+
+    public void AddNum(int num) {
+        if (large.Count != 0 &amp;&amp; num &gt; large.Peek()) {
+            large.Enqueue(num, num);
+        } else {
+            small.Enqueue(num, num);
+        }
+
+        if (small.Count &gt; large.Count + 1) {
+            int val = small.Dequeue();
+            large.Enqueue(val, val);
+        } else if (large.Count &gt; small.Count + 1) {
+            int val = large.Dequeue();
+            small.Enqueue(val, val);
+        }
+    }
+
+    public double FindMedian() {
+        if (small.Count &gt; large.Count) {
+            return small.Peek();
+        } else if (large.Count &gt; small.Count) {
+            return large.Peek();
+        }
+
+        int smallTop = small.Peek();
+        return (smallTop + large.Peek()) / 2.0;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * log n)</code> for <code>addNum()</code>, <code>O(m)</code> for <code>findMedian()</code>.</li><li>Space complexity: <code>O(n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of function calls and <code>n</code> is the length of the array.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>All lower-half values are ≤ all upper-half values and heap sizes differ by at most one.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Average the two central values using a type that cannot overflow their sum.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Heap. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/find-median-in-a-data-stream.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-design-twitter.html"><small>← Previous</small><span>Design Twitter</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-subsets.html"><small>Next →</small><span>Subsets</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

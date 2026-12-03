@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spiral Matrix · Knowledge Hub</title>
+<meta name="description" content="Read a rectangular matrix in clockwise spiral order.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-spiral-matrix">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Math &amp; Geometry</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Math &amp; Geometry</span></div><h1>Spiral Matrix</h1><p class="lesson-intro">Read a rectangular matrix in clockwise spiral order.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-spiral-matrix"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-3">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Read a rectangular matrix in clockwise spiral order. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/spiral-matrix/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[[1, 2], [3, 4], [5, 6]]]
+Expected: [1, 2, 4, 6, 5, 3]</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Recheck bounds before bottom and left passes to avoid duplicates in a single remaining row or column.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Matrix [[1,2],[3,4],[5,6]]</h3><div class="dsa-state"><div class="dsa-cell">top row gives1,2</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Right edge gives4,6</h3><div class="dsa-state"><div class="dsa-cell">bottom reverse gives5</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Remaining left edge gives3</h3><div class="dsa-state"><div class="dsa-cell">output [1,2,4,6,5,3]</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Four shrinking boundaries enclose the cells not yet emitted.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Iteration (Optimal). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Recursion</a><small class="dsa-role">Baseline</small></td><td><code>O(m * n)</code></td><td>- <code>O(min(m, n))</code> space for recursion stack.</td></tr><tr><td><a href="#approach-2">2. Iteration</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(m * n)</code></td><td>- <code>O(1)</code> extra space.</td></tr><tr><td><a href="#approach-3">3. Iteration (Optimal)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(m * n)</code></td><td>- <code>O(1)</code> extra space.</td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Recursion</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>We want to print the matrix in <strong>spiral order</strong> (right → down → left → up, repeating).</p>
+<p>This solution treats the spiral as a sequence of smaller and smaller “rings”.
+Each ring can be described by:</p>
+<ul><li>how many rows are left to cover</li><li>how many columns are left to cover</li><li>a current position <code>(r, c)</code></li><li>a direction <code>(dr, dc)</code> that tells us where to move next</li></ul>
+<p>At each step, we do two things:</p>
+<ol><li><strong>Walk straight</strong> in the current direction and append all elements along that edge.</li><li><strong>Shrink the problem</strong> and rotate direction for the next edge.</li></ol>
+<p>After moving along one edge, the remaining unvisited area becomes a smaller rectangle, and the next direction is obtained by “turning right” (changing <code>(dr, dc)</code>).</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Keep an answer list <code>res</code>.</li><li>Define a recursive function that takes:
+<ul><li><code>row</code> = remaining rows to process</li><li><code>col</code> = remaining columns to process</li><li>current position <code>(r, c)</code></li><li>direction <code>(dr, dc)</code></li></ul></li><li>Base case:
+<ul><li>if <code>row == 0</code> or <code>col == 0</code>, stop (nothing left to traverse)</li></ul></li><li>Move <code>col</code> steps in the current direction:
+<ul><li>each step updates <code>(r, c)</code> by <code>(dr, dc)</code></li><li>append <code>matrix[r][c]</code> to <code>res</code></li></ul></li><li>Recursively solve the smaller sub-rectangle:
+<ul><li>swap the roles of <code>row</code> and <code>col</code> (because after turning, width/height swap)</li><li>reduce the new width by <code>1</code> (one side was fully consumed)</li><li>rotate the direction to turn right</li></ul></li><li>Start the recursion by moving right from just outside the matrix:
+<ul><li>position <code>(0, -1)</code> with direction <code>(0, 1)</code></li></ul></li><li>Return <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/spiral-matrix/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Recursion · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public List&lt;Integer&gt; spiralOrder(int[][] matrix) {
+        int m = matrix.length, n = matrix[0].length;
+        List&lt;Integer&gt; res = new ArrayList&lt;&gt;();
+
+        // append all the elements in the given direction
+        dfs(m, n, 0, -1, 0, 1, matrix, res);
+        return res;
+    }
+
+    private void dfs(int row, int col, int r, int c,
+                     int dr, int dc, int[][] matrix, List&lt;Integer&gt; res) {
+        if (row == 0 || col == 0) return;
+
+        for (int i = 0; i &lt; col; i++) {
+            r += dr;
+            c += dc;
+            res.add(matrix[r][c]);
+        }
+
+        // sub-problem
+        dfs(col, row - 1, r, c, dc, -dr, matrix, res);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/spiral-matrix/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Recursion · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public List&lt;int&gt; SpiralOrder(int[][] matrix) {
+        int m = matrix.Length, n = matrix[0].Length;
+        List&lt;int&gt; res = new List&lt;int&gt;();
+
+        // append all the elements in the given direction
+        Dfs(m, n, 0, -1, 0, 1, matrix, res);
+        return res;
+    }
+
+    private void Dfs(int row, int col, int r, int c, int dr,
+                     int dc, int[][] matrix, List&lt;int&gt; res) {
+        if (row == 0 || col == 0) return;
+
+        for (int i = 0; i &lt; col; i++) {
+            r += dr;
+            c += dc;
+            res.Add(matrix[r][c]);
+        }
+
+        // sub-problem
+        Dfs(col, row - 1, r, c, dc, -dr, matrix, res);
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity:
+<ul><li><code>O(min(m, n))</code> space for recursion stack.</li><li><code>O(m * n)</code> space for the output list.</li></ul></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows and <code>n</code> is the number of columns.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Iteration</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>We want to traverse a matrix in <strong>spiral order</strong>:
+right → down → left → up, repeatedly, moving inward layer by layer.</p>
+<p>A clean iterative way to do this is to maintain <strong>four boundaries</strong>:</p>
+<ul><li><code>top</code> → the topmost unvisited row</li><li><code>bottom</code> → one past the bottommost unvisited row</li><li><code>left</code> → the leftmost unvisited column</li><li><code>right</code> → one past the rightmost unvisited column</li></ul>
+<p>At each step, we walk along the current outer boundary in four directions:</p>
+<ol><li>left → right across the top row</li><li>top → bottom down the right column</li><li>right → left across the bottom row</li><li>bottom → top up the left column</li></ol>
+<p>After each pass, we shrink the boundaries inward.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize:
+<ul><li><code>res</code> as an empty list</li><li><code>left = 0</code>, <code>right = number of columns</code></li><li><code>top = 0</code>, <code>bottom = number of rows</code></li></ul></li><li>While there is still an unvisited rectangle (<code>left &lt; right</code> and <code>top &lt; bottom</code>):</li><li>Traverse the <strong>top row</strong> from <code>left</code> to <code>right - 1</code> and append elements.
+<ul><li>Increment <code>top</code></li></ul></li><li>Traverse the <strong>right column</strong> from <code>top</code> to <code>bottom - 1</code> and append elements.
+<ul><li>Decrement <code>right</code></li></ul></li><li>If the remaining rectangle is invalid, break (prevents duplicates).</li><li>Traverse the <strong>bottom row</strong> from <code>right - 1</code> down to <code>left</code> and append elements.
+<ul><li>Decrement <code>bottom</code></li></ul></li><li>Traverse the <strong>left column</strong> from <code>bottom - 1</code> up to <code>top</code> and append elements.
+<ul><li>Increment <code>left</code></li></ul></li><li>Continue until all elements are added.</li><li>Return <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/spiral-matrix/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Iteration · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public List&lt;Integer&gt; spiralOrder(int[][] matrix) {
+        List&lt;Integer&gt; res = new ArrayList&lt;&gt;();
+        int left = 0, right = matrix[0].length;
+        int top = 0, bottom = matrix.length;
+
+        while (left &lt; right &amp;&amp; top &lt; bottom) {
+            for (int i = left; i &lt; right; i++) {
+                res.add(matrix[top][i]);
+            }
+            top++;
+            for (int i = top; i &lt; bottom; i++) {
+                res.add(matrix[i][right - 1]);
+            }
+            right--;
+            if (!(left &lt; right &amp;&amp; top &lt; bottom)) {
+                break;
+            }
+            for (int i = right - 1; i &gt;= left; i--) {
+                res.add(matrix[bottom - 1][i]);
+            }
+            bottom--;
+            for (int i = bottom - 1; i &gt;= top; i--) {
+                res.add(matrix[i][left]);
+            }
+            left++;
+        }
+
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/spiral-matrix/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Iteration · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public List&lt;int&gt; SpiralOrder(int[][] matrix) {
+        List&lt;int&gt; res = new List&lt;int&gt;();
+        int left = 0, right = matrix[0].Length;
+        int top = 0, bottom = matrix.Length;
+
+        while (left &lt; right &amp;&amp; top &lt; bottom) {
+            for (int i = left; i &lt; right; i++) {
+                res.Add(matrix[top][i]);
+            }
+            top++;
+            for (int i = top; i &lt; bottom; i++) {
+                res.Add(matrix[i][right - 1]);
+            }
+            right--;
+            if (!(left &lt; right &amp;&amp; top &lt; bottom)) {
+                break;
+            }
+            for (int i = right - 1; i &gt;= left; i--) {
+                res.Add(matrix[bottom - 1][i]);
+            }
+            bottom--;
+            for (int i = bottom - 1; i &gt;= top; i--) {
+                res.Add(matrix[i][left]);
+            }
+            left++;
+        }
+
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity:
+<ul><li><code>O(1)</code> extra space.</li><li><code>O(m * n)</code> space for the output list.</li></ul></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows and <code>n</code> is the number of columns.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution" open><summary><span class="qa-num">3</span><span>Iteration (Optimal) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We want to read the matrix in <strong>spiral order</strong>: right → down → left → up, repeating.</p>
+<p>Instead of keeping four boundaries (<code>top</code>, <code>bottom</code>, <code>left</code>, <code>right</code>), this approach tracks:</p>
+<ul><li>the <strong>current direction</strong> (right, down, left, up)</li><li>how many <strong>steps</strong> we can take in the current direction before turning</li></ul>
+<p>Key idea:</p>
+<ul><li>Spiral traversal alternates between moving along a <strong>row length</strong> and a <strong>column length</strong>
+<ul><li>first we move right <code>cols</code> steps</li><li>then down <code>rows - 1</code> steps</li><li>then left <code>cols - 1</code> steps</li><li>then up <code>rows - 2</code> steps</li><li>and so on...</li></ul></li><li>After completing a direction, the available steps in that “dimension” shrink by 1.</li></ul>
+<p>We store the remaining step counts in an array:</p>
+<ul><li><code>steps[0]</code> = how many moves left in the horizontal direction</li><li><code>steps[1]</code> = how many moves left in the vertical direction</li></ul>
+<p><code>d &amp; 1</code> tells us whether the current direction is horizontal (<code>0</code>) or vertical (<code>1</code>).</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create a list of direction vectors in clockwise order:
+<ul><li>right <code>(0, 1)</code>, down <code>(1, 0)</code>, left <code>(0, -1)</code>, up <code>(-1, 0)</code></li></ul></li><li>Initialize step counts:
+<ul><li><code>steps[0] = number of columns</code></li><li><code>steps[1] = number of rows - 1</code></li></ul></li><li>Start just outside the matrix at <code>(r, c) = (0, -1)</code> so the first move goes into <code>(0, 0)</code>.</li><li>Set direction index <code>d = 0</code> (start moving right).</li><li>While the current step count <code>steps[d &amp; 1]</code> is greater than <code>0</code>:
+<ul><li>Move <code>steps[d &amp; 1]</code> times in direction <code>d</code>:
+<ul><li>update <code>(r, c)</code> by the direction vector</li><li>append <code>matrix[r][c]</code> to the result</li></ul></li><li>After finishing those moves, shrink the step count for that dimension:
+<ul><li><code>steps[d &amp; 1] -= 1</code></li></ul></li><li>Turn to the next direction:
+<ul><li><code>d = (d + 1) % 4</code></li></ul></li></ul></li><li>Return the result list.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/spiral-matrix/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Iteration (Optimal) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public List&lt;Integer&gt; spiralOrder(int[][] matrix) {
+        List&lt;Integer&gt; res = new ArrayList&lt;&gt;();
+        int[][] directions = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
+        int[] steps = {matrix[0].length, matrix.length - 1};
+
+        int r = 0, c = -1, d = 0;
+        while (steps[d % 2] &gt; 0) {
+            for (int i = 0; i &lt; steps[d % 2]; i++) {
+                r += directions[d][0];
+                c += directions[d][1];
+                res.add(matrix[r][c]);
+            }
+            steps[d % 2]--;
+            d = (d + 1) % 4;
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/spiral-matrix/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Iteration (Optimal) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public List&lt;int&gt; SpiralOrder(int[][] matrix) {
+        var res = new List&lt;int&gt;();
+        var directions = new (int, int)[] { (0, 1), (1, 0),
+                                            (0, -1), (-1, 0) };
+        var steps = new int[] { matrix[0].Length, matrix.Length - 1 };
+
+        int r = 0, c = -1, d = 0;
+        while (steps[d % 2] &gt; 0) {
+            for (int i = 0; i &lt; steps[d % 2]; i++) {
+                r += directions[d].Item1;
+                c += directions[d].Item2;
+                res.Add(matrix[r][c]);
+            }
+            steps[d % 2]--;
+            d = (d + 1) % 4;
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity:
+<ul><li><code>O(1)</code> extra space.</li><li><code>O(m * n)</code> space for the output list.</li></ul></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows and <code>n</code> is the number of columns.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Four shrinking boundaries enclose the cells not yet emitted.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Recheck bounds before bottom and left passes to avoid duplicates in a single remaining row or column.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Iteration (Optimal). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/spiral-matrix.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-rotate-image.html"><small>← Previous</small><span>Rotate Image</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-set-matrix-zeroes.html"><small>Next →</small><span>Set Matrix Zeroes</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

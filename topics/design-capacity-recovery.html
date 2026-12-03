@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capacity, Consistency &amp; Verified Recovery · Knowledge Hub</title>
+<meta name="description" content="Capacity, Consistency &amp; Verified Recovery through real-project constraints, exact code and checked expected outcomes. Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="design-capacity-recovery">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧪 Interview Lab: System design</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧪 Interview Lab: System design</span></div><h1>Capacity, Consistency &amp; Verified Recovery</h1><div class="tags"><a class="tag" href="../index.html?tag=design">#design</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=scenario">#scenario</a><a class="tag" href="../index.html?tag=verified">#verified</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Size an API and explain how its backlog drains</a><a href="#lesson-2">Does R + W &gt; N prove strong consistency?</a><a href="#lesson-3">A backup exists—can you actually restore it?</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Capacity, Consistency &amp; Verified Recovery through real-project constraints, exact code and checked expected outcomes.</li><li>Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Size an API and explain how its backlog drains</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Scenario design-capacity · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="size-an-api-and-explain-how-its-backlog-drains">Size an API and explain how its backlog drains<a class="anchor" href="#size-an-api-and-explain-how-its-backlog-drains" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> An API handles ten million requests/day with a 10× peak factor and 200 ms mean service latency. A worker accepts 120/s but processes 100/s for ten minutes. What capacity numbers matter?</p>
+<p><strong>Interview answer.</strong> Convert units and state workload assumptions. Mean concurrency is throughput × mean time in a stable system. Queue growth is arrivals minus service capacity; once arrivals fall, spare capacity determines drain time. Keep peak and average estimates distinct.</p>
+<p><strong>Why this works.</strong> The fixture gives peak about 1157.41 requests/s and mean in-flight about 231.48 at 0.2 seconds. The worker accumulates 12,000 jobs in 600 seconds; at 80 arrivals/s and 100 service/s it drains in another 600 seconds. A 99.9% time-based SLO over 30 days permits 43.2 minutes. Request-based SLO budgets differ. These are arithmetic estimates, not p99 sizing, queue-distribution predictions or a production benchmark; measure service-time variation and shared bottlenecks.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/CoreCases.cs">dotnet/CoreCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">    static Task&lt;object&gt; CapacityCase() {
+        decimal averageRps=10_000_000m/86_400m,peak=averageRps*10,concurrency=peak*0.2m;
+        decimal backlog=(120m-100m)*600m,drainSeconds=backlog/(100m-80m);
+        decimal monthlyBudgetMinutes=30m*24m*60m*(1m-0.999m);
+        return Task.FromResult&lt;object&gt;(new { peak_rps=Math.Round(peak,2),mean_inflight=Math.Round(concurrency,2),backlog,drain_seconds=drainSeconds,error_budget_minutes=monthlyBudgetMinutes });
+    }</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;peak_rps&quot;: 1157.41,
+  &quot;mean_inflight&quot;: 231.48,
+  &quot;backlog&quot;: 12000,
+  &quot;drain_seconds&quot;: 600,
+  &quot;error_budget_minutes&quot;: 43.2
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Executed arithmetic model with declared workload assumptions. <a href="../coverage-audit.html#design">See the six-track audit and evidence</a>.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz" data-case="design-capacity"><h3>Size an API and explain how its backlog drains</h3><div class="grid-3"><div class="mini-card a"><h4>1. API estimate</h4><p>10M/day × 10 peak<br>1157.41/s; mean 231.48 in flight</p></div><div class="mini-card p"><h4>2. Overload 10 min</h4><p>120 in −100 out per second<br>12,000 waiting</p></div><div class="mini-card g"><h4>3. Recover</h4><p>100 out −80 in<br>600 seconds to drain</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">An API handles ten million requests/day with a 10× peak factor and 200 ms mean service latency. A worker accepts 120/s but processes 100/s for ten minutes. What capacity numbers matter?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Convert units and state workload assumptions. Mean concurrency is throughput × mean time in a stable system. Queue growth is arrivals minus service capacity; once arrivals fall, spare capacity determines drain time. Keep peak and average estimates distinct.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>The fixture gives peak about 1157.41 requests/s and mean in-flight about 231.48 at 0.2 seconds. The worker accumulates 12,000 jobs in 600 seconds; at 80 arrivals/s and 100 service/s it drains in another 600 seconds. A 99.9% time-based SLO over 30 days permits 43.2 minutes. Request-based SLO budgets differ. These are arithmetic estimates, not p99 sizing, queue-distribution predictions or a production benchmark; measure service-time variation and shared bottlenecks.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>Why not plug p99 into Little’s Law as if it were the mean? What if arrival rate stays at 100? How does autoscaling time affect the queue?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Does R + W &gt; N prove strong consistency?</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Scenario design-quorum · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="does-r--w--n-prove-strong-consistency">Does R + W &gt; N prove strong consistency?<a class="anchor" href="#does-r--w--n-prove-strong-consistency" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> A design uses three replicas and read/write quorums of two. The interviewer asks whether overlapping sets alone guarantee linearizable reads.</p>
+<p><strong>Interview answer.</strong> Explain what quorum intersection proves and what it leaves unspecified. With N=3,R=2,W=2 every read quorum intersects each write quorum. Ordering, conflicting concurrent writes, version selection, membership and failure behavior still require a protocol.</p>
+<p><strong>Why this works.</strong> The fixture enumerates every pair of two-member quorums and confirms overlap. Single-replica read/write sets can be disjoint. Intersection is a necessary ingredient in selected quorum designs, not a generic linearizability proof. Sloppy quorums, changing membership or picking a stale value from an intersecting set can break the intended contract. Define the operation history and partition trade-off rather than labeling a database only CP/AP.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/CoreCases.cs">dotnet/CoreCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">    static Task&lt;object&gt; QuorumCase() {
+        int[][] pairs=[[1,2],[1,3],[2,3]];int[][] singles=[[1],[2],[3]];
+        bool twoOverlap=pairs.All(read=&gt;pairs.All(write=&gt;read.Intersect(write).Any()));
+        bool oneCanMiss=singles.Any(read=&gt;singles.Any(write=&gt;!read.Intersect(write).Any()));
+        return Task.FromResult&lt;object&gt;(new { n=3,r=2,w=2,all_quorums_overlap=twoOverlap,singletons_can_miss=oneCanMiss });
+    }</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;n&quot;: 3,
+  &quot;r&quot;: 2,
+  &quot;w&quot;: 2,
+  &quot;all_quorums_overlap&quot;: true,
+  &quot;singletons_can_miss&quot;: true
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Exhaustive set-intersection check for three replicas; not a simulated consensus implementation. <a href="../coverage-audit.html#design">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="design-quorum"><h3>Does R + W &gt; N prove strong consistency?</h3><div class="grid-3"><div class="mini-card a"><h4>1. N = 3</h4><p>quorums of 2<br>AB / AC / BC</p></div><div class="mini-card p"><h4>2. Intersect</h4><p>R2 meets W2<br>all pairs overlap</p></div><div class="mini-card g"><h4>3. Protocol still needed</h4><p>concurrent writes / versions<br>intersection ≠ linearizability proof</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">A design uses three replicas and read/write quorums of two. The interviewer asks whether overlapping sets alone guarantee linearizable reads.</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Explain what quorum intersection proves and what it leaves unspecified. With N=3,R=2,W=2 every read quorum intersects each write quorum. Ordering, conflicting concurrent writes, version selection, membership and failure behavior still require a protocol.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>The fixture enumerates every pair of two-member quorums and confirms overlap. Single-replica read/write sets can be disjoint. Intersection is a necessary ingredient in selected quorum designs, not a generic linearizability proof. Sloppy quorums, changing membership or picking a stale value from an intersecting set can break the intended contract. Define the operation history and partition trade-off rather than labeling a database only CP/AP.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>What if two coordinators write concurrently? What changes during a membership transition? How does a consensus leader handle an unavailable majority?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. A backup exists—can you actually restore it?</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Scenario design-recovery · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="a-backup-existscan-you-actually-restore-it">A backup exists—can you actually restore it?<a class="anchor" href="#a-backup-existscan-you-actually-restore-it" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> A team says backups make recovery safe. How do you demonstrate integrity and explain which acknowledged writes a logical backup would lose?</p>
+<p><strong>Interview answer.</strong> Restore into a fresh isolated database and verify business-relevant contents, constraints and application compatibility. Record the actual recovery point and elapsed steps; a backup file existing is insufficient.</p>
+<p><strong>Why this works.</strong> The native PostgreSQL drill creates three synthetic payments, runs pg_dump -Fc, then commits a fourth payment. pg_restore into a new database yields exactly the first three rows with total 600; the fourth post-backup row is absent while source row count is four. The commands require PG environment variables and newly generated database names. Logical backup is not continuous WAL/PITR. A real runbook also covers roles/globals, extensions, secrets/configuration, storage/encryption, retention, permissions, application validation and DNS/traffic cutover. Measure RPO/RTO at representative scale.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/restore_drill.py">restore_drill.py</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">def restore_drill():
+    bin=Path(os.environ[&#x27;PG_BIN&#x27;]);suffix=&#x27;.exe&#x27; if os.name==&#x27;nt&#x27; else &#x27;&#x27;
+    source=&#x27;kh_restore_source_&#x27;+uuid.uuid4().hex[:12]
+    restored=&#x27;kh_restore_target_&#x27;+uuid.uuid4().hex[:12]
+    def command(tool,*args):
+        return subprocess.run([str(bin/(tool+suffix)),*args],check=True,
+            capture_output=True,text=True,timeout=90).stdout.strip()
+    def sql(database,text):
+        return command(&#x27;psql&#x27;,&#x27;-X&#x27;,&#x27;-A&#x27;,&#x27;-t&#x27;,&#x27;-v&#x27;,&#x27;ON_ERROR_STOP=1&#x27;,&#x27;-d&#x27;,database,&#x27;-c&#x27;,text)
+    command(&#x27;createdb&#x27;,source);command(&#x27;createdb&#x27;,restored)
+    sql(source,&#x27;CREATE TABLE payments(id int PRIMARY KEY,amount int NOT NULL);&#x27;
+        &#x27;INSERT INTO payments VALUES(1,100),(2,200),(3,300)&#x27;)
+    with tempfile.TemporaryDirectory(prefix=&#x27;kh-restore-&#x27;) as work:
+        archive=str(Path(work)/&#x27;backup.dump&#x27;)
+        command(&#x27;pg_dump&#x27;,&#x27;-Fc&#x27;,&#x27;-d&#x27;,source,&#x27;-f&#x27;,archive)
+        # This committed row is AFTER the logical backup recovery point.
+        sql(source,&#x27;INSERT INTO payments VALUES(4,400)&#x27;)
+        command(&#x27;pg_restore&#x27;,&#x27;--exit-on-error&#x27;,&#x27;-d&#x27;,restored,archive)
+        before=sql(restored,&quot;SELECT string_agg(id||&#x27;:&#x27;||amount,&#x27;,&#x27; ORDER BY id) FROM payments&quot;)
+        return {&#x27;restored_rows&#x27;:int(sql(restored,&#x27;SELECT count(*) FROM payments&#x27;)),
+            &#x27;restored_total&#x27;:int(sql(restored,&#x27;SELECT sum(amount) FROM payments&#x27;)),
+            &#x27;source_rows_after_backup&#x27;:int(sql(source,&#x27;SELECT count(*) FROM payments&#x27;)),
+            &#x27;restored_contents&#x27;:before,&#x27;post_backup_row_present&#x27;:
+                int(sql(restored,&#x27;SELECT count(*) FROM payments WHERE id=4&#x27;))&gt;0}</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;restored_rows&quot;: 3,
+  &quot;restored_total&quot;: 600,
+  &quot;source_rows_after_backup&quot;: 4,
+  &quot;restored_contents&quot;: &quot;1:100,2:200,3:300&quot;,
+  &quot;post_backup_row_present&quot;: false
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Actual native PostgreSQL 18.7 dump/restore integrity drill; no large-data RTO or production recovery claim. <a href="../coverage-audit.html#design">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="design-recovery"><h3>A backup exists—can you actually restore it?</h3><div class="grid-3"><div class="mini-card a"><h4>1. Backup point</h4><p>rows 1/2/3; total 600<br>custom-format archive</p></div><div class="mini-card p"><h4>2. Later commit</h4><p>source adds row 4<br>source now 4 rows</p></div><div class="mini-card g"><h4>3. Restore elsewhere</h4><p>3 rows; total 600<br>post-backup row absent</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">A team says backups make recovery safe. How do you demonstrate integrity and explain which acknowledged writes a logical backup would lose?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Restore into a fresh isolated database and verify business-relevant contents, constraints and application compatibility. Record the actual recovery point and elapsed steps; a backup file existing is insufficient.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>The native PostgreSQL drill creates three synthetic payments, runs pg_dump -Fc, then commits a fourth payment. pg_restore into a new database yields exactly the first three rows with total 600; the fourth post-backup row is absent while source row count is four. The commands require PG environment variables and newly generated database names. Logical backup is not continuous WAL/PITR. A real runbook also covers roles/globals, extensions, secrets/configuration, storage/encryption, retention, permissions, application validation and DNS/traffic cutover. Measure RPO/RTO at representative scale.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>How would PITR reduce the gap? What if the archive is encrypted but the key is unavailable? What if restoring takes longer than the business objective?</p></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/welcome.html" target="_blank" rel="noopener noreferrer">AWS Well-Architected reliability</a></li><li><a href="https://www.postgresql.org/docs/18/app-pgdump.html" target="_blank" rel="noopener noreferrer">PostgreSQL pg_dump</a></li><li><a href="https://www.postgresql.org/docs/18/app-pgrestore.html" target="_blank" rel="noopener noreferrer">PostgreSQL pg_restore</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/design-distributed-scenarios.html"><small>← Previous</small><span>Tenant Isolation, Partitioning &amp; Sagas</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/incident-correctness-scenarios.html"><small>Next →</small><span>Production Privacy, Fencing &amp; Fairness</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

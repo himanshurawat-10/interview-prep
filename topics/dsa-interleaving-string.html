@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interleaving String · Knowledge Hub</title>
+<meta name="description" content="Decide whether a string interleaves two others while preserving each original order.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-interleaving-string">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>2-D Dynamic Programming</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">2-D Dynamic Programming</span></div><h1>Interleaving String</h1><p class="lesson-intro">Decide whether a string interleaves two others while preserving each original order.</p><p class="muted">5 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-interleaving-string"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-4">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Decide whether a string interleaves two others while preserving each original order. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/interleaving-string/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [&quot;ab&quot;, &quot;cd&quot;, &quot;acbd&quot;]
+Expected: true</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Check total length first; repeated letters can require exploring both source choices.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>a=ab / b=cd / target=acbd</h3><div class="dsa-state"><div class="dsa-cell">take a from first</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Take c then b</h3><div class="dsa-state"><div class="dsa-cell">consume b[0] then a[1]</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Take d</h3><div class="dsa-state"><div class="dsa-cell">both inputs exhausted → true</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>State(i,j) records whether the first i+j target characters can use exactly those input prefixes.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Dynamic Programming (Space Optimized). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Recursion</a><small class="dsa-role">Baseline</small></td><td><code>O(2 ^ (m + n))</code></td><td><code>O(m + n)</code></td></tr><tr><td><a href="#approach-2">2. Dynamic Programming (Top-Down)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(m * n)</code></td><td><code>O(m * n)</code></td></tr><tr><td><a href="#approach-3">3. Dynamic Programming (Bottom-Up)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(m * n)</code></td><td><code>O(m * n)</code></td></tr><tr><td><a href="#approach-4">4. Dynamic Programming (Space Optimized)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(m * n)</code></td><td><code>O(min(m, n))</code></td></tr><tr><td><a href="#approach-5">5. Dynamic Programming (Optimal)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(m * n)</code></td><td><code>O(min(m, n))</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Recursion</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>This problem asks whether the string <code>s3</code> can be formed by <strong>interleaving</strong> characters from <code>s1</code> and <code>s2</code>, while keeping the relative order of characters from each string.</p>
+<p>At any position in <code>s3</code>, we have at most two choices:</p>
+<ul><li>take the next character from <code>s1</code></li><li>take the next character from <code>s2</code></li></ul>
+<p>Using recursion, we try all valid ways of building <code>s3</code> character by character.
+The recursive function represents:
+<strong>“Can we form <code>s3</code> starting from index <code>k</code>, using characters from <code>s1</code> starting at <code>i</code> and <code>s2</code> starting at <code>j</code>?”</strong></p>
+<p>If we successfully consume all characters of <code>s3</code> and also reach the end of both <code>s1</code> and <code>s2</code>, then <code>s3</code> is a valid interleaving.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Define a recursive function <code>dfs(i, j, k)</code>:
+<ul><li><code>i</code> is the current index in <code>s1</code></li><li><code>j</code> is the current index in <code>s2</code></li><li><code>k</code> is the current index in <code>s3</code></li></ul></li><li>If <code>k</code> reaches the end of <code>s3</code>:
+<ul><li>Return <code>true</code> only if both <code>s1</code> and <code>s2</code> are also fully used</li></ul></li><li>If the next character of <code>s1</code> matches <code>s3[k]</code>:
+<ul><li>Recurse by taking the character from <code>s1</code></li><li>If it returns <code>true</code>, stop and return <code>true</code></li></ul></li><li>If the next character of <code>s2</code> matches <code>s3[k]</code>:
+<ul><li>Recurse by taking the character from <code>s2</code></li><li>If it returns <code>true</code>, stop and return <code>true</code></li></ul></li><li>If neither choice works:
+<ul><li>Return <code>false</code></li></ul></li><li>Start the recursion from indices <code>(0, 0, 0)</code></li><li>Return the final result</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/interleaving-string/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Recursion · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean isInterleave(String s1, String s2, String s3) {
+
+        return dfs(0, 0, 0, s1, s2, s3);
+    }
+
+    private boolean dfs(int i, int j, int k, String s1, String s2, String s3) {
+        if (k == s3.length()) {
+            return (i == s1.length()) &amp;&amp; (j == s2.length());
+        }
+
+        if (i &lt; s1.length() &amp;&amp; s1.charAt(i) == s3.charAt(k)) {
+            if (dfs(i + 1, j, k + 1, s1, s2, s3)) {
+                return true;
+            }
+        }
+
+        if (j &lt; s2.length() &amp;&amp; s2.charAt(j) == s3.charAt(k)) {
+            if (dfs(i, j + 1, k + 1, s1, s2, s3)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/interleaving-string/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Recursion · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool IsInterleave(string s1, string s2, string s3) {
+        return dfs(0, 0, 0, s1, s2, s3);
+    }
+
+    private bool dfs(int i, int j, int k, string s1, string s2, string s3) {
+        if (k == s3.Length) {
+            return (i == s1.Length) &amp;&amp; (j == s2.Length);
+        }
+
+        if (i &lt; s1.Length &amp;&amp; s1[i] == s3[k]) {
+            if (dfs(i + 1, j, k + 1, s1, s2, s3)) {
+                return true;
+            }
+        }
+
+        if (j &lt; s2.Length &amp;&amp; s2[j] == s3[k]) {
+            if (dfs(i, j + 1, k + 1, s1, s2, s3)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(2 ^ (m + n))</code></li><li>Space complexity: <code>O(m + n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the length of the string <code>s1</code> and <code>n</code> is the length of the string <code>s2</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Dynamic Programming (Top-Down)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>This problem asks whether the string <code>s3</code> can be formed by interleaving characters from <code>s1</code> and <code>s2</code> while preserving the relative order of characters in both strings.</p>
+<p>The recursive approach explores all possible interleavings, but many states repeat. To make it efficient, we use <strong>top-down dynamic programming (memoization)</strong>.</p>
+<p>A key observation is that the position in <code>s3</code> is always determined by how many characters we have already taken from <code>s1</code> and <code>s2</code>.
+So the state can be defined using just:</p>
+<ul><li>index <code>i</code> in <code>s1</code></li><li>index <code>j</code> in <code>s2</code></li></ul>
+<p>The recursive function answers:
+<strong>“Can we form the rest of <code>s3</code> using <code>s1[i:]</code> and <code>s2[j:]</code>?”</strong></p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>First, check if the lengths of <code>s1</code> and <code>s2</code> add up to the length of <code>s3</code>:
+<ul><li>If not, return <code>false</code> immediately</li></ul></li><li>Create a memoization map <code>dp</code> where:
+<ul><li>the key is <code>(i, j)</code></li><li>the value is whether <code>s3[k:]</code> can be formed from <code>s1[i:]</code> and <code>s2[j:]</code></li></ul></li><li>Define a recursive function <code>dfs(i, j, k)</code>:
+<ul><li><code>i</code> is the current index in <code>s1</code></li><li><code>j</code> is the current index in <code>s2</code></li><li><code>k</code> is the current index in <code>s3</code></li></ul></li><li>If <code>k</code> reaches the end of <code>s3</code>:
+<ul><li>Return <code>true</code> only if both <code>s1</code> and <code>s2</code> are fully used</li></ul></li><li>If the state <code>(i, j)</code> is already in <code>dp</code>:
+<ul><li>Return the stored result</li></ul></li><li>Try taking the next character from <code>s1</code> if it matches <code>s3[k]</code></li><li>If that does not work, try taking the next character from <code>s2</code> if it matches <code>s3[k]</code></li><li>Store the result in <code>dp[(i, j)]</code></li><li>Start the recursion from <code>(0, 0, 0)</code></li><li>Return the final result</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/interleaving-string/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Top-Down) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    private Boolean[][] dp;
+
+    public boolean isInterleave(String s1, String s2, String s3) {
+        int m = s1.length(), n = s2.length();
+        if (m + n != s3.length()) return false;
+        dp = new Boolean[m + 1][n + 1];
+        return dfs(0, 0, 0, s1, s2, s3);
+    }
+
+    private boolean dfs(int i, int j, int k, String s1, String s2, String s3) {
+        if (k == s3.length()) {
+            return (i == s1.length()) &amp;&amp; (j == s2.length());
+        }
+        if (dp[i][j] != null) {
+            return dp[i][j];
+        }
+
+        boolean res = false;
+        if (i &lt; s1.length() &amp;&amp; s1.charAt(i) == s3.charAt(k)) {
+            res = dfs(i + 1, j, k + 1, s1, s2, s3);
+        }
+        if (!res &amp;&amp; j &lt; s2.length() &amp;&amp; s2.charAt(j) == s3.charAt(k)) {
+            res = dfs(i, j + 1, k + 1, s1, s2, s3);
+        }
+
+        dp[i][j] = res;
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/interleaving-string/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Top-Down) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private bool?[,] dp;
+
+    public bool IsInterleave(string s1, string s2, string s3) {
+        int m = s1.Length, n = s2.Length;
+        if (m + n != s3.Length) return false;
+        dp = new bool?[m + 1, n + 1];
+        return dfs(0, 0, 0, s1, s2, s3);
+    }
+
+    private bool dfs(int i, int j, int k, string s1, string s2, string s3) {
+        if (k == s3.Length) {
+            return (i == s1.Length) &amp;&amp; (j == s2.Length);
+        }
+        if (dp[i, j].HasValue) {
+            return dp[i, j].Value;
+        }
+
+        bool res = false;
+        if (i &lt; s1.Length &amp;&amp; s1[i] == s3[k]) {
+            res = dfs(i + 1, j, k + 1, s1, s2, s3);
+        }
+        if (!res &amp;&amp; j &lt; s2.Length &amp;&amp; s2[j] == s3[k]) {
+            res = dfs(i, j + 1, k + 1, s1, s2, s3);
+        }
+
+        dp[i, j] = res;
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the length of the string <code>s1</code> and <code>n</code> is the length of the string <code>s2</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Dynamic Programming (Bottom-Up)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We need to check whether the string <code>s3</code> can be formed by interleaving <code>s1</code> and <code>s2</code>, while keeping the relative order of characters from both strings.</p>
+<p>Instead of recursion, we can solve this using <strong>bottom-up dynamic programming</strong>.
+The idea is to determine, for every possible pair of positions <code>(i, j)</code>, whether it is possible to form the suffix of <code>s3</code> starting at position <code>i + j</code> using:</p>
+<ul><li>the substring <code>s1[i:]</code></li><li>the substring <code>s2[j:]</code></li></ul>
+<p>If either taking the next character from <code>s1</code> or from <code>s2</code> leads to a valid state, then the current state is also valid.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>First, check if the lengths of <code>s1</code> and <code>s2</code> add up to the length of <code>s3</code>:
+<ul><li>If not, return <code>false</code></li></ul></li><li>Create a 2D DP table <code>dp</code> of size <code>(len(s1) + 1) x (len(s2) + 1)</code>:
+<ul><li><code>dp[i][j]</code> is <code>true</code> if <code>s3[i + j:]</code> can be formed using <code>s1[i:]</code> and <code>s2[j:]</code></li></ul></li><li>Initialize the base case:
+<ul><li><code>dp[len(s1)][len(s2)] = true</code> because empty strings can form an empty string</li></ul></li><li>Fill the table in reverse order (from bottom-right to top-left):</li><li>For each position <code>(i, j)</code>:
+<ul><li>If the next character of <code>s1</code> matches <code>s3[i + j]</code> and <code>dp[i + 1][j]</code> is <code>true</code>, then set <code>dp[i][j] = true</code></li><li>If the next character of <code>s2</code> matches <code>s3[i + j]</code> and <code>dp[i][j + 1]</code> is <code>true</code>, then set <code>dp[i][j] = true</code></li></ul></li><li>After filling the table, the answer is stored in <code>dp[0][0]</code></li><li>Return <code>dp[0][0]</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/interleaving-string/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Bottom-Up) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean isInterleave(String s1, String s2, String s3) {
+        int m = s1.length(), n = s2.length();
+        if (m + n != s3.length()) {
+            return false;
+        }
+
+        boolean[][] dp = new boolean[m + 1][n + 1];
+        dp[m][n] = true;
+
+        for (int i = m; i &gt;= 0; i--) {
+            for (int j = n; j &gt;= 0; j--) {
+                if (i &lt; m &amp;&amp; s1.charAt(i) == s3.charAt(i + j) &amp;&amp; dp[i + 1][j]) {
+                    dp[i][j] = true;
+                }
+                if (j &lt; n &amp;&amp; s2.charAt(j) == s3.charAt(i + j) &amp;&amp; dp[i][j + 1]) {
+                    dp[i][j] = true;
+                }
+            }
+        }
+        return dp[0][0];
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/interleaving-string/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Bottom-Up) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool IsInterleave(string s1, string s2, string s3) {
+        int m = s1.Length, n = s2.Length;
+        if (m + n != s3.Length) {
+            return false;
+        }
+
+        bool[,] dp = new bool[m + 1, n + 1];
+        dp[m, n] = true;
+
+        for (int i = m; i &gt;= 0; i--) {
+            for (int j = n; j &gt;= 0; j--) {
+                if (i &lt; m &amp;&amp; s1[i] == s3[i + j] &amp;&amp; dp[i + 1, j]) {
+                    dp[i, j] = true;
+                }
+                if (j &lt; n &amp;&amp; s2[j] == s3[i + j] &amp;&amp; dp[i, j + 1]) {
+                    dp[i, j] = true;
+                }
+            }
+        }
+        return dp[0, 0];
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the length of the string <code>s1</code> and <code>n</code> is the length of the string <code>s2</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution" open><summary><span class="qa-num">4</span><span>Dynamic Programming (Space Optimized) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>We want to know if <code>s3</code> can be built by interleaving <code>s1</code> and <code>s2</code> while keeping the order of characters from each string.</p>
+<p>In the 2D DP solution, we used a table <code>dp[i][j]</code> to represent whether <code>s3[i + j:]</code> can be formed using <code>s1[i:]</code> and <code>s2[j:]</code>.
+But notice something important: to compute row <code>i</code>, we only need information from:</p>
+<ul><li>the row below (<code>i + 1</code>) and</li><li>the current row as we move across columns</li></ul>
+<p>So we do not need the full 2D table. We can compress it and keep only <strong>one row at a time</strong>, which reduces memory usage.</p>
+<p>To make this even more efficient, we ensure that <code>s2</code> is the longer string so the 1D array stays as small as possible.</p>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Let <code>m = len(s1)</code> and <code>n = len(s2)</code>. If <code>m + n != len(s3)</code>, return <code>false</code>.</li><li>If <code>s2</code> is shorter than <code>s1</code>, swap them so that <code>s2</code> is always the longer string.</li><li>Create a 1D boolean array <code>dp</code> of size <code>n + 1</code>:
+<ul><li><code>dp[j]</code> will represent the DP values from the "next row" (i.e., for <code>i + 1</code>)</li></ul></li><li>Initialize the base case where both strings are fully used:
+<ul><li>set the last position to <code>true</code></li></ul></li><li>Iterate <code>i</code> from <code>m</code> down to <code>0</code>:
+<ul><li>Create a new array <code>nextDp</code> for the current row</li><li>If <code>i == m</code>, set <code>nextDp[n] = true</code> (empty suffixes match)</li></ul></li><li>Iterate <code>j</code> from <code>n</code> down to <code>0</code>:
+<ul><li>If we can take the next character from <code>s1</code> (matches <code>s3[i + j]</code>) and <code>dp[j]</code> is <code>true</code>, set <code>nextDp[j] = true</code></li><li>If we can take the next character from <code>s2</code> (matches <code>s3[i + j]</code>) and <code>nextDp[j + 1]</code> is <code>true</code>, set <code>nextDp[j] = true</code></li></ul></li><li>After finishing the row, assign <code>dp = nextDp</code></li><li>The final answer will be <code>dp[0]</code>, meaning we can form <code>s3</code> starting from the beginning of both strings</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/interleaving-string/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Space Optimized) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean isInterleave(String s1, String s2, String s3) {
+        int m = s1.length(), n = s2.length();
+        if (m + n != s3.length()) return false;
+        if (n &lt; m) {
+            String temp = s1;
+            s1 = s2;
+            s2 = temp;
+            int tempLength = m;
+            m = n;
+            n = tempLength;
+        }
+
+        boolean[] dp = new boolean[n + 1];
+        dp[n] = true;
+        for (int i = m; i &gt;= 0; i--) {
+            boolean[] nextDp = new boolean[n + 1];
+            if (i == m) nextDp[n] = true;
+            for (int j = n; j &gt;= 0; j--) {
+                if (i &lt; m &amp;&amp; s1.charAt(i) == s3.charAt(i + j) &amp;&amp; dp[j]) {
+                    nextDp[j] = true;
+                }
+                if (j &lt; n &amp;&amp; s2.charAt(j) == s3.charAt(i + j) &amp;&amp; nextDp[j + 1]) {
+                    nextDp[j] = true;
+                }
+            }
+            dp = nextDp;
+        }
+        return dp[0];
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/interleaving-string/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Space Optimized) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool IsInterleave(string s1, string s2, string s3) {
+        int m = s1.Length, n = s2.Length;
+        if (m + n != s3.Length) return false;
+        if (n &lt; m) {
+            var temp = s1;
+            s1 = s2;
+            s2 = temp;
+            int tempLength = m;
+            m = n;
+            n = tempLength;
+        }
+
+        bool[] dp = new bool[n + 1];
+        dp[n] = true;
+        for (int i = m; i &gt;= 0; i--) {
+            bool[] nextDp = new bool[n + 1];
+            if (i == m) nextDp[n] = true;
+            for (int j = n; j &gt;= 0; j--) {
+                if (i &lt; m &amp;&amp; s1[i] == s3[i + j] &amp;&amp; dp[j]) {
+                    nextDp[j] = true;
+                }
+                if (j &lt; n &amp;&amp; s2[j] == s3[i + j] &amp;&amp; nextDp[j + 1]) {
+                    nextDp[j] = true;
+                }
+            }
+            dp = nextDp;
+        }
+        return dp[0];
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(min(m, n))</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the length of the string <code>s1</code> and <code>n</code> is the length of the string <code>s2</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-5"><details class="dsa-solution"><summary><span class="qa-num">5</span><span>Dynamic Programming (Optimal)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a4-intuition">Intuition<a class="anchor" href="#a4-intuition" aria-label="Link">#</a></h3>
+<p>We want to check if <code>s3</code> can be formed by interleaving <code>s1</code> and <code>s2</code> while keeping the order of characters from both strings.</p>
+<p>A common DP idea is:</p>
+<ul><li>at positions <code>(i, j)</code>, we have used <code>i</code> characters from <code>s1</code> and <code>j</code> characters from <code>s2</code></li><li>so the next character we must match in <code>s3</code> is at index <code>i + j</code></li></ul>
+<p>From this state, we can move forward in two ways:</p>
+<ul><li>take <code>s1[i]</code> if it matches <code>s3[i + j]</code></li><li>take <code>s2[j]</code> if it matches <code>s3[i + j]</code></li></ul>
+<p>The 2D DP solution stores this for every <code>(i, j)</code>, but we can do better:</p>
+<ul><li>each DP row only depends on the row below and the current row being built</li><li>so we can reuse a single 1D array</li><li>and instead of building a separate <code>next</code> array, we can update the 1D array in-place using one extra variable that tracks the “right neighbor” value</li></ul>
+<p>We also swap strings so that <code>s2</code> is the longer one, keeping the DP array as small as possible.</p>
+<h3 id="a4-algorithm">Algorithm<a class="anchor" href="#a4-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Let <code>m = len(s1)</code> and <code>n = len(s2)</code>.</li><li>If <code>m + n != len(s3)</code>, return <code>false</code> immediately.</li><li>If <code>s2</code> is shorter than <code>s1</code>, swap them so the DP array size becomes <code>O(min(m, n))</code>.</li><li>Create a boolean array <code>dp</code> of size <code>n + 1</code>:
+<ul><li><code>dp[j]</code> represents whether <code>s3[i + j:]</code> can be formed using <code>s1[i:]</code> and <code>s2[j:]</code> for the current <code>i</code></li></ul></li><li>Initialize the base case:
+<ul><li>set <code>dp[n] = true</code> (when both suffixes are empty)</li></ul></li><li>Iterate <code>i</code> from <code>m</code> down to <code>0</code>:
+<ul><li>keep a variable <code>nextDp</code> that represents the value to the right (<code>dp[j + 1]</code>) for the current row</li><li>initialize it as <code>true</code> only when <code>i == m</code> (bottom row base case)</li></ul></li><li>Iterate <code>j</code> from <code>n</code> down to <code>0</code>:
+<ul><li>compute whether the state <code>(i, j)</code> is valid:
+<ul><li>it is valid if taking from <code>s1</code> matches and the state below (<code>dp[j]</code>) was valid</li><li>or taking from <code>s2</code> matches and the state to the right (<code>nextDp</code>) is valid</li></ul></li><li>write the result back into <code>dp[j]</code> (in-place update)</li><li>update <code>nextDp</code> to the new <code>dp[j]</code> for the next iteration to the left</li></ul></li><li>After all updates, <code>dp[0]</code> tells whether <code>s3</code> can be formed starting from the beginning of both strings.</li><li>Return <code>dp[0]</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/interleaving-string/4/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Optimal) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean isInterleave(String s1, String s2, String s3) {
+        int m = s1.length(), n = s2.length();
+        if (m + n != s3.length()) return false;
+        if (n &lt; m) {
+            String temp = s1;
+            s1 = s2;
+            s2 = temp;
+            int tempLen = m;
+            m = n;
+            n = tempLen;
+        }
+
+        boolean[] dp = new boolean[n + 1];
+        dp[n] = true;
+        for (int i = m; i &gt;= 0; i--) {
+            boolean nextDp = (i == m ? true : false);
+            for (int j = n; j &gt;= 0; j--) {
+                boolean res = (j &lt; n ? false : nextDp);
+                if (i &lt; m &amp;&amp; s1.charAt(i) == s3.charAt(i + j) &amp;&amp; dp[j]) {
+                    res = true;
+                }
+                if (j &lt; n &amp;&amp; s2.charAt(j) == s3.charAt(i + j) &amp;&amp; nextDp) {
+                    res = true;
+                }
+                dp[j] = res;
+                nextDp = dp[j];
+            }
+        }
+        return dp[0];
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/interleaving-string/4/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Optimal) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool IsInterleave(string s1, string s2, string s3) {
+        int m = s1.Length, n = s2.Length;
+        if (m + n != s3.Length) return false;
+        if (n &lt; m) {
+            var temp = s1;
+            s1 = s2;
+            s2 = temp;
+            int tempLen = m;
+            m = n;
+            n = tempLen;
+        }
+
+        bool[] dp = new bool[n + 1];
+        dp[n] = true;
+        for (int i = m; i &gt;= 0; i--) {
+            bool nextDp = (i == m ? true : false);
+            for (int j = n; j &gt;= 0; j--) {
+                bool res = (j &lt; n ? false : nextDp);
+                if (i &lt; m &amp;&amp; s1[i] == s3[i + j] &amp;&amp; dp[j]) {
+                    res = true;
+                }
+                if (j &lt; n &amp;&amp; s2[j] == s3[i + j] &amp;&amp; nextDp) {
+                    res = true;
+                }
+                dp[j] = res;
+                nextDp = dp[j];
+            }
+        }
+        return dp[0];
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(min(m, n))</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the length of the string <code>s1</code> and <code>n</code> is the length of the string <code>s2</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>State(i,j) records whether the first i+j target characters can use exactly those input prefixes.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Check total length first; repeated letters can require exploring both source choices.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Dynamic Programming (Space Optimized). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/interleaving-string.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-target-sum.html"><small>← Previous</small><span>Target Sum</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-longest-increasing-path-in-a-matrix.html"><small>Next →</small><span>Longest Increasing Path In a Matrix</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

@@ -1,0 +1,861 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Events, Delegates &amp; Lambdas · Knowledge Hub</title>
+<meta name="description" content="Delegates pass typed behavior; events restrict external subscription access; lambdas supply behavior or an inspectable expression tree. Event handlers run synchronously by default; one throwing handler stops ordinary multicast invocation, and only the last return value survives. Closures capture var">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="events-delegates-lambda">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>📣 Events &amp; Delegates</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">📣 Events &amp; Delegates</span></div><h1>Events, Delegates &amp; Lambdas</h1><div class="tags"><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=delegates">#delegates</a><a class="tag" href="../index.html?tag=events">#events</a><a class="tag" href="../index.html?tag=lambda">#lambda</a><a class="tag" href="../index.html?tag=async">#async</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Events Delegates Lambda Expressions/events-delegates-lambda.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Callable contracts, lambdas and expression trees</a><a href="#lesson-2">Events and subscription ownership</a><a href="#lesson-3">Async notifications and failure policy</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Delegates pass typed behavior; events restrict external subscription access; lambdas supply behavior or an inspectable expression tree.</li><li>Event handlers run synchronously by default; one throwing handler stops ordinary multicast invocation, and only the last return value survives.</li><li>Closures capture variables and extend lifetimes; unsubscribe short-lived listeners and use explicit Task-returning contracts when completion matters.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Callable contracts, lambdas and expression trees</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Separate the callable type, the syntax that creates a value, and whether that value is executable code or an expression tree. Apply the distinction to closure lifetime and query translation.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="three-concepts-with-different-responsibilities">Three concepts with different responsibilities<a class="anchor" href="#three-concepts-with-different-responsibilities" aria-label="Link">#</a></h3>
+<p>A delegate is a typed reference to callable behavior, possibly an ordered invocation list. An event exposes subscription accessors while the publisher controls notification. A lambda is source syntax that can become a delegate or, where supported, an expression tree. These concepts combine, but they solve different problems: passing an algorithm, publishing a notification, and expressing behavior concisely.</p>
+<p>Choose the contract before the syntax. <code>Action&lt;Order&gt;</code> says the callback returns no result; <code>Func&lt;Order, CancellationToken, Task&gt;</code> says the caller can await completion and observe failure. <code>Expression&lt;Func&lt;Order, bool&gt;&gt;</code> describes a predicate for another component to inspect. A short lambda can still retain an entire service object or move a database filter into memory, so readability includes lifetime and execution location.</p></div>
+<div class="lesson-note note-body" data-source="Events Delegates Lambda Expressions/events-delegates-lambda.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="c-events-delegates--lambda-expressions--senior-interview-guide-net-8">C# Events, Delegates &amp; Lambda Expressions — Senior Interview Guide (.NET 8)<a class="anchor" href="#c-events-delegates--lambda-expressions--senior-interview-guide-net-8" aria-label="Link">#</a></h3>
+<blockquote class="note-quote"><p><strong>Target Audience:</strong> Senior/Lead .NET Engineers | <strong>Focus:</strong> Production-grade, internals-first, pitfall-aware
+<strong>Covers:</strong> Delegates → Built-in Delegates → Events → Lambdas → Expression Trees → Patterns → Pitfalls</p></blockquote>
+<hr></details><h3 id="table-of-contents">Table of Contents</h3><ol><li><a href="#1-delegates">Delegates</a></li><li><a href="#2-built-in-delegates">Built-in Delegates: Func, Action, Predicate</a></li><li><a href="#3-events">Events &amp; Publisher/Subscriber Pattern</a></li><li><a href="#4-lambda-expressions">Lambda Expressions &amp; Closures</a></li><li><a href="#5-expression-trees">Expression Trees vs Compiled Delegates</a></li><li><a href="#6-anonymous-methods-vs-lambda">Anonymous Methods vs Lambda Expressions</a></li><li><a href="#7-design-patterns">Design Patterns with Delegates &amp; Events</a></li><li><a href="#8-pitfalls">Common Pitfalls &amp; Production Traps</a></li><li><a href="#9-revision-sheet">2-Minute Revision Sheet</a></li></ol>
+<hr></div>
+<div class="lesson-note note-body" data-source="Events Delegates Lambda Expressions/events-delegates-lambda.md"><h3 id="1-delegates">1. Delegates</h3><h5 id="overview">Overview<a class="anchor" href="#overview" aria-label="Link">#</a></h5>
+<p>A <strong>delegate</strong> is a type-safe function pointer — a reference type that holds a reference to a method (or chain of methods) with a matching signature. Unlike raw C/C++ function pointers, delegates are object-oriented, type-safe, and first-class citizens in C#.</p>
+<h5 id="concept-map">📌 Concept Map<a class="anchor" href="#concept-map" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Delegate Type (declaration)
+    │
+    ├─► Type-safe method reference
+    ├─► Can wrap: static methods, instance methods, anonymous methods, lambdas
+    ├─► Supports multicast (invocation list of N methods)
+    └─► Base: System.MulticastDelegate ──► System.Delegate ──► System.Object</code></pre></div>
+<h5 id="fundamentals">Fundamentals<a class="anchor" href="#fundamentals" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Aspect</th><th>Detail</th></tr></thead><tbody><tr><td><strong>What</strong></td><td>A reference type that encapsulates a method or list of methods with a specific signature</td></tr><tr><td><strong>Why</strong></td><td>Enables callbacks, event handling, higher-order functions, strategy pattern</td></tr><tr><td><strong>When</strong></td><td>When you need to pass behavior as a parameter, decouple caller from callee</td></tr><tr><td><strong>Pros</strong></td><td>Type-safe, multicast, supports async, composable</td></tr><tr><td><strong>Cons</strong></td><td>Slight overhead vs direct call (virtual dispatch + allocation), memory leaks if not careful</td></tr></tbody></table></div>
+<h5 id="internal-working">Internal Working<a class="anchor" href="#internal-working" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">┌──────────────────────────────────────────────────────┐
+│                   Delegate Object                    │
+│                                                      │
+│  _target   ──► object instance (null for static)    │
+│  _methodPtr ──► MethodInfo / function pointer        │
+│  _invocationList ──► object[] (multicast chain)      │
+└──────────────────────────────────────────────────────┘
+
+Invocation:
+  delegate.Invoke(args)
+       │
+       ├─► Single: _target._methodPtr(args)
+       └─► Multicast: foreach method in _invocationList
+                          method.Invoke(args)
+                      return value = LAST method&#x27;s return</code></pre></div>
+<h5 id="declaration--instantiation">Declaration &amp; Instantiation<a class="anchor" href="#declaration--instantiation" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// 1. Declaration — defines a new delegate type
+public delegate int MathOperation(int x, int y);
+
+// 2. Instantiation — explicit
+MathOperation add = new MathOperation(Add);
+
+// 3. Shorthand — method group conversion
+MathOperation subtract = Subtract;
+
+// 4. With lambda
+MathOperation multiply = (x, y) =&gt; x * y;
+
+static int Add(int x, int y) =&gt; x + y;
+static int Subtract(int x, int y) =&gt; x - y;
+
+// Usage
+int result = add(3, 5);       // 8
+int r2     = multiply(4, 6);  // 24</code></pre></div>
+<h5 id="multicast-delegates--invocation-list">Multicast Delegates &amp; Invocation List<a class="anchor" href="#multicast-delegates--invocation-list" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public delegate void Notify(string message);
+
+void LogToConsole(string msg) =&gt; Console.WriteLine($&quot;[Console] {msg}&quot;);
+void LogToFile(string msg)    =&gt; File.AppendAllText(&quot;log.txt&quot;, msg + &quot;\n&quot;);
+void LogToDb(string msg)      =&gt; DbLogger.Write(msg);
+
+// Compose
+Notify logger = LogToConsole;
+logger += LogToFile;
+logger += LogToDb;
+
+// Invocation list
+Delegate[] list = logger.GetInvocationList();
+Console.WriteLine(list.Length); // 3
+
+// Invoke all
+logger(&quot;System started&quot;); // calls all three in order
+
+// Remove one
+logger -= LogToFile;
+
+// Check null before invoke (thread-safe pattern)
+logger?.Invoke(&quot;Safe call&quot;);</code></pre></div>
+<h5 id="key-points">🚀 Key Points<a class="anchor" href="#key-points" aria-label="Link">#</a></h5>
+<ul><li>Delegates inherit from <code>System.MulticastDelegate</code> — always, even single-target ones.</li><li><code>+=</code> creates a <strong>new</strong> delegate object (delegates are immutable); the old one becomes garbage.</li><li>Return value of a multicast delegate = <strong>return value of the last method</strong> in the chain. Previous return values are discarded.</li><li><code>GetInvocationList()</code> returns <code>Delegate[]</code> — use it when you need individual return values.</li></ul>
+<h5 id="interview-qa--delegates">Interview Q&amp;A — Delegates<a class="anchor" href="#interview-qa--delegates" aria-label="Link">#</a></h5>
+<p><strong>Q1: What is the difference between <code>Delegate</code> and <code>MulticastDelegate</code>?</strong>
+A: <code>Delegate</code> is the abstract base class. <code>MulticastDelegate</code> (also abstract) extends it with <code>_invocationList</code> support. All user-defined delegate types automatically inherit from <code>MulticastDelegate</code> — you cannot directly inherit from <code>Delegate</code>. The compiler enforces this.</p>
+<p><strong>Q2: Are delegates value types or reference types?</strong>
+A: Reference types — they live on the heap. However, delegate <strong>invocation</strong> is nearly as fast as a virtual method call because the CLR optimizes single-target delegates to skip the array scan.</p>
+<p><strong>Q3: What happens if one method in a multicast delegate throws an exception?</strong>
+A: By default, the exception propagates immediately and <strong>subsequent methods in the chain are NOT called</strong>. To handle this, iterate <code>GetInvocationList()</code> manually:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">foreach (Delegate d in myDelegate.GetInvocationList())
+{
+    try { d.DynamicInvoke(); }
+    catch (Exception ex) { /* log and continue */ }
+}</code></pre></div>
+<p><strong>Q4: Are delegates thread-safe?</strong>
+A: The <code>+=</code> and <code>-=</code> operations are <strong>not atomic</strong> — they create new delegate objects and assign them. In multithreaded scenarios, use <code>Interlocked.CompareExchange</code> or lock. The null-conditional <code>?.Invoke()</code> is thread-safe for null checks because it captures the reference first.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Events Delegates Lambda Expressions/events-delegates-lambda.md"><h3 id="2-built-in-delegates">2. Built-in Delegates</h3><h5 id="overview-2">Overview<a class="anchor" href="#overview-2" aria-label="Link">#</a></h5>
+<p>.NET provides three generic built-in delegate families that cover nearly all callback scenarios, eliminating the need to declare custom delegate types for common cases.</p>
+<h5 id="concept-map-2">📌 Concept Map<a class="anchor" href="#concept-map-2" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Built-in Delegates
+    │
+    ├─► Action&lt;T1,..,T16&gt;   — returns void,  0–16 parameters
+    ├─► Func&lt;T1,..,T16,TResult&gt; — returns TResult, 0–16 in-params + 1 return
+    └─► Predicate&lt;T&gt;        — returns bool,  1 parameter (special Func&lt;T,bool&gt;)</code></pre></div>
+<h5 id="fundamentals-comparison">Fundamentals Comparison<a class="anchor" href="#fundamentals-comparison" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Feature</th><th><code>Action&lt;T&gt;</code></th><th><code>Func&lt;T, TResult&gt;</code></th><th><code>Predicate&lt;T&gt;</code></th></tr></thead><tbody><tr><td>Return type</td><td><code>void</code></td><td><code>TResult</code> (last type param)</td><td><code>bool</code></td></tr><tr><td>Parameters</td><td>0–16</td><td>0–16 in + 1 out</td><td>Exactly 1</td></tr><tr><td>Null check</td><td>Same</td><td>Same</td><td>Same</td></tr><tr><td>Use case</td><td>Side effects, event handlers</td><td>Transformations, factories</td><td>Filtering, conditions</td></tr><tr><td>Interchangeable with</td><td>—</td><td><code>Predicate&lt;T&gt;</code> ≡ <code>Func&lt;T,bool&gt;</code></td><td><code>Func&lt;T,bool&gt;</code></td></tr></tbody></table></div>
+<h5 id="code-examples">Code Examples<a class="anchor" href="#code-examples" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ── Action ────────────────────────────────────────────
+Action greet = () =&gt; Console.WriteLine(&quot;Hello!&quot;);
+Action&lt;string&gt; greetName = name =&gt; Console.WriteLine($&quot;Hello, {name}!&quot;);
+Action&lt;int, int&gt; printSum = (a, b) =&gt; Console.WriteLine(a + b);
+
+greet();             // Hello!
+greetName(&quot;Alice&quot;);  // Hello, Alice!
+printSum(3, 7);      // 10
+
+// ── Func ──────────────────────────────────────────────
+Func&lt;int, int, int&gt; add   = (a, b) =&gt; a + b;
+Func&lt;string, int&gt;   len   = s =&gt; s.Length;
+Func&lt;int&gt;           rand  = () =&gt; new Random().Next();
+
+Console.WriteLine(add(3, 5));     // 8
+Console.WriteLine(len(&quot;hello&quot;));  // 5
+
+// ── Predicate ─────────────────────────────────────────
+Predicate&lt;int&gt;    isEven   = n =&gt; n % 2 == 0;
+Predicate&lt;string&gt; notEmpty = s =&gt; !string.IsNullOrEmpty(s);
+
+Console.WriteLine(isEven(4));       // True
+Console.WriteLine(notEmpty(&quot;hi&quot;));  // True
+
+// List&lt;T&gt;.FindAll uses Predicate&lt;T&gt;
+var numbers = new List&lt;int&gt; { 1, 2, 3, 4, 5, 6 };
+List&lt;int&gt; evens = numbers.FindAll(isEven); // [2, 4, 6]
+
+// Predicate&lt;T&gt; == Func&lt;T, bool&gt; — not directly assignable but convertible
+Func&lt;int, bool&gt; isEvenFunc = n =&gt; n % 2 == 0;
+Predicate&lt;int&gt; pred = new Predicate&lt;int&gt;(isEvenFunc); // explicit wrap</code></pre></div>
+<h5 id="when-to-use-which">When to Use Which<a class="anchor" href="#when-to-use-which" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ✅ Action — side-effect callbacks, event handlers, logging
+public void ProcessOrders(IEnumerable&lt;Order&gt; orders, Action&lt;Order&gt; onProcessed)
+{
+    foreach (var order in orders)
+    {
+        // process...
+        onProcessed(order); // caller decides what &quot;processed&quot; means
+    }
+}
+
+// ✅ Func — transformations, selectors, factories
+public IEnumerable&lt;TResult&gt; Map&lt;T, TResult&gt;(IEnumerable&lt;T&gt; source, Func&lt;T, TResult&gt; selector)
+    =&gt; source.Select(selector);
+
+// ✅ Predicate — filtering conditions
+public List&lt;T&gt; Filter&lt;T&gt;(List&lt;T&gt; source, Predicate&lt;T&gt; match)
+    =&gt; source.FindAll(match);
+
+// ✅ Func&lt;T,bool&gt; — LINQ, modern APIs (prefer over Predicate for new code)
+var filtered = numbers.Where(n =&gt; n &gt; 3).ToList();</code></pre></div>
+<h5 id="key-points-2">🚀 Key Points<a class="anchor" href="#key-points-2" aria-label="Link">#</a></h5>
+<ul><li><code>Predicate&lt;T&gt;</code> exists for legacy API compatibility (<code>List&lt;T&gt;.Find</code>, <code>Array.Find</code>). For new code, prefer <code>Func&lt;T, bool&gt;</code>.</li><li><code>Func</code> and <code>Action</code> cover up to 16 parameters — if you need more, define a custom delegate (and reconsider your design).</li><li>All three support multicast semantics — though <code>Func</code> multicast discards intermediate return values.</li></ul>
+<h5 id="interview-qa--built-in-delegates">Interview Q&amp;A — Built-in Delegates<a class="anchor" href="#interview-qa--built-in-delegates" aria-label="Link">#</a></h5>
+<p><strong>Q1: Can you assign a <code>Predicate&lt;T&gt;</code> where a <code>Func&lt;T, bool&gt;</code> is expected?</strong>
+A: Not directly — despite identical signatures, they are different delegate types and C# does not allow implicit delegate type coercion. You must wrap explicitly: <code>Func&lt;int,bool&gt; f = x =&gt; pred(x);</code> or use a method group conversion trick.</p>
+<p><strong>Q2: Why does <code>Func</code> put the return type last?</strong>
+A: Convention and readability — <code>Func&lt;input1, input2, ..., output&gt;</code>. The last type parameter is always the return type. This mirrors mathematical function notation f: A × B → C.</p>
+<p><strong>Q3: Performance difference between <code>Func&lt;T&gt;</code> and a custom delegate?</strong>
+A: Negligible at runtime — both compile to the same IL. Custom delegates sometimes carry richer metadata (XML docs, named parameters) which aids readability but has zero runtime cost.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Events Delegates Lambda Expressions/events-delegates-lambda.md"><h3 id="4-lambda-expressions">4. Lambda Expressions</h3><h5 id="overview-3">Overview<a class="anchor" href="#overview-3" aria-label="Link">#</a></h5>
+<p>Lambda expressions are concise, anonymous functions using <code>=&gt;</code> (the "goes to" operator). They are syntactic sugar over anonymous methods and compile to either <strong>delegate instances</strong> or <strong>expression trees</strong> depending on context.</p>
+<h5 id="syntax-variants">Syntax Variants<a class="anchor" href="#syntax-variants" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Expression lambda (single expression, implicit return)
+Func&lt;int, int&gt;    square   = x =&gt; x * x;
+Func&lt;int,int,int&gt; add      = (x, y) =&gt; x + y;
+
+// Statement lambda (block body, explicit return)
+Func&lt;int, string&gt; describe = x =&gt;
+{
+    if (x &gt; 0) return &quot;positive&quot;;
+    if (x &lt; 0) return &quot;negative&quot;;
+    return &quot;zero&quot;;
+};
+
+// No parameters
+Action greet = () =&gt; Console.WriteLine(&quot;Hello&quot;);
+
+// Discards (C# 9+)
+Action&lt;int, int&gt; logFirst = (x, _) =&gt; Console.WriteLine(x);
+
+// Static lambda (C# 9+) — prevents accidental closure capture
+Func&lt;int, int&gt; pure = static x =&gt; x * 2; // compile error if captures outer vars
+
+// Attributes on lambda (C# 10+)
+Func&lt;int, int&gt; cached = [MethodImpl(MethodImplOptions.AggressiveInlining)] (x) =&gt; x * 2;</code></pre></div>
+<h5 id="closures--variable-capture">Closures &amp; Variable Capture<a class="anchor" href="#closures--variable-capture" aria-label="Link">#</a></h5>
+<p>A <strong>closure</strong> is a lambda that captures variables from its enclosing scope. The captured variables are <strong>lifted</strong> into a compiler-generated class, extending their lifetime.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// What you write:
+int multiplier = 3;
+Func&lt;int, int&gt; triple = x =&gt; x * multiplier;
+
+// What the compiler generates (simplified):
+private sealed class Closure_0
+{
+    public int multiplier; // lifted variable
+    public int Invoke(int x) =&gt; x * multiplier;
+}
+
+var c = new Closure_0 { multiplier = 3 };
+Func&lt;int, int&gt; triple = c.Invoke;</code></pre></div>
+<h5 id="captured-variable-lifetime">Captured Variable Lifetime<a class="anchor" href="#captured-variable-lifetime" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Stack Frame (method scope)
+┌────────────────────────┐
+│  multiplier = 3        │──┐ normally dies when method returns
+└────────────────────────┘  │
+                            │ CLOSURE lifts it to heap object
+                            ▼
+                    ┌───────────────┐
+                    │  Closure_0    │  lives as long as delegate lives
+                    │  multiplier=3 │◄── delegate holds ref to this
+                    └───────────────┘</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Captured variable is shared by reference — mutation visible in lambda
+int counter = 0;
+Action increment = () =&gt; counter++;
+Action read      = () =&gt; Console.WriteLine(counter);
+
+increment(); increment(); increment();
+read(); // prints 3 — lambda sees the mutation
+Console.WriteLine(counter); // also 3 — same variable</code></pre></div>
+<h5 id="classic-loop-variable-capture-bug">⚠️ Classic Loop Variable Capture Bug<a class="anchor" href="#classic-loop-variable-capture-bug" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ WRONG — captures loop variable by reference
+var actions = new List&lt;Action&gt;();
+for (int i = 0; i &lt; 5; i++)
+{
+    actions.Add(() =&gt; Console.WriteLine(i));
+}
+actions.ForEach(a =&gt; a()); // prints: 5 5 5 5 5 (all see final i=5)
+
+// ✅ CORRECT — capture a local copy per iteration
+for (int i = 0; i &lt; 5; i++)
+{
+    int captured = i; // new variable per iteration = new closure object
+    actions.Add(() =&gt; Console.WriteLine(captured));
+}
+actions.ForEach(a =&gt; a()); // prints: 0 1 2 3 4
+
+// ✅ CORRECT — foreach with modern C# (C# 5+) already copies the variable
+foreach (var item in collection)
+{
+    actions.Add(() =&gt; Console.WriteLine(item)); // safe — item is per-iteration
+}</code></pre></div>
+<h5 id="lambda-performance-notes-net-8">Lambda Performance Notes (.NET 8)<a class="anchor" href="#lambda-performance-notes-net-8" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ✅ Static lambda — compiler can cache the delegate, no allocation per call
+private static readonly Func&lt;int,bool&gt; s_isEven = static x =&gt; x % 2 == 0;
+
+// ⚠️ Non-capturing lambda — compiler caches automatically (single allocation ever)
+Func&lt;int,bool&gt; f = x =&gt; x % 2 == 0; // cached by compiler
+
+// ⚠️ Capturing lambda — new closure object allocated each time method runs
+int threshold = 10;
+Func&lt;int,bool&gt; g = x =&gt; x &gt; threshold; // new allocation every call!
+
+// ✅ Better: lift closure to field or use static with parameter</code></pre></div>
+<h5 id="interview-qa--lambdas">Interview Q&amp;A — Lambdas<a class="anchor" href="#interview-qa--lambdas" aria-label="Link">#</a></h5>
+<p><strong>Q1: What is a closure? How does variable capture work under the hood?</strong>
+A: A closure is a lambda that references variables from its enclosing scope. The compiler generates a private sealed class (a "display class") with those variables as fields. The lambda becomes an instance method of that class. The local variable in the original scope is replaced with a reference to the field on the heap, extending its lifetime to match the lambda's lifetime.</p>
+<p><strong>Q2: What is the difference between <code>static</code> lambdas (C# 9) and regular lambdas?</strong>
+A: A <code>static</code> lambda cannot capture any instance or local variables. The compiler enforces this at compile time, preventing accidental captures that cause hidden allocations or unintended lifetimes. Static lambdas are always cached — the delegate object is allocated once. They're ideal for pure functions used in hot paths.</p>
+<p><strong>Q3: Are lambdas always allocated on the heap?</strong>
+A: Non-capturing lambdas are cached by the compiler — allocated once per type, not per call. Capturing lambdas allocate a new closure object each time the containing method runs. In .NET 8+, the JIT can sometimes inline small lambdas, eliminating the delegate call overhead entirely.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Events Delegates Lambda Expressions/events-delegates-lambda.md"><h3 id="5-expression-trees">5. Expression Trees</h3><h5 id="overview-4">Overview<a class="anchor" href="#overview-4" aria-label="Link">#</a></h5>
+<p>An <strong>expression tree</strong> represents code as a data structure (AST — Abstract Syntax Tree) that can be inspected, transformed, and compiled at runtime. <code>Func&lt;T&gt;</code> is compiled IL; <code>Expression&lt;Func&lt;T&gt;&gt;</code> is a data structure describing the function.</p>
+<h5 id="concept-map-3">📌 Concept Map<a class="anchor" href="#concept-map-3" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Source Code: x =&gt; x * 2
+
+    Func&lt;int,int&gt;                Expression&lt;Func&lt;int,int&gt;&gt;
+    ─────────────                ─────────────────────────
+    Compiled IL                  In-memory tree:
+    Opaque — just runs           
+    Cannot inspect               BinaryExpression (Multiply)
+    Fast to call                 ├─ ParameterExpression (x)
+                                 └─ ConstantExpression (2)
+                                 
+                                 Can inspect, serialize, translate
+                                 (e.g., to SQL via LINQ providers)
+                                 Slower to call (must compile first)</code></pre></div>
+<h5 id="code-examples-2">Code Examples<a class="anchor" href="#code-examples-2" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System.Linq.Expressions;
+
+// ── Building an expression tree manually ──────────────
+ParameterExpression param = Expression.Parameter(typeof(int), &quot;x&quot;);
+ConstantExpression  two   = Expression.Constant(2, typeof(int));
+BinaryExpression    mult  = Expression.Multiply(param, two);
+Expression&lt;Func&lt;int,int&gt;&gt; expr = Expression.Lambda&lt;Func&lt;int,int&gt;&gt;(mult, param);
+
+// Inspect
+Console.WriteLine(expr);            // x =&gt; (x * 2)
+Console.WriteLine(expr.Body);       // (x * 2)
+Console.WriteLine(expr.NodeType);   // Lambda
+
+// Compile to delegate
+Func&lt;int,int&gt; fn = expr.Compile();
+Console.WriteLine(fn(5));           // 10
+
+// ── Compiler-generated expression tree ────────────────
+Expression&lt;Func&lt;int,int&gt;&gt; e2 = x =&gt; x * 2; // same as above, compiler builds the tree
+
+// ── Expression tree inspection (e.g., for ORM) ────────
+public static string GetPropertyName&lt;T&gt;(Expression&lt;Func&lt;T, object&gt;&gt; expr)
+{
+    return expr.Body switch
+    {
+        MemberExpression me =&gt; me.Member.Name,
+        UnaryExpression { Operand: MemberExpression me2 } =&gt; me2.Member.Name,
+        _ =&gt; throw new ArgumentException(&quot;Not a property expression&quot;)
+    };
+}
+
+// Usage
+string name = GetPropertyName&lt;User&gt;(u =&gt; u.LastName); // &quot;LastName&quot;
+// Used in EF Core, AutoMapper, FluentValidation — magic behind nameof-like APIs
+
+// ── EF Core uses Expression&lt;Func&lt;T,bool&gt;&gt; not Func&lt;T,bool&gt; ──
+// ✅ Translates to SQL WHERE clause:
+var users = dbContext.Users.Where(u =&gt; u.Age &gt; 18).ToList();
+
+// ❌ Executes in memory (no SQL translation):
+Func&lt;User,bool&gt; pred = u =&gt; u.Age &gt; 18;
+var users2 = dbContext.Users.Where(pred).ToList(); // loads ALL rows!</code></pre></div>
+<h5 id="expression-tree-vs-func-comparison">Expression Tree vs Func Comparison<a class="anchor" href="#expression-tree-vs-func-comparison" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Aspect</th><th><code>Func&lt;T&gt;</code></th><th><code>Expression&lt;Func&lt;T&gt;&gt;</code></th></tr></thead><tbody><tr><td>Representation</td><td>Compiled IL</td><td>AST data structure</td></tr><tr><td>Invocation speed</td><td>Fast (JIT'd)</td><td>Slow until <code>.Compile()</code></td></tr><tr><td>Inspectable</td><td>No</td><td>Yes</td></tr><tr><td>Modifiable</td><td>No</td><td>Yes (rebuild tree)</td></tr><tr><td>Use case</td><td>Runtime execution</td><td>ORM query translation, code generation, AOP</td></tr><tr><td>Can hold statements</td><td>Yes (lambdas with blocks)</td><td>No (expression lambdas only)</td></tr><tr><td>Compiler input</td><td><code>x =&gt; x * 2</code> (direct)</td><td><code>x =&gt; x * 2</code> (same syntax, different context)</td></tr></tbody></table></div>
+<h5 id="interview-qa--expression-trees">Interview Q&amp;A — Expression Trees<a class="anchor" href="#interview-qa--expression-trees" aria-label="Link">#</a></h5>
+<p><strong>Q1: Why does EF Core require <code>Expression&lt;Func&lt;T,bool&gt;&gt;</code> instead of <code>Func&lt;T,bool&gt;</code> for <code>Where</code>?</strong>
+A: EF Core's LINQ provider translates the expression tree into SQL at runtime. It walks the <code>Expression&lt;Func&lt;T,bool&gt;&gt;</code> AST, inspects <code>MemberExpression</code>, <code>BinaryExpression</code>, <code>ConstantExpression</code> nodes, and maps them to SQL constructs. A compiled <code>Func&lt;T,bool&gt;</code> is opaque IL — EF Core cannot see inside it to generate SQL, so it would fall back to client-side evaluation (loading all rows).</p>
+<p><strong>Q2: Can you put an <code>if</code> statement inside an <code>Expression&lt;Func&lt;T&gt;&gt;</code>?</strong>
+A: No — expression trees only support expression-bodied lambdas (single expressions). Statement blocks with <code>if</code>, <code>while</code>, <code>foreach</code> cannot be represented as expression trees. Use <code>Expression.Condition</code> (ternary), <code>Expression.Loop</code>, etc. for programmatic construction.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Events Delegates Lambda Expressions/events-delegates-lambda.md"><h3 id="6-anonymous-methods-vs-lambda-expressions">6. Anonymous Methods vs Lambda Expressions</h3><h5 id="overview-5">Overview<a class="anchor" href="#overview-5" aria-label="Link">#</a></h5>
+<p>Anonymous methods (C# 2.0) and lambda expressions (C# 3.0) are both ways to create inline delegates. Lambdas are the modern, preferred syntax.</p>
+<h5 id="syntax-comparison">Syntax Comparison<a class="anchor" href="#syntax-comparison" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ── Anonymous method (C# 2.0) ─────────────────────────
+Func&lt;int, int&gt; square_anon = delegate(int x)
+{
+    return x * x;
+};
+
+// With no parameter usage — anonymous methods allow parameter omission
+Action&lt;string&gt; log = delegate { Console.WriteLine(&quot;logged&quot;); }; // ignores param!
+
+// ── Lambda expression (C# 3.0+) ───────────────────────
+Func&lt;int, int&gt; square_lambda = x =&gt; x * x;
+Action&lt;string&gt; log2 = _ =&gt; Console.WriteLine(&quot;logged&quot;); // explicit discard
+
+// ── Anonymous method in event (old style) ─────────────
+button.Click += delegate(object? sender, EventArgs e)
+{
+    Console.WriteLine(&quot;Clicked!&quot;);
+};
+
+// ── Lambda in event (modern) ───────────────────────────
+button.Click += (sender, e) =&gt; Console.WriteLine(&quot;Clicked!&quot;);</code></pre></div>
+<h5 id="feature-comparison">Feature Comparison<a class="anchor" href="#feature-comparison" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Feature</th><th>Anonymous Method</th><th>Lambda Expression</th></tr></thead><tbody><tr><td>Syntax</td><td><code>delegate(params) { }</code></td><td><code>params =&gt; expr</code> or <code>params =&gt; { }</code></td></tr><tr><td>Parameter omission</td><td>✅ <code>delegate { }</code> works</td><td>❌ Must match signature</td></tr><tr><td>Expression trees</td><td>❌ Cannot be expression tree</td><td>✅ Can be <code>Expression&lt;Func&lt;T&gt;&gt;</code></td></tr><tr><td>C# version</td><td>2.0</td><td>3.0+</td></tr><tr><td>Preferred today</td><td>❌ Legacy</td><td>✅ Modern standard</td></tr><tr><td>Async</td><td>✅ <code>async delegate</code></td><td>✅ <code>async () =&gt;</code></td></tr></tbody></table></div>
+<h5 id="anonymous-method-advantage--parameter-ignoring-event-handler">⚠️ Anonymous method advantage — parameter-ignoring event handler<a class="anchor" href="#anonymous-method-advantage--parameter-ignoring-event-handler" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ✅ Useful: subscribe without caring about arguments
+// (though modern C# uses discard _ for this)
+someEvent += delegate { HandleIt(); };
+
+// Equivalent lambda
+someEvent += (_, _) =&gt; HandleIt(); // C# 9+ double discard</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="closure-capture-changes-both-values-and-lifetimes">Closure capture changes both values and lifetimes<a class="anchor" href="#closure-capture-changes-both-values-and-lifetimes" aria-label="Link">#</a></h3>
+<p>A closure retains the variable, not a frozen copy of its current value. This matters for delayed work and mutable configuration:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">decimal minimumTotal = 100m;
+Func&lt;OrderNotice, bool&gt; usesCurrentMinimum = order =&gt; order.Total &gt;= minimumTotal;
+minimumTotal = 250m; // The predicate now uses 250.
+
+static Func&lt;OrderNotice, bool&gt; BuildMinimumFilter(decimal minimum)
+    =&gt; order =&gt; order.Total &gt;= minimum; // Captures this call&#x27;s parameter.
+
+Func&lt;OrderNotice, bool&gt; positiveTotal = static order =&gt; order.Total &gt; 0;</code></pre></div>
+<p>A static lambda forbids capture of locals and instance state; it may still read static mutable state, so it is not automatically pure. Capturing <code>this</code> can keep a subscriber and its dependency graph alive. Do not move request-scoped services into a static field just to avoid allocations. Measure allocation pressure before complicating the API.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>Syntax, contract, and execution</h3><p class="viz-sub">The lambda's target type determines what the receiving component gets.</p><div class="grid-3"><div class="mini-card a"><h4>Func&lt;Order, bool&gt;</h4>Executable predicate. The caller invokes it locally.</div><div class="mini-card p"><h4>Expression&lt;Func&lt;Order, bool&gt;&gt;</h4>Inspectable expression. A provider may translate supported nodes.</div><div class="mini-card g"><h4>event EventHandler&lt;T&gt;</h4>Publisher-owned notification. External code adds or removes listeners.</div></div></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">What does a closure capture, and when should you use a static lambda?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A closure captures variables from its enclosing scope, so later mutations can change the lambda's behavior. Captured state can outlive the original method and retain referenced objects. A static lambda rejects capture of locals and instance state at compile time. It does not guarantee purity or a particular allocation count.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Shared variable → delayed execution → lifetime.</em> "If I change a threshold after constructing the predicate, the predicate sees the changed variable. For a fixed threshold I capture a dedicated parameter; for no capture I use a static lambda." Explain the for-loop case.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does foreach have the classic for capture bug?</strong> Modern C# uses a distinct iteration variable for each iteration.</li><li><strong>Is counter++ safe inside a shared closure?</strong> No; concurrent mutation still needs synchronization.</li><li><strong>Does capturing this retain one property only?</strong> It can retain the entire instance and what it references.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">Why does EF Core care whether a predicate is an expression tree or a Func?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>An expression tree exposes the predicate's structure for provider translation. A compiled delegate exposes executable behavior rather than that structure. Supplying Func can select Enumerable.Where and run the filter locally, which may fetch far more data than intended. Supplying an expression lets the provider attempt translation, but unsupported filter operations can still fail.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Representation → overload selection → SQL consequence.</em> "I preserve the predicate as an expression until the provider executes the query. I inspect generated SQL and avoid compiling it before passing it to the database query." Distinguish explicit local filtering from server translation failure.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can Compile help SQL translation?</strong> No; it produces a delegate for local execution.</li><li><strong>Can statement lambdas convert directly to expression trees?</strong> No; compiler conversion has restrictions.</li><li><strong>Are expression trees editable in place?</strong> Nodes are immutable; visitors construct replacement trees.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Events and subscription ownership</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">An event restricts who can publish; the subscription still creates a lifetime relationship. Follow the owned-subscription example and the retained-window diagram together.</p>
+<div class="lesson-note note-body" data-source="Events Delegates Lambda Expressions/events-delegates-lambda.md"><h3 id="3-events">3. Events</h3><h5 id="overview-6">Overview<a class="anchor" href="#overview-6" aria-label="Link">#</a></h5>
+<p>An <strong>event</strong> is a member that lets a type (publisher) notify other types (subscribers) when something happens. It wraps a delegate with access restrictions — subscribers can only <code>+=</code> and <code>-=</code>, never directly invoke or replace the delegate.</p>
+<h5 id="concept-map-4">📌 Concept Map<a class="anchor" href="#concept-map-4" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Publisher                           Subscriber
+┌────────────────────────┐         ┌────────────────────────┐
+│  event EventHandler&lt;T&gt; │ ──────► │  void Handler(obj, T)  │
+│  RaiseEvent()          │         │  Subscribe: +=         │
+│  ProtectedInvoke()     │         │  Unsubscribe: -=       │
+└────────────────────────┘         └────────────────────────┘
+         │
+         └── Only publisher can invoke; subscribers get read/write +=/-= only</code></pre></div>
+<h5 id="internal-working-2">Internal Working<a class="anchor" href="#internal-working-2" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">// What the compiler generates for:  public event EventHandler&lt;MyArgs&gt; MyEvent;
+
+private EventHandler&lt;MyArgs&gt; _myEvent;  // backing field (private!)
+
+public event EventHandler&lt;MyArgs&gt; MyEvent
+{
+    add    { _myEvent += value; }   // += operator
+    remove { _myEvent -= value; }   // -= operator
+}
+
+// Publisher invokes: _myEvent?.Invoke(this, args);  (private field access)
+// Subscriber cannot: obj.MyEvent?.Invoke(...)  ← COMPILE ERROR
+// Subscriber cannot: obj.MyEvent = null;        ← COMPILE ERROR</code></pre></div>
+<h5 id="eventargs-pattern">EventArgs Pattern<a class="anchor" href="#eventargs-pattern" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// 1. Define EventArgs
+public class OrderProcessedEventArgs : EventArgs
+{
+    public int OrderId { get; init; }
+    public decimal TotalAmount { get; init; }
+    public DateTime ProcessedAt { get; init; } = DateTime.UtcNow;
+}
+
+// 2. Publisher
+public class OrderProcessor
+{
+    // ✅ Use EventHandler&lt;T&gt; — standard .NET convention
+    public event EventHandler&lt;OrderProcessedEventArgs&gt;? OrderProcessed;
+
+    // Thread-safe raise pattern (.NET 8 idiomatic)
+    protected virtual void OnOrderProcessed(OrderProcessedEventArgs e)
+    {
+        // Capture before null check — thread-safe against race condition
+        OrderProcessed?.Invoke(this, e);
+    }
+
+    public void ProcessOrder(int orderId, decimal amount)
+    {
+        // ... processing logic ...
+        OnOrderProcessed(new OrderProcessedEventArgs
+        {
+            OrderId = orderId,
+            TotalAmount = amount
+        });
+    }
+}
+
+// 3. Subscriber
+public class AuditLogger
+{
+    private readonly OrderProcessor _processor;
+
+    public AuditLogger(OrderProcessor processor)
+    {
+        _processor = processor;
+        _processor.OrderProcessed += OnOrderProcessed; // subscribe
+    }
+
+    private void OnOrderProcessed(object? sender, OrderProcessedEventArgs e)
+        =&gt; Console.WriteLine($&quot;[Audit] Order {e.OrderId} — ${e.TotalAmount} at {e.ProcessedAt}&quot;);
+
+    // ✅ Always unsubscribe in Dispose to prevent memory leaks
+    public void Dispose()
+    {
+        _processor.OrderProcessed -= OnOrderProcessed;
+    }
+}</code></pre></div>
+<h5 id="custom-event-accessors-thread-safe">Custom Event Accessors (Thread-Safe)<a class="anchor" href="#custom-event-accessors-thread-safe" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class ThreadSafePublisher
+{
+    private readonly object _lock = new();
+    private EventHandler&lt;EventArgs&gt;? _dataReceived;
+
+    public event EventHandler&lt;EventArgs&gt; DataReceived
+    {
+        add    { lock (_lock) { _dataReceived += value; } }
+        remove { lock (_lock) { _dataReceived -= value; } }
+    }
+
+    protected void OnDataReceived()
+    {
+        EventHandler&lt;EventArgs&gt;? handler;
+        lock (_lock) { handler = _dataReceived; }  // snapshot
+        handler?.Invoke(this, EventArgs.Empty);     // invoke outside lock
+    }
+}</code></pre></div>
+<h5 id="event-memory-leak-pattern">⚠️ Event Memory Leak Pattern<a class="anchor" href="#event-memory-leak-pattern" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Publisher (long-lived)            Subscriber (short-lived)
+┌──────────────────┐             ┌──────────────────────┐
+│  event delegate  │──holds ref─►│  subscriber instance  │
+└──────────────────┘             └──────────────────────┘
+                                          │
+                               GC cannot collect because
+                               publisher holds a reference!
+                               Memory leak until publisher dies.</code></pre></div>
+<h5 id="interview-qa--events">Interview Q&amp;A — Events<a class="anchor" href="#interview-qa--events" aria-label="Link">#</a></h5>
+<p><strong>Q1: What is the difference between an event and a public delegate field?</strong>
+A: A public delegate field allows external code to: (a) invoke it directly, (b) replace it entirely with <code>=</code>, (c) clear it with <code>= null</code>. An event restricts external access to <code>+=</code> and <code>-=</code> only — only the declaring class can invoke or clear it. Events enforce encapsulation of the callback mechanism.</p>
+<p><strong>Q2: Why is <code>EventHandler&lt;T&gt;</code> the preferred delegate type for events?</strong>
+A: It's the .NET convention: <code>void EventHandler&lt;TEventArgs&gt;(object? sender, TEventArgs e)</code>. Consistent signature enables interop with framework infrastructure, async event patterns, and tooling. The <code>sender</code> parameter lets subscribers know who raised the event; <code>EventArgs</code> is extensible.</p>
+<p><strong>Q3: Explain the thread-safe null-check pattern for event invocation.</strong>
+A: <code>MyEvent?.Invoke(this, e)</code> — the <code>?.</code> operator copies the delegate reference to a temporary variable before the null check, preventing a TOCTOU race where another thread could null out the event between the check and the call. This is equivalent to:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">var handler = MyEvent;
+if (handler != null) handler(this, e);</code></pre></div>
+<p><strong>Q4: How would you implement a weak event pattern to avoid memory leaks?</strong>
+A: Use <code>WeakReference&lt;T&gt;</code> to hold subscriber references, or use the <code>WeakEventManager</code> from WPF, or implement a custom manager. The subscriber registers a weak reference; if the subscriber is collected, the event fires but the dead reference is cleaned up silently.</p>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-1-an-event-subscription-with-an-owned-lifetime">Example 1: an event subscription with an owned lifetime<a class="anchor" href="#example-1-an-event-subscription-with-an-owned-lifetime" aria-label="Link">#</a></h3>
+<p>A desktop report window listens to a longer-lived import service. The event arguments are an ordinary class derived from <code>EventArgs</code>; the subscriber implements <code>IDisposable</code> so its owner can detach it when the window closes. This example assumes lifecycle changes and publication are serialized by the application; a concurrent version needs an explicit shutdown policy.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public sealed class ImportCompletedEventArgs(int rows) : EventArgs
+{
+    public int Rows { get; } = rows;
+}
+
+public sealed class ImportService
+{
+    public event EventHandler&lt;ImportCompletedEventArgs&gt;? Completed;
+
+    public void ReportCompletion(int rows)
+        =&gt; Completed?.Invoke(this, new ImportCompletedEventArgs(rows));
+}
+
+public sealed class ImportSummary : IDisposable
+{
+    private readonly ImportService publisher;
+    private bool disposed;
+    public int LastRowCount { get; private set; }
+
+    public ImportSummary(ImportService publisher)
+    {
+        this.publisher = publisher;
+        publisher.Completed += OnCompleted;
+    }
+
+    private void OnCompleted(object? sender, ImportCompletedEventArgs args)
+        =&gt; LastRowCount = args.Rows;
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        publisher.Completed -= OnCompleted;
+        disposed = true;
+    }
+}</code></pre></div>
+<p>The publisher's delegate retains the subscriber through its instance method target. Losing the window's own reference does not release that path from a reachable publisher. Cycles alone are not a problem for the tracing GC; a long-lived root reaching the cycle is what matters. If both objects have the same lifetime, subscription ownership may be simpler. UI updates must also obey the framework's dispatcher rules; events do not automatically marshal to the UI thread.</p>
+<blockquote class="note-quote callout-gotcha"><p><code>?.Invoke</code> snapshots the delegate for a safe null check. It does not lock subscriber state or guarantee that an unsubscribe prevents an already-snapshotted callback. If Dispose must wait for in-flight calls, design a synchronization protocol rather than assuming <code>-=</code> is a completion barrier.</p></blockquote></div>
+<div class="lesson-visual"><div class="viz"><h3>Why a closed window stays alive</h3><p class="viz-sub">A reachable publisher retains its subscriber through the delegate target.</p><div class="flow"><div class="node a"><b>Application root</b><small>Long-lived service</small></div><div class="arrow">→</div><div class="node p"><b>Event delegate</b><small>Invocation entry</small></div><div class="arrow">→</div><div class="node y"><b>ImportSummary</b><small>Instance method target</small></div></div><p class="viz-cap">Disposing the subscription removes this retention path. An already-running callback may still finish.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">How does an event differ from a public delegate field?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A delegate field exposes callable storage that external code may invoke or replace when accessible. An event exposes add/remove subscription accessors and leaves notification control with its implementation. Conventional events still invoke handlers synchronously in invocation-list order. They provide encapsulation, not durable delivery or automatic thread switching.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Access rights → invocation behavior → practical boundary.</em> "I use a delegate to pass behavior and an event to expose a publisher-owned notification. An event subscriber can attach or detach without replacing everybody else's handlers." Use the import-service example.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Are field-like event accessors thread-safe?</strong> Yes; custom accessors must implement their own coordination.</li><li><strong>What if a handler throws?</strong> Ordinary invocation stops and propagates the exception.</li><li><strong>What if the same handler is added twice?</strong> It can run twice; one removal removes the last matching occurrence.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">Why do event subscriptions cause memory leaks, and does unsubscribe stop all callbacks?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A live publisher can retain a delegate whose target is the subscriber, keeping that subscriber reachable. A clear ownership model lets a short-lived subscriber detach when its scope ends. Removing a handler affects future snapshots, but a callback already in a captured invocation list may still execute. Strict shutdown requires additional synchronization.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Retention path → ownership → concurrency caveat.</em> "I look for a GC root through a long-lived publisher into the closed screen. I detach the handler as part of the screen lifetime and decide whether in-flight callbacks may finish." Explain that unreachable cycles can still be collected.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can a lambda be removed?</strong> Yes, retain the subscribed delegate and remove it.</li><li><strong>Are weak events always better?</strong> No; they add complexity and change subscriber lifetime semantics.</li><li><strong>Does Dispose happen automatically because the method exists?</strong> No; the owner must call it or use a suitable disposal scope.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Async notifications and failure policy</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">A notification contract must state whether handlers run concurrently, how they fail and who waits for completion. Compare multicast delegate behavior with explicit task coordination.</p>
+<div class="lesson-note note-body" data-source="Events Delegates Lambda Expressions/events-delegates-lambda.md"><h3 id="7-design-patterns-with-delegates--events">7. Design Patterns with Delegates &amp; Events</h3><h5 id="strategy-pattern-with-delegates">Strategy Pattern with Delegates<a class="anchor" href="#strategy-pattern-with-delegates" aria-label="Link">#</a></h5>
+<p>The Strategy pattern defines a family of algorithms, encapsulates each one, and makes them interchangeable. Delegates are a lightweight alternative to strategy interfaces.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Traditional: interface-based (heavy)
+public interface ISortStrategy { void Sort(List&lt;int&gt; data); }
+
+// ✅ Modern: delegate-based (lightweight, composable)
+public class DataProcessor
+{
+    private readonly Action&lt;List&lt;int&gt;&gt; _sortStrategy;
+    private readonly Func&lt;int, bool&gt;   _filterStrategy;
+    private readonly Func&lt;int, string&gt; _formatStrategy;
+
+    public DataProcessor(
+        Action&lt;List&lt;int&gt;&gt; sort,
+        Func&lt;int, bool&gt;   filter,
+        Func&lt;int, string&gt; format)
+    {
+        _sortStrategy   = sort;
+        _filterStrategy = filter;
+        _formatStrategy = format;
+    }
+
+    public IEnumerable&lt;string&gt; Process(List&lt;int&gt; data)
+    {
+        _sortStrategy(data);
+        return data.Where(_filterStrategy).Select(_formatStrategy);
+    }
+}
+
+// Usage — swap strategies at call site
+var processor = new DataProcessor(
+    sort:   data =&gt; data.Sort(),
+    filter: x =&gt; x &gt; 0,
+    format: x =&gt; $&quot;Value: {x:N0}&quot;
+);
+
+// Hot-swap strategy
+var reverseSort = new DataProcessor(
+    sort:   data =&gt; data.Sort((a, b) =&gt; b.CompareTo(a)),
+    filter: x =&gt; x % 2 == 0,
+    format: x =&gt; x.ToString(&quot;X&quot;) // hex format
+);</code></pre></div>
+<h5 id="observer-pattern-with-events">Observer Pattern with Events<a class="anchor" href="#observer-pattern-with-events" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ── Event Args ────────────────────────────────────────
+public record StockPriceChangedArgs(string Symbol, decimal OldPrice, decimal NewPrice)
+    : EventArgs;
+
+// ── Publisher (Subject) ───────────────────────────────
+public class StockMarket
+{
+    private readonly Dictionary&lt;string, decimal&gt; _prices = new();
+    public event EventHandler&lt;StockPriceChangedArgs&gt;? PriceChanged;
+
+    public void UpdatePrice(string symbol, decimal newPrice)
+    {
+        if (_prices.TryGetValue(symbol, out decimal old) &amp;&amp; old != newPrice)
+        {
+            _prices[symbol] = newPrice;
+            OnPriceChanged(new StockPriceChangedArgs(symbol, old, newPrice));
+        }
+        else
+        {
+            _prices[symbol] = newPrice;
+        }
+    }
+
+    protected virtual void OnPriceChanged(StockPriceChangedArgs e)
+        =&gt; PriceChanged?.Invoke(this, e);
+}
+
+// ── Subscriber 1: Alert System ────────────────────────
+public class PriceAlertSystem : IDisposable
+{
+    private readonly StockMarket _market;
+    private readonly decimal _threshold;
+
+    public PriceAlertSystem(StockMarket market, decimal alertThreshold)
+    {
+        _market    = market;
+        _threshold = alertThreshold;
+        _market.PriceChanged += OnPriceChanged; // subscribe
+    }
+
+    private void OnPriceChanged(object? sender, StockPriceChangedArgs e)
+    {
+        decimal change = Math.Abs(e.NewPrice - e.OldPrice) / e.OldPrice * 100;
+        if (change &gt;= _threshold)
+            Console.WriteLine($&quot;[ALERT] {e.Symbol}: {change:F1}% change!&quot;);
+    }
+
+    public void Dispose() =&gt; _market.PriceChanged -= OnPriceChanged; // ✅ unsubscribe
+}
+
+// ── Subscriber 2: Logger ──────────────────────────────
+public class TradeLogger : IDisposable
+{
+    private readonly StockMarket _market;
+    public TradeLogger(StockMarket market)
+    {
+        _market = market;
+        _market.PriceChanged += (_, e)
+            =&gt; Console.WriteLine($&quot;[LOG] {e.Symbol}: {e.OldPrice} → {e.NewPrice}&quot;);
+    }
+    // ⚠️ Lambda subscribed — cannot unsubscribe easily!
+    // Only acceptable if logger lives as long as market.
+    public void Dispose() { /* cannot -= lambda — use named method */ }
+}</code></pre></div>
+<h5 id="lambda-event-subscription-anti-pattern">⚠️ Lambda Event Subscription Anti-Pattern<a class="anchor" href="#lambda-event-subscription-anti-pattern" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ CANNOT unsubscribe — each lambda reference is a new object
+publisher.MyEvent += (s, e) =&gt; Handle(e);
+publisher.MyEvent -= (s, e) =&gt; Handle(e); // does NOTHING — different delegate!
+
+// ✅ Store reference to unsubscribe later
+EventHandler&lt;MyArgs&gt; handler = (s, e) =&gt; Handle(e);
+publisher.MyEvent += handler;
+// ... later ...
+publisher.MyEvent -= handler; // works — same delegate reference</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Events Delegates Lambda Expressions/events-delegates-lambda.md"><h3 id="8-common-pitfalls--production-traps">8. Common Pitfalls &amp; Production Traps</h3><h5 id="pitfall-1-event-memory-leak-most-common">⚠️ Pitfall 1: Event Memory Leak (Most Common)<a class="anchor" href="#pitfall-1-event-memory-leak-most-common" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ Memory leak scenario
+public class Dashboard
+{
+    public Dashboard(DataService service)
+    {
+        // service (long-lived singleton) holds reference to Dashboard
+        // Dashboard cannot be GC&#x27;d even after UI closes!
+        service.DataUpdated += RefreshDisplay;
+    }
+    // No Dispose, no unsubscribe
+}
+
+// ✅ Fix: implement IDisposable
+public class Dashboard : IDisposable
+{
+    private readonly DataService _service;
+
+    public Dashboard(DataService service)
+    {
+        _service = service;
+        _service.DataUpdated += RefreshDisplay;
+    }
+
+    private void RefreshDisplay(object? sender, EventArgs e) { /* ... */ }
+
+    public void Dispose()
+    {
+        _service.DataUpdated -= RefreshDisplay;
+        GC.SuppressFinalize(this);
+    }
+}</code></pre></div>
+<h5 id="pitfall-2-multicast-delegate-exception-propagation">⚠️ Pitfall 2: Multicast Delegate Exception Propagation<a class="anchor" href="#pitfall-2-multicast-delegate-exception-propagation" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ If handler 2 throws, handler 3 never runs
+myEvent += Handler1;
+myEvent += Handler2; // throws
+myEvent += Handler3; // never called
+
+// ✅ Defensive invocation
+foreach (Delegate d in myEvent?.GetInvocationList() ?? Array.Empty&lt;Delegate&gt;())
+{
+    try
+    {
+        d.DynamicInvoke(sender, args);
+    }
+    catch (TargetInvocationException ex)
+    {
+        _logger.LogError(ex.InnerException, &quot;Handler failed: {Handler}&quot;, d.Method.Name);
+    }
+}</code></pre></div>
+<h5 id="pitfall-3-closure-over-loop-variable-covered-earlier">⚠️ Pitfall 3: Closure Over Loop Variable (Covered Earlier)<a class="anchor" href="#pitfall-3-closure-over-loop-variable-covered-earlier" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ Classic C# gotcha
+for (int i = 0; i &lt; 5; i++)
+    tasks.Add(Task.Run(() =&gt; Console.WriteLine(i))); // all print 5
+
+// ✅ Capture copy
+for (int i = 0; i &lt; 5; i++)
+{
+    int local = i;
+    tasks.Add(Task.Run(() =&gt; Console.WriteLine(local)));
+}</code></pre></div>
+<h5 id="pitfall-4-multicast-return-value-loss">⚠️ Pitfall 4: Multicast Return Value Loss<a class="anchor" href="#pitfall-4-multicast-return-value-loss" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">Func&lt;int&gt; f = () =&gt; 1;
+f += () =&gt; 2;
+f += () =&gt; 3;
+
+int result = f(); // result = 3 (only last return value!)
+// Values 1 and 2 are silently discarded
+
+// ✅ If you need all return values
+int[] results = f.GetInvocationList()
+                 .Select(d =&gt; (int)d.DynamicInvoke()!)
+                 .ToArray(); // [1, 2, 3]</code></pre></div>
+<h5 id="pitfall-5-thread-safety-on-event-invocation">⚠️ Pitfall 5: Thread Safety on Event Invocation<a class="anchor" href="#pitfall-5-thread-safety-on-event-invocation" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ Race condition — subscriber could null out event between check and invoke
+if (MyEvent != null)
+    MyEvent(this, args); // another thread could set MyEvent = null here!
+
+// ✅ Capture first (C# 6+ null-conditional is equivalent and idiomatic)
+MyEvent?.Invoke(this, args);
+
+// ✅ Explicit capture (older codebases)
+var handler = MyEvent;
+handler?.Invoke(this, args);</code></pre></div>
+<h5 id="pitfall-6-async-event-handlers-fire-and-forget">⚠️ Pitfall 6: Async Event Handlers (Fire-and-Forget)<a class="anchor" href="#pitfall-6-async-event-handlers-fire-and-forget" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ async void swallows exceptions and is fire-and-forget
+myEvent += async (sender, e) =&gt; await ProcessAsync(e); // dangerous!
+
+// ✅ For events (forced async void), at least catch exceptions
+myEvent += async (sender, e) =&gt;
+{
+    try { await ProcessAsync(e); }
+    catch (Exception ex) { _logger.LogError(ex, &quot;Async handler failed&quot;); }
+};
+
+// ✅ Better: use synchronous handler that enqueues to a Channel/Queue
+myEvent += (sender, e) =&gt; _channel.Writer.TryWrite(e);
+// Process asynchronously in background worker</code></pre></div>
+<h5 id="pitfall-7-ef-core-func-vs-expression">⚠️ Pitfall 7: EF Core Func vs Expression<a class="anchor" href="#pitfall-7-ef-core-func-vs-expression" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ Client-side evaluation — loads entire table!
+Func&lt;User, bool&gt; filter = u =&gt; u.IsActive;
+var users = ctx.Users.Where(filter).ToList(); // SELECT * FROM Users (in memory filter)
+
+// ✅ Server-side evaluation — generates SQL WHERE
+Expression&lt;Func&lt;User, bool&gt;&gt; filter = u =&gt; u.IsActive;
+var users = ctx.Users.Where(filter).ToList(); // SELECT * FROM Users WHERE IsActive = 1</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-2-awaitable-order-notifications-with-an-explicit-failure-policy">Example 2: awaitable order notifications with an explicit failure policy<a class="anchor" href="#example-2-awaitable-order-notifications-with-an-explicit-failure-policy" aria-label="Link">#</a></h3>
+<p>When an order workflow must know whether every local notification finished, use a Task-returning contract rather than <code>async void</code> handlers or a multicast Task delegate. This helper snapshots a supplied list before invoking it, then awaits each callback sequentially. The caller must provide a list that is safe to enumerate during that snapshot.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public sealed record OrderNotice(Guid OrderId, decimal Total);
+
+public static class OrderNotifications
+{
+    public static async Task DeliverAsync(
+        OrderNotice notice,
+        IEnumerable&lt;Func&lt;OrderNotice, CancellationToken, Task&gt;&gt; callbacks,
+        CancellationToken ct)
+    {
+        var snapshot = callbacks.ToArray();
+        foreach (var callback in snapshot)
+        {
+            ct.ThrowIfCancellationRequested();
+            await callback(notice, ct).ConfigureAwait(false);
+        }
+    }
+}</code></pre></div>
+<p>This contract is fail-fast: if one callback fails, later callbacks are not started, and earlier side effects are not rolled back. That behavior is a deliberate choice, not an implementation detail. For independent callbacks, bounded concurrent execution may be appropriate, but observe every returned task and handle synchronous throws during callback invocation too. Avoid sharing one scoped <code>DbContext</code> across concurrent callbacks. For durable integration across processes, commit an outbox record with the order and deliver it through a worker/broker; a CLR event is neither persistent nor transactional.</p>
+<blockquote class="note-quote callout-gotcha"><p>Invoking <code>Func&lt;Task&gt;</code> with several subscribers calls each method but returns only the last Task. Awaiting that result does not await the earlier tasks. Async lambdas targeting <code>Action</code> or a conventional event become <code>async void</code>; their failures are not silently swallowed and can terminate the process depending on the synchronization context.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="corrections-to-the-original-notes">Corrections to the original notes<a class="anchor" href="#corrections-to-the-original-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> Compiler-generated add/remove accessors for field-like events are thread-safe. Ordinary delegate-field <code>+=</code>/<code>-=</code> is a separate read/combine/write operation, and custom accessors need their own synchronization. The simple accessor sketch in the notes omits this distinction.</li><li><strong>Correction:</strong> A record class cannot derive from the non-record <code>EventArgs</code> class. The <code>record StockPriceChangedArgs(...) : EventArgs</code> example needs an ordinary class, as in the import example above.</li><li><strong>Correction:</strong> Separate lambda expressions are not a reliable way to detach a handler. Store the delegate or use a named method. Delegate equality is based on type and invocation entries, not simply reference identity; two conversions of the same instance method can compare equal.</li><li><strong>Correction:</strong> A static lambda guarantees no capture, not a specific allocation/caching strategy. Lambda attributes and natural delegate types arrived in C# 10; static lambdas arrived in C# 9. They are available in C# 12, not new .NET 8 features.</li><li><strong>Correction:</strong> Deferred actions over one <code>for</code> variable see its final value after the loop. <code>Task.Run</code> inside that loop can execute before it ends and observe intermediate values too; the output is a race, not necessarily all fives.</li><li><strong>Correction:</strong> Passing a <code>Func&lt;T, bool&gt;</code> can select <code>Enumerable.Where</code>, making that filter run locally after any upstream provider query. EF Core does not silently translate arbitrary compiled delegates. An untranslatable expression inside a server filter normally throws; expression trees are necessary for translation, not a promise every expression is supported.</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="choose-by-contract">Choose by contract<a class="anchor" href="#choose-by-contract" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Prefer</th><th>Avoid</th></tr></thead><tbody><tr><td>One replaceable calculation</td><td>Typed Func or custom delegate</td><td>Events as a request/response protocol</td></tr><tr><td>Synchronous in-process notification</td><td>Event with owned subscription lifetime</td><td>Assuming delivery survives a crash</td></tr><tr><td>Awaitable completion</td><td>Task-returning callback/service contract</td><td>Multicast Task return-value loss</td></tr><tr><td>Remote query inspection</td><td>Expression tree supported by the provider</td><td>Compiling the predicate before query translation</td></tr><tr><td>Complex strategy with state and operations</td><td>Interface-based service</td><td>A large set of unrelated delegate parameters</td></tr></tbody></table></div></div>
+<div class="lesson-visual"><div class="viz"><h3>Multicast Task is not Task.WhenAll</h3><p class="viz-sub">Ordinary invocation discards every return value except the last.</p><div class="table-wrap"><table><thead><tr><th>Invocation step</th><th>Handler result</th><th>Returned to caller?</th></tr></thead><tbody><tr><td>Handler A starts</td><td>Task A</td><td class="hl-r">No</td></tr><tr><td>Handler B starts</td><td>Task B</td><td class="hl-r">No</td></tr><tr><td>Handler C starts</td><td>Task C</td><td class="hl-g">Yes</td></tr></tbody></table></div><p class="viz-cap">Use an explicit callback loop to await each operation, or collect every task with a defined concurrency and failure policy.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">Why is awaiting a multicast Func&lt;Task&gt; unsafe for tracking all handlers?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Invocation returns only the last handler's Task, so awaiting it does not await earlier returned tasks. Conventional async event handlers instead return void, so the publisher cannot await them at all. Use explicit Task-returning callbacks or services and define sequential/concurrent execution, cancellation, and failure behavior. A durable workflow needs persistence beyond an in-process delegate list.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Return-value rule → failure example → explicit contract.</em> "Three handlers can start three tasks while the caller receives only task three. I enumerate callbacks explicitly so completion and error propagation are visible." State whether later handlers run after a failure.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does async void swallow exceptions?</strong> No; propagation uses the captured context or runtime handling, not the caller's Task.</li><li><strong>Does WhenAll undo completed side effects?</strong> No; rollback is a separate design concern.</li><li><strong>Can a synchronous handler enqueue work?</strong> Yes, but check queue acceptance and define overflow/shutdown behavior.</li></ul></div></div></details></div>
+<div class="lesson-note note-body" data-source="Events Delegates Lambda Expressions/events-delegates-lambda.md"><h3 id="9-2-minute-revision-sheet">9. 2-Minute Revision Sheet</h3><h5 id="delegates">Delegates<a class="anchor" href="#delegates" aria-label="Link">#</a></h5>
+<ul><li>Reference type wrapping a method reference. Base: <code>System.MulticastDelegate</code>.</li><li><code>+=</code> creates a new delegate (immutable); <code>-=</code> removes from invocation list.</li><li>Multicast: all methods called in order; <strong>last return value wins</strong>.</li><li>Thread-safe null check: <code>handler?.Invoke(this, args)</code> (captures ref atomically).</li><li>Exception in one handler: <strong>stops the chain</strong> unless you iterate <code>GetInvocationList()</code>.</li></ul>
+<h5 id="built-in-delegates">Built-in Delegates<a class="anchor" href="#built-in-delegates" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Type</th><th>Returns</th><th>Params</th></tr></thead><tbody><tr><td><code>Action&lt;T&gt;</code></td><td>void</td><td>0–16</td></tr><tr><td><code>Func&lt;T,TResult&gt;</code></td><td>TResult</td><td>0–16 in</td></tr><tr><td><code>Predicate&lt;T&gt;</code></td><td>bool</td><td>exactly 1</td></tr></tbody></table></div>
+<ul><li><code>Predicate&lt;T&gt;</code> ≡ <code>Func&lt;T,bool&gt;</code> semantically, but different types — no implicit conversion.</li><li>Prefer <code>Func&lt;T,bool&gt;</code> for new code; <code>Predicate&lt;T&gt;</code> exists for <code>List&lt;T&gt;</code> legacy API.</li></ul>
+<h5 id="events">Events<a class="anchor" href="#events" aria-label="Link">#</a></h5>
+<ul><li><code>event</code> keyword = delegate field + compile-enforced <code>+=</code>/<code>-=</code> only access externally.</li><li>Standard signature: <code>void Handler(object? sender, TEventArgs e)</code>.</li><li>Always use <code>EventHandler&lt;T&gt;</code> — standard .NET convention.</li><li><strong>Always unsubscribe</strong> in <code>Dispose()</code> to prevent memory leaks.</li><li>Lambda subscriptions cannot be unsubscribed — store the delegate reference.</li></ul>
+<h5 id="lambdas--closures">Lambdas &amp; Closures<a class="anchor" href="#lambdas--closures" aria-label="Link">#</a></h5>
+<ul><li>Closure = lambda + captured outer variable (lifted to heap object by compiler).</li><li>Captured variable is <strong>shared by reference</strong> — mutations visible outside lambda.</li><li>Loop variable capture bug: <code>for (int i...)</code> lambdas all see final <code>i</code> — use local copy.</li><li><code>static</code> lambda (C# 9): prevents capture, always cached — use in hot paths.</li><li>Non-capturing lambdas: compiler caches (one allocation). Capturing: new allocation per method call.</li></ul>
+<h5 id="expression-trees">Expression Trees<a class="anchor" href="#expression-trees" aria-label="Link">#</a></h5>
+<ul><li><code>Expression&lt;Func&lt;T&gt;&gt;</code> = AST (inspectable/translatable). <code>Func&lt;T&gt;</code> = compiled IL (opaque).</li><li>EF Core <code>Where(Expression&lt;Func&lt;T,bool&gt;&gt;)</code> → SQL. <code>Where(Func&lt;T,bool&gt;)</code> → in-memory.</li><li>Only expression lambdas (no blocks) can be expression trees.</li><li><code>.Compile()</code> converts <code>Expression&lt;Func&lt;T&gt;&gt;</code> to <code>Func&lt;T&gt;</code> at runtime.</li></ul>
+<h5 id="top-pitfalls">Top Pitfalls<a class="anchor" href="#top-pitfalls" aria-label="Link">#</a></h5>
+<ol><li><strong>Memory leak</strong>: long-lived publisher holds subscriber alive → implement <code>IDisposable</code>, unsubscribe in <code>Dispose</code>.</li><li><strong>Multicast exception</strong>: one handler throws → others skipped → iterate <code>GetInvocationList()</code> defensively.</li><li><strong>Loop capture</strong>: <code>() =&gt; i</code> in loop → all lambdas see final value → copy to local.</li><li><strong>Lambda unsubscribe</strong>: <code>event -= (s,e) =&gt; ...</code> is a no-op → store handler reference.</li><li><strong>Async void handlers</strong>: exceptions swallowed → always wrap in try/catch.</li><li><strong>EF Core <code>Func</code> vs <code>Expression</code></strong>: <code>Func</code> causes full table scan → use <code>Expression&lt;Func&lt;T,bool&gt;&gt;</code>.</li><li><strong>Multicast return</strong>: only last return value returned — use <code>GetInvocationList()</code> for all values.</li></ol>
+<h5 id="key-net-8-additions">Key .NET 8 Additions<a class="anchor" href="#key-net-8-additions" aria-label="Link">#</a></h5>
+<ul><li>Lambda attributes: <code>[Attribute] (x) =&gt; x</code></li><li>Natural types for lambdas: compiler infers delegate type without <code>Func</code>/<code>Action</code></li><li><code>static</code> lambdas (C# 9): zero-capture enforcement</li><li><code>async</code> lambdas with <code>ConfigureAwait</code> patterns</li><li><code>[UnmanagedCallersOnly]</code> for native interop delegates</li></ul>
+<hr>
+<p><em>Guide version: .NET 8 / C# 12 | Last updated: 2026 | Senior-level production focus</em></p></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/hashtable.html"><small>← Previous</small><span>Hashtable</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/exception-handling.html"><small>Next →</small><span>Exception Handling</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

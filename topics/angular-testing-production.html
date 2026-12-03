@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Angular Testing, Rendering &amp; Accessibility · Knowledge Hub</title>
+<meta name="description" content="Test rendered behavior, HTTP requests and failure recovery rather than component construction alone. SSR and hydration require consistent initial structure and deliberate browser-only effects. Keyboard access, focus, cleanup and measured rendering costs belong in production Angular reviews.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="angular-testing-production">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧪 Testing &amp; Production</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧪 Testing &amp; Production</span></div><h1>Angular Testing, Rendering &amp; Accessibility</h1><div class="tags"><a class="tag" href="../index.html?tag=angular">#angular</a><a class="tag" href="../index.html?tag=testing">#testing</a><a class="tag" href="../index.html?tag=performance">#performance</a><a class="tag" href="../index.html?tag=accessibility">#accessibility</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Component behavior and accessible interaction</a><a href="#lesson-2">HTTP contracts, errors and subscription lifetime</a><a href="#lesson-3">SSR, hydration and measured production behavior</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Test rendered behavior, HTTP requests and failure recovery rather than component construction alone.</li><li>SSR and hydration require consistent initial structure and deliberate browser-only effects.</li><li>Keyboard access, focus, cleanup and measured rendering costs belong in production Angular reviews.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Component behavior and accessible interaction</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">A template and its component form one behavior contract. Exercise the interaction a user can actually perform.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="component-behavior-and-accessible-interaction">Component behavior and accessible interaction<a class="anchor" href="#component-behavior-and-accessible-interaction" aria-label="Link">#</a></h3>
+<p>These examples use the Angular 19 and Jasmine/TestBed style of the supplied application. Newer CLI projects may use a different runner; retain the behavior assertions while matching the project's actual test setup.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">@Component({
+  standalone: true, imports: [FormsModule],
+  template: `
+    &lt;label for=&quot;name&quot;&gt;Name&lt;/label&gt;
+    &lt;input id=&quot;name&quot; [(ngModel)]=&quot;name&quot;&gt;
+    &lt;button type=&quot;button&quot; [disabled]=&quot;!name.trim()&quot; (click)=&quot;saved = true&quot;&gt;Save&lt;/button&gt;
+    @if (saved) { &lt;p role=&quot;status&quot;&gt;Saved&lt;/p&gt; }
+  `
+})
+export class NameEditor { name = &#x27;&#x27;; saved = false; }</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">it(&#x27;enables saving after meaningful input and shows confirmation&#x27;, async () =&gt; {
+  await TestBed.configureTestingModule({imports: [NameEditor]}).compileComponents();
+  const fixture = TestBed.createComponent(NameEditor);
+  fixture.detectChanges();
+  const input: HTMLInputElement = fixture.nativeElement.querySelector(&#x27;input&#x27;);
+  const button: HTMLButtonElement = fixture.nativeElement.querySelector(&#x27;button&#x27;);
+  expect(button.disabled).toBeTrue();
+  input.value = &#x27;Ada&#x27;;
+  input.dispatchEvent(new Event(&#x27;input&#x27;));
+  fixture.detectChanges();
+  expect(button.disabled).toBeFalse();
+  button.click();
+  fixture.detectChanges();
+  expect(fixture.nativeElement.querySelector(&#x27;[role=&quot;status&quot;]&#x27;).textContent).toContain(&#x27;Saved&#x27;);
+});</code></pre></div>
+<p>Imports include Component, FormsModule and TestBed from their normal Angular packages. The component is a small interaction fixture, not a complete persistence form. A real save needs pending, rejected and successful states and an API contract.</p>
+<p>Test blank and whitespace input, errors associated through <code>aria-describedby</code>, keyboard navigation and focus after a failed submission. Test visible output and user events rather than reaching into private implementation details. Use a service stub when its network behavior is irrelevant and an HTTP-level fake when the request contract matters.</p>
+<blockquote class="note-quote callout-gotcha"><p>A passing <code>should create</code> test can coexist with a broken event binding or a button that never becomes usable.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>Behavior under test</h3><div class="flow"><div class="node a"><b>Input event</b><small>A real DOM event updates state</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Template binding</b><small>Enabled, pending and error states</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>User-visible result</b><small>Confirmation, recovery or validation</small></div></div><p class="viz-cap">The assertion should observe what the user can see or do.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">How would you improve a component test that only asserts creation?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Choose a meaningful interaction and verify rendered output or navigation afterward. Cover invalid, pending, success and failure behavior where applicable. Keep accessibility checks and API contract tests at appropriate boundaries rather than asserting private fields alone.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>User goal → interaction → observable result. Show which broken binding would make the new test fail.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does changing an input value emit its event?</strong> No; dispatch the relevant event in a DOM test.</li><li><strong>Does a DOM unit test replace keyboard and browser testing?</strong> It supplies useful checks, with a smaller real-browser layer still valuable.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. HTTP contracts, errors and subscription lifetime</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Make request shape and recovery observable without depending on a remote service in component tests.</p>
+<div class="lesson-explanation prose"><h3 id="http-contracts-errors-and-subscription-lifetime">HTTP contracts, errors and subscription lifetime<a class="anchor" href="#http-contracts-errors-and-subscription-lifetime" aria-label="Link">#</a></h3>
+<p>HTTP-level tests verify methods, paths, parameters and response handling while keeping networking controlled. Register the testing backend after the normal HTTP provider. Flush known responses and verify no requests remain unexpectedly outstanding.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">beforeEach(() =&gt; TestBed.configureTestingModule({
+  providers: [provideHttpClient(), provideHttpClientTesting()]
+}));
+
+it(&#x27;requests the expected page&#x27;, () =&gt; {
+  const http = TestBed.inject(HttpClient);
+  const backend = TestBed.inject(HttpTestingController);
+  let names: string[] = [];
+  http.get&lt;{name: string}[]&gt;(&#x27;/api/users&#x27;, {params: {page: 2}})
+      .subscribe(users =&gt; names = users.map(u =&gt; u.name));
+  const request = backend.expectOne(&#x27;/api/users?page=2&#x27;);
+  expect(request.request.method).toBe(&#x27;GET&#x27;);
+  request.flush([{name: &#x27;Ada&#x27;}]);
+  expect(names).toEqual([&#x27;Ada&#x27;]);
+  backend.verify();
+});</code></pre></div>
+<p>The test illustrates the HTTP boundary directly; in an application, invoke the service method that constructs this request so the test can catch a regression in that method. Add 401, 403, 409, 429, malformed payload, empty data and network-failure scenarios according to the endpoint contract.</p>
+<p>For search, verify that a later query prevents an older response from replacing current results. Place recovery inside the relevant inner observable when future user input must remain active. Test cancellation or explicitly cancelled requests according to the testing backend's API; do not leave accidental outstanding requests hidden by broad cleanup options.</p>
+<blockquote class="note-quote callout-gotcha"><p>Unsubscribing from an HTTP observable cannot reverse a server transaction that already committed. A repeated mutation still needs server-side idempotency.</p></blockquote>
+<p>Use async pipe or lifecycle-bound subscriptions where appropriate. Timers and callbacks launched outside an observable need their own cleanup. Add a real-browser flow for login, navigation and a server failure; avoid making every unit test reproduce the entire app.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Controlled request test</h3><div class="flow"><div class="node a"><b>Service call</b><small>Method, URL, query and body</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Test backend</b><small>Expect and flush an explicit outcome</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Application reaction</b><small>Render data or a recoverable error</small></div></div><p class="viz-cap">Check the service contract above the fake backend, then observe the component response separately.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">Where should you mock an Angular HTTP workflow?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Use a service stub when testing template behavior independently of transport. Use HttpTestingController when request construction and response mapping are under test. Add a small real-browser layer for browser and deployed integration behavior. Choose the seam that exposes the defect rather than automatically mocking the highest layer.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Defect → seam → assertion. Explain how an incorrectly encoded query parameter could pass a service-stub test.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Do two async-pipe subscriptions share one cold request automatically?</strong> No; define sharing or consume once.</li><li><strong>Should a single failed search stop future searches?</strong> Usually not; test the intended recovery contract.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. SSR, hydration and measured production behavior</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Separate server-compatible rendering from browser effects, and check interaction and performance with representative users and devices.</p>
+<div class="lesson-explanation prose"><h3 id="ssr-hydration-and-measured-production-behavior">SSR, hydration and measured production behavior<a class="anchor" href="#ssr-hydration-and-measured-production-behavior" aria-label="Link">#</a></h3>
+<p>SSR can render useful initial HTML; hydration connects Angular to that existing structure. Keep the initial server and client structure consistent. Data that affects initial markup needs a deliberate transfer or loading policy. Avoid reading browser globals during construction on the server and avoid client-only branches that unexpectedly change initial DOM shape.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">@Component({standalone: true, template: `&lt;section&gt;&lt;ng-content /&gt;&lt;/section&gt;`})
+export class ObservedPanel {
+  private readonly host = inject(ElementRef&lt;HTMLElement&gt;);
+  private readonly destroy = inject(DestroyRef);
+  constructor() {
+    afterNextRender(() =&gt; {
+      const observer = new ResizeObserver(entries =&gt; {
+        // Update a bounded measurement or schedule appropriate UI work.
+        console.debug(&#x27;panel width&#x27;, entries[0].contentRect.width);
+      });
+      observer.observe(this.host.nativeElement);
+      this.destroy.onDestroy(() =&gt; observer.disconnect());
+    });
+  }
+}</code></pre></div>
+<p>This browser-effect example uses Component, inject, ElementRef, DestroyRef and afterNextRender from <code>@angular/core</code>. It defers DOM-dependent work until browser rendering and owns cleanup. Remove temporary console measurement from production and avoid feeding every observer event into expensive state updates.</p>
+<p>Use native control semantics, visible focus, labels, useful headings and appropriate live-status announcements. Measure bundle size, network waterfalls, repeated requests, rendering work and interaction latency before choosing lazy loading, OnPush, computed state, list tracking or virtualization. Verify error and loading states at narrow widths and zoomed text sizes.</p>
+<blockquote class="note-quote callout-gotcha"><p>SSR is not automatically appropriate for every route. An authenticated internal dashboard and a public catalogue have different discovery, caching and rendering requirements.</p></blockquote>
+<p><strong>Drill:</strong> inspect a public product page and an authenticated screen. Explain their rendering choice, hydration constraints, data exposure risks and the performance evidence that would justify a change.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Consistent markup, then browser effects</h3><div class="flow"><div class="node a"><b>Server HTML</b><small>Useful initial content and safe data</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Hydration</b><small>Reuse compatible DOM and attach behavior</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Browser effects</b><small>Observe, measure and dispose resources</small></div></div><p class="viz-cap">Hydration depends on compatible initial structure; browser-only resources need cleanup.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">How would you diagnose a page that looks correct but performs poorly after hydration?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Inspect hydration errors, duplicate requests, long tasks and expensive repeated rendering. Check initial DOM consistency and browser-only code placement. Compare representative measurements before and after a focused change, including interaction and layout stability rather than load time alone.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Observed symptom → browser evidence → rendering or data hypothesis → measured correction. Include a representative device and failure state.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can direct DOM mutation cause hydration mismatch?</strong> Yes; prefer Angular rendering and deliberate browser effects.</li><li><strong>Does OnPush make arbitrary mutation safe?</strong> No; state ownership and notification rules still matter.</li></ul></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://v19.angular.dev/guide/testing/components-basics" target="_blank" rel="noopener noreferrer">Angular 19 component tests</a></li><li><a href="https://v19.angular.dev/guide/http/testing" target="_blank" rel="noopener noreferrer">Angular HTTP testing</a></li><li><a href="https://v19.angular.dev/guide/hydration" target="_blank" rel="noopener noreferrer">Angular 19 hydration</a></li><li><a href="https://v19.angular.dev/best-practices/a11y" target="_blank" rel="noopener noreferrer">Angular accessibility</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dotnet-testing.html"><small>← Previous</small><span>.NET Unit, API &amp; Database Testing</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/postgres-modeling.html"><small>Next →</small><span>PostgreSQL Schema Design &amp; Data Integrity</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

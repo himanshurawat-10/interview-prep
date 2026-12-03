@@ -1,0 +1,33 @@
+{
+  "devops-pipeline": {
+    "correct_subject": true,
+    "wrong_repository": false,
+    "wrong_audience": false,
+    "trust_scoped": true
+  },
+  "devops-iac": {
+    "create": true,
+    "replacement": false,
+    "approval_without_reason": false,
+    "approved_replacement": true
+  },
+  "devops-diagnostics": {
+    "oom": 1,
+    "pull": 1,
+    "crash": 1,
+    "unready": 1
+  },
+  "devops-rollout": {
+    "good": true,
+    "bad": false,
+    "wrong_digest": false,
+    "incompatible_rollback": false,
+    "small_sample": false
+  },
+  "devops-container": {
+    "published_dll": true,
+    "multi_stage": true,
+    "non_root": true,
+    "image_built": false
+  }
+}

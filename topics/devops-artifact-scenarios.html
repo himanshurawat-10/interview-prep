@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CI Identity, Container Artifacts &amp; Safe Draining · Knowledge Hub</title>
+<meta name="description" content="CI Identity, Container Artifacts &amp; Safe Draining through real-project constraints, exact code and checked expected outcomes. Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="devops-artifact-scenarios">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧪 Interview Lab: DevOps</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧪 Interview Lab: DevOps</span></div><h1>CI Identity, Container Artifacts &amp; Safe Draining</h1><div class="tags"><a class="tag" href="../index.html?tag=devops">#devops</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=scenario">#scenario</a><a class="tag" href="../index.html?tag=verified">#verified</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">A pull request should never obtain deployment credentials</a><a href="#lesson-2">The SDK image runs in production as root</a><a href="#lesson-3">A dependency outage causes a restart storm</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>CI Identity, Container Artifacts &amp; Safe Draining through real-project constraints, exact code and checked expected outcomes.</li><li>Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. A pull request should never obtain deployment credentials</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Scenario devops-pipeline · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="a-pull-request-should-never-obtain-deployment-credentials">A pull request should never obtain deployment credentials<a class="anchor" href="#a-pull-request-should-never-obtain-deployment-credentials" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> How do you check a change, retain one reviewed artifact and restrict AWS authorization to the production promotion job?</p>
+<p><strong>Interview answer.</strong> Keep untrusted verification read-only. Use short-lived OIDC credentials only in a constrained branch/environment job, protected by environment rules and an exact IAM audience/subject trust policy. Pin third-party actions to reviewed full commit SHAs.</p>
+<p><strong>Why this works.</strong> Actionlint validates the included workflow. Executable fixtures accept the expected audience/subject and reject a wrong repository or audience. The workflow runs actual .NET assertions and publishes once; its authorization job deliberately stops before deployment. Configure branch/environment protections, least-privilege AWS permissions and actual digest-based promotion for your service. Subject formats can differ for new/opted-in GitHub repositories using immutable owner/repository IDs; match the configured claim rather than copying the illustrative string. Do not print tokens. The claim-comparison function illustrates policy conditions; it is not a JWT signature verifier or replacement for AWS STS.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/devops/policies.py">devops/policies.py</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">def valid_oidc(claims, expected_subject):
+    # Match the actual subject format configured for your repository/environment.
+    # New/opted-in repositories may use immutable repository/owner IDs.
+    return (claims.get(&#x27;aud&#x27;) == &#x27;sts.amazonaws.com&#x27;
+            and hmac.compare_digest(claims.get(&#x27;sub&#x27;, &#x27;&#x27;), expected_subject))
+
+
+def trust_policy(provider_arn, issuer, expected_subject):
+    return {&#x27;Version&#x27;: &#x27;2012-10-17&#x27;, &#x27;Statement&#x27;: [{
+        &#x27;Effect&#x27;: &#x27;Allow&#x27;, &#x27;Principal&#x27;: {&#x27;Federated&#x27;: provider_arn},
+        &#x27;Action&#x27;: &#x27;sts:AssumeRoleWithWebIdentity&#x27;,
+        &#x27;Condition&#x27;: {&#x27;StringEquals&#x27;: {
+            issuer + &#x27;:aud&#x27;: &#x27;sts.amazonaws.com&#x27;, issuer + &#x27;:sub&#x27;: expected_subject}}}]}</code></pre></div>
+<p><strong>Companion setup: devops/ci.yml.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-yaml">YAML</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-yaml">name: Verify and retain one artifact
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: fullstack-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: &#x27;10.0.x&#x27;
+      - name: Execute actual assertions, not only compilation
+        run: python3 run_dotnet.py
+      - name: Publish the checked source once
+        run: dotnet publish dotnet/FullStackLabs.csproj -c Release -o artifact
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-service
+          path: artifact
+          if-no-files-found: error
+  authorize-promotion:
+    if: github.event_name == &#x27;push&#x27; &amp;&amp; github.ref == &#x27;refs/heads/main&#x27;
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Request short lived credentials for the protected job
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Deliberate promotion boundary
+        run: echo &#x27;Authorization example only; configure and review digest-based promotion for your service.&#x27;</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;correct_subject&quot;: true,
+  &quot;wrong_repository&quot;: false,
+  &quot;wrong_audience&quot;: false,
+  &quot;trust_scoped&quot;: true
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Actionlint and local claim-policy fixtures only; no Actions run, AWS STS exchange or deployment. <a href="../coverage-audit.html#devops">See the six-track audit and evidence</a>.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz" data-case="devops-pipeline"><h3>A pull request should never obtain deployment credentials</h3><div class="grid-3"><div class="mini-card a"><h4>1. PR verification</h4><p>contents read; no OIDC write<br>execute assertions</p></div><div class="mini-card p"><h4>2. Artifact</h4><p>publish checked source once<br>retain reviewed artifact</p></div><div class="mini-card g"><h4>3. Protected job</h4><p>main + production environment<br>exact aud/sub; short-lived role</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">How do you check a change, retain one reviewed artifact and restrict AWS authorization to the production promotion job?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Keep untrusted verification read-only. Use short-lived OIDC credentials only in a constrained branch/environment job, protected by environment rules and an exact IAM audience/subject trust policy. Pin third-party actions to reviewed full commit SHAs.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Actionlint validates the included workflow. Executable fixtures accept the expected audience/subject and reject a wrong repository or audience. The workflow runs actual .NET assertions and publishes once; its authorization job deliberately stops before deployment. Configure branch/environment protections, least-privilege AWS permissions and actual digest-based promotion for your service. Subject formats can differ for new/opted-in GitHub repositories using immutable owner/repository IDs; match the configured claim rather than copying the illustrative string. Do not print tokens. The claim-comparison function illustrates policy conditions; it is not a JWT signature verifier or replacement for AWS STS.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>What can an attacker do with pull_request_target plus an untrusted checkout? How do you promote the same image digest? What if an action tag moves?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. The SDK image runs in production as root</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Scenario devops-container · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="the-sdk-image-runs-in-production-as-root">The SDK image runs in production as root<a class="anchor" href="#the-sdk-image-runs-in-production-as-root" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> A container includes build tools and runs as root. How do you produce a smaller-runtime, non-root service image and make its input reviewable?</p>
+<p><strong>Interview answer.</strong> Use a multi-stage build: compile/publish in the SDK stage, copy only published output into the runtime stage and run with the runtime image’s non-root UID. Keep build context and secrets controlled.</p>
+<p><strong>Why this works.</strong> The exact .NET project publishes successfully. Static checks confirm two stages, USER $APP_UID and --serve, which exposes only health endpoints rather than fixture login routes. Build with docker build -f devops/Dockerfile -t kh-fullstack-labs:local . from the downloaded bundle root, placing the supplied dockerignore at that context root. In a real pipeline resolve/pin reviewed base digests, scan dependencies/image/SBOM and promote a signed digest. COPY does not make a leaked credential safe; avoid including it and use build-secret facilities when needed.</p>
+<p><strong>Working example.</strong> This is the exact checked file. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/devops/Dockerfile">devops/Dockerfile</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-dockerfile">Dockerfile</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-dockerfile">FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY dotnet/ ./dotnet/
+RUN dotnet publish dotnet/FullStackLabs.csproj -c Release -o /out --no-self-contained
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+WORKDIR /app
+COPY --from=build /out/ ./
+ENV ASPNETCORE_HTTP_PORTS=8080
+USER $APP_UID
+EXPOSE 8080
+ENTRYPOINT [&quot;dotnet&quot;, &quot;FullStackLabs.dll&quot;, &quot;--serve&quot;]
+</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;published_dll&quot;: true,
+  &quot;multi_stage&quot;: true,
+  &quot;non_root&quot;: true,
+  &quot;image_built&quot;: false
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Actual dotnet publish and static Dockerfile checks. Docker daemon is unavailable; image build/runtime/scanning were not performed. <a href="../coverage-audit.html#devops">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="devops-container"><h3>The SDK image runs in production as root</h3><div class="grid-3"><div class="mini-card a"><h4>1. Build stage</h4><p>SDK 10.0<br>publish application</p></div><div class="mini-card p"><h4>2. Runtime stage</h4><p>ASP.NET runtime only<br>copy published output</p></div><div class="mini-card g"><h4>3. Runtime identity</h4><p>non-root APP_UID<br>8080; --serve health app</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">A container includes build tools and runs as root. How do you produce a smaller-runtime, non-root service image and make its input reviewable?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Use a multi-stage build: compile/publish in the SDK stage, copy only published output into the runtime stage and run with the runtime image’s non-root UID. Keep build context and secrets controlled.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>The exact .NET project publishes successfully. Static checks confirm two stages, USER $APP_UID and --serve, which exposes only health endpoints rather than fixture login routes. Build with docker build -f devops/Dockerfile -t kh-fullstack-labs:local . from the downloaded bundle root, placing the supplied dockerignore at that context root. In a real pipeline resolve/pin reviewed base digests, scan dependencies/image/SBOM and promote a signed digest. COPY does not make a leaked credential safe; avoid including it and use build-secret facilities when needed.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>Why does EXPOSE not publish a host port? How do you rebuild for patched base images? Where should runtime configuration/secrets be supplied?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. A dependency outage causes a restart storm</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Scenario devops-probes · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="a-dependency-outage-causes-a-restart-storm">A dependency outage causes a restart storm<a class="anchor" href="#a-dependency-outage-causes-a-restart-storm" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> The database is unavailable. Should liveness fail and restart every API replica? What happens to an accepted request during graceful shutdown?</p>
+<p><strong>Interview answer.</strong> Keep liveness about whether the process can make progress, readiness about whether it should receive new traffic, and startup tolerance separate. During termination remove readiness and allow bounded in-flight work to finish.</p>
+<p><strong>Why this works.</strong> Real HTTP tests see readiness 200, then readiness 503 while liveness remains 200. Stopping the host clears readiness and lets an already accepted fixture request finish with 200. The Kubernetes manifest passes strict 1.33 schema validation and supplies separate probes, a rollout strategy, resources and a grace period. Its five-second preStop consumes part of that grace period and is illustrative, not a guarantee of load-balancer propagation. PDB protects selected voluntary evictions; it does not cover every outage or replace Deployment rollout limits. The sample readiness flag is controlled by tests, not a real database health checker.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/dotnet/WebCases.cs">dotnet/WebCases.cs</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">    static async Task&lt;object&gt; ProbesCase(){
+        await using var api=await Api();using var http=api.Client();var state=api.App.Services.GetRequiredService&lt;ApiState&gt;();
+        using var ready=await http.GetAsync(&quot;/health/ready&quot;);state.Ready=false;
+        using var unavailable=await http.GetAsync(&quot;/health/ready&quot;);using var alive=await http.GetAsync(&quot;/health/live&quot;);
+        state.Ready=true;var gate=api.App.Services.GetRequiredService&lt;InflightState&gt;();var pending=http.GetAsync(&quot;/_fixture/inflight&quot;);
+        await gate.Entered.Task.WaitAsync(TimeSpan.FromSeconds(3));var stopping=api.App.StopAsync();bool drainReady=state.Ready;
+        gate.Release.TrySetResult();using var completed=await pending;await stopping;
+        return new{initial_ready=(int)ready.StatusCode,dependency_ready=(int)unavailable.StatusCode,liveness=(int)alive.StatusCode,drain_ready=drainReady,inflight_status=(int)completed.StatusCode};
+    }</code></pre></div>
+<p><strong>Companion setup: devops/deployment.yaml.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-yaml">YAML</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-yaml">apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kh-labs
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: kh-labs}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  template:
+    metadata:
+      labels: {app: kh-labs}
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext: {runAsNonRoot: true, runAsUser: 1654, runAsGroup: 1654, fsGroup: 1654}
+      containers:
+        - name: api
+          image: kh-fullstack-labs:local
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 8080}]
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: &#x27;1&#x27;, memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          startupProbe:
+            httpGet: {path: /health/live, port: 8080}
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /health/ready, port: 8080}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health/live, port: 8080}
+            periodSeconds: 10
+          lifecycle:
+            preStop:
+              exec: {command: [&#x27;/bin/sh&#x27;, &#x27;-c&#x27;, &#x27;sleep 5&#x27;]}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: kh-labs}
+spec:
+  selector: {app: kh-labs}
+  ports: [{port: 80, targetPort: 8080}]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: kh-labs}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: kh-labs}</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;initial_ready&quot;: 200,
+  &quot;dependency_ready&quot;: 503,
+  &quot;liveness&quot;: 200,
+  &quot;drain_ready&quot;: false,
+  &quot;inflight_status&quot;: 200
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Actual ASP.NET host shutdown plus strict manifest schema validation; no live Kubernetes/ALB deployment. <a href="../coverage-audit.html#devops">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="devops-probes"><h3>A dependency outage causes a restart storm</h3><div class="grid-3"><div class="mini-card a"><h4>1. Dependency unavailable</h4><p>ready 503<br>live 200; avoid restart storm</p></div><div class="mini-card p"><h4>2. Shutdown starts</h4><p>readiness becomes false<br>stop accepting new work</p></div><div class="mini-card g"><h4>3. Drain</h4><p>accepted request finishes 200<br>within configured grace budget</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">The database is unavailable. Should liveness fail and restart every API replica? What happens to an accepted request during graceful shutdown?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Keep liveness about whether the process can make progress, readiness about whether it should receive new traffic, and startup tolerance separate. During termination remove readiness and allow bounded in-flight work to finish.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Real HTTP tests see readiness 200, then readiness 503 while liveness remains 200. Stopping the host clears readiness and lets an already accepted fixture request finish with 200. The Kubernetes manifest passes strict 1.33 schema validation and supplies separate probes, a rollout strategy, resources and a grace period. Its five-second preStop consumes part of that grace period and is illustrative, not a guarantee of load-balancer propagation. PDB protects selected voluntary evictions; it does not cover every outage or replace Deployment rollout limits. The sample readiness flag is controlled by tests, not a real database health checker.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>What if an operation exceeds the grace period? Should every dependency be in readiness? How do ALB target deregistration and Kubernetes termination interact?</p></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws" target="_blank" rel="noopener noreferrer">GitHub OIDC with AWS</a></li><li><a href="https://kubernetes.io/docs/concepts/workloads/pods/probes/" target="_blank" rel="noopener noreferrer">Kubernetes probes</a></li><li><a href="https://developer.hashicorp.com/terraform/language/meta-arguments/lifecycle" target="_blank" rel="noopener noreferrer">Terraform lifecycle</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/angular-security-ssr-scenarios.html"><small>← Previous</small><span>Angular Routing, Sanitization &amp; Hydration</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/devops-operating-scenarios.html"><small>Next →</small><span>Terraform Gates, Pod Diagnosis &amp; Rollout Decisions</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

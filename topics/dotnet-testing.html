@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>.NET Unit, API &amp; Database Testing · Knowledge Hub</title>
+<meta name="description" content="Test business behavior with deterministic inputs, then exercise HTTP and PostgreSQL boundaries separately. A mocked repository cannot establish SQL translation, constraints or concurrency behavior. Use isolated data, meaningful failure cases and assertions that survive implementation refactoring.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="dotnet-testing">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧪 Testing &amp; Production</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧪 Testing &amp; Production</span></div><h1>.NET Unit, API &amp; Database Testing</h1><div class="tags"><a class="tag" href="../index.html?tag=dotnet">#dotnet</a><a class="tag" href="../index.html?tag=testing">#testing</a><a class="tag" href="../index.html?tag=postgres">#postgres</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Unit tests that protect a business rule</a><a href="#lesson-2">HTTP integration tests and security boundaries</a><a href="#lesson-3">PostgreSQL integration and deterministic concurrency</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Test business behavior with deterministic inputs, then exercise HTTP and PostgreSQL boundaries separately.</li><li>A mocked repository cannot establish SQL translation, constraints or concurrency behavior.</li><li>Use isolated data, meaningful failure cases and assertions that survive implementation refactoring.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Unit tests that protect a business rule</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Begin with observable outcomes and boundary cases; substitute external dependencies where doing so preserves the behavior you need to verify.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="unit-tests-that-protect-a-business-rule">Unit tests that protect a business rule<a class="anchor" href="#unit-tests-that-protect-a-business-rule" aria-label="Link">#</a></h3>
+<p>Use the smallest test that can fail for the business defect. An invoice rule needs deterministic monetary inputs, not an HTTP host, database or real clock. Separate the calculation from I/O and assert results at important boundaries.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public static class InvoicePricing
+{
+    public static decimal Total(decimal unitPrice, int quantity)
+    {
+        if (unitPrice &lt; 0) throw new ArgumentOutOfRangeException(nameof(unitPrice));
+        if (quantity &lt;= 0) throw new ArgumentOutOfRangeException(nameof(quantity));
+        return unitPrice * quantity;
+    }
+}
+
+// xUnit test project references the application project.
+[Theory]
+[InlineData(12.50, 2, 25.00)]
+[InlineData(0, 1, 0)]
+public void Total_UsesRequestedQuantity(decimal price, int quantity, decimal expected)
+    =&gt; Assert.Equal(expected, InvoicePricing.Total(price, quantity));
+
+[Fact]
+public void Total_RejectsZeroQuantity()
+    =&gt; Assert.Throws&lt;ArgumentOutOfRangeException&gt;(() =&gt; InvoicePricing.Total(10m, 0));</code></pre></div>
+<p>The rule deliberately omits discounts, currencies, rounding and tax. Add those only after defining their business contract; decimal is not a complete money model. Choose representative equivalence classes and boundary cases rather than exhausting random inputs without a reason.</p>
+<p>Use fakes or mocks for calls whose result or interaction matters. For a payment port, check that a rejected order never charges and that a successful command uses the intended idempotency identity. Avoid asserting every private helper call. Inject a clock or TimeProvider when time is part of the rule.</p>
+<blockquote class="note-quote callout-gotcha"><p>A test that only asserts a mock returned the value you configured can pass while important application behavior is absent.</p></blockquote>
+<p><strong>Drill:</strong> add an upper quantity bound and a discount rule. Write the rule and edge cases in plain English before writing assertions. Keep unit tests fast, deterministic and independently executable.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>A focused unit test</h3><div class="flow"><div class="node a"><b>Arrange</b><small>Explicit inputs and controlled dependencies</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Act</b><small>One meaningful business operation</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Assert</b><small>Outcome and necessary interactions</small></div></div><p class="viz-cap">Observe the rule through its public contract; replace irrelevant external work.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">What makes a useful unit test different from a brittle implementation test?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A useful test verifies a behavior the application must preserve using controlled inputs. It fails when that behavior breaks and survives an internal refactor that preserves the contract. Interaction assertions are appropriate when the interaction itself matters, such as avoiding a duplicate charge.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Name a rule, show a boundary failure, then explain which dependency is substituted and why that substitution does not hide the behavior under test.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does high coverage prove correctness?</strong> It reports executed code, not the quality of assertions or scenarios.</li><li><strong>Should tests wait for wall-clock time?</strong> Prefer injected time and controlled scheduling where possible.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. HTTP integration tests and security boundaries</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Exercise routing, binding, middleware and serialization through the test host instead of calling a controller method directly.</p>
+<div class="lesson-explanation prose"><h3 id="http-integration-tests-and-security-boundaries">HTTP integration tests and security boundaries<a class="anchor" href="#http-integration-tests-and-security-boundaries" aria-label="Link">#</a></h3>
+<p>An HTTP integration test checks how components compose. A unit-tested handler can still be unreachable, bind the wrong field or produce the wrong response. WebApplicationFactory supplies an in-process ASP.NET Core host; keep it isolated from real production dependencies.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Minimal application entry point for this study fixture.
+var builder = WebApplication.CreateBuilder(args);
+var app = builder.Build();
+app.MapGet(&quot;/api/ping&quot;, () =&gt; Results.Ok(new { status = &quot;ok&quot; }));
+app.Run();
+public partial class Program { }</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Test project: Microsoft.AspNetCore.Mvc.Testing and xUnit packages.
+public sealed class ApiTests : IClassFixture&lt;WebApplicationFactory&lt;Program&gt;&gt;
+{
+    private readonly HttpClient _client;
+    public ApiTests(WebApplicationFactory&lt;Program&gt; factory)
+        =&gt; _client = factory.CreateClient();
+
+    [Fact]
+    public async Task Ping_ReturnsThePublicContract()
+    {
+        using var response = await _client.GetAsync(&quot;/api/ping&quot;);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync&lt;Ping&gt;();
+        Assert.Equal(&quot;ok&quot;, body!.Status);
+    }
+    private sealed record Ping(string Status);
+}</code></pre></div>
+<p>For a real order API, add tests for malformed input, missing authentication, a valid user lacking access, cross-tenant resource access, not-found behavior and conflicts. Use an explicit test authentication scheme or local test issuer; do not put real credentials in fixtures. Assert response schema and status, including absence of stack traces or sensitive fields.</p>
+<blockquote class="note-quote callout-gotcha"><p>An in-process host does not verify a real proxy, TLS termination, load balancer or browser CORS enforcement. Use a small deployed smoke/E2E layer for those boundaries.</p></blockquote>
+<p>Keep fixture startup and disposal explicit. Avoid shared mutable singleton fakes that leak state between tests. A test that always runs alone may hide data isolation defects.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>What the HTTP test exercises</h3><div class="flow"><div class="node a"><b>Test client</b><small>HTTP method, path, headers and body</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Test host</b><small>Routing, middleware and endpoint</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Response</b><small>Status, schema and safe errors</small></div></div><p class="viz-cap">A direct method call bypasses important application composition.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">Which cases would you add to a happy-path API integration test?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Add input failures, unauthenticated and forbidden callers, tenant isolation, missing resources, duplicate commands and persistence conflicts. Verify public response shape and required side effects. Choose separate tests for deployment boundaries that the in-process host does not reproduce.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Contract → failure matrix → boundary. Explain which defect each test would catch and which environment it requires.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is controller-method testing equivalent?</strong> No; binding, routing and middleware may be bypassed.</li><li><strong>Should the fixture connect to production?</strong> Use isolated test dependencies and test data.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. PostgreSQL integration and deterministic concurrency</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Verify constraints, provider behavior and competing writes against the database engine that owns those guarantees.</p>
+<div class="lesson-explanation prose"><h3 id="postgresql-integration-and-deterministic-concurrency">PostgreSQL integration and deterministic concurrency<a class="anchor" href="#postgresql-integration-and-deterministic-concurrency" aria-label="Link">#</a></h3>
+<p>A fake DbSet or in-memory provider cannot establish PostgreSQL behavior. Use a disposable test database, for example a PostgreSQL container when the environment supports it. Apply migrations, arrange known data and reset or isolate each test's schema. Keep the test database version and extensions aligned with the application contract.</p>
+<p>Use this fixture only in a dedicated test database. It gives two independent connections one unit of stock:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">CREATE TABLE test_stock (id integer PRIMARY KEY, quantity integer NOT NULL CHECK (quantity &gt;= 0));
+INSERT INTO test_stock VALUES (1, 1);</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// NpgsqlDataSource is configured for the isolated test database.
+static async Task&lt;int&gt; ReserveAsync(NpgsqlDataSource data)
+{
+    await using var command = data.CreateCommand(&quot;&quot;&quot;
+        UPDATE test_stock SET quantity = quantity - 1
+        WHERE id = 1 AND quantity &gt; 0
+        &quot;&quot;&quot;);
+    return await command.ExecuteNonQueryAsync();
+}
+
+int[] affected = await Task.WhenAll(ReserveAsync(testData), ReserveAsync(testData));
+Assert.Equal(1, affected.Sum()); // exactly one successful conditional update</code></pre></div>
+<p>Also assert final stock and test zero stock, duplicate logical requests and an interrupted response after commit. This example checks the conditional-update invariant; it does not create a complete idempotent order workflow. That requires the operation identity and business effects to commit consistently.</p>
+<blockquote class="note-quote callout-gotcha"><p>Wrapping a test connection in a transaction does not automatically isolate application work performed through other pooled connections.</p></blockquote>
+<p>Test provider translation, decimal precision, time handling, unique constraints, foreign keys and optimistic-concurrency outcomes. Add migration-from-previous-version tests for important schema changes. Keep a few real boundary tests in CI alongside the larger fast unit suite; use failures to diagnose the layer that owns the broken guarantee.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Competing writes share one authority</h3><div class="flow"><div class="node a"><b>Two callers</b><small>Independent connections</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Conditional UPDATE</b><small>Check stock and decrement atomically</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Observed result</b><small>One row changed once; stock remains valid</small></div></div><p class="viz-cap">The database condition and transaction determine the winner across connections and application replicas.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">Why test EF Core behavior against PostgreSQL if unit tests already pass?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Provider translation, database types, constraints, locking and concurrency semantics are external behavior that mocks cannot reproduce faithfully. Real database tests validate those contracts with isolated data. Unit tests remain useful for business rules that do not require that boundary.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Name an engine-specific defect, demonstrate it with real connections, then explain fixture isolation and cleanup.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does SQLite stand in for every PostgreSQL rule?</strong> No; translations and semantics differ.</li><li><strong>Must every test use a database?</strong> No; choose the smallest layer that can expose the defect.</li></ul></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-best-practices" target="_blank" rel="noopener noreferrer">Unit test design</a></li><li><a href="https://learn.microsoft.com/en-us/aspnet/core/test/integration-tests?view=aspnetcore-8.0" target="_blank" rel="noopener noreferrer">ASP.NET Core integration tests</a></li><li><a href="https://learn.microsoft.com/en-us/ef/core/testing/choosing-a-testing-strategy" target="_blank" rel="noopener noreferrer">EF Core testing strategies</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/web-typescript.html"><small>← Previous</small><span>JavaScript, TypeScript &amp; Browser Foundations</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/angular-testing-production.html"><small>Next →</small><span>Angular Testing, Rendering &amp; Accessibility</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

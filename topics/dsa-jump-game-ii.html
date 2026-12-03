@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jump Game II · Knowledge Hub</title>
+<meta name="description" content="Find the fewest jumps needed to reach the last index.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-jump-game-ii">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Greedy</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Greedy</span></div><h1>Jump Game II</h1><p class="lesson-intro">Find the fewest jumps needed to reach the last index.</p><p class="muted">4 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-jump-game-ii"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-4">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Find the fewest jumps needed to reach the last index. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/jump-game-ii/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[2, 1, 1]]
+Expected: 1</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Do not count a jump after already reaching the last position; the judge guarantees reachability.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Array [2,1,1]</h3><div class="dsa-state"><div class="dsa-cell">current BFS-like range contains index0</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Scan index0</h3><div class="dsa-state"><div class="dsa-cell">next frontier2</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Close first range</h3><div class="dsa-state"><div class="dsa-cell">one jump covers last index → 1</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>One complete scan range represents positions reachable with the current number of jumps.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Breadth First Search (Greedy). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Recursion</a><small class="dsa-role">Baseline</small></td><td><code>O(n!)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-2">2. Dynamic Programming (Top-Down)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n ^ 2)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-3">3. Dynamic Programming (Bottom-Up)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n ^ 2)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-4">4. Breadth First Search (Greedy)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n)</code></td><td><code>O(1)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Recursion</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>This problem asks for the <strong>minimum number of jumps</strong> needed to reach the last index of the array.</p>
+<p>From any index <code>i</code>, the value <code>nums[i]</code> tells us how far we can jump.
+So at index <code>i</code>, we can choose to jump to <strong>any index between <code>i + 1</code> and <code>i + nums[i]</code></strong>.</p>
+<p>Using recursion, we try <strong>all possible jumps</strong> from the current index and choose the one that leads to the end using the <strong>fewest total jumps</strong>.</p>
+<p>The recursive function represents:
+<strong>"What is the minimum number of jumps required to reach the last index starting from index <code>i</code>?"</strong></p>
+<p>If we ever reach the last index, no more jumps are needed.
+If we get stuck at an index with <code>0</code> jump length, that path is invalid.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Define a recursive function <code>dfs(i)</code>:
+<ul><li><code>i</code> is the current index</li></ul></li><li>If <code>i</code> is already the last index:
+<ul><li>Return <code>0</code> because no more jumps are needed</li></ul></li><li>If <code>nums[i] == 0</code>:
+<ul><li>We cannot move forward, so return infinity (invalid path)</li></ul></li><li>Determine the farthest index we can jump to:
+<ul><li><code>end = min(last_index, i + nums[i])</code></li></ul></li><li>Initialize <code>res</code> to infinity</li><li>Try all possible next positions from <code>i + 1</code> to <code>end</code>:
+<ul><li>For each <code>j</code>, compute <code>1 + dfs(j)</code></li><li>Update <code>res</code> with the minimum value found</li></ul></li><li>Return <code>res</code> as the minimum jumps needed from index <code>i</code></li><li>Start the recursion from index <code>0</code> and return the result</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/jump-game-ii/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Recursion · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int jump(int[] nums) {
+        return dfs(nums, 0);
+    }
+
+    private int dfs(int[] nums, int i) {
+        if (i == nums.length - 1) {
+            return 0;
+        }
+        if (nums[i] == 0) {
+            return 1000000;
+        }
+        int res = 1000000;
+        int end = Math.min(nums.length - 1, i + nums[i]);
+        for (int j = i + 1; j &lt;= end; j++) {
+            res = Math.min(res, 1 + dfs(nums, j));
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/jump-game-ii/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Recursion · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int Jump(int[] nums) {
+        return Dfs(nums, 0);
+    }
+
+    private int Dfs(int[] nums, int i) {
+        if (i == nums.Length - 1) {
+            return 0;
+        }
+        if (nums[i] == 0) return 1000000;
+        int res = 1000000;
+        int end = Math.Min(nums.Length - 1, i + nums[i]);
+        for (int j = i + 1; j &lt;= end; j++) {
+            res = Math.Min(res, 1 + Dfs(nums, j));
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n!)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Dynamic Programming (Top-Down)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>This problem asks for the <strong>minimum number of jumps</strong> required to reach the last index.</p>
+<p>At any index <code>i</code>, the value <code>nums[i]</code> tells us the <strong>maximum jump length</strong> from that position.
+So from index <code>i</code>, we can try jumping to any index in the range <code>(i + 1)</code> to <code>(i + nums[i])</code>.</p>
+<p>The pure recursive solution tries all possibilities, but it recomputes the same results for the same indices many times.
+To avoid this repetition, we use <strong>top-down dynamic programming (memoization)</strong>.</p>
+<p>The recursive function answers the question:
+<strong>"What is the minimum number of jumps needed to reach the end starting from index <code>i</code>?"</strong></p>
+<p>Once we compute the answer for an index, we store it and reuse it whenever needed.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create a memo map <code>memo</code>:
+<ul><li><code>memo[i]</code> stores the minimum jumps needed to reach the end from index <code>i</code></li></ul></li><li>Define a recursive function <code>dfs(i)</code>:
+<ul><li><code>i</code> is the current index</li></ul></li><li>If <code>i</code> is already in <code>memo</code>:
+<ul><li>Return the stored result</li></ul></li><li>If <code>i</code> is the last index:
+<ul><li>Return <code>0</code> since no more jumps are required</li></ul></li><li>If <code>nums[i] == 0</code>:
+<ul><li>We cannot move forward, so return a very large value to indicate an invalid path</li></ul></li><li>Compute the farthest index we can jump to from <code>i</code></li><li>Try all possible next positions within the jump range:
+<ul><li>For each <code>j</code>, compute <code>1 + dfs(j)</code></li><li>Keep track of the minimum value among all choices</li></ul></li><li>Store the result in <code>memo[i]</code> and return it</li><li>Start the recursion from index <code>0</code></li><li>Return the final result</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/jump-game-ii/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Top-Down) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int jump(int[] nums) {
+        Map&lt;Integer, Integer&gt; memo = new HashMap&lt;&gt;();
+        return dfs(nums, 0, memo);
+    }
+
+    private int dfs(int[] nums, int i, Map&lt;Integer, Integer&gt; memo) {
+        if (memo.containsKey(i)) {
+            return memo.get(i);
+        }
+        if (i == nums.length - 1) {
+            return 0;
+        }
+        if (nums[i] == 0) {
+            return 1000000;
+        }
+
+        int res = 1000000;
+        int end = Math.min(nums.length, i + nums[i] + 1);
+        for (int j = i + 1; j &lt; end; j++) {
+            res = Math.min(res, 1 + dfs(nums, j, memo));
+        }
+        memo.put(i, res);
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/jump-game-ii/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Top-Down) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int Jump(int[] nums) {
+        var memo = new Dictionary&lt;int, int&gt;();
+        return Dfs(nums, 0, memo);
+    }
+
+    private int Dfs(int[] nums, int i, Dictionary&lt;int, int&gt; memo) {
+        if (memo.ContainsKey(i)) {
+            return memo[i];
+        }
+        if (i == nums.Length - 1) {
+            return 0;
+        }
+        if (nums[i] == 0) {
+            return 1000000;
+        }
+
+        int res = 1000000;
+        int end = Math.Min(nums.Length, i + nums[i] + 1);
+        for (int j = i + 1; j &lt; end; j++) {
+            res = Math.Min(res, 1 + Dfs(nums, j, memo));
+        }
+        memo[i] = res;
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Dynamic Programming (Bottom-Up)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>This problem asks for the <strong>minimum number of jumps</strong> needed to reach the last index of the array.</p>
+<p>Instead of using recursion, we can solve this using <strong>bottom-up dynamic programming</strong> by working backwards from the end.</p>
+<p>The key idea is:</p>
+<ul><li>for each index <code>i</code>, we want to know the minimum number of jumps needed to reach the end <strong>starting from <code>i</code></strong></li><li>from index <code>i</code>, we can jump to any index in the range <code>[i + 1, i + nums[i]]</code></li><li>so the answer for <code>i</code> is: <code>1 + minimum(dp[j])</code> for all reachable <code>j</code></li></ul>
+<p>By filling the DP array from right to left, all future states are already computed when needed.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Let <code>n</code> be the length of the array.</li><li>Create a DP array <code>dp</code> of size <code>n</code>:
+<ul><li><code>dp[i]</code> represents the minimum number of jumps needed to reach the last index from index <code>i</code></li></ul></li><li>Initialize:
+<ul><li><code>dp[n - 1] = 0</code> since we are already at the last index</li><li>all other values to a large number (representing unreachable initially)</li></ul></li><li>Iterate <code>i</code> from <code>n - 2</code> down to <code>0</code>:</li><li>For each index <code>i</code>:
+<ul><li>Compute the farthest index we can jump to: <code>end = min(n, i + nums[i] + 1)</code></li><li>Try all next positions <code>j</code> from <code>i + 1</code> to <code>end - 1</code></li><li>Update <code>dp[i] = min(dp[i], 1 + dp[j])</code></li></ul></li><li>After filling the array, <code>dp[0]</code> contains the minimum number of jumps from the start</li><li>Return <code>dp[0]</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/jump-game-ii/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Bottom-Up) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int jump(int[] nums) {
+        int n = nums.length;
+        int[] dp = new int[n];
+        Arrays.fill(dp, 1000000);
+        dp[n - 1] = 0;
+
+        for (int i = n - 2; i &gt;= 0; i--) {
+            int end = Math.min(nums.length, i + nums[i] + 1);
+            for (int j = i + 1; j &lt; end; j++) {
+                dp[i] = Math.min(dp[i], 1 + dp[j]);
+            }
+        }
+        return dp[0];
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/jump-game-ii/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Bottom-Up) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int Jump(int[] nums) {
+        int n = nums.Length;
+        int[] dp = new int[n];
+        Array.Fill(dp, 1000000);
+        dp[n - 1] = 0;
+
+        for (int i = n - 2; i &gt;= 0; i--) {
+            int end = Math.Min(nums.Length, i + nums[i] + 1);
+            for (int j = i + 1; j &lt; end; j++) {
+                dp[i] = Math.Min(dp[i], 1 + dp[j]);
+            }
+        }
+        return dp[0];
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution" open><summary><span class="qa-num">4</span><span>Breadth First Search (Greedy) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>This problem asks for the <strong>minimum number of jumps</strong> needed to reach the last index.</p>
+<p>We can think of this problem as moving <strong>level by level</strong>, similar to <strong>Breadth First Search (BFS)</strong>:</p>
+<ul><li>each “level” represents all positions we can reach using the same number of jumps</li><li>from those positions, we compute how far we can reach in <strong>one more jump</strong></li></ul>
+<p>Instead of explicitly using a queue, we use a <strong>greedy window</strong>:</p>
+<ul><li><code>[l, r]</code> represents the range of indices reachable with the current number of jumps</li><li>from this range, we find the <strong>farthest index</strong> we can reach in the next jump</li></ul>
+<p>Once we finish scanning the current range, we move to the next range and increase the jump count.</p>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize:
+<ul><li><code>res = 0</code> to count the number of jumps</li><li><code>l = 0</code>, <code>r = 0</code> to represent the current reachable range</li></ul></li><li>While the right boundary <code>r</code> has not reached the last index:</li><li>For all indices <code>i</code> in the current range <code>[l, r]</code>:
+<ul><li>Compute the farthest index reachable using one more jump: <code>farthest = max(i + nums[i])</code></li></ul></li><li>After scanning the range:
+<ul><li>Update the next range: <code>l = r + 1</code>, <code>r = farthest</code></li><li>Increment the jump count <code>res</code></li></ul></li><li>Repeat until the last index is included in the range</li><li>Return <code>res</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/jump-game-ii/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Breadth First Search (Greedy) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int jump(int[] nums) {
+        int res = 0, l = 0, r = 0;
+
+        while (r &lt; nums.length - 1) {
+            int farthest = 0;
+            for (int i = l; i &lt;= r; i++) {
+                farthest = Math.max(farthest, i + nums[i]);
+            }
+            l = r + 1;
+            r = farthest;
+            res++;
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/jump-game-ii/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Breadth First Search (Greedy) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int Jump(int[] nums) {
+        int res = 0, l = 0, r = 0;
+
+        while (r &lt; nums.Length - 1) {
+            int farthest = 0;
+            for (int i = l; i &lt;= r; i++) {
+                farthest = Math.Max(farthest, i + nums[i]);
+            }
+            l = r + 1;
+            r = farthest;
+            res++;
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>One complete scan range represents positions reachable with the current number of jumps.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Do not count a jump after already reaching the last position; the judge guarantees reachability.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Breadth First Search (Greedy). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/jump-game-ii.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-jump-game.html"><small>← Previous</small><span>Jump Game</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-gas-station.html"><small>Next →</small><span>Gas Station</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

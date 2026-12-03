@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reverse Bits · Knowledge Hub</title>
+<meta name="description" content="Reverse the order of all 32 bits of an unsigned integer.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-reverse-bits">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Bit Manipulation</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty easy">Easy</span><span class="muted">Bit Manipulation</span></div><h1>Reverse Bits</h1><p class="lesson-intro">Reverse the order of all 32 bits of an unsigned integer.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-reverse-bits"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-2">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Reverse the order of all 32 bits of an unsigned integer. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/reverse-bits/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [1]
+Expected: 2147483648</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Java stores the resulting bit pattern in a signed int; unsigned formatting is needed for this numeric example.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Input1</h3><div class="dsa-state"><div class="dsa-cell">00000000 00000000 00000000 00000001</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Move low bit to high end</h3><div class="dsa-state"><div class="dsa-cell">10000000 00000000 00000000 00000000</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Interpret unsigned result</h3><div class="dsa-state"><div class="dsa-cell">2147483648</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Each iteration moves one source bit into the mirrored result position, including leading zeros.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>The fixed 32-step loop is explicit and portable. Mask-and-shift reversal has fewer constant operations but no different asymptotic bound for a fixed-width word.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O(1)</code></td><td><code>O(1)</code></td></tr><tr><td><a href="#approach-2">2. Bit Manipulation</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(1)</code></td><td><code>O(1)</code></td></tr><tr><td><a href="#approach-3">3. Bit Manipulation (Optimal)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(1)</code></td><td><code>O(1)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>We are given a <strong>32-bit unsigned integer</strong>, and we need to <strong>reverse its bits</strong>.</p>
+<p>The most straightforward way to think about this problem is:</p>
+<ul><li>Read the bits of the number from <strong>right to left</strong></li><li>Build a new number by placing those bits from <strong>left to right</strong></li></ul>
+<p>In simpler terms:</p>
+<ul><li>Extract each bit one by one</li><li>Reverse their order</li><li>Reconstruct the number from the reversed bits</li></ul>
+<p>This brute force approach closely follows how humans would solve the problem manually, making it <strong>easy to understand</strong>, though not the most optimal.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize an empty sequence <code>binary</code> to store bits.</li><li>For each position <code>i</code> from <code>0</code> to <code>31</code> (since the number is 32-bit):
+<ul><li>Check if the bit at that position is <code>1</code> or <code>0</code></li><li>Append the bit to the sequence</li></ul></li><li>Reverse the sequence of bits.</li><li>Initialize a result number <code>res</code> as <code>0</code>.</li><li>For each bit in the reversed sequence:
+<ul><li>If the bit is <code>1</code>, set the corresponding bit in <code>res</code> using bit shifting.</li></ul></li><li>Return the result.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/reverse-bits/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int reverseBits(int n) {
+        StringBuilder binary = new StringBuilder();
+        for (int i = 0; i &lt; 32; i++) {
+            if ((n &amp; (1 &lt;&lt; i)) != 0) {
+                binary.append(&quot;1&quot;);
+            } else {
+                binary.append(&quot;0&quot;);
+            }
+        }
+
+        int res = 0;
+        String reversedBinary = binary.reverse().toString();
+        for (int i = 0; i &lt; 32; i++) {
+            if (reversedBinary.charAt(i) == &#x27;1&#x27;) {
+                res |= (1 &lt;&lt; i);
+            }
+        }
+
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/reverse-bits/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public uint ReverseBits(uint n) {
+        string binary = &quot;&quot;;
+        for (int i = 0; i &lt; 32; i++) {
+            if ((n &amp; (1 &lt;&lt; i)) != 0) {
+                binary += &quot;1&quot;;
+            } else {
+                binary += &quot;0&quot;;
+            }
+        }
+
+        uint res = 0;
+        for (int i = 0; i &lt; 32; i++) {
+            if (binary[31 - i] == &#x27;1&#x27;) {
+                res |= (1u &lt;&lt; i);
+            }
+        }
+
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(1)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution" open><summary><span class="qa-num">2</span><span>Bit Manipulation · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>We are given a <strong>32-bit unsigned integer</strong> and need to <strong>reverse all its bits</strong>.</p>
+<p>Instead of storing bits in a string or array, we can do this directly using <strong>bit manipulation</strong>:</p>
+<ul><li>Extract each bit from the original number starting from the least significant bit</li><li>Place that bit into the correct reversed position in the result</li><li>Repeat this for all 32 bits</li></ul>
+<p>This approach avoids extra memory and works directly at the <strong>bit level</strong>, making it both clean and efficient.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize a variable <code>res = 0</code> to store the reversed number.</li><li>For each bit position <code>i</code> from <code>0</code> to <code>31</code>:
+<ul><li>Extract the <code>i</code>-th <code>bit</code> of <code>n</code></li><li>Shift this <code>bit</code> to position <code>(31 - i)</code></li><li>Add it to <code>res</code></li></ul></li><li>After processing all 32 bits, return <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/reverse-bits/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Bit Manipulation · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int reverseBits(int n) {
+        int res = 0;
+        for (int i = 0; i &lt; 32; i++) {
+            int bit = (n &gt;&gt; i) &amp; 1;
+            res += (bit &lt;&lt; (31 - i));
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/reverse-bits/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Bit Manipulation · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public uint ReverseBits(uint n) {
+        uint res = 0;
+        for (int i = 0; i &lt; 32; i++) {
+            uint bit = (n &gt;&gt; i) &amp; 1;
+            res += (bit &lt;&lt; (31 - i));
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(1)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Bit Manipulation (Optimal)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We are given a <strong>32-bit unsigned integer</strong> and need to <strong>reverse its bits</strong>.</p>
+<p>Instead of reversing bits one-by-one, we can do this <strong>much faster</strong> by using a classic bit-manipulation trick called <strong>bitwise divide and conquer</strong>.</p>
+<p>The key idea is:</p>
+<ul><li>Reverse bits in <strong>large blocks first</strong></li><li>Then gradually reverse <strong>smaller and smaller blocks</strong></li><li>Until all individual bits are reversed</li></ul>
+<p>This works because reversing bits is equivalent to:</p>
+<ul><li>swapping the left half with the right half</li><li>then swapping bytes</li><li>then nibbles (4 bits)</li><li>then pairs</li><li>finally single bits</li></ul>
+<p>Each step rearranges bits closer to their final reversed positions.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Start with the original number <code>n</code> stored in <code>res</code>.</li><li>Swap the <strong>left 16 bits</strong> with the <strong>right 16 bits</strong>.</li><li>Swap bits in blocks of:
+<ul><li>8 bits (bytes)</li><li>4 bits</li><li>2 bits</li><li>1 bit</li></ul></li><li>After each step, use <strong>bit masks</strong> to isolate groups of bits and shift them to their new positions.</li><li>Ensure the final result stays within <strong>32 bits</strong>.</li><li>Return the reversed number.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/reverse-bits/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Bit Manipulation (Optimal) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int reverseBits(int n) {
+        int ret = n;
+        ret = ret &gt;&gt;&gt; 16 | ret &lt;&lt; 16;
+        ret = (ret &amp; 0xff00ff00) &gt;&gt;&gt; 8 | (ret &amp; 0x00ff00ff) &lt;&lt; 8;
+        ret = (ret &amp; 0xf0f0f0f0) &gt;&gt;&gt; 4 | (ret &amp; 0x0f0f0f0f) &lt;&lt; 4;
+        ret = (ret &amp; 0xcccccccc) &gt;&gt;&gt; 2 | (ret &amp; 0x33333333) &lt;&lt; 2;
+        ret = (ret &amp; 0xaaaaaaaa) &gt;&gt;&gt; 1 | (ret &amp; 0x55555555) &lt;&lt; 1;
+        return ret;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/reverse-bits/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Bit Manipulation (Optimal) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public uint ReverseBits(uint n) {
+        uint ret = n;
+        ret = (ret &gt;&gt; 16) | (ret &lt;&lt; 16);
+        ret = ((ret &amp; 0xff00ff00) &gt;&gt; 8) | ((ret &amp; 0x00ff00ff) &lt;&lt; 8);
+        ret = ((ret &amp; 0xf0f0f0f0) &gt;&gt; 4) | ((ret &amp; 0x0f0f0f0f) &lt;&lt; 4);
+        ret = ((ret &amp; 0xcccccccc) &gt;&gt; 2) | ((ret &amp; 0x33333333) &lt;&lt; 2);
+        ret = ((ret &amp; 0xaaaaaaaa) &gt;&gt; 1) | ((ret &amp; 0x55555555) &lt;&lt; 1);
+        return ret;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(1)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Each iteration moves one source bit into the mirrored result position, including leading zeros.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Java stores the resulting bit pattern in a signed int; unsigned formatting is needed for this numeric example.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>The fixed 32-step loop is explicit and portable. Mask-and-shift reversal has fewer constant operations but no different asymptotic bound for a fixed-width word.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/reverse-bits.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-counting-bits.html"><small>← Previous</small><span>Counting Bits</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-missing-number.html"><small>Next →</small><span>Missing Number</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

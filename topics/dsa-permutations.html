@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Permutations · Knowledge Hub</title>
+<meta name="description" content="Generate every permutation of distinct values.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-permutations">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Backtracking</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Backtracking</span></div><h1>Permutations</h1><p class="lesson-intro">Generate every permutation of distinct values.</p><p class="muted">5 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-permutations"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-5">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Generate every permutation of distinct values. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/permutations/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[1, 2]]
+Expected: [[1, 2], [2, 1]]</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Restore used flags or swaps on return so sibling branches see the original state.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Input [1,2]</h3><div class="dsa-state"><div class="dsa-cell">no choices used</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Choose1 first</h3><div class="dsa-state"><div class="dsa-cell">remaining2 → [1,2]</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Backtrack / choose2 first</h3><div class="dsa-state"><div class="dsa-cell">remaining1 → [2,1]</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Each depth uses one previously unused input position.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Backtracking (Optimal). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Recursion</a><small class="dsa-role">Baseline</small></td><td><code>O(n! * n ^ 2)</code></td><td><code>O(n! * n)</code> for the output list.</td></tr><tr><td><a href="#approach-2">2. Iteration</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n! * n ^ 2)</code></td><td><code>O(n! * n)</code> for the output list.</td></tr><tr><td><a href="#approach-3">3. Backtracking</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n! * n)</code></td><td><code>O(n! * n)</code> for the output list.</td></tr><tr><td><a href="#approach-4">4. Backtracking (Bit Mask)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n! * n)</code></td><td><code>O(n! * n)</code> for the output list.</td></tr><tr><td><a href="#approach-5">5. Backtracking (Optimal)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n! * n)</code></td><td><code>O(n! * n)</code> for the output list.</td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Recursion</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>The idea is to generate permutations by <strong>building them from smaller permutations</strong>.</p>
+<ul><li>If the list is empty → the only permutation is <code>[]</code>.</li><li>Otherwise:
+<ol><li>Take the first number of the list.</li><li>Recursively get all permutations of the remaining numbers.</li><li>For each smaller permutation, insert the first number into <strong>every possible position</strong>.
+<ul><li>Example:
+If smaller permutation = <code>[2,3]</code> and new number = <code>1</code>,
+we create: <code>[1,2,3]</code>, <code>[2,1,3]</code>, <code>[2,3,1]</code>.</li></ul></li></ol></li></ul>
+<p>This works because inserting the new number in all positions ensures we build all unique permutations.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>If <code>nums</code> is empty → return <code>[[]]</code>.</li><li>Recursively call <code>permute(nums[1:])</code> to get permutations of the smaller list.</li><li>For each permutation:
+<ul><li>Insert <code>nums[0]</code> at every position:
+<ul><li>From index <code>0</code> to <code>len(permutation)</code></li></ul></li><li>Add each new list to the result.</li></ul></li><li>Return the final result containing all permutations.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/permutations/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Recursion · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public List&lt;List&lt;Integer&gt;&gt; permute(int[] nums) {
+        if (nums.length == 0) {
+            return Arrays.asList(new ArrayList&lt;&gt;());
+        }
+
+        List&lt;List&lt;Integer&gt;&gt; perms = permute(Arrays.copyOfRange(nums, 1, nums.length));
+        List&lt;List&lt;Integer&gt;&gt; res = new ArrayList&lt;&gt;();
+        for (List&lt;Integer&gt; p : perms) {
+            for (int i = 0; i &lt;= p.size(); i++) {
+                List&lt;Integer&gt; p_copy = new ArrayList&lt;&gt;(p);
+                p_copy.add(i, nums[0]);
+                res.add(p_copy);
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/permutations/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Recursion · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public List&lt;List&lt;int&gt;&gt; Permute(int[] nums) {
+        if (nums.Length == 0) {
+            return new List&lt;List&lt;int&gt;&gt; { new List&lt;int&gt;() };
+        }
+
+        var perms = Permute(nums[1..]);
+        var res = new List&lt;List&lt;int&gt;&gt;();
+        foreach (var p in perms) {
+            for (int i = 0; i &lt;= p.Count; i++) {
+                var p_copy = new List&lt;int&gt;(p);
+                p_copy.Insert(i, nums[0]);
+                res.Add(p_copy);
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n! * n ^ 2)</code></li><li>Space complexity: <code>O(n! * n)</code> for the output list.</li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Iteration</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>We build permutations step-by-step using <strong>iteration instead of recursion</strong>.</p>
+<p>Start with one empty permutation: <code>[]</code>.</p>
+<p>For each number in <code>nums</code>, we take all existing permutations and <strong>insert the new number into every possible position</strong>.</p>
+<p>Example building process for <code>[1,2,3]</code>:</p>
+<ul><li>Start: <code>[]</code></li><li>Insert <code>1</code> → <code>[1]</code></li><li>Insert <code>2</code> into every position of <code>[1]</code> → <code>[2,1]</code>, <code>[1,2]</code></li><li>Insert <code>3</code> into every position of each permutation:
+<ul><li>For <code>[2,1]</code> → <code>[3,2,1]</code>, <code>[2,3,1]</code>, <code>[2,1,3]</code></li><li>For <code>[1,2]</code> → <code>[3,1,2]</code>, <code>[1,3,2]</code>, <code>[1,2,3]</code></li></ul></li></ul>
+<p>By inserting each number in all positions of all existing permutations, we generate all possible permutations.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Start with <code>perms = [[]]</code>.</li><li>For each number <code>num</code> in <code>nums</code>:
+<ul><li>Create a new list <code>new_perms</code>.</li><li>For every permutation <code>p</code> in <code>perms</code>:
+<ul><li>Insert <code>num</code> into every index <code>0..len(p)</code> to create new permutations.</li><li>Add each new permutation to <code>new_perms</code>.</li></ul></li><li>Replace <code>perms</code> with <code>new_perms</code>.</li></ul></li><li>Return <code>perms</code> as the final list of all permutations.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/permutations/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Iteration · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public List&lt;List&lt;Integer&gt;&gt; permute(int[] nums) {
+        List&lt;List&lt;Integer&gt;&gt; perms = new ArrayList&lt;&gt;();
+        perms.add(new ArrayList&lt;&gt;());
+
+        for (int num : nums) {
+            List&lt;List&lt;Integer&gt;&gt; new_perms = new ArrayList&lt;&gt;();
+            for (List&lt;Integer&gt; p : perms) {
+                for (int i = 0; i &lt;= p.size(); i++) {
+                    List&lt;Integer&gt; p_copy = new ArrayList&lt;&gt;(p);
+                    p_copy.add(i, num);
+                    new_perms.add(p_copy);
+                }
+            }
+            perms = new_perms;
+        }
+        return perms;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/permutations/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Iteration · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public List&lt;List&lt;int&gt;&gt; Permute(int[] nums) {
+        var perms = new List&lt;List&lt;int&gt;&gt;() { new List&lt;int&gt;() };
+        foreach (int num in nums) {
+            var new_perms = new List&lt;List&lt;int&gt;&gt;();
+            foreach (var p in perms) {
+                for (int i = 0; i &lt;= p.Count; i++) {
+                    var p_copy = new List&lt;int&gt;(p);
+                    p_copy.Insert(i, num);
+                    new_perms.Add(p_copy);
+                }
+            }
+            perms = new_perms;
+        }
+        return perms;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n! * n ^ 2)</code></li><li>Space complexity: <code>O(n! * n)</code> for the output list.</li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Backtracking</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>Backtracking builds permutations by <strong>choosing numbers one-by-one</strong> and exploring all possible orders.</p>
+<p>At every step:</p>
+<ul><li>We pick a number that has not been used yet.</li><li>Add it to the current permutation.</li><li>Recursively continue building.</li><li>When we reach a full permutation (length == len(nums)), we save it.</li><li>Then we <strong>undo the last choice</strong> (backtrack) and try a different number.</li></ul>
+<p>We use a <code>pick</code> array to mark which elements are already used, ensuring each number appears only once per permutation.</p>
+<p>This method explores a decision tree where each level chooses the next number until all numbers are used.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Maintain:
+<ul><li><code>perm</code>: the current permutation being built.</li><li><code>pick[i]</code>: whether <code>nums[i]</code> is already used.</li><li><code>res</code>: list of all completed permutations.</li></ul></li><li>If <code>len(perm) == len(nums)</code>, add a copy to <code>res</code>.</li><li>Loop through all indices <code>i</code>:
+<ul><li>If <code>pick[i]</code> is <code>false</code>:
+<ul><li>Mark <code>pick[i]</code> as <code>true</code>.</li><li>Add <code>nums[i]</code> to <code>perm</code>.</li><li>Recurse to build further.</li><li>Backtrack: remove <code>nums[i]</code> and mark <code>pick[i]</code> as <code>false</code>.</li></ul></li></ul></li><li>Return <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/permutations/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Backtracking · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    List&lt;List&lt;Integer&gt;&gt; res;
+    public List&lt;List&lt;Integer&gt;&gt; permute(int[] nums) {
+        res = new ArrayList&lt;&gt;();
+        backtrack(new ArrayList&lt;&gt;(), nums, new boolean[nums.length]);
+        return res;
+    }
+
+    public void backtrack(List&lt;Integer&gt; perm, int[] nums, boolean[] pick) {
+        if (perm.size() == nums.length) {
+            res.add(new ArrayList&lt;&gt;(perm));
+            return;
+        }
+        for (int i = 0; i &lt; nums.length; i++) {
+            if (!pick[i]) {
+                perm.add(nums[i]);
+                pick[i] = true;
+                backtrack(perm, nums, pick);
+                perm.remove(perm.size() - 1);
+                pick[i] = false;
+            }
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/permutations/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Backtracking · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    List&lt;List&lt;int&gt;&gt; res;
+    public List&lt;List&lt;int&gt;&gt; Permute(int[] nums) {
+        res = new List&lt;List&lt;int&gt;&gt;();
+        Backtrack(new List&lt;int&gt;(), nums, new bool[nums.Length]);
+        return res;
+    }
+
+    private void Backtrack(List&lt;int&gt; perm, int[] nums, bool[] pick) {
+        if (perm.Count == nums.Length) {
+            res.Add(new List&lt;int&gt;(perm));
+            return;
+        }
+        for (int i = 0; i &lt; nums.Length; i++) {
+            if (!pick[i]) {
+                perm.Add(nums[i]);
+                pick[i] = true;
+                Backtrack(perm, nums, pick);
+                perm.RemoveAt(perm.Count - 1);
+                pick[i] = false;
+            }
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n! * n)</code></li><li>Space complexity: <code>O(n! * n)</code> for the output list.</li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution"><summary><span class="qa-num">4</span><span>Backtracking (Bit Mask)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>We want to generate all permutations, but instead of using a boolean <code>pick</code> array,
+we use a <strong>bitmask</strong> (<code>mask</code>) to track which elements in <code>nums</code> have been used.</p>
+<ul><li>Each bit in <code>mask</code> represents whether an index <code>i</code> is used.</li><li>Example with 4 numbers:
+<ul><li><code>mask = 0101</code> means indices 0 and 2 are already chosen.</li></ul></li><li>This makes checking usage extremely fast using:
+<ul><li><code>(mask &amp; (1 &lt;&lt; i))</code> → checks if index <code>i</code> is used.</li><li><code>(mask | (1 &lt;&lt; i))</code> → marks index <code>i</code> as used for the next recursive call.</li></ul></li></ul>
+<p>We build permutations by trying every unused index at each step until we've chosen all numbers.</p>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Start with:
+<ul><li>empty permutation <code>perm</code></li><li><code>mask = 0</code> meaning nothing is used yet</li></ul></li><li>If <code>perm</code> has length equal to <code>nums</code>, add a copy to the result.</li><li>Loop through all indices <code>i</code> in <code>nums</code>:
+<ul><li>If bit <code>i</code> in <code>mask</code> is <code>0</code> → number not used:
+<ul><li>Append <code>nums[i]</code> to <code>perm</code></li><li>Recurse with <code>mask</code> updated to mark <code>i</code> as used</li><li>Backtrack: remove the last element from <code>perm</code></li></ul></li></ul></li><li>Continue until all permutations are generated.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/permutations/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Backtracking (Bit Mask) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    List&lt;List&lt;Integer&gt;&gt; res = new ArrayList&lt;&gt;();
+
+    public List&lt;List&lt;Integer&gt;&gt; permute(int[] nums) {
+        backtrack(new ArrayList&lt;&gt;(), nums, 0);
+        return res;
+    }
+
+    private void backtrack(List&lt;Integer&gt; perm, int[] nums, int mask) {
+        if (perm.size() == nums.length) {
+            res.add(new ArrayList&lt;&gt;(perm));
+            return;
+        }
+        for (int i = 0; i &lt; nums.length; i++) {
+            if ((mask &amp; (1 &lt;&lt; i)) == 0) {
+                perm.add(nums[i]);
+                backtrack(perm, nums, mask | (1 &lt;&lt; i));
+                perm.remove(perm.size() - 1);
+            }
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/permutations/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Backtracking (Bit Mask) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    List&lt;List&lt;int&gt;&gt; res = new List&lt;List&lt;int&gt;&gt;();
+
+    public List&lt;List&lt;int&gt;&gt; Permute(int[] nums) {
+        Backtrack(new List&lt;int&gt;(), nums, 0);
+        return res;
+    }
+
+    private void Backtrack(List&lt;int&gt; perm, int[] nums, int mask) {
+        if (perm.Count == nums.Length) {
+            res.Add(new List&lt;int&gt;(perm));
+            return;
+        }
+        for (int i = 0; i &lt; nums.Length; i++) {
+            if ((mask &amp; (1 &lt;&lt; i)) == 0) {
+                perm.Add(nums[i]);
+                Backtrack(perm, nums, mask | (1 &lt;&lt; i));
+                perm.RemoveAt(perm.Count - 1);
+            }
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n! * n)</code></li><li>Space complexity: <code>O(n! * n)</code> for the output list.</li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-5"><details class="dsa-solution" open><summary><span class="qa-num">5</span><span>Backtracking (Optimal) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a4-intuition">Intuition<a class="anchor" href="#a4-intuition" aria-label="Link">#</a></h3>
+<p>This approach generates permutations <strong>in-place</strong> by swapping elements.</p>
+<p>Instead of creating new lists or tracking visited elements, we treat the array as divided into:</p>
+<ul><li><strong>Fixed prefix</strong> (positions <code>0</code> to <code>idx - 1</code>)</li><li><strong>Free suffix</strong> (positions <code>idx</code> to end)</li></ul>
+<p>At each step:</p>
+<ol><li>We choose which element should go into position <code>idx</code>.</li><li>We do this by swapping every element <code>i ≥ idx</code> with <code>idx</code>.</li><li>After placing a number at position <code>idx</code>, we recursively fill the next index.</li><li>When recursion returns, we <strong>swap back</strong> to restore the original list (backtracking).</li></ol>
+<p>This gives all permutations efficiently and uses <strong>O(1) extra space</strong> (besides recursion).</p>
+<h3 id="a4-algorithm">Algorithm<a class="anchor" href="#a4-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Start backtracking from <code>idx = 0</code>.</li><li>If <code>idx == len(nums)</code>, we have a full permutation → append a copy to result.</li><li>For each index <code>i</code> from <code>idx</code> to end:
+<ul><li>Swap <code>nums[idx]</code> and <code>nums[i]</code>
+(placing <code>nums[i]</code> in the current position)</li><li>Recurse with <code>idx + 1</code></li><li>Swap back to restore original order (backtracking)</li></ul></li><li>Continue until all permutations are generated.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/permutations/4/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Backtracking (Optimal) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    List&lt;List&lt;Integer&gt;&gt; res;
+    public List&lt;List&lt;Integer&gt;&gt; permute(int[] nums) {
+        res = new ArrayList&lt;&gt;();
+        backtrack(nums, 0);
+        return res;
+    }
+
+    public void backtrack(int[] nums, int idx) {
+        if (idx == nums.length) {
+            List&lt;Integer&gt; perm = new ArrayList&lt;&gt;();
+            for (int num : nums) perm.add(num);
+            res.add(perm);
+            return;
+        }
+        for (int i = idx; i &lt; nums.length; i++) {
+            swap(nums, idx, i);
+            backtrack(nums, idx + 1);
+            swap(nums, idx, i);
+        }
+    }
+
+    private void swap(int[] nums, int i, int j) {
+        int temp = nums[i];
+        nums[i] = nums[j];
+        nums[j] = temp;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/permutations/4/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Backtracking (Optimal) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private List&lt;List&lt;int&gt;&gt; res;
+
+    public List&lt;List&lt;int&gt;&gt; Permute(int[] nums) {
+        res = new List&lt;List&lt;int&gt;&gt;();
+        Backtrack(nums, 0);
+        return res;
+    }
+
+    private void Backtrack(int[] nums, int idx) {
+        if (idx == nums.Length) {
+            res.Add(new List&lt;int&gt;(nums));
+            return;
+        }
+        for (int i = idx; i &lt; nums.Length; i++) {
+            Swap(nums, idx, i);
+            Backtrack(nums, idx + 1);
+            Swap(nums, idx, i);
+        }
+    }
+
+    private void Swap(int[] nums, int i, int j) {
+        int temp = nums[i];
+        nums[i] = nums[j];
+        nums[j] = temp;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n! * n)</code></li><li>Space complexity: <code>O(n! * n)</code> for the output list.</li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Each depth uses one previously unused input position.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Restore used flags or swaps on return so sibling branches see the original state.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Backtracking (Optimal). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/permutations.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-combination-sum.html"><small>← Previous</small><span>Combination Sum</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-subsets-ii.html"><small>Next →</small><span>Subsets II</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exception Handling · Knowledge Hub</title>
+<meta name="description" content="Catch failures where you can recover, translate a contract, or terminate an operation cleanly; preserve evidence and state correctness. Use `throw;` to rethrow inside a catch, InnerException for meaningful wrapping, and awaited Tasks to observe asynchronous failures. Cancellation is a separate outco">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="exception-handling">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🛡️ Exception Handling</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🛡️ Exception Handling</span></div><h1>Exception Handling</h1><div class="tags"><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=exceptions">#exceptions</a><a class="tag" href="../index.html?tag=error-handling">#error-handling</a><a class="tag" href="../index.html?tag=dotnet">#dotnet</a><a class="tag" href="../index.html?tag=async">#async</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Exception Handling/exception-handling.md</code>, <code>Exception Handling/exceptionhandling.cs</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Failure boundaries and exception contracts</a><a href="#lesson-2">Stack traces, filters and cleanup</a><a href="#lesson-3">Parallel failures and complete observation</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Catch failures where you can recover, translate a contract, or terminate an operation cleanly; preserve evidence and state correctness.</li><li>Use <code>throw;</code> to rethrow inside a catch, InnerException for meaningful wrapping, and awaited Tasks to observe asynchronous failures.</li><li>Cancellation is a separate outcome; finally and disposal release resources but do not roll back completed business operations.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Failure boundaries and exception contracts</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Catch where the application can recover, translate the failure or add useful context. Work through the supplier example while keeping cancellation distinct from a dependency failure.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="an-exception-is-an-alternative-exit-from-an-operation">An exception is an alternative exit from an operation<a class="anchor" href="#an-exception-is-an-alternative-exit-from-an-operation" aria-label="Link">#</a></h3>
+<p>A useful exception strategy describes three things: the caller's contract, what state may have changed, and which boundary owns the response. The goal is not to surround every line with catch blocks. A service can recover from a missing optional file, translate a dependency failure into an application error, or let an unexpected defect reach the host's error boundary. Silently continuing after an unknown partial failure can be worse than failing the operation.</p>
+<p>Treat validation, cancellation, and failure as distinct outcomes. Invalid user input is often represented with a validation result or <code>TryParse</code>; an invalid programmer argument may justify <code>ArgumentException</code>. Caller cancellation should generally propagate as <code>OperationCanceledException</code>, not become a misleading dependency outage. Exceptions also do not roll back side effects: if an email was sent before a database failure, catching the exception cannot unsend it.</p></div>
+<div class="lesson-note note-body" data-source="Exception Handling/exception-handling.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="c-exception-handling---complete-interview-guide">C# Exception Handling - Complete Interview Guide<a class="anchor" href="#c-exception-handling---complete-interview-guide" aria-label="Link">#</a></h3>
+<hr></details><h3 id="topic-overview">📌 Topic Overview</h3><p>An <strong>Exception</strong> in C# is an object representing a runtime error or abnormal condition that disrupts the normal execution flow of a program.</p>
+<p><strong>Exception Handling</strong> is the process of catching and managing runtime errors gracefully using <code>try</code>, <code>catch</code>, <code>finally</code>, and <code>throw</code> blocks to prevent abnormal application crashes and present meaningful feedback to end users.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text"> ┌──────────────────────────────────────────────────────────────────────────────────┐
+ │                          CLR EXCEPTION EXECUTION PIPELINE                        │
+ ├──────────────────────────────────────────────────────────────────────────────────┤
+ │ 1. Runtime Error Occurs ──► 2. CLR Instantiates Exception Object                 │
+ │ 3. CLR Searches Call Stack for Matching &#x27;catch&#x27; Block                            │
+ │ 4. If Found ──► Executes &#x27;catch&#x27; and &#x27;finally&#x27; blocks                            │
+ │ 5. If NOT Found ──► Unhandled Exception! Application Crashes &amp; Dumps Stack Trace │
+ └──────────────────────────────────────────────────────────────────────────────────┘</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Exception Handling/exception-handling.md"><h3 id="errors-vs-exceptions">💥 Errors vs. Exceptions</h3><div class="table-wrap"><table><thead><tr><th>Error Category</th><th>Description</th><th>Can be Handled at Runtime?</th><th>Example</th></tr></thead><tbody><tr><td><strong>Compile-Time Error</strong></td><td>Syntax, type mismatch, or missing symbol errors caught by compiler.</td><td>❌ No (Prevents compilation)</td><td>Missing semicolon <code>;</code>, undeclared variable.</td></tr><tr><td><strong>Runtime Error (Exception)</strong></td><td>Unexpected condition during program execution.</td><td>✅ <strong>Yes</strong> (Via <code>try-catch</code>)</td><td><code>DivideByZeroException</code>, <code>NullReferenceException</code>.</td></tr><tr><td><strong>Logical Error</strong></td><td>Code compiles and runs fine, but produces incorrect output.</td><td>❌ No (Requires bug fix)</td><td>Calculating <code>tax = price * 1.5</code> instead of <code>price * 0.15</code>.</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Exception Handling/exception-handling.md"><h3 id="exception-handling-keywords">🔑 Exception Handling Keywords</h3><ol><li><strong><code>try</code></strong>: Encloses a block of code that might throw an exception.</li><li><strong><code>catch</code></strong>: Handles specific exception types thrown within the <code>try</code> block. Can have multiple <code>catch</code> blocks arranged from <strong>most specific to most general</strong>.</li><li><strong><code>finally</code></strong>: Encloses a cleanup block that <strong>ALWAYS executes</strong>, regardless of whether an exception occurred or if a <code>return</code> statement was executed inside <code>try</code>.</li><li><strong><code>throw</code></strong>: Explicitly raises an exception object.</li><li><strong><code>when</code> (Exception Filter)</strong>: Evaluates a boolean condition before entering the <code>catch</code> block (C# 6.0+).</li></ol>
+<hr></div>
+<div class="lesson-note note-body" data-source="Exception Handling/exception-handling.md"><h3 id="the-systemexception-base-class">🧱 The <code>System.Exception</code> Base Class</h3><p>All exceptions in .NET derive directly or indirectly from <code>System.Exception</code>.</p>
+<h5 id="essential-properties">Essential Properties<a class="anchor" href="#essential-properties" aria-label="Link">#</a></h5>
+<ul><li><strong><code>Message</code></strong>: Explains the cause of the exception.</li><li><strong><code>StackTrace</code></strong>: Contains the full call stack (class name, method name, file path, line number) leading up to where the exception was thrown.</li><li><strong><code>InnerException</code></strong>: References the underlying exception that triggered the current exception (used for exception wrapping).</li><li><strong><code>Source</code></strong>: Application or assembly name that threw the exception.</li><li><strong><code>HelpLink</code></strong>: URL or help file link providing troubleshooting guidance.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Exception Handling/exception-handling.md"><h3 id="exception-filters-when-clause">🌐 Exception Filters (<code>when</code> Clause)</h3><p>Introduced in C# 6.0, <strong>Exception Filters</strong> allow catching an exception ONLY if a specified condition evaluates to <code>true</code>.</p>
+<p>Unlike standard <code>catch</code> blocks with <code>if</code> checks inside, exception filters do <strong>NOT unwind the call stack</strong> unless the filter condition is met.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Net.Http;
+
+public class FilterDemo
+{
+    public static void FetchData()
+    {
+        try
+        {
+            // Network request
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            Console.WriteLine(&quot;Resource not found (404).&quot;);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            Console.WriteLine(&quot;Unauthorized access (401).&quot;);
+        }
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Exception Handling/exception-handling.md"><h3 id="inner-exception--exception-wrapping">🔗 Inner Exception &amp; Exception Wrapping</h3><p><strong>InnerException</strong> allows wrapping low-level technical exceptions (e.g., <code>SqlException</code>) inside meaningful high-level business domain exceptions (e.g., <code>OrderProcessingException</code>).</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class OrderService
+{
+    public void ProcessOrder(int orderId)
+    {
+        try
+        {
+            // Database operation throws SqlException
+        }
+        catch (SqlException dbEx)
+        {
+            // Wrap low-level dbEx inside high-level OrderProcessingException
+            throw new OrderProcessingException($&quot;Failed to process order #{orderId}&quot;, dbEx);
+        }
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Exception Handling/exception-handling.md"><h3 id="how-to-create-custom-exception-classes">🛠️ How to Create Custom Exception Classes</h3><p>When creating custom domain exceptions:</p>
+<ol><li>Inherit from <code>System.Exception</code>.</li><li>Provide the 3 standard constructors (Default, Message, Message + InnerException).</li><li>Decorate with <code>[Serializable]</code> if supporting cross-AppDomain/RPC serialization.</li></ol>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+
+[Serializable]
+public class InvalidUserAgeException : Exception
+{
+    // 1. Default constructor
+    public InvalidUserAgeException() : base(&quot;User age is invalid.&quot;) { }
+
+    // 2. Constructor accepting custom message
+    public InvalidUserAgeException(string message) : base(message) { }
+
+    // 3. Constructor accepting custom message and inner exception
+    public InvalidUserAgeException(string message, Exception innerException) 
+        : base(message, innerException) { }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-1-translate-a-supplier-failure-without-losing-its-cause">Example 1: translate a supplier failure without losing its cause<a class="anchor" href="#example-1-translate-a-supplier-failure-without-losing-its-cause" aria-label="Link">#</a></h3>
+<p>This client returns null for the supplier's documented missing-stock response. Other unsuccessful status codes produce an HTTP exception, and transport errors are translated into a dependency-specific exception with their original cause intact. The injected <code>HttpClient</code> has its base address configured elsewhere.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System.Net;
+using System.Net.Http.Json;
+
+public sealed record SupplierStock(string Sku, int Available);
+
+public sealed class SupplierUnavailableException : Exception
+{
+    public SupplierUnavailableException() : base(&quot;Supplier is unavailable.&quot;) { }
+    public SupplierUnavailableException(string message) : base(message) { }
+    public SupplierUnavailableException(string message, Exception inner)
+        : base(message, inner) { }
+}
+
+public sealed class SupplierClient(HttpClient http)
+{
+    public async Task&lt;SupplierStock?&gt; GetStockAsync(string sku, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sku);
+        try
+        {
+            using var response = await http.GetAsync(
+                &quot;stock/&quot; + Uri.EscapeDataString(sku), ct);
+            if (response.StatusCode == HttpStatusCode.NotFound) return null;
+            response.EnsureSuccessStatusCode();
+
+            return await response.Content.ReadFromJsonAsync&lt;SupplierStock&gt;(
+                cancellationToken: ct)
+                ?? throw new InvalidDataException(&quot;Supplier returned an empty stock document.&quot;);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new SupplierUnavailableException(
+                &quot;Could not retrieve supplier stock.&quot;, ex);
+        }
+    }
+}</code></pre></div>
+<p>The wrapper means the supplier lookup failed; it does not assert the failure is transient. A 401 from a misconfigured integration should not be retried indefinitely. Malformed JSON remains distinguishable from HTTP transport/status failure, and cancellation is not caught here. An application boundary can map the dependency exception to a generic response while recording the exception chain privately. Do not expose raw upstream response bodies, connection details, or stack traces to API consumers.</p>
+<p>The argument check above is inside an async method, so it faults the returned Task rather than guaranteeing a synchronous throw at invocation time. If an API requires synchronous usage-error validation, put the check in a non-async public wrapper that returns a private async implementation's Task.</p>
+<blockquote class="note-quote callout-gotcha"><p>Avoid logging the same exception at every service layer and then rethrowing it. Translate where the abstraction changes, and log at the boundary that handles the failure. Use structured context that identifies the operation without recording credentials or confidential payloads.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>Who owns the failure?</h3><p class="viz-sub">Each boundary should have a specific job rather than catching everything repeatedly.</p><div class="flow"><div class="node a"><b>Dependency</b><small>HTTP or database failure</small></div><div class="arrow">→</div><div class="node p"><b>Adapter</b><small>Translate with InnerException</small></div><div class="arrow">→</div><div class="node y"><b>Application boundary</b><small>Recover or stop; record context</small></div><div class="arrow">→</div><div class="node g"><b>Transport response</b><small>Safe public error contract</small></div></div></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">When should a service catch an exception instead of letting it propagate?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Catch where the service can recover, translate a lower-level failure into its public contract, or end an operation at an owned boundary. Do not swallow an unexpected failure and pretend success. Preserve diagnostic information and consider which side effects already happened. Expected input rejection often fits an explicit result better than an exception.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Contract → recovery → state → boundary.</em> "I catch a documented missing optional resource locally, translate an unavailable dependency at its adapter, and let unexpected defects reach the host boundary. Each catch must change something meaningful about handling." Use the supplier example.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Should every method log and rethrow?</strong> No; that usually creates duplicate incidents.</li><li><strong>Should exceptions be classified by Message?</strong> No; use stable types and codes.</li><li><strong>Does catching roll back a transaction?</strong> No; transaction rollback or disposal follows the transaction's own contract.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">How should cancellation and retries interact with exception handling?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Caller cancellation normally propagates as cancellation rather than being wrapped as an application outage. Distinguish it from dependency timeouts using the operation's token and timeout contract. Retry only failures known to be transient, within a bounded attempt/time budget. Retrying a write requires idempotency or another way to avoid repeating side effects after an ambiguous result.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Outcome classification → retry eligibility → duplicate-effect risk.</em> "A cancelled caller should stop work; a transient supplier failure may justify a bounded retry. A timed-out payment may already have succeeded, so I need an idempotency key before retrying." Avoid catch-all retry loops.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does catch(Exception) include cancellation?</strong> Yes; OperationCanceledException derives from Exception.</li><li><strong>Does cancellation undo earlier writes?</strong> No; rollback or compensation must be designed separately.</li><li><strong>Should all HTTP errors be retried?</strong> No; configuration/authentication failures and other permanent failures need different handling.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Stack traces, filters and cleanup</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Keep the original cause visible while understanding when handlers are selected and cleanup runs. The filter diagram makes the difference between handler selection and stack unwinding concrete.</p>
+<div class="lesson-note note-body" data-source="Exception Handling/exception-handling.md"><h3 id="throw-vs-throw-ex-critical-interview-trap">🚨 <code>throw;</code> vs. <code>throw ex;</code> (Critical Interview Trap 🔥)</h3><blockquote class="note-quote"><p>💡 <strong>Golden Rule</strong>: <strong>ALWAYS use <code>throw;</code> to re-throw exceptions.</strong> NEVER use <code>throw ex;</code>.</p></blockquote>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">try
+{
+    // Risky database operation
+}
+catch (SqlException ex)
+{
+    // ❌ BAD: Destroys original StackTrace! Reset line number to current catch block!
+    // throw ex; 
+
+    // ✅ GOOD: Preserves original StackTrace intact!
+    throw; 
+}</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Exception Handling/exception-handling.md"><h3 id="when-does-a-finally-block-not-execute">❓ When does a <code>finally</code> block NOT execute?</h3><p>The <code>finally</code> block executes <strong>almost 100% of the time</strong> (even if <code>try</code> contains <code>return;</code>). However, it will <strong>NOT execute</strong> under these 3 rare conditions:</p>
+<ol><li>Calling <strong><code>Environment.Exit(0)</code></strong> or <strong><code>Environment.FailFast()</code></strong> inside the <code>try</code> block.</li><li>The operating system process crashes or is killed abruptly via Task Manager (<code>kill -9</code>).</li><li>An unrecoverable hardware failure or power outage occurs.</li></ol>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="preserve-the-diagnostic-chain">Preserve the diagnostic chain<a class="anchor" href="#preserve-the-diagnostic-chain" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Intent</th><th>Technique</th><th>Diagnostic effect</th></tr></thead><tbody><tr><td>Continue propagating from the current catch</td><td><code>throw;</code></td><td>Retains the original throw origin</td></tr><tr><td>Explain a failure at a new abstraction boundary</td><td>New exception with <code>innerException</code></td><td>Adds context while preserving the cause</td></tr><tr><td>Rethrow later outside the catch</td><td><code>ExceptionDispatchInfo.Capture(ex).Throw()</code></td><td>Preserves captured exception information</td></tr><tr><td>Report expected user input failure</td><td>Validation result or Try-pattern</td><td>Avoids exception-driven normal control flow</td></tr></tbody></table></div>
+<p>Do not parse <code>Message</code> text to decide a recovery policy; messages can change or be localized. Use exception types, status/error codes, and explicit contract data. <code>Exception.ToString()</code> normally includes the type, message, stack, and inner chain for diagnostics, but treat it as potentially sensitive server-side information.</p></div>
+<div class="lesson-explanation prose"><h3 id="corrections-and-cleanup-rules">Corrections and cleanup rules<a class="anchor" href="#corrections-and-cleanup-rules" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> The original withdrawal example throws <code>InvalidUserAgeException</code> for insufficient funds. That misstates the contract. Use an accurately named outcome or exception, and reject nonpositive withdrawal amounts too. The separate source-code example uses the better name <code>InsufficientFundsException</code>, although creating a lower-level exception merely to wrap it adds little value.</li><li><strong>Correction:</strong> Stack traces are not guaranteed to contain every source line or the complete logical history. Symbols, optimization, inlining, and async transformations affect what is available. <code>throw ex;</code> restarts the trace at that rethrow location; it does not erase the separate InnerException chain.</li><li><strong>Correction:</strong> Finally runs when control leaves its protected region through normal completion, return, or ordinary managed exception unwinding. It cannot guarantee cleanup after process termination, FailFast, a fatal runtime failure, or power loss. It also cannot execute while an operation remains stuck and never leaves the region.</li><li><strong>Correction:</strong> <code>[Serializable]</code> and formatter-based exception serialization are legacy concerns, not a requirement for new .NET 8 exceptions. Relevant serialization constructors and APIs are obsolete in .NET 8. For new code, omit that machinery unless a specific compatibility contract requires it.</li><li><strong>Correction:</strong> Exception filters run during handler selection before stack unwinding. Keep them side-effect-free and fast; outer filters can run before inner finally blocks release resources. Do not use a filter to mutate business state or perform a network call.</li></ul>
+<p>Use <code>using</code> and <code>await using</code> for the resource's supported disposal interface. They structure cleanup; they are not substitutes for transactions or compensating actions. A failure during cleanup can mask a primary exception, so avoid deliberately throwing from finally and define how cleanup errors are recorded. Retry only known transient operations, with a limit, time budget, backoff, and idempotency protection for side effects.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Selection happens before unwinding</h3><p class="viz-sub">An outer exception filter can run while inner resources are still held.</p><div class="timeline"><div class="tl-item r"><b>Throw inside protected work</b>Normal control flow stops.</div><div class="tl-item y"><b>Search handlers and evaluate filters</b>Choose an eligible catch before unwinding toward it.</div><div class="tl-item a"><b>Unwind inner scopes</b>Run intervening finally/disposal cleanup.</div><div class="tl-item g"><b>Enter selected catch</b>Recover, translate, or rethrow with the chosen policy.</div></div></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">How do throw, throw ex, wrapping, and ExceptionDispatchInfo differ?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Inside a catch, <code>throw;</code> continues propagation while preserving the original throw origin. <code>throw ex;</code> resets stack-trace information at that rethrow point. Wrapping in a new exception adds a new abstraction-level context and should preserve the original as InnerException. ExceptionDispatchInfo supports preserving exception information when rethrowing later outside the original catch.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Intent → syntax → evidence.</em> "For the same failure I use bare throw; for a changed abstraction I wrap with the original cause. I preserve a captured exception explicitly if propagation is deferred." Explain which layer should own the eventual log.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does wrapping preserve the original trace?</strong> The inner exception retains its own diagnostic information.</li><li><strong>Can bare throw be used anywhere?</strong> No; it rethrows within a catch context.</li><li><strong>Do traces always show line numbers?</strong> No; suitable symbols and build/runtime information are required.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">Does finally always execute, and what can go wrong during cleanup?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Finally runs when control leaves its region through ordinary managed paths, including returns and exceptions. It cannot guarantee execution after abrupt termination or fatal runtime failure, and an operation that never exits has not reached cleanup. A cleanup exception can mask the primary failure. Prefer structured disposal and avoid throwing from finally without a carefully defined policy.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Normal guarantee → exceptional limits → practical ownership.</em> "I use using or await using for owned resources, but I do not rely on cleanup for crash durability. Persistent state needs transactions or recovery protocols." Explain that async disposal must be supported by the type.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does Environment.FailFast run finally?</strong> No.</li><li><strong>Can cleanup fail?</strong> Yes; writing/flushing/disposal can throw.</li><li><strong>Should new .NET 8 exceptions include formatter serialization?</strong> Usually no; legacy serialization APIs are obsolete.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Parallel failures and complete observation</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Awaiting a combined task and inspecting all its failures are related but different operations. Use the report example and outcome table before answering the multiple-failure question.</p>
+<div class="lesson-note note-body" data-source="Exception Handling/exception-handling.md"><h3 id="complete-code-example">💻 Complete Code Example</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+
+public class ExceptionHandlingDemo
+{
+    public static void Main()
+    {
+        try
+        {
+            Console.WriteLine(&quot;Enter account balance:&quot;);
+            int balance = int.Parse(Console.ReadLine() ?? &quot;0&quot;);
+
+            Console.WriteLine(&quot;Enter withdrawal amount:&quot;);
+            int withdrawal = int.Parse(Console.ReadLine() ?? &quot;0&quot;);
+
+            WithdrawMoney(balance, withdrawal);
+        }
+        catch (FormatException ex)
+        {
+            Console.WriteLine($&quot;[FORMAT ERROR]: Invalid number input. {ex.Message}&quot;);
+        }
+        catch (InvalidUserAgeException ex)
+        {
+            Console.WriteLine($&quot;[BUSINESS ERROR]: {ex.Message}&quot;);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($&quot;[UNHANDLED ERROR]: {ex.Message}&quot;);
+        }
+        finally
+        {
+            Console.WriteLine(&quot;[CLEANUP]: Closing connections and releasing resources.&quot;);
+        }
+    }
+
+    private static void WithdrawMoney(int balance, int amount)
+    {
+        if (amount &gt; balance)
+        {
+            throw new InvalidUserAgeException($&quot;Insufficient balance! Requested {amount:C}, available {balance:C}.&quot;);
+        }
+
+        Console.WriteLine($&quot;✅ Successfully withdrew {amount:C}. Remaining: {balance - amount:C}&quot;);
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Exception Handling/exception-handling.md"><h3 id="notes--best-practices-summary">📝 Notes &amp; Best Practices Summary</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">===================================================================================
+                   EXCEPTION HANDLING CHEAT SHEET
+===================================================================================
+
+• try-catch-finally      ➜ Catch runtime errors, perform cleanup in finally block.
+• throw vs throw ex      ➜ ALWAYS use &#x27;throw;&#x27; to preserve original StackTrace.
+• Catch Ordering         ➜ Arrange catch blocks from Most Specific to Most General (Exception last).
+• Exception Filters      ➜ Use &#x27;catch (Exception ex) when (condition)&#x27; to filter without stack unwinding.
+• Custom Exceptions      ➜ Inherit from Exception; provide 3 standard constructors.
+• Do NOT catch Exception ➜ Avoid empty &#x27;catch (Exception)&#x27; blocks that swallow errors blindly!
+===================================================================================</code></pre></div></div>
+<div class="lesson-note note-body" data-source="Exception Handling/exceptionhandling.cs"><details class="note-sec code-file" id="file-exceptionhandlingcs" open><summary>📄 exceptionhandling.cs<span class="muted small"> — Exception Handling/exceptionhandling.cs</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">exceptionhandling.cs</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.IO;
+
+namespace ExceptionHandlingDemo
+{
+    // Custom Domain Exception
+    public class InsufficientFundsException : Exception
+    {
+        public InsufficientFundsException() : base(&quot;Insufficient account balance.&quot;) { }
+        public InsufficientFundsException(string message) : base(message) { }
+        public InsufficientFundsException(string message, Exception innerException) 
+            : base(message, innerException) { }
+    }
+
+    class Program
+    {
+        static void Main(string[] args)
+        {
+            Console.WriteLine(&quot;=== C# Exception Handling Demo ===&quot;);
+
+            try
+            {
+                ProcessTransaction(accountBalance: 500, withdrawAmount: 1000);
+            }
+            catch (InsufficientFundsException ex) when (ex.InnerException != null)
+            {
+                Console.WriteLine($&quot;[FILTERED CATCH]: Caught InsufficientFundsException with InnerException!&quot;);
+                Console.WriteLine($&quot;Message: {ex.Message}&quot;);
+                Console.WriteLine($&quot;Inner Exception: {ex.InnerException.Message}&quot;);
+            }
+            catch (InsufficientFundsException ex)
+            {
+                Console.WriteLine($&quot;[BUSINESS CATCH]: {ex.Message}&quot;);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($&quot;[GENERAL CATCH]: {ex.Message}&quot;);
+            }
+            finally
+            {
+                Console.WriteLine(&quot;[FINALLY BLOCK]: Cleanup operations executed successfully.&quot;);
+            }
+        }
+
+        private static void ProcessTransaction(decimal accountBalance, decimal withdrawAmount)
+        {
+            try
+            {
+                if (withdrawAmount &gt; accountBalance)
+                {
+                    throw new InvalidOperationException($&quot;Cannot withdraw {withdrawAmount:C} from balance of {accountBalance:C}.&quot;);
+                }
+            }
+            catch (InvalidOperationException ioEx)
+            {
+                // Exception Wrapping: Wrap low-level InvalidOperationException inside domain-specific InsufficientFundsException
+                throw new InsufficientFundsException(&quot;Transaction declined due to insufficient balance.&quot;, ioEx);
+            }
+        }
+    }
+}</code></pre></div></details></div>
+<div class="lesson-explanation prose"><h3 id="example-2-inspect-every-failure-from-parallel-report-sections">Example 2: inspect every failure from parallel report sections<a class="anchor" href="#example-2-inspect-every-failure-from-parallel-report-sections" aria-label="Link">#</a></h3>
+<p>Independent report sections may fail concurrently. <code>Task.WhenAll</code> waits until every supplied task completes; the combined Task retains the collection of failures. Awaiting it propagates a failure, but a catch variable is not a reliable inventory of every failed task. Keep the combined Task when the boundary must record all underlying failures.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// These application operations return Task and honor ct.
+Task totals = report.BuildTotalsAsync(ct);
+Task trends = report.BuildTrendsAsync(ct);
+Task combined = Task.WhenAll(totals, trends);
+
+try
+{
+    await combined;
+}
+catch (Exception) when (combined.IsFaulted)
+{
+    foreach (var cause in combined.Exception!.Flatten().InnerExceptions)
+        logger.LogError(cause, &quot;Report section failed for {ReportId}&quot;, reportId);
+    throw; // This boundary records failures and aborts the report.
+}</code></pre></div>
+<p>The methods must be safe to run concurrently, with separate contexts where a dependency is not thread-safe. If one succeeds and the other fails, the successful work is not undone. If all complete without fault but one is cancelled, the combined Task is cancelled and this fault-only filter does not handle it. If faults and cancellations coexist, faulted status takes precedence. This catch is an intentional reporting boundary; an outer layer should avoid logging the same incident again.</p>
+<blockquote class="note-quote callout-gotcha"><p><code>Task.WhenAll</code> does not cancel sibling operations when one fails. Pass a shared cancellation token if the operations support cancellation and design who requests it. A method can also throw synchronously before returning its Task, so failures during task creation occur before this combined Task exists.</p></blockquote></div>
+<div class="lesson-visual"><div class="viz"><h3>WhenAll outcome rules</h3><p class="viz-sub">The combined Task completes only after all supplied tasks finish.</p><div class="table-wrap"><table><thead><tr><th>Child outcomes</th><th>Combined Task</th><th>Caller action</th></tr></thead><tbody><tr><td>All succeed</td><td class="hl-g">RanToCompletion</td><td>Continue</td></tr><tr><td>No faults; at least one cancellation</td><td class="hl">Canceled</td><td>Handle or propagate cancellation</td></tr><tr><td>At least one fault, with any other outcomes</td><td class="hl-r">Faulted</td><td>Inspect Exception for all recorded faults</td></tr></tbody></table></div></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">What happens when several awaited operations fail together?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A Task returned by WhenAll records faults from all supplied tasks and completes after all finish. Await propagates a failure; inspect the combined Task's Exception when all causes matter. When any task faults, the combined task is faulted even if another is cancelled. When none fault but one is cancelled, it is cancelled instead.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Combined Task → observation → sibling behavior.</em> "I retain the WhenAll Task to report every fault at the operation boundary. I do not assume a first failure cancels the rest or that success elsewhere is rolled back." Mention dependency concurrency safety.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does awaiting just the last started task suffice?</strong> No; every relevant operation needs observation.</li><li><strong>Can task creation itself throw?</strong> Yes; that may happen before WhenAll is constructed.</li><li><strong>Can parallel EF work share a DbContext?</strong> Not for concurrent operations; use separate suitable scopes/contexts.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/events-delegates-lambda.html"><small>← Previous</small><span>Events, Delegates &amp; Lambdas</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/file-handling.html"><small>Next →</small><span>File Handling</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

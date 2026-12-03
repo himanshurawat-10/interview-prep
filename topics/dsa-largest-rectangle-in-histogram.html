@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Largest Rectangle In Histogram · Knowledge Hub</title>
+<meta name="description" content="Find the largest rectangle of adjacent histogram bars.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-largest-rectangle-in-histogram">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Stack</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty hard">Hard</span><span class="muted">Stack</span></div><h1>Largest Rectangle In Histogram</h1><p class="lesson-intro">Find the largest rectangle of adjacent histogram bars.</p><p class="muted">5 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-largest-rectangle-in-histogram"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-4">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Find the largest rectangle of adjacent histogram bars. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/largest-rectangle-in-histogram/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[2, 1, 2]]
+Expected: 3</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Flush remaining bars using the array end as the right boundary.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Bars [2,1,2]</h3><div class="dsa-state"><div class="dsa-cell">push height2 at index0</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Read height1</h3><div class="dsa-state"><div class="dsa-cell">pop 2</div><div class="dsa-cell">width1</div><div class="dsa-cell">area2</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Flush at end</h3><div class="dsa-state"><div class="dsa-cell">height1 spans width3 → area3</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>The increasing stack identifies the first smaller boundary of each popped height.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Stack (One Pass). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O(n ^ 2)</code></td><td><code>O(1)</code></td></tr><tr><td><a href="#approach-2">2. Divide And Conquer (Segment Tree)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n log n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-3">3. Stack</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-4">4. Stack (One Pass)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-5">5. Stack (Optimal)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>For every bar, we try to treat it as the <strong>shortest bar</strong> in the rectangle.
+To find how wide this rectangle can extend, we look <strong>left</strong> and <strong>right</strong> until we hit a bar shorter than the current one.
+The width between these two boundaries gives the largest rectangle where this bar is the limiting height.
+We repeat this for every bar and keep track of the maximum rectangle found.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Let <code>maxArea</code> store the largest rectangle found.</li><li>For each index <code>i</code>:
+<ul><li>Let <code>height</code> be the height of the current bar.</li><li>Expand to the <strong>right</strong> until you find a bar shorter than <code>height</code>.</li><li>Expand to the <strong>left</strong> while bars are not shorter than <code>height</code>.</li><li>Compute the width between the boundaries.</li><li>Update <code>maxArea</code> with <code>height * width</code>.</li></ul></li><li>Return <code>maxArea</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/largest-rectangle-in-histogram/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int largestRectangleArea(int[] heights) {
+        int n = heights.length;
+        int maxArea = 0;
+
+        for (int i = 0; i &lt; n; i++) {
+            int height = heights[i];
+
+            int rightMost = i + 1;
+            while (rightMost &lt; n &amp;&amp; heights[rightMost] &gt;= height) {
+                rightMost++;
+            }
+
+            int leftMost = i;
+            while (leftMost &gt;= 0 &amp;&amp; heights[leftMost] &gt;= height) {
+                leftMost--;
+            }
+
+            rightMost--;
+            leftMost++;
+            maxArea = Math.max(maxArea, height * (rightMost - leftMost + 1));
+        }
+        return maxArea;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/largest-rectangle-in-histogram/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int LargestRectangleArea(int[] heights) {
+        int n = heights.Length;
+        int maxArea = 0;
+
+        for (int i = 0; i &lt; n; i++) {
+            int height = heights[i];
+
+            int rightMost = i + 1;
+            while (rightMost &lt; n &amp;&amp; heights[rightMost] &gt;= height) {
+                rightMost++;
+            }
+
+            int leftMost = i;
+            while (leftMost &gt;= 0 &amp;&amp; heights[leftMost] &gt;= height) {
+                leftMost--;
+            }
+
+            rightMost--;
+            leftMost++;
+            maxArea = Math.Max(maxArea, height * (rightMost - leftMost + 1));
+        }
+        return maxArea;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Divide And Conquer (Segment Tree)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>A large rectangle in the histogram must have some bar as its <strong>shortest bar</strong>.
+If we know the index of the <strong>minimum height bar</strong> in any range, then:</p>
+<ul><li>The largest rectangle that <strong>uses that bar as the limiting height</strong> spans the entire range.</li><li>Anything larger must lie <strong>entirely on the left</strong> or <strong>entirely on the right</strong> of that bar.</li></ul>
+<p>So we can solve the problem with a <strong>divide and conquer</strong> idea:</p>
+<ol><li>In a given range <code>[L, R]</code>, find the index of the smallest bar.</li><li>Compute:
+<ul><li>The area using this bar across the whole range.</li><li>The best area entirely in <code>[L, minIndex - 1]</code>.</li><li>The best area entirely in <code>[minIndex + 1, R]</code>.</li></ul></li><li>The answer for <code>[L, R]</code> is the maximum of those three.</li></ol>
+<p>To find the <strong>index of the minimum height quickly</strong> for any range, we use a <strong>segment tree</strong> built on heights. It supports “min index in range” queries in <code>O(log n)</code> time, which makes the whole divide-and-conquer efficient.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Build a <strong>segment tree</strong> over the heights array:
+<ul><li>Each node stores the index of the minimum height in its segment.</li></ul></li><li>Define a recursive function <code>solve(L, R)</code>:
+<ul><li>If <code>L &gt; R</code>, return <code>0</code>.</li><li>If <code>L == R</code>, return <code>heights[L]</code> (only one bar).</li><li>Use the segment tree to find <code>minIndex</code> = index of the smallest bar in <code>[L, R]</code>.</li><li>Compute:
+<ul><li><code>area_with_min = heights[minIndex] * (R - L + 1)</code></li><li><code>area_left = solve(L, minIndex - 1)</code></li><li><code>area_right = solve(minIndex + 1, R)</code></li></ul></li><li>Return <code>max(area_with_min, area_left, area_right)</code>.</li></ul></li><li>The final answer is <code>solve(0, n - 1)</code> where <code>n</code> is the number of bars.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/largest-rectangle-in-histogram/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Divide And Conquer (Segment Tree) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">class MinIdx_Segtree {
+    int n;
+    final int INF = (int) 1e9;
+    int[] A, tree;
+
+    public MinIdx_Segtree(int N, int[] heights) {
+        this.n = N;
+        this.A = heights;
+        while (Integer.bitCount(n) != 1) {
+            A = java.util.Arrays.copyOf(A, n + 1);
+            A[n] = INF;
+            n++;
+        }
+        tree = new int[2 * n];
+        build();
+    }
+
+    public void build() {
+        for (int i = 0; i &lt; n; i++) {
+            tree[n + i] = i;
+        }
+        for (int j = n - 1; j &gt;= 1; j--) {
+            int a = tree[j &lt;&lt; 1];
+            int b = tree[(j &lt;&lt; 1) + 1];
+            if (A[a] &lt;= A[b]) {
+                tree[j] = a;
+            } else {
+                tree[j] = b;
+            }
+        }
+    }
+
+    public void update(int i, int val) {
+        A[i] = val;
+        for (int j = (n + i) &gt;&gt; 1; j &gt;= 1; j &gt;&gt;= 1) {
+            int a = tree[j &lt;&lt; 1];
+            int b = tree[(j &lt;&lt; 1) + 1];
+            if (A[a] &lt;= A[b]) {
+                tree[j] = a;
+            } else {
+                tree[j] = b;
+            }
+        }
+    }
+
+    public int query(int ql, int qh) {
+        return query(1, 0, n - 1, ql, qh);
+    }
+
+    public int query(int node, int l, int h, int ql, int qh) {
+        if (ql &gt; h || qh &lt; l) return INF;
+        if (l &gt;= ql &amp;&amp; h &lt;= qh) return tree[node];
+        int a = query(node &lt;&lt; 1, l, (l + h) &gt;&gt; 1, ql, qh);
+        int b = query((node &lt;&lt; 1) + 1, ((l + h) &gt;&gt; 1) + 1, h, ql, qh);
+        if (a == INF) return b;
+        if (b == INF) return a;
+        return A[a] &lt;= A[b] ? a : b;
+    }
+}
+
+public class Solution {
+    public int getMaxArea(int[] heights, int l, int r, MinIdx_Segtree st) {
+        if (l &gt; r) return 0;
+        if (l == r) return heights[l];
+
+        int minIdx = st.query(l, r);
+        return Math.max(Math.max(getMaxArea(heights, l, minIdx - 1, st),
+                                getMaxArea(heights, minIdx + 1, r, st)),
+                        (r - l + 1) * heights[minIdx]);
+    }
+
+    public int largestRectangleArea(int[] heights) {
+        int n = heights.length;
+        MinIdx_Segtree st = new MinIdx_Segtree(n, heights);
+        return getMaxArea(heights, 0, n - 1, st);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/largest-rectangle-in-histogram/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Divide And Conquer (Segment Tree) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class MinIdx_Segtree {
+    private int n;
+    private readonly int INF = (int)1e9;
+    private int[] A, tree;
+
+    public MinIdx_Segtree(int N, int[] heights) {
+        this.n = N;
+        this.A = new int[heights.Length];
+        heights.CopyTo(this.A, 0);
+        while ((n &amp; (n - 1)) != 0) {
+            Array.Resize(ref A, n + 1);
+            A[n] = INF;
+            n++;
+        }
+        tree = new int[2 * n];
+        Build();
+    }
+
+    private void Build() {
+        for (int i = 0; i &lt; n; i++) {
+            tree[n + i] = i;
+        }
+        for (int j = n - 1; j &gt;= 1; j--) {
+            int a = tree[j &lt;&lt; 1];
+            int b = tree[(j &lt;&lt; 1) + 1];
+            tree[j] = A[a] &lt;= A[b] ? a : b;
+        }
+    }
+
+    public int Query(int ql, int qh) {
+        return Query(1, 0, n - 1, ql, qh);
+    }
+
+    private int Query(int node, int l, int h, int ql, int qh) {
+        if (ql &gt; h || qh &lt; l) return INF;
+        if (l &gt;= ql &amp;&amp; h &lt;= qh) return tree[node];
+        int a = Query(node &lt;&lt; 1, l, (l + h) &gt;&gt; 1, ql, qh);
+        int b = Query((node &lt;&lt; 1) + 1, ((l + h) &gt;&gt; 1) + 1, h, ql, qh);
+        if (a == INF) return b;
+        if (b == INF) return a;
+        return A[a] &lt;= A[b] ? a : b;
+    }
+}
+
+public class Solution {
+    public int LargestRectangleArea(int[] heights) {
+        int n = heights.Length;
+        MinIdx_Segtree st = new MinIdx_Segtree(n, heights);
+        return GetMaxArea(heights, 0, n - 1, st);
+    }
+
+    private int GetMaxArea(int[] heights, int l, int r, MinIdx_Segtree st) {
+        if (l &gt; r) return 0;
+        if (l == r) return heights[l];
+
+        int minIdx = st.Query(l, r);
+        return Math.Max(
+            Math.Max(GetMaxArea(heights, l, minIdx - 1, st),
+                    GetMaxArea(heights, minIdx + 1, r, st)),
+                    (r - l + 1) * heights[minIdx]);
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n log n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Stack</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>For each bar, we want to know how far it can stretch left and right <strong>before bumping into a shorter bar</strong>.
+That distance tells us the widest rectangle where this bar is the limiting height.
+To efficiently find the nearest smaller bar on both sides, we use a <strong>monotonic stack</strong> that keeps indices of bars in increasing height order.
+This lets us compute boundaries in linear time instead of checking outward for every bar.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Use a stack to find, for each index <code>i</code>, the nearest smaller bar on the <strong>left</strong>:
+<ul><li>If the current bar is shorter than the bar on top of the stack, pop until this is no longer true.</li><li>The top of the stack becomes the left boundary.</li><li>If the stack is empty, no smaller bar exists, so left boundary is <code>-1</code>.</li></ul></li><li>Repeat the same process from right to left to find the nearest smaller bar on the <strong>right</strong>:
+<ul><li>If no smaller bar exists, the right boundary is <code>n</code>.</li></ul></li><li>For each bar:
+<ul><li>Expand between the boundaries and compute its max rectangle:
+<code>height[i] * (right - left - 1)</code></li></ul></li><li>Return the largest area found.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/largest-rectangle-in-histogram/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Stack · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int largestRectangleArea(int[] heights) {
+        int n = heights.length;
+        int[] leftMost = new int[n];
+        int[] rightMost = new int[n];
+        Stack&lt;Integer&gt; stack = new Stack&lt;&gt;();
+
+        for (int i = 0; i &lt; n; i++) {
+            leftMost[i] = -1;
+            while (!stack.isEmpty() &amp;&amp; heights[stack.peek()] &gt;= heights[i]) {
+                stack.pop();
+            }
+            if (!stack.isEmpty()) {
+                leftMost[i] = stack.peek();
+            }
+            stack.push(i);
+        }
+
+        stack.clear();
+        for (int i = n - 1; i &gt;= 0; i--) {
+            rightMost[i] = n;
+            while (!stack.isEmpty() &amp;&amp; heights[stack.peek()] &gt;= heights[i]) {
+                stack.pop();
+            }
+            if (!stack.isEmpty()) {
+                rightMost[i] = stack.peek();
+            }
+            stack.push(i);
+        }
+
+        int maxArea = 0;
+        for (int i = 0; i &lt; n; i++) {
+            leftMost[i] += 1;
+            rightMost[i] -= 1;
+            maxArea = Math.max(maxArea, heights[i] * (rightMost[i] - leftMost[i] + 1));
+        }
+        return maxArea;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/largest-rectangle-in-histogram/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Stack · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int LargestRectangleArea(int[] heights) {
+        int n = heights.Length;
+        int[] leftMost = new int[n];
+        int[] rightMost = new int[n];
+        Stack&lt;int&gt; stack = new Stack&lt;int&gt;();
+
+        for (int i = 0; i &lt; n; i++) {
+            leftMost[i] = -1;
+            while (stack.Count &gt; 0 &amp;&amp; heights[stack.Peek()] &gt;= heights[i]) {
+                stack.Pop();
+            }
+            if (stack.Count &gt; 0) {
+                leftMost[i] = stack.Peek();
+            }
+            stack.Push(i);
+        }
+
+        stack.Clear();
+        for (int i = n - 1; i &gt;= 0; i--) {
+            rightMost[i] = n;
+            while (stack.Count &gt; 0 &amp;&amp; heights[stack.Peek()] &gt;= heights[i]) {
+                stack.Pop();
+            }
+            if (stack.Count &gt; 0) {
+                rightMost[i] = stack.Peek();
+            }
+            stack.Push(i);
+        }
+
+        int maxArea = 0;
+        for (int i = 0; i &lt; n; i++) {
+            leftMost[i] += 1;
+            rightMost[i] -= 1;
+            maxArea = Math.Max(maxArea, heights[i] * (rightMost[i] - leftMost[i] + 1));
+        }
+
+        return maxArea;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution" open><summary><span class="qa-num">4</span><span>Stack (One Pass) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>We want, for each bar, the widest area where it can act as the <strong>shortest bar</strong>.
+With a single pass and a stack, we can do this on the fly:</p>
+<ul><li>We keep a stack of bars in <strong>increasing height order</strong>, each stored with the earliest index where that height can start.</li><li>When we see a new bar that is <strong>shorter</strong> than the top of the stack, it means the taller bar on top can’t extend further to the right.
+<ul><li>So we pop it and compute the area it could cover.</li></ul></li><li>The new shorter bar can start from as far left as the popped bar’s start index, so we reuse that index.</li><li>After the pass, we compute areas for any bars still in the stack, extending them to the end.</li></ul>
+<p>Each bar is pushed and popped at most once, giving an efficient, one-pass solution.</p>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize:
+<ul><li>An empty stack to store pairs <code>(start_index, height)</code>.</li><li><code>maxArea = 0</code>.</li></ul></li><li>Traverse the histogram from left to right with index <code>i</code> and height <code>h</code>:
+<ul><li>Set <code>start = i</code>.</li><li>While the stack is not empty and the top height is <strong>greater than</strong> <code>h</code>:
+<ul><li>Pop <code>(index, height)</code> from the stack.</li><li>Update <code>maxArea</code> with <code>height * (i - index)</code>.</li><li>Set <code>start = index</code> (the new bar can start from here).</li></ul></li><li>Push <code>(start, h)</code> onto the stack.</li></ul></li><li>After the loop, process remaining bars in the stack:
+<ul><li>For each <code>(index, height)</code> in the stack:
+<ul><li>Update <code>maxArea</code> with <code>height * (n - index)</code>, where <code>n</code> is the total number of bars.</li></ul></li></ul></li><li>Return <code>maxArea</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/largest-rectangle-in-histogram/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Stack (One Pass) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">class Solution {
+    public int largestRectangleArea(int[] heights) {
+        int maxArea = 0;
+        Stack&lt;int[]&gt; stack = new Stack&lt;&gt;(); // pair: (index, height)
+
+        for (int i = 0; i &lt; heights.length; i++) {
+            int start = i;
+            while (!stack.isEmpty() &amp;&amp; stack.peek()[1] &gt; heights[i]) {
+                int[] top = stack.pop();
+                int index = top[0];
+                int height = top[1];
+                maxArea = Math.max(maxArea, height * (i - index));
+                start = index;
+            }
+            stack.push(new int[]{start, heights[i]});
+        }
+
+        for (int[] pair : stack) {
+            int index = pair[0];
+            int height = pair[1];
+            maxArea = Math.max(maxArea, height * (heights.length - index));
+        }
+        return maxArea;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/largest-rectangle-in-histogram/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Stack (One Pass) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int LargestRectangleArea(int[] heights) {
+        int maxArea = 0;
+        Stack&lt;int[]&gt; stack = new Stack&lt;int[]&gt;(); // pair: (index, height)
+
+        for (int i = 0; i &lt; heights.Length; i++) {
+            int start = i;
+            while (stack.Count &gt; 0 &amp;&amp; stack.Peek()[1] &gt; heights[i]) {
+                int[] top = stack.Pop();
+                int index = top[0];
+                int height = top[1];
+                maxArea = Math.Max(maxArea, height * (i - index));
+                start = index;
+            }
+            stack.Push(new int[] { start, heights[i] });
+        }
+
+        foreach (int[] pair in stack) {
+            int index = pair[0];
+            int height = pair[1];
+            maxArea = Math.Max(maxArea, height * (heights.Length - index));
+        }
+        return maxArea;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-5"><details class="dsa-solution"><summary><span class="qa-num">5</span><span>Stack (Optimal)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a4-intuition">Intuition<a class="anchor" href="#a4-intuition" aria-label="Link">#</a></h3>
+<p>We want, for every bar, to know how wide it can stretch while still being the <strong>shortest bar</strong> in that rectangle.</p>
+<p>A monotonic stack helps with this:</p>
+<ul><li>We keep a stack of indices where the bar heights are in <strong>increasing order</strong>.</li><li>As long as the next bar is <strong>taller or equal</strong>, we keep pushing indices.</li><li>When we see a <strong>shorter</strong> bar, it means the bar on top of the stack can’t extend further to the right:
+<ul><li>We pop it and treat it as the height of a rectangle.</li><li>Its width goes from the new top of the stack + 1 up to the current index − 1.</li></ul></li></ul>
+<p>To make sure every bar eventually gets popped and processed, we run the loop one extra step with a “virtual” bar of height 0 at the end.
+Each bar is pushed and popped at most once, so this is both optimal and clean.</p>
+<h3 id="a4-algorithm">Algorithm<a class="anchor" href="#a4-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize:
+<ul><li><code>maxArea = 0</code></li><li>An empty stack to store indices of bars (with heights in increasing order).</li></ul></li><li>Loop <code>i</code> from <code>0</code> to <code>n</code> (inclusive):
+<ul><li>While the stack is not empty <strong>and</strong> either:
+<ul><li><code>i == n</code> (we're past the last bar, acting like height <code>0</code>), or</li><li><code>heights[i]</code> is <strong>less than or equal</strong> to the height at the top index of the stack:
+<ul><li>Pop the top index; let its height be <code>h</code>.</li><li>Compute the width:
+<ul><li>If the stack is empty, width = <code>i</code> (it extends from <code>0</code> to <code>i - 1</code>).</li><li>Otherwise, width = <code>i - stack.top() - 1</code>.</li></ul></li><li>Update <code>maxArea</code> with <code>h * width</code>.</li></ul></li></ul></li><li>Push the current index <code>i</code> onto the stack.</li></ul></li><li>After the loop, <code>maxArea</code> holds the largest rectangle area. Return it.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/largest-rectangle-in-histogram/4/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Stack (Optimal) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int largestRectangleArea(int[] heights) {
+        int n = heights.length;
+        int maxArea = 0;
+        Stack&lt;Integer&gt; stack = new Stack&lt;&gt;();
+
+        for (int i = 0; i &lt;= n; i++) {
+            while (!stack.isEmpty() &amp;&amp;
+                 (i == n || heights[stack.peek()] &gt;= heights[i])) {
+                int height = heights[stack.pop()];
+                int width = stack.isEmpty() ? i : i - stack.peek() - 1;
+                maxArea = Math.max(maxArea, height * width);
+            }
+            stack.push(i);
+        }
+        return maxArea;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/largest-rectangle-in-histogram/4/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Stack (Optimal) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int LargestRectangleArea(int[] heights) {
+        int n = heights.Length;
+        int maxArea = 0;
+        Stack&lt;int&gt; stack = new Stack&lt;int&gt;();
+
+        for (int i = 0; i &lt;= n; i++) {
+            while (stack.Count &gt; 0 &amp;&amp;
+                 (i == n || heights[stack.Peek()] &gt;= heights[i])) {
+                int height = heights[stack.Pop()];
+                int width = stack.Count == 0 ? i : i - stack.Peek() - 1;
+                maxArea = Math.Max(maxArea, height * width);
+            }
+            stack.Push(i);
+        }
+        return maxArea;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>The increasing stack identifies the first smaller boundary of each popped height.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Flush remaining bars using the array end as the right boundary.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Stack (One Pass). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/largest-rectangle-in-histogram.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-car-fleet.html"><small>← Previous</small><span>Car Fleet</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-binary-search.html"><small>Next →</small><span>Binary Search</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

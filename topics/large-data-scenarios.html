@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Large Files, Limited RAM &amp; Data Movement · Knowledge Hub</title>
+<meta name="description" content="Large Files, Limited RAM &amp; Data Movement through concrete constraints, failure paths and measurable outcomes. Practice clarifying assumptions, selecting a bounded design, proving correctness and handling recovery.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="large-data-scenarios">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🔎 Real Project Scenarios</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🔎 Real Project Scenarios</span></div><h1>Large Files, Limited RAM &amp; Data Movement</h1><div class="tags"><a class="tag" href="../index.html?tag=system-design">#system-design</a><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=streaming">#streaming</a><a class="tag" href="../index.html?tag=aws">#aws</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">A 5 GB file must move through a machine with 1 GB RAM</a><a href="#lesson-2">Import a 5 GB CSV or JSON export into PostgreSQL</a><a href="#lesson-3">Sort, deduplicate or join data larger than RAM</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Large Files, Limited RAM &amp; Data Movement through concrete constraints, failure paths and measurable outcomes.</li><li>Practice clarifying assumptions, selecting a bounded design, proving correctness and handling recovery.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. A 5 GB file must move through a machine with 1 GB RAM</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Work through the problem, answer, code, expected outcome and visual before practicing the follow-ups aloud.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="a-5-gb-file-must-move-through-a-machine-with-1-gb-ram">A 5 GB file must move through a machine with 1 GB RAM<a class="anchor" href="#a-5-gb-file-must-move-through-a-machine-with-1-gb-ram" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> You must move a 5 GiB file from one location to another. The application has a 1 GiB memory limit and other requests are running. How do you complete the transfer without exhausting RAM, corrupting the output or restarting from zero after every failure?</p>
+<p><strong>Interview answer.</strong> First clarify whether this is a same-volume rename, a byte-for-byte copy, a network upload or a parsed import. A same-filesystem rename may avoid copying the bytes; cross-volume and network transfers do not. Confirm the process memory limit, available disk, source stability, required checksum, overwrite policy and recovery objective. Reserve a measured memory budget for the process, request concurrency, runtime and other work before allocating transfer buffers.</p>
+<p>Use bounded asynchronous streaming for a copy: open source and temporary destination streams, copy fixed-size blocks, apply backpressure by awaiting each write, and retain only the current block and stream/runtime buffers. A 64 KiB block does not imply the entire process uses 64 KiB; FileStream buffers, networking, hashing, pools and concurrent transfers add memory. Eight application copy blocks alone occupy 512 KiB. ReadAllBytes, a growing MemoryStream and unbounded Task.WhenAll over file chunks defeat that budget. If it is an object-store upload, authorized direct multipart upload to S3 can keep the API out of the byte path; the API still owns authorization, completion validation, object state and cleanup.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">static async Task&lt;long&gt; CopyBoundedAsync(string source, string staging, CancellationToken ct)
+{
+    const int blockSize = 64 * 1024;
+    await using var input = new FileStream(source, FileMode.Open, FileAccess.Read,
+        FileShare.Read, blockSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
+    await using var output = new FileStream(staging, FileMode.CreateNew, FileAccess.Write,
+        FileShare.None, blockSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
+    byte[] block = new byte[blockSize];
+    long copied = 0;
+    while (true)
+    {
+        int read = await input.ReadAsync(block.AsMemory(), ct);
+        if (read == 0) break;
+        await output.WriteAsync(block.AsMemory(0, read), ct);
+        copied += read;
+    }
+    await output.FlushAsync(ct);
+    return copied;
+}</code></pre></div>
+<p><strong>Expected outcome and verification.</strong> For a successful 5 GiB source, copied must equal 5,368,709,120 bytes. Validate content with a streaming checksum and the expected source version/length before publishing the staging file. FlushAsync is not a universal durable-media guarantee. Close handles before a same-volume publish/rename and define what happens to a partial staging file after cancellation. The bounded-copy function is compiled and checked with a smaller binary fixture; this is not a 5 GiB throughput benchmark.</p>
+<p><strong>Trade-offs and failure handling.</strong> If the link fails near the end, resumability requires a trustworthy checkpoint, immutable source identity and verified already-written segments. Multipart upload tracks upload ID and completed part checksums; abort abandoned uploads. Limit concurrency rather than increasing it until storage or memory collapses. At 100 MiB/s, 5 GiB has a best-case transfer component of about 51.2 seconds, before protocol, contention, checksums or recovery overhead; it is an estimate, not a promised latency.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>A 5 GB file must move through a machine with 1 GB RAM</h3><div class="grid-3"><div class="mini-card a"><h4>1. Classify transfer</h4><p>rename versus copy<br>immutable source + destination contract</p></div><div class="mini-card p"><h4>2. Bound the work</h4><p>5 GiB source → 64 KiB blocks<br>await writes / bounded concurrency</p></div><div class="mini-card g"><h4>3. Verify and publish</h4><p>byte count + checksum + source version<br>publish completed object / clean partials</p></div></div></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">You must move a 5 GiB file from one location to another. The application has a 1 GiB memory limit and other requests are running. How do you complete the transfer without exhausting RAM, corrupting the output or restarting from zero after every failure?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>First clarify whether this is a same-volume rename, a byte-for-byte copy, a network upload or a parsed import. A same-filesystem rename may avoid copying the bytes; cross-volume and network transfers do not. Confirm the process memory limit, available disk, source stability, required checksum, overwrite policy and recovery objective. Reserve a measured memory budget for the process, request concurrency, runtime and other work before allocating transfer buffers.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Clarify the contract and capacity, name the important failure mode, explain the code/diagram, then state the expected measurable result and recovery behavior.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>What if disk is smaller than the file? What if the source changes mid-transfer? How do you resume securely? What if there are100 simultaneous uploads? Can the API return202 and expose job progress?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Import a 5 GB CSV or JSON export into PostgreSQL</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Work through the problem, answer, code, expected outcome and visual before practicing the follow-ups aloud.</p>
+<div class="lesson-explanation prose"><h3 id="import-a-5-gb-csv-or-json-export-into-postgresql">Import a 5 GB CSV or JSON export into PostgreSQL<a class="anchor" href="#import-a-5-gb-csv-or-json-export-into-postgresql" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> A customer sends a 5 GB export. You must validate and import it into PostgreSQL with limited RAM, reject bad records, and safely resume after a worker crashes halfway.</p>
+<p><strong>Interview answer.</strong> Separate byte transfer, bounded parsing, staging, validation and publication. Assign an import ID and immutable source identity. Parse incrementally with explicit maximum record/field sizes, validate records and use bounded COPY batches into a staging table. Do not hold one giant list, DbContext tracker or transaction for the whole file.</p>
+<p>CSV needs a parser that supports quoted delimiters and embedded newlines; Split on commas is not a CSV parser. ReadLineAsync alone does not bound memory when a malicious record contains no newline. NDJSON also needs maximum framed-record size. A producer/consumer channel must have a fixed capacity and the parser must await capacity. Keep checkpoint advancement and committed batch data consistent. A unique import_id,row_number key makes replay detectable; validation and final merge still need explicit conflict policy.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">CREATE TABLE import_stage (
+ import_id uuid NOT NULL, row_number bigint NOT NULL,
+ customer_key text NOT NULL, amount numeric(12,2) NOT NULL,
+ PRIMARY KEY(import_id,row_number)
+);
+-- For each bounded batch, in ONE transaction:
+-- 1. COPY into a temporary batch table using Npgsql binary COPY.
+-- 2. Insert accepted rows with an explicit replay/conflict policy.
+INSERT INTO import_stage(import_id,row_number,customer_key,amount)
+SELECT import_id,row_number,customer_key,amount FROM batch_rows
+ON CONFLICT(import_id,row_number) DO NOTHING;
+-- 3. Advance the durable checkpoint in the same transaction.
+-- Publish/merge only after complete-file validation succeeds.</code></pre></div>
+<p><strong>Expected outcome and verification.</strong> The example is a transaction recipe: batch_rows and the checkpoint table are required parts of the import application, not an executable standalone schema here. If a committed batch is replayed, its stable row keys prevent a second staging copy; a key collision with different payload must be investigated rather than silently accepted. Demonstrated write semantics are executable in the <a href="lab-upsert.html">UPSERT lab</a> and <a href="lab-transaction-rollback.html">rollback lab</a>.</p>
+<p><strong>Trade-offs and failure handling.</strong> Track received bytes, parsed/accepted/rejected rows, committed checkpoint, batch duration, queue depth and database wait time. Quarantine malformed rows with bounded error samples and a separate report. Report partial progress honestly; a202 response means durable acceptance, not completed import. Do not publish partially validated data into the live business view.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Import a 5 GB CSV or JSON export into PostgreSQL</h3><div class="grid-3"><div class="mini-card a"><h4>1. Durable intake</h4><p>immutable object version<br>import ID + bounded parser</p></div><div class="mini-card p"><h4>2. Stage batches</h4><p>COPY bounded batch<br>data + checkpoint commit together</p></div><div class="mini-card g"><h4>3. Validate and merge</h4><p>replay keys / rejected-row report<br>publish complete import</p></div></div></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">A customer sends a 5 GB export. You must validate and import it into PostgreSQL with limited RAM, reject bad records, and safely resume after a worker crashes halfway.</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Separate byte transfer, bounded parsing, staging, validation and publication. Assign an import ID and immutable source identity. Parse incrementally with explicit maximum record/field sizes, validate records and use bounded COPY batches into a staging table. Do not hold one giant list, DbContext tracker or transaction for the whole file.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Clarify the contract and capacity, name the important failure mode, explain the code/diagram, then state the expected measurable result and recovery behavior.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>How do quoted multiline CSV records change checkpointing? Why is a byte offset unsafe without parser/source state? How do you cancel and clean up? What does exactly-once mean if the input repeats a business record?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Sort, deduplicate or join data larger than RAM</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Work through the problem, answer, code, expected outcome and visual before practicing the follow-ups aloud.</p>
+<div class="lesson-explanation prose"><h3 id="sort-deduplicate-or-join-data-larger-than-ram">Sort, deduplicate or join data larger than RAM<a class="anchor" href="#sort-deduplicate-or-join-data-larger-than-ram" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> The 5 GB file must be globally sorted and deduplicated, not merely copied. RAM remains1 GB. Can you solve this by reading one line at a time?</p>
+<p><strong>Interview answer.</strong> Streaming input alone does not make every downstream operation memory bounded. Global OrderBy, GroupBy, Distinct, ToDictionary and joining two large collections can retain input or keys. Use external merge sort, disk-backed partitioning or a database staging/index strategy matched to the required ordering and equality policy.</p>
+<p>For external sort, reserve a safe run budget below the process limit, read a bounded run, sort it, write a temporary run and repeat. Merge sorted runs using a priority queue containing one current record per open run and bounded read buffers. Cap merge fan-in and open files; use multiple merge passes when the run count exceeds that cap. Adjacent equal keys can be deduplicated during the merge. Hash partitioning can support equality dedup/join but needs skew handling for an oversized partition.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">BEGIN;
+SET LOCAL work_mem = &#x27;4MB&#x27;;
+-- On a staging relation loaded by bounded COPY:
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT business_key, max(version) AS chosen_version
+FROM staged_records
+GROUP BY business_key
+ORDER BY business_key;
+ROLLBACK;
+-- Inspect actual sort/hash spill behavior. work_mem is per operation,
+-- and parallel workers/other sessions can multiply total memory.</code></pre></div>
+<p><strong>Expected outcome and verification.</strong> This planning sketch assumes a staged_records table with an explicit keeper rule; it is not a tested production plan. A two-pass external merge reads and writes the5 GiB payload twice in total, around20 GiB of I/O before extra passes or metadata. Temporary runs plus a new output can require roughly10 GiB beyond retaining the original. Duplicate keys collapse only according to the chosen version/tie policy.</p>
+<p><strong>Trade-offs and failure handling.</strong> A database may spill sorts or hashes to disk, but that still requires disk capacity and measured concurrency limits. Avoid inventing a universal optimal chunk size. Compare correctness, available disk, run count, open descriptors, throughput, restartability and skew. Use the <a href="../query-practice.html">execution-plan labs</a> to connect logical SQL with observed physical operations.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Sort, deduplicate or join data larger than RAM</h3><div class="grid-3"><div class="mini-card a"><h4>1. Create sorted runs</h4><p>bounded RAM budget<br>spill each run to disk</p></div><div class="mini-card p"><h4>2. Bounded k-way merge</h4><p>one head per run<br>cap fan-in / handle skew</p></div><div class="mini-card g"><h4>3. Produce final stream</h4><p>deduplicate adjacent equal keys<br>checkpoint + verify output</p></div></div></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">The 5 GB file must be globally sorted and deduplicated, not merely copied. RAM remains1 GB. Can you solve this by reading one line at a time?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Streaming input alone does not make every downstream operation memory bounded. Global OrderBy, GroupBy, Distinct, ToDictionary and joining two large collections can retain input or keys. Use external merge sort, disk-backed partitioning or a database staging/index strategy matched to the required ordering and equality policy.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Clarify the contract and capacity, name the important failure mode, explain the code/diagram, then state the expected measurable result and recovery behavior.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>What if one record is larger than the run budget? How do you compare text consistently across runs? What if ninety percent of rows have the same key? What happens when temporary disk fills?</p></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://learn.microsoft.com/en-us/aspnet/core/mvc/models/file-uploads?view=aspnetcore-10.0" target="_blank" rel="noopener noreferrer">ASP.NET Core file uploads</a></li><li><a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html" target="_blank" rel="noopener noreferrer">S3 multipart uploads</a></li><li><a href="https://www.npgsql.org/doc/copy.html" target="_blank" rel="noopener noreferrer">Npgsql binary COPY</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/coding-interview-labs.html"><small>← Previous</small><span>Timed Coding &amp; Full-Stack Interview Practice</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/database-choice-scenarios.html"><small>Next →</small><span>Database Choices, Replicas &amp; Connection Budgets</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

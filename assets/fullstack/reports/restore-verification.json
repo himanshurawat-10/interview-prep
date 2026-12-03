@@ -1,0 +1,9 @@
+{
+  "date": "2026-12-02",
+  "cases": 1,
+  "passed": 1,
+  "failures": 0,
+  "postgresql": "18.7",
+  "inputs_sha256": "29c8e0aa47a0f346d6ace46f00bf19f40b643df10647a9d2f571436be7f5eead",
+  "scope": "Actual native pg_dump/pg_restore into a fresh disposable database; independent ordered rows and total checked. Small logical-backup drill, not WAL/PITR, production RPO/RTO or a large database recovery benchmark."
+}

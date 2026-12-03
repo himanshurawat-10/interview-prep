@@ -1,0 +1,1 @@
+WITH v(x) AS (VALUES(1),(2),(3)) SELECT x FROM v WHERE x>=3 ORDER BY x;

@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>File Handling · Knowledge Hub</title>
+<meta name="description" content="Choose streams for bounded processing; a read can return fewer bytes than requested, so consume only the returned slice. Define ownership, encoding, sharing, cancellation, and size limits; asynchronous I/O does not make an entire file fit in memory. Use deliberate creation/replacement modes and stag">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="file-handling">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>📁 File Handling</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">📁 File Handling</span></div><h1>File Handling</h1><div class="tags"><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=io">#io</a><a class="tag" href="../index.html?tag=streams">#streams</a><a class="tag" href="../index.html?tag=dotnet">#dotnet</a><a class="tag" href="../index.html?tag=async">#async</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>File Handling/file-handling.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Streaming, buffers and bounded memory</a><a href="#lesson-2">Safe publication and structured formats</a><a href="#lesson-3">Resource ownership and ingestion workers</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Choose streams for bounded processing; a read can return fewer bytes than requested, so consume only the returned slice.</li><li>Define ownership, encoding, sharing, cancellation, and size limits; asynchronous I/O does not make an entire file fit in memory.</li><li>Use deliberate creation/replacement modes and staged publication; path joining, append mode, and watcher events are not correctness guarantees.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Streaming, buffers and bounded memory</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Treat every read as a returned slice rather than a promise to fill the buffer. Follow the bounded-upload example while choosing between whole-file APIs, wrappers and streams.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="a-stream-is-a-cursor-plus-an-ownership-contract">A stream is a cursor plus an ownership contract<a class="anchor" href="#a-stream-is-a-cursor-plus-an-ownership-contract" aria-label="Link">#</a></h3>
+<p>A stream exposes a sequence of bytes through capabilities such as read, write, and sometimes seek. FileStream adds a filesystem handle and open-mode/share choices. StreamReader decodes bytes into characters while maintaining its own buffer; StreamWriter encodes characters and buffers output. These layers have different state and lifetimes, so flushing a writer, rewinding its underlying stream, and disposing the owner are separate operations.</p>
+<p>Before selecting an API, ask how much input may arrive, who owns each stream, what happens on cancellation, and when readers are allowed to see output. Small trusted settings may fit <code>ReadAllTextAsync</code>. A large upload needs bounded streaming and a publication rule. Async changes how waiting is represented, not the amount of data retained by <code>ReadAllBytesAsync</code> or the validity of partially written output.</p></div>
+<div class="lesson-note note-body" data-source="File Handling/file-handling.md"><h3 id="1-file-io-basics">1. File I/O Basics</h3><h5 id="overview">Overview<a class="anchor" href="#overview" aria-label="Link">#</a></h5>
+<p>📌 The <code>System.IO</code> namespace provides static helpers (<code>File</code>, <code>Directory</code>, <code>Path</code>) and instance wrappers (<code>FileInfo</code>, <code>DirectoryInfo</code>) for common filesystem operations.</p>
+<h5 id="fundamentals">Fundamentals<a class="anchor" href="#fundamentals" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Class</th><th>Type</th><th>Best For</th></tr></thead><tbody><tr><td><code>File</code></td><td>Static</td><td>One-shot read/write/delete</td></tr><tr><td><code>FileInfo</code></td><td>Instance</td><td>Multiple ops on same file (caches metadata)</td></tr><tr><td><code>Directory</code></td><td>Static</td><td>One-shot directory ops</td></tr><tr><td><code>DirectoryInfo</code></td><td>Instance</td><td>Multiple ops on same directory</td></tr><tr><td><code>Path</code></td><td>Static</td><td>Cross-platform path manipulation</td></tr></tbody></table></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// File — static helpers
+bool exists   = File.Exists(&quot;/data/log.txt&quot;);
+string text   = File.ReadAllText(&quot;/data/log.txt&quot;);
+string[] lines = File.ReadAllLines(&quot;/data/log.txt&quot;);
+byte[]   bytes = File.ReadAllBytes(&quot;/data/img.png&quot;);
+
+File.WriteAllText(&quot;/data/out.txt&quot;, &quot;hello&quot;);
+File.AppendAllText(&quot;/data/log.txt&quot;, &quot;new line\n&quot;);
+File.Copy(&quot;/data/a.txt&quot;, &quot;/data/b.txt&quot;, overwrite: true);
+File.Move(&quot;/data/a.txt&quot;, &quot;/data/c.txt&quot;);
+File.Delete(&quot;/data/c.txt&quot;);
+
+// FileInfo — instance wrapper (metadata cached after first access)
+var fi = new FileInfo(&quot;/data/log.txt&quot;);
+Console.WriteLine($&quot;Size: {fi.Length}, LastWrite: {fi.LastWriteTimeUtc}&quot;);
+fi.CopyTo(&quot;/data/log_backup.txt&quot;);
+
+// Directory
+Directory.CreateDirectory(&quot;/data/logs&quot;);           // recursive, safe if exists
+string[] files = Directory.GetFiles(&quot;/data/logs&quot;, &quot;*.log&quot;, SearchOption.AllDirectories);
+Directory.Delete(&quot;/data/old_logs&quot;, recursive: true);
+
+// DirectoryInfo
+var di = new DirectoryInfo(&quot;/data/logs&quot;);
+FileInfo[] logFiles = di.GetFiles(&quot;*.log&quot;, SearchOption.TopDirectoryOnly);
+
+// Path — always prefer over string concat
+string full  = Path.GetFullPath(&quot;../config.json&quot;);
+string dir   = Path.GetDirectoryName(full)!;
+string name  = Path.GetFileNameWithoutExtension(full);  // &quot;config&quot;
+string ext   = Path.GetExtension(full);                 // &quot;.json&quot;
+string combo = Path.Combine(&quot;/data&quot;, &quot;logs&quot;, &quot;app.log&quot;);
+string tmp   = Path.GetTempFileName();   // creates a 0-byte temp file</code></pre></div>
+<h5 id="interview-qa">Interview Q&amp;A<a class="anchor" href="#interview-qa" aria-label="Link">#</a></h5>
+<p><strong>Q: When should you prefer <code>FileInfo</code> over <code>File</code>?</strong>
+A: When you perform multiple operations on the same file. <code>FileInfo</code> caches metadata (length, timestamps) after the first access, while <code>File</code> hits the OS on every call.</p>
+<p><strong>Q: What does <code>Path.Combine</code> protect against?</strong>
+A: It handles path separators correctly across OS and guards against double-slash mistakes. Never concatenate paths with <code>+</code>.</p>
+<p>⚠️ <strong>Pitfall:</strong> <code>File.ReadAllText</code> loads the whole file into a single string. A 2 GB log file will throw <code>OutOfMemoryException</code>.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="File Handling/file-handling.md"><h3 id="2-streamreaderstreamwriter-vs-filereadallwriteall">2. StreamReader/StreamWriter vs File.ReadAll/WriteAll</h3><h5 id="overview-2">Overview<a class="anchor" href="#overview-2" aria-label="Link">#</a></h5>
+<p>📌 <code>File.ReadAll*</code> methods are convenience wrappers — they open a <code>FileStream</code>, create a <code>StreamReader</code>, read everything, then close. They allocate the full content up front. <code>StreamReader</code>/<code>StreamWriter</code> let you process data line-by-line or in chunks.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  File.ReadAllText(&quot;f.txt&quot;)
+  ┌──────────────────────────┐
+  │  Open FileStream         │
+  │  Create StreamReader     │
+  │  ReadToEnd() → string    │  ← entire file in RAM
+  │  Close                   │
+  └──────────────────────────┘
+
+  using var sr = new StreamReader(&quot;f.txt&quot;);
+  ┌──────────────────────────┐
+  │  Open FileStream (4 KB   │
+  │  internal buffer)        │
+  │  while (ReadLine != null)│  ← one line at a time
+  │    process(line)         │
+  │  Dispose                 │
+  └──────────────────────────┘</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// --- Unbuffered (convenience, small files) ---
+string all   = File.ReadAllText(&quot;config.json&quot;);
+string[] rows = File.ReadAllLines(&quot;data.csv&quot;);
+
+// --- Buffered streaming (large / line-oriented files) ---
+using var reader = new StreamReader(&quot;bigfile.log&quot;, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 65536);
+string? line;
+while ((line = reader.ReadLine()) != null)
+{
+    Process(line);
+}
+
+// StreamWriter with auto-flush disabled (faster batching)
+using var writer = new StreamWriter(&quot;output.csv&quot;, append: false, Encoding.UTF8)
+{
+    AutoFlush = false   // manual Flush() at checkpoints
+};
+foreach (var record in records)
+{
+    writer.WriteLine(record.ToCsvLine());
+}
+// writer.Flush() called implicitly by Dispose</code></pre></div>
+<h5 id="comparison-matrix">Comparison Matrix<a class="anchor" href="#comparison-matrix" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th></th><th><code>File.ReadAllText</code></th><th><code>StreamReader</code></th></tr></thead><tbody><tr><td>Ease</td><td>High</td><td>Medium</td></tr><tr><td>RAM</td><td>Entire file</td><td>Buffer only</td></tr><tr><td>Large files</td><td>❌ Dangerous</td><td>✅ Safe</td></tr><tr><td>Encoding detection</td><td>BOM auto</td><td>Configurable</td></tr><tr><td>Async</td><td><code>ReadAllTextAsync</code></td><td><code>ReadLineAsync</code></td></tr></tbody></table></div>
+<h5 id="interview-qa-2">Interview Q&amp;A<a class="anchor" href="#interview-qa-2" aria-label="Link">#</a></h5>
+<p><strong>Q: What's the default buffer size of StreamReader?</strong>
+A: 4096 characters (4 KB). Increase with the <code>bufferSize</code> constructor parameter for better throughput on SSDs (64 KB is a common choice).</p>
+<p><strong>Q: Can you use <code>File.ReadAllLines</code> for a 10 GB log file?</strong>
+A: No — it returns <code>string[]</code>, allocating all lines in memory at once. Use <code>File.ReadLines</code> (lazy <code>IEnumerable&lt;string&gt;</code>) or <code>StreamReader.ReadLine</code> in a loop.</p>
+<p>✅ <strong>Good practice:</strong> <code>File.ReadLines(&quot;f.txt&quot;)</code> is lazy — it yields lines without buffering the whole file, making it safe for large files and usable with LINQ.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Lazy line enumeration — LINQ-friendly, large-file safe
+var errorLines = File.ReadLines(&quot;app.log&quot;)
+    .Where(l =&gt; l.Contains(&quot;ERROR&quot;))
+    .Take(100);</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="File Handling/file-handling.md"><h3 id="3-filestream--low-level-control">3. FileStream — Low-Level Control</h3><h5 id="overview-3">Overview<a class="anchor" href="#overview-3" aria-label="Link">#</a></h5>
+<p>📌 <code>FileStream</code> is the foundation of all file I/O in .NET. It gives control over <code>FileMode</code>, <code>FileAccess</code>, <code>FileShare</code>, buffer size, and OS-level flags.</p>
+<h5 id="fundamentals-2">Fundamentals<a class="anchor" href="#fundamentals-2" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  FileMode    — what to do if file exists / doesn&#x27;t exist
+  FileAccess  — Read | Write | ReadWrite
+  FileShare   — how other processes can open the file simultaneously
+  bufferSize  — bytes buffered in .NET before OS write (default 4096)</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Full constructor
+using var fs = new FileStream(
+    path:        &quot;/data/records.bin&quot;,
+    mode:        FileMode.OpenOrCreate,   // Create | CreateNew | Open | OpenOrCreate | Append | Truncate
+    access:      FileAccess.ReadWrite,
+    share:       FileShare.Read,          // other readers ok; no other writers
+    bufferSize:  81920,                   // 80 KB internal buffer
+    useAsync:    true);                   // enables OS async I/O
+
+// Write raw bytes
+byte[] header = Encoding.UTF8.GetBytes(&quot;MAGIC\n&quot;);
+fs.Write(header, 0, header.Length);
+
+// Seek
+fs.Seek(0, SeekOrigin.Begin);
+
+// Read into buffer
+byte[] buf = new byte[1024];
+int read = fs.Read(buf, 0, buf.Length);
+
+// Modern: Span&lt;byte&gt; overloads (no intermediate array allocation)
+Span&lt;byte&gt; span = stackalloc byte[256];
+int n = fs.Read(span);</code></pre></div>
+<h5 id="filemode-reference">FileMode Reference<a class="anchor" href="#filemode-reference" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Mode</th><th>File exists</th><th>File absent</th></tr></thead><tbody><tr><td><code>Create</code></td><td>Truncates to zero</td><td>Creates new</td></tr><tr><td><code>CreateNew</code></td><td>❌ IOException</td><td>Creates new</td></tr><tr><td><code>Open</code></td><td>Opens</td><td>❌ FileNotFoundException</td></tr><tr><td><code>OpenOrCreate</code></td><td>Opens</td><td>Creates new</td></tr><tr><td><code>Append</code></td><td>Seeks to end</td><td>Creates new</td></tr><tr><td><code>Truncate</code></td><td>Truncates, opens</td><td>❌ FileNotFoundException</td></tr></tbody></table></div>
+<h5 id="fileshare-reference">FileShare Reference<a class="anchor" href="#fileshare-reference" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Share</th><th>Meaning</th></tr></thead><tbody><tr><td><code>None</code></td><td>Exclusive lock — no other process can open</td></tr><tr><td><code>Read</code></td><td>Others may read</td></tr><tr><td><code>Write</code></td><td>Others may write (rare, risky)</td></tr><tr><td><code>ReadWrite</code></td><td>Others may read and write</td></tr><tr><td><code>Delete</code></td><td>Others may delete (while open)</td></tr></tbody></table></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Exclusive write lock — common for config files
+using var fs = new FileStream(&quot;config.json&quot;, FileMode.Open, FileAccess.Write, FileShare.None);
+
+// Log file: allow other readers while writing
+using var log = new FileStream(&quot;app.log&quot;, FileMode.Append, FileAccess.Write, FileShare.Read);</code></pre></div>
+<h5 id="interview-qa-3">Interview Q&amp;A<a class="anchor" href="#interview-qa-3" aria-label="Link">#</a></h5>
+<p><strong>Q: What's the difference between <code>FileMode.Create</code> and <code>FileMode.CreateNew</code>?</strong>
+A: <code>Create</code> overwrites if the file exists; <code>CreateNew</code> throws <code>IOException</code> if it already exists — useful when you must guarantee no accidental overwrite.</p>
+<p><strong>Q: When would you use <code>FileShare.None</code>?</strong>
+A: Exclusive access scenarios — config file update, lock-file pattern, or any scenario where concurrent writes would corrupt data.</p>
+<p>⚠️ <strong>Pitfall:</strong> Forgetting <code>useAsync: true</code> on a <code>FileStream</code> that you <code>await</code> means async calls complete synchronously on a thread-pool thread, wasting threads.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="File Handling/file-handling.md"><h3 id="4-async-file-io">4. Async File I/O</h3><h5 id="overview-4">Overview<a class="anchor" href="#overview-4" aria-label="Link">#</a></h5>
+<p>📌 Async I/O is critical in web servers: a thread waiting on disk blocks a request. With <code>async/await</code> and <code>ConfigureAwait(false)</code>, the thread is released during the I/O wait.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  Sync I/O:
+  Thread ──[read disk]──────────────────── [continue]
+           ← blocked for 50 ms →
+
+  Async I/O:
+  Thread ──[schedule read]──[do other work]──[resume]──[continue]
+                        ↑ OS I/O completes ↑</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Simple async read/write
+string content = await File.ReadAllTextAsync(&quot;config.json&quot;, CancellationToken.None);
+await File.WriteAllTextAsync(&quot;out.txt&quot;, content);
+
+byte[] data = await File.ReadAllBytesAsync(&quot;image.png&quot;);
+await File.WriteAllBytesAsync(&quot;copy.png&quot;, data);
+
+// Async streaming with StreamReader
+await using var reader = new StreamReader(&quot;bigfile.log&quot;);
+string? line;
+while ((line = await reader.ReadLineAsync()) != null)
+{
+    await ProcessLineAsync(line);
+}
+
+// Async FileStream with Memory&lt;byte&gt;
+await using var fs = new FileStream(&quot;data.bin&quot;, FileMode.Open, FileAccess.Read,
+    FileShare.Read, bufferSize: 81920, useAsync: true);
+
+Memory&lt;byte&gt; buffer = new byte[81920];
+int bytesRead;
+while ((bytesRead = await fs.ReadAsync(buffer)) &gt; 0)
+{
+    await ProcessChunkAsync(buffer.Slice(0, bytesRead));
+}
+
+// CopyToAsync — efficient stream-to-stream async copy
+await using var source = File.OpenRead(&quot;input.bin&quot;);
+await using var dest   = File.OpenWrite(&quot;output.bin&quot;);
+await source.CopyToAsync(dest, bufferSize: 81920);</code></pre></div>
+<h5 id="interview-qa-4">Interview Q&amp;A<a class="anchor" href="#interview-qa-4" aria-label="Link">#</a></h5>
+<p><strong>Q: Does <code>File.ReadAllTextAsync</code> truly do async I/O?</strong>
+A: Yes, on Windows (via I/O Completion Ports) and Linux (io_uring in newer kernels), the OS kernel performs the I/O and notifies .NET when complete. The calling thread is released.</p>
+<p><strong>Q: Should you use <code>ConfigureAwait(false)</code> in file I/O helpers?</strong>
+A: Yes in library code — avoids deadlocks in <code>SynchronizationContext</code>-heavy frameworks (ASP.NET Framework, WinForms). In ASP.NET Core there's no sync context, but it's still a good habit.</p>
+<p>✅ <strong>Good practice:</strong> Always pass <code>CancellationToken</code> to async file methods to support request cancellation in ASP.NET Core:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public async Task&lt;string&gt; ReadConfig(CancellationToken ct)
+    =&gt; await File.ReadAllTextAsync(&quot;appsettings.json&quot;, ct);</code></pre></div>
+<p>⚠️ <strong>Pitfall:</strong> Calling <code>.Result</code> or <code>.Wait()</code> on an async file operation in an ASP.NET Framework context causes deadlocks.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="File Handling/file-handling.md"><h3 id="5-memorystream">5. MemoryStream</h3><h5 id="overview-5">Overview<a class="anchor" href="#overview-5" aria-label="Link">#</a></h5>
+<p>📌 <code>MemoryStream</code> is an in-memory <code>Stream</code> backed by a <code>byte[]</code>. It's ideal for buffering, transforming, or serializing data without touching disk.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  Use Cases:
+  ┌─────────────────────────────────────────────────┐
+  │  Serialize → MemoryStream → send over network   │
+  │  Decompress stream → MemoryStream → parse JSON  │
+  │  Build binary payload in memory → send as blob  │
+  │  Unit-test: replace FileStream with MemoryStream│
+  └─────────────────────────────────────────────────┘</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Build content in memory, then use as stream
+using var ms = new MemoryStream();
+using var writer = new StreamWriter(ms, Encoding.UTF8, leaveOpen: true);
+writer.WriteLine(&quot;line 1&quot;);
+writer.WriteLine(&quot;line 2&quot;);
+writer.Flush();
+
+ms.Position = 0;   // ← CRITICAL: rewind before reading back
+using var reader = new StreamReader(ms);
+string text = reader.ReadToEnd();
+
+// Get underlying byte array
+ms.Position = 0;
+byte[] bytes = ms.ToArray();          // copies — allocates new array
+ReadOnlySpan&lt;byte&gt; span = ms.GetBuffer().AsSpan(0, (int)ms.Length);  // zero-copy (internal buffer)
+
+// Copy between streams
+using var fileStream = File.OpenRead(&quot;image.png&quot;);
+using var memStream  = new MemoryStream();
+fileStream.CopyTo(memStream);
+// now memStream has the full file in memory
+
+// Useful for serialization testing
+using var ms2 = new MemoryStream();
+JsonSerializer.Serialize(ms2, myObject);
+ms2.Position = 0;
+var deserialized = JsonSerializer.Deserialize&lt;MyType&gt;(ms2);
+
+// RecyclableMemoryStream (Microsoft.IO.RecyclableMemoryStream NuGet)
+// Pools buffers — avoids LOH allocations for large streams
+var pool = new RecyclableMemoryStreamManager();
+using var rms = pool.GetStream();</code></pre></div>
+<h5 id="interview-qa-5">Interview Q&amp;A<a class="anchor" href="#interview-qa-5" aria-label="Link">#</a></h5>
+<p><strong>Q: What happens if you forget <code>ms.Position = 0</code> before reading?</strong>
+A: You read from the current position (end of stream), getting 0 bytes. Always reset position after writing.</p>
+<p><strong>Q: When should you use <code>RecyclableMemoryStream</code>?</strong>
+A: In high-throughput services where you create many large MemoryStreams — it pools the backing arrays to avoid Large Object Heap fragmentation and GC pressure.</p>
+<p>⚠️ <strong>Pitfall:</strong> <code>MemoryStream.GetBuffer()</code> returns the internal array which may be larger than the data. Always use <code>ms.Length</code> as the valid-data length, not <code>buffer.Length</code>.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="File Handling/file-handling.md"><h3 id="6-large-file-handling">6. Large File Handling</h3><h5 id="overview-6">Overview<a class="anchor" href="#overview-6" aria-label="Link">#</a></h5>
+<p>📌 For files too large to fit in RAM, use chunked reading, <code>Span&lt;byte&gt;</code> for zero-copy slicing, and pipeline patterns to avoid allocations.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  Naive:    File.ReadAllBytes(&quot;10GB.bin&quot;)  → 10 GB on heap  ❌
+  Chunked:  Read 64 KB chunks in a loop    → 64 KB on heap  ✅
+  Span:     stackalloc / ArrayPool slices  → 0 extra alloc  ✅✅</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ── Chunked reading ──────────────────────────────────────────
+const int ChunkSize = 64 * 1024;  // 64 KB
+using var fs  = new FileStream(&quot;huge.bin&quot;, FileMode.Open, FileAccess.Read, FileShare.Read, ChunkSize, useAsync: true);
+byte[] buffer = ArrayPool&lt;byte&gt;.Shared.Rent(ChunkSize);
+try
+{
+    int bytesRead;
+    while ((bytesRead = await fs.ReadAsync(buffer.AsMemory(0, ChunkSize))) &gt; 0)
+    {
+        ProcessChunk(buffer.AsSpan(0, bytesRead));  // zero-copy slice
+    }
+}
+finally
+{
+    ArrayPool&lt;byte&gt;.Shared.Return(buffer);  // return to pool — no GC
+}
+
+// ── Span&lt;byte&gt; zero-copy processing ─────────────────────────
+static void ProcessChunk(ReadOnlySpan&lt;byte&gt; data)
+{
+    // Parse fixed-width record layout without allocating strings
+    ReadOnlySpan&lt;byte&gt; field1 = data.Slice(0, 10);
+    ReadOnlySpan&lt;byte&gt; field2 = data.Slice(10, 20);
+    int value = int.Parse(field2);  // System.Int32.Parse(ReadOnlySpan&lt;byte&gt;) — no alloc
+}
+
+// ── System.IO.Pipelines (highest throughput) ─────────────────
+using System.IO.Pipelines;
+
+async Task ReadWithPipe(string path)
+{
+    await using var fs = File.OpenRead(path);
+    var pipe = new Pipe();
+
+    Task writing = FillPipe(fs, pipe.Writer);
+    Task reading = ReadPipe(pipe.Reader);
+    await Task.WhenAll(writing, reading);
+}
+
+async Task FillPipe(Stream stream, PipeWriter writer)
+{
+    while (true)
+    {
+        Memory&lt;byte&gt; memory = writer.GetMemory(65536);
+        int n = await stream.ReadAsync(memory);
+        if (n == 0) break;
+        writer.Advance(n);
+        await writer.FlushAsync();
+    }
+    writer.Complete();
+}
+
+async Task ReadPipe(PipeReader reader)
+{
+    while (true)
+    {
+        ReadResult result = await reader.ReadAsync();
+        ReadOnlySequence&lt;byte&gt; buffer = result.Buffer;
+        // process buffer...
+        reader.AdvanceTo(buffer.End);
+        if (result.IsCompleted) break;
+    }
+    reader.Complete();
+}</code></pre></div>
+<h5 id="interview-qa-6">Interview Q&amp;A<a class="anchor" href="#interview-qa-6" aria-label="Link">#</a></h5>
+<p><strong>Q: What is <code>ArrayPool&lt;T&gt;</code> and why use it for large file reading?</strong>
+A: <code>ArrayPool&lt;T&gt;.Shared</code> maintains a pool of reusable arrays. Renting avoids repeated large allocations that would go to the Large Object Heap (LOH), reducing GC pauses in high-throughput scenarios.</p>
+<p><strong>Q: What is <code>System.IO.Pipelines</code> designed for?</strong>
+A: High-performance network/file I/O — it eliminates double-buffering and gives precise control over buffer ownership with zero-copy semantics. Used internally by Kestrel.</p>
+<p>✅ <strong>Good practice:</strong> Set <code>FileStream.bufferSize</code> to match your read-chunk size (e.g., both 65536) to avoid double-buffering.</p>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-1-copy-an-upload-with-a-strict-byte-budget">Example 1: copy an upload with a strict byte budget<a class="anchor" href="#example-1-copy-an-upload-with-a-strict-byte-budget" aria-label="Link">#</a></h3>
+<p>The helper accepts caller-owned streams. It returns the number copied, handles short reads, passes cancellation through, and releases its rented buffer even on failure. It deliberately does not dispose either stream. The output should be a private staging file, not the final published document.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System.Buffers;
+
+public static async Task&lt;long&gt; CopyLimitedAsync(
+    Stream source, Stream destination, long maxBytes, CancellationToken ct)
+{
+    ArgumentNullException.ThrowIfNull(source);
+    ArgumentNullException.ThrowIfNull(destination);
+    if (maxBytes &lt; 0) throw new ArgumentOutOfRangeException(nameof(maxBytes));
+
+    byte[] buffer = ArrayPool&lt;byte&gt;.Shared.Rent(64 * 1024);
+    long total = 0;
+    try
+    {
+        while (true)
+        {
+            int count = await source.ReadAsync(buffer.AsMemory(0, 64 * 1024), ct);
+            if (count == 0) return total;
+            if (count &gt; maxBytes - total)
+                throw new InvalidDataException(&quot;Upload exceeds the allowed size.&quot;);
+
+            await destination.WriteAsync(buffer.AsMemory(0, count), ct);
+            total += count;
+        }
+    }
+    finally
+    {
+        ArrayPool&lt;byte&gt;.Shared.Return(buffer, clearArray: true);
+    }
+}</code></pre></div>
+<p>Only the returned <code>count</code> bytes are valid. The pool may return a larger array, and previous contents are not guaranteed to be zeroed. Clearing on return helps avoid leaving upload content available to a later renter, at some CPU cost. Neither caller nor callee may continue using that memory after it is returned. Await each write before reusing the buffer.</p>
+<p>The helper can read one chunk beyond the allowed size to detect overflow, but never writes that offending chunk. Earlier chunks may already exist at the destination when an error occurs. The owner must delete or quarantine the staging file, and should also configure request-level limits so oversized input is rejected early. Validate authorization and content rules before publication; a byte limit alone is not file validation.</p>
+<blockquote class="note-quote callout-gotcha"><p>Streaming has bounded memory only if downstream processing remains bounded. <code>ReadLineAsync</code> still allocates an entire line, a list of every parsed row grows with the file, and unbounded queued chunks can defeat the benefit. Define maximum record size and queue capacity as well as buffer size.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>Only the returned slice belongs to this read</h3><p class="viz-sub">A rented buffer's capacity is not the amount of valid file content.</p><div class="table-wrap"><table><thead><tr><th>Region in a 64 KiB request buffer</th><th>After ReadAsync returns 1200</th><th>Action</th></tr></thead><tbody><tr><td>Bytes 0–1199</td><td class="hl-g">New content from the stream</td><td>Process or write exactly these bytes</td></tr><tr><td>Bytes 1200–65535</td><td class="hl-r">Not part of this read</td><td>Ignore; may contain old content</td></tr></tbody></table></div><p class="viz-cap">A short read is not end-of-stream. For a nonempty read request, zero indicates no more bytes.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">How do you process a multi-gigabyte file without exhausting memory?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Stream bounded chunks or records, avoid materializing the whole input, and keep downstream concurrency and queues bounded. Process only the bytes returned by each read because a read may be short without reaching EOF. Pass cancellation through and define maximum input and record sizes. Async alone does not reduce the memory retained by whole-file APIs.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Data shape → buffer budget → downstream bound → failure path.</em> "I stream bytes or parse records incrementally and await consumption before reusing memory. I also check whether one huge line, a growing list, or a queue can defeat the memory limit." Use the limited-copy example.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Must every read fill the buffer?</strong> No; use the returned count.</li><li><strong>How do you read an exact header?</strong> ReadExactlyAsync or an explicit accumulation loop.</li><li><strong>Does ArrayPool return zeroed memory?</strong> Not necessarily; read only valid slices and clear sensitive content appropriately.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">Why are Path.Combine and File.Exists insufficient for secure file access?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Path.Combine constructs paths without proving they remain under an approved directory. Rooted components, traversal, links, and concurrent filesystem changes need deliberate handling. File.Exists is a momentary observation and may return false for some errors; it does not reserve or authorize a later open. Prefer server-owned names and constrained directories, then handle the actual operation's failures.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Untrusted name → approved root → race → operation.</em> "A user supplies an upload name, not an authorized storage path. I generate the storage identifier, constrain the destination, and validate content and access separately." Avoid claiming a string prefix check alone protects against links.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does a .pdf extension prove a PDF?</strong> No; inspect allowed content with appropriate parsers/validation.</li><li><strong>Can a link escape a canonical lexical path?</strong> Yes; the filesystem resolution and access boundary matter.</li><li><strong>Does CreateNew prevent every attack?</strong> No; it prevents overwriting an already-existing target at creation, not every directory/link race.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Safe publication and structured formats</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Separate writing a complete candidate from publishing the visible file. Apply that sequence to checkpoint data and keep JSON, CSV and compression contracts explicit.</p>
+<div class="lesson-note note-body" data-source="File Handling/file-handling.md"><h3 id="8-working-with-json-files">8. Working with JSON Files</h3><h5 id="overview-7">Overview<a class="anchor" href="#overview-7" aria-label="Link">#</a></h5>
+<p>📌 <code>System.Text.Json</code> (built-in since .NET Core 3.0) is the high-performance, allocation-aware JSON library. <code>Newtonsoft.Json</code> remains popular for complex scenarios.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ── Models ───────────────────────────────────────────────────
+record AppConfig(string Host, int Port, bool EnableSsl);
+
+// ── Read JSON file ───────────────────────────────────────────
+// Option 1: File → string → deserialize
+string json = await File.ReadAllTextAsync(&quot;appsettings.json&quot;);
+var config  = JsonSerializer.Deserialize&lt;AppConfig&gt;(json);
+
+// Option 2: File → stream → deserialize (no string allocation)
+await using var stream = File.OpenRead(&quot;appsettings.json&quot;);
+var config2 = await JsonSerializer.DeserializeAsync&lt;AppConfig&gt;(stream);
+
+// ── Write JSON file ──────────────────────────────────────────
+var opts = new JsonSerializerOptions { WriteIndented = true };
+await using var outStream = File.OpenWrite(&quot;output.json&quot;);
+await JsonSerializer.SerializeAsync(outStream, config, opts);
+
+// ── Reuse JsonSerializerOptions (expensive to create) ────────
+// ✅ Do this once as a static field
+private static readonly JsonSerializerOptions JsonOpts = new()
+{
+    PropertyNamingPolicy        = JsonNamingPolicy.CamelCase,
+    DefaultIgnoreCondition      = JsonIgnoreCondition.WhenWritingNull,
+    PropertyNameCaseInsensitive = true,
+    WriteIndented               = false
+};
+
+// ── Source generation (AOT-safe, zero reflection) ────────────
+[JsonSerializable(typeof(AppConfig))]
+internal partial class AppConfigContext : JsonSerializerContext { }
+
+var config3 = JsonSerializer.Deserialize(json, AppConfigContext.Default.AppConfig);
+
+// ── Utf8JsonWriter for streaming JSON output ──────────────────
+await using var fs     = File.OpenWrite(&quot;large.json&quot;);
+await using var writer = new Utf8JsonWriter(fs, new JsonWriterOptions { Indented = true });
+writer.WriteStartArray();
+foreach (var item in GetMillionItems())
+{
+    writer.WriteStartObject();
+    writer.WriteString(&quot;id&quot;,    item.Id);
+    writer.WriteNumber(&quot;value&quot;, item.Value);
+    writer.WriteEndObject();
+}
+writer.WriteEndArray();</code></pre></div>
+<h5 id="interview-qa-7">Interview Q&amp;A<a class="anchor" href="#interview-qa-7" aria-label="Link">#</a></h5>
+<p><strong>Q: Why should <code>JsonSerializerOptions</code> be a static singleton?</strong>
+A: Creating <code>JsonSerializerOptions</code> is expensive — it builds reflection metadata and caches converters. Creating a new instance per request causes significant overhead and GC pressure.</p>
+<p><strong>Q: How does <code>System.Text.Json</code> differ from <code>Newtonsoft.Json</code>?</strong>
+A: STJ is ~2-3x faster, UTF-8 native, allocation-friendly. Newtonsoft supports more scenarios out of the box (dynamic, <code>JObject</code>, constructor binding without attributes). STJ requires attributes for non-default behavior; Newtonsoft infers more automatically.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="File Handling/file-handling.md"><h3 id="9-working-with-csv">9. Working with CSV</h3><h5 id="overview-8">Overview<a class="anchor" href="#overview-8" aria-label="Link">#</a></h5>
+<p>📌 CSV looks simple but edge cases (quoted fields with commas, embedded newlines, encoding) make hand-rolled parsers fragile. Use <code>CsvHelper</code> for production.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ── Naive (only for truly simple CSVs) ───────────────────────
+foreach (var line in File.ReadLines(&quot;data.csv&quot;).Skip(1))  // skip header
+{
+    var parts = line.Split(&#x27;,&#x27;);   // ❌ breaks on: &quot;Smith, John&quot;,42
+    Process(parts[0], int.Parse(parts[1]));
+}
+
+// ── RFC 4180-compliant manual parser ─────────────────────────
+// Better: handle quotes
+static IEnumerable&lt;string[]&gt; ParseCsv(string path)
+{
+    using var reader = new StreamReader(path);
+    string? line;
+    while ((line = reader.ReadLine()) != null)
+    {
+        yield return SplitCsvLine(line);
+    }
+}
+
+// ── CsvHelper (NuGet: CsvHelper) ─────────────────────────────
+using CsvHelper;
+using CsvHelper.Configuration;
+using System.Globalization;
+
+public record Employee(int Id, string Name, decimal Salary);
+
+// Read
+using var reader = new StreamReader(&quot;employees.csv&quot;);
+using var csv    = new CsvReader(reader, CultureInfo.InvariantCulture);
+var employees    = csv.GetRecords&lt;Employee&gt;().ToList();
+
+// Write
+using var writer    = new StreamWriter(&quot;output.csv&quot;);
+using var csvWriter = new CsvWriter(writer, CultureInfo.InvariantCulture);
+csvWriter.WriteRecords(employees);
+
+// Custom mapping
+public class EmployeeMap : ClassMap&lt;Employee&gt;
+{
+    public EmployeeMap()
+    {
+        Map(e =&gt; e.Id).Index(0).Name(&quot;employee_id&quot;);
+        Map(e =&gt; e.Name).Index(1);
+        Map(e =&gt; e.Salary).Index(2).TypeConverterOption.Format(&quot;F2&quot;);
+    }
+}
+
+using var csv2 = new CsvReader(reader, CultureInfo.InvariantCulture);
+csv2.Context.RegisterClassMap&lt;EmployeeMap&gt;();</code></pre></div>
+<h5 id="interview-qa-8">Interview Q&amp;A<a class="anchor" href="#interview-qa-8" aria-label="Link">#</a></h5>
+<p><strong>Q: Why does <code>line.Split(&#x27;,&#x27;)</code> fail for CSV?</strong>
+A: CSV allows quoted fields containing commas: <code>&quot;Smith, John&quot;,42</code> — naive split breaks the field. Also handles embedded newlines in quoted fields and escaped quotes (<code>&quot;&quot;</code>).</p>
+<p><strong>Q: What's the performance profile of CsvHelper vs manual parsing?</strong>
+A: CsvHelper uses reflection-based mapping with caching, adding ~10-20% overhead vs hand-rolled tight loops. For extreme throughput (millions of rows), consider <code>Sylvan.Data.Csv</code> which uses Span-based zero-allocation parsing.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="File Handling/file-handling.md"><h3 id="10-compression">10. Compression</h3><h5 id="overview-9">Overview<a class="anchor" href="#overview-9" aria-label="Link">#</a></h5>
+<p>📌 .NET provides <code>GZipStream</code>/<code>DeflateStream</code>/<code>BrotliStream</code> for stream compression and <code>ZipArchive</code> for ZIP file management.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  Compression Layers:
+  ┌────────────────────────────────────────────┐
+  │  ZipArchive  — container (multiple files)  │
+  │  GZipStream  — single stream + header/CRC  │
+  │  DeflateStream — raw deflate, no header    │
+  │  BrotliStream  — best ratio, slower        │
+  └────────────────────────────────────────────┘</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System.IO.Compression;
+
+// ── GZip compress a file ─────────────────────────────────────
+await using var input      = File.OpenRead(&quot;data.json&quot;);
+await using var output     = File.OpenWrite(&quot;data.json.gz&quot;);
+await using var gzip       = new GZipStream(output, CompressionLevel.Optimal);
+await input.CopyToAsync(gzip);
+
+// ── GZip decompress ──────────────────────────────────────────
+await using var compressed = File.OpenRead(&quot;data.json.gz&quot;);
+await using var gzip2      = new GZipStream(compressed, CompressionMode.Decompress);
+await using var dest       = File.OpenWrite(&quot;data_out.json&quot;);
+await gzip2.CopyToAsync(dest);
+
+// ── Compress bytes in memory ─────────────────────────────────
+static byte[] Compress(byte[] data)
+{
+    using var ms   = new MemoryStream();
+    using var gzip = new GZipStream(ms, CompressionLevel.Fastest);
+    gzip.Write(data);
+    gzip.Close();           // ← must close before ToArray to flush
+    return ms.ToArray();
+}
+
+// ── ZipArchive — create ZIP with multiple files ──────────────
+using var zip = ZipFile.Open(&quot;archive.zip&quot;, ZipArchiveMode.Create);
+zip.CreateEntryFromFile(&quot;report.pdf&quot;,  &quot;reports/report.pdf&quot;);
+zip.CreateEntryFromFile(&quot;data.csv&quot;,    &quot;data/data.csv&quot;);
+
+// Add entry from stream (no temp file needed)
+var entry  = zip.CreateEntry(&quot;readme.txt&quot;, CompressionLevel.Fastest);
+await using var entryStream = entry.Open();
+await using var sw          = new StreamWriter(entryStream);
+await sw.WriteLineAsync(&quot;Generated by MyApp&quot;);
+
+// ── ZipArchive — read/extract ─────────────────────────────────
+using var zipRead = ZipFile.OpenRead(&quot;archive.zip&quot;);
+foreach (var e in zipRead.Entries)
+{
+    Console.WriteLine($&quot;{e.FullName} ({e.Length:N0} bytes)&quot;);
+    e.ExtractToFile(Path.Combine(&quot;/output&quot;, e.Name), overwrite: true);
+}
+
+// Safe extraction (prevent path traversal attacks)
+ZipFile.ExtractToDirectory(&quot;archive.zip&quot;, &quot;/safe/output&quot;,
+    entryNameEncoding: Encoding.UTF8,
+    overwriteFiles: false);
+
+// ── CompressionLevel trade-offs ──────────────────────────────
+// NoCompression — fastest, zero CPU, largest output
+// Fastest       — quick, reasonable ratio (~60-70% of Optimal)
+// Optimal       — best ratio, higher CPU
+// SmallestSize  — .NET 6+ — best ratio possible</code></pre></div>
+<h5 id="comparison-matrix-2">Comparison Matrix<a class="anchor" href="#comparison-matrix-2" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Algorithm</th><th>Ratio</th><th>Speed</th><th>Best For</th></tr></thead><tbody><tr><td><code>DeflateStream</code></td><td>Good</td><td>Fast</td><td>HTTP payloads (no header)</td></tr><tr><td><code>GZipStream</code></td><td>Good</td><td>Fast</td><td>Files, HTTP gzip</td></tr><tr><td><code>BrotliStream</code></td><td>Best</td><td>Slowest</td><td>Static web assets</td></tr><tr><td><code>ZipArchive</code></td><td>Good</td><td>Fast</td><td>Multi-file containers</td></tr></tbody></table></div>
+<h5 id="interview-qa-9">Interview Q&amp;A<a class="anchor" href="#interview-qa-9" aria-label="Link">#</a></h5>
+<p><strong>Q: Why call <code>gzip.Close()</code> before <code>ms.ToArray()</code>?</strong>
+A: <code>GZipStream</code> buffers data and writes the final checksum only when closed/disposed. Without it, the output is incomplete/corrupt.</p>
+<p><strong>Q: How do you prevent ZIP path traversal (Zip Slip) attacks?</strong>
+A: Validate that <code>entry.FullName</code> doesn't contain <code>..</code> segments, or use <code>ZipFile.ExtractToDirectory</code> which performs this check automatically in .NET 5+.</p>
+<p>⚠️ <strong>Pitfall:</strong> Nesting <code>GZipStream</code> inside <code>GZipStream</code> double-compresses (usually increases size). One layer is correct.</p>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-2-stage-a-checkpoint-before-replacing-the-visible-file">Example 2: stage a checkpoint before replacing the visible file<a class="anchor" href="#example-2-stage-a-checkpoint-before-replacing-the-visible-file" aria-label="Link">#</a></h3>
+<p>This application helper writes a fresh JSON checkpoint into a unique temporary file in an application-owned directory. It disposes the stream before moving the completed file to its final name. The example assumes one coordinated writer, a trusted directory, and filesystem semantics validated for the deployment. <code>ILogger</code> is supplied by the hosting application.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System.Text.Json;
+using Microsoft.Extensions.Logging;
+
+public sealed record ExportCheckpoint(long LastId, DateTimeOffset SavedAt);
+
+public static async Task SaveCheckpointAsync(
+    string trustedDirectory, ExportCheckpoint checkpoint,
+    ILogger logger, CancellationToken ct)
+{
+    string target = Path.Combine(trustedDirectory, &quot;checkpoint.json&quot;);
+    string temporary = Path.Combine(trustedDirectory, $&quot;.{Guid.NewGuid():N}.tmp&quot;);
+    try
+    {
+        await using (var output = new FileStream(temporary, new FileStreamOptions
+        {
+            Mode = FileMode.CreateNew,
+            Access = FileAccess.Write,
+            Share = FileShare.None,
+            Options = FileOptions.Asynchronous
+        }))
+        {
+            await JsonSerializer.SerializeAsync(output, checkpoint, cancellationToken: ct);
+            await output.FlushAsync(ct);
+        }
+        ct.ThrowIfCancellationRequested();
+        File.Move(temporary, target, overwrite: true);
+    }
+    finally
+    {
+        try { File.Delete(temporary); }
+        catch (IOException ex)
+        { logger.LogWarning(ex, &quot;Could not clean up checkpoint staging file&quot;); }
+        catch (UnauthorizedAccessException ex)
+        { logger.LogWarning(ex, &quot;Checkpoint staging cleanup was denied&quot;); }
+    }
+}</code></pre></div>
+<p>The directory must already exist with appropriate access restrictions. Unique names plus <code>CreateNew</code> prevent accidental overwrite of a different staging file. <code>FlushAsync</code> does not promise survival of sudden power loss. Same-filesystem replacement can provide atomic visibility on suitable filesystems, but atomic visibility, crash durability, and multiple-writer ordering are different guarantees. Cross-volume moves, network filesystems, open destination handles, and concurrent writers need separate analysis. A crash may leave an orphan staging file, so production cleanup must reconcile abandoned files safely.</p>
+<p>Cancellation is checked before publication. A cancellation arriving after that check can race with the move; once publication succeeds, the caller should not infer that a late cancellation necessarily means no checkpoint was saved. For strict progress semantics, include a version and reconcile the visible checkpoint after ambiguous failures.</p>
+<blockquote class="note-quote callout-gotcha"><p><strong>Correction:</strong> <code>File.OpenWrite</code> uses OpenOrCreate without truncating an existing file. Replacing a long JSON document with a shorter one can leave trailing bytes and invalid JSON. Use Create/WriteAllText when truncation is intended, or publish a complete staged replacement as above.</p></blockquote></div>
+<div class="lesson-visual"><div class="viz"><h3>Publish after the file is complete</h3><p class="viz-sub">The visible checkpoint stays separate from the document being constructed.</p><div class="flow"><div class="node a"><b>CreateNew temp</b><small>Unique private name</small></div><div class="arrow">→</div><div class="node p"><b>Serialize</b><small>Write complete JSON</small></div><div class="arrow">→</div><div class="node y"><b>Flush + dispose</b><small>Close staging handle</small></div><div class="arrow">→</div><div class="node g"><b>Replace target</b><small>Supported publication step</small></div></div><p class="viz-cap">On failure, clean up or reconcile the private temp file. Validate atomicity and durability needs for the actual filesystem.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">How do you avoid corrupting a file when replacing its contents?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Write a complete replacement under a unique private name, close its handle, and publish it using an operation supported by the target filesystem. Avoid OpenWrite for truncating replacements because it can leave trailing bytes. Decide separately whether atomic visibility, crash durability, and concurrent-writer ordering are required. Reconcile orphan staging files and ambiguous failures.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Partial-write risk → staged output → visibility versus durability.</em> "Readers should see the old complete document or the new complete document under the deployment's replacement semantics. Flushing a stream is not by itself a guarantee against power-loss corruption." Explain how versions identify the saved checkpoint.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can a cross-volume move copy then delete?</strong> Yes; do not assume the same atomicity as a supported same-filesystem rename.</li><li><strong>Can two writers overwrite each other's checkpoints?</strong> Yes; coordinate or use version-aware updates.</li><li><strong>Does cancellation prove nothing was saved?</strong> No; cancellation can race with publication.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Resource ownership and ingestion workers</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Know which wrapper owns which stream and which process owns the work. Connect disposal rules to watcher events, retry behavior and the ingestion interview scenario.</p>
+<div class="lesson-note note-body" data-source="File Handling/file-handling.md"><h3 id="7-filesystemwatcher">7. FileSystemWatcher</h3><h5 id="overview-10">Overview<a class="anchor" href="#overview-10" aria-label="Link">#</a></h5>
+<p>📌 <code>FileSystemWatcher</code> monitors a directory or file for filesystem events (created, changed, deleted, renamed) using OS kernel notifications — no polling.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  OS Kernel
+    │  inotify (Linux) / ReadDirectoryChangesW (Windows)
+    ▼
+  FileSystemWatcher
+    ├── Created  event
+    ├── Changed  event
+    ├── Deleted  event
+    └── Renamed  event</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using var watcher = new FileSystemWatcher(&quot;/data/hot-folder&quot;)
+{
+    Filter                = &quot;*.json&quot;,         // only JSON files
+    IncludeSubdirectories = false,
+    NotifyFilter          = NotifyFilters.FileName
+                          | NotifyFilters.LastWrite
+                          | NotifyFilters.Size,
+    EnableRaisingEvents   = true
+};
+
+watcher.Created += OnCreated;
+watcher.Changed += OnChanged;
+watcher.Deleted += OnDeleted;
+watcher.Renamed += OnRenamed;
+watcher.Error   += OnError;   // buffer overflow — increase InternalBufferSize
+
+async void OnCreated(object sender, FileSystemEventArgs e)
+{
+    // ⚠️ Events fire on thread-pool thread — handle exceptions!
+    try
+    {
+        // File may still be locked by the writer — retry with backoff
+        await RetryReadAsync(e.FullPath);
+    }
+    catch (Exception ex) { Log.Error(ex); }
+}
+
+void OnError(object sender, ErrorEventArgs e)
+{
+    // Buffer overflow: OS dropped events — re-scan directory
+    var ex = e.GetException();
+    Log.Error($&quot;FSW buffer overflow: {ex.Message}&quot;);
+    RescanDirectory(&quot;/data/hot-folder&quot;);
+}
+
+// Increase internal buffer (default 8 KB — can overflow on busy dirs)
+watcher.InternalBufferSize = 65536;  // 64 KB max useful range
+
+// Blocking wait (console app pattern)
+watcher.WaitForChanged(WatcherChangeTypes.All, timeout: 5000);</code></pre></div>
+<h5 id="interview-qa-10">Interview Q&amp;A<a class="anchor" href="#interview-qa-10" aria-label="Link">#</a></h5>
+<p><strong>Q: What are common pitfalls with FileSystemWatcher?</strong>
+A: (1) Events fire on thread-pool thread — you must marshal to UI thread if needed. (2) A file may be locked by the writer when you receive <code>Created</code> — always retry with backoff. (3) The internal buffer can overflow on high-activity directories — increase <code>InternalBufferSize</code> and handle <code>Error</code> events. (4) Changed events can fire multiple times for one logical change.</p>
+<p><strong>Q: Does FileSystemWatcher work reliably over network shares?</strong>
+A: No — it uses OS kernel notifications which may not propagate from remote filesystems. Polling is more reliable for NFS/SMB shares.</p>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="corrections-to-the-original-notes">Corrections to the original notes<a class="anchor" href="#corrections-to-the-original-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> <code>StreamReader</code> in .NET 8 is IDisposable, not IAsyncDisposable; use <code>using</code>, even while awaiting its read methods. Its default internal byte buffer is 1024 bytes, not 4096 characters; the underlying FileStream may have its own 4096-byte buffer. <code>File.ReadAllText</code> also uses buffered processing internally while returning the entire text.</li><li><strong>Correction:</strong> Async file APIs do not promise an io_uring implementation on Linux in .NET 8. Execution depends on platform and runtime strategy, and awaits may complete synchronously when data is available. <code>ConfigureAwait(false)</code> controls continuation-context capture, not the I/O backend or whether a thread waits in the implementation.</li><li><strong>Correction:</strong> <code>FileMode.Append</code> is not a portable promise of atomic multi-process log records. Stream buffering, sharing, write size, and filesystem semantics matter. Prefer one coordinated log writer or an appropriate logging sink.</li><li><strong>Correction:</strong> <code>Path.Combine</code> handles path construction, not authorization or traversal protection. A rooted later component can replace the earlier path. Prefer server-generated storage names; validate any accepted relative path against an approved canonical root and account for symlinks/reparse points and races. Extension checks do not prove content type.</li><li><strong>Correction:</strong> FileSystemWatcher notifications can be duplicated or lost, and Created does not mean the writer has finished. Subscribe before enabling events, enqueue short notifications into bounded processing, reconcile after overflow, and use idempotent processing. Network-share behavior depends on the filesystem/provider; test it rather than assuming universal success or failure.</li><li><strong>Correction:</strong> MemoryStream.GetBuffer can throw when its buffer is not publicly exposable. ToArray copies only valid content independent of Position; reading through the stream depends on Position. Use TryGetBuffer when exposed-buffer access is optional, and do not expose unused capacity or retain mutable storage beyond its owner's lifetime.</li><li><strong>Correction:</strong> A line-by-line CSV splitter is not RFC-compliant merely because it handles quotes; quoted fields can contain newlines. A byte chunk can likewise split a UTF-8 character or logical record. Preserve decoder/parser state and bound record size. Library performance ratios in the notes need representative benchmarks rather than universal percentages.</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="pick-the-operation-deliberately">Pick the operation deliberately<a class="anchor" href="#pick-the-operation-deliberately" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Requirement</th><th>Suitable choice</th><th>Important limitation</th></tr></thead><tbody><tr><td>Small trusted text</td><td>ReadAllTextAsync with explicit encoding when needed</td><td>Holds the complete result in memory</td></tr><tr><td>Large byte transfer</td><td>CopyToAsync or bounded copy loop</td><td>Read counts, limits, cancellation, and partial output</td></tr><tr><td>Exact binary header</td><td>ReadExactlyAsync</td><td>Throws EndOfStreamException if the required bytes are unavailable</td></tr><tr><td>New file only</td><td>CreateNew</td><td>Creation can still fail; catch the actual operation</td></tr><tr><td>Replace visible document</td><td>Private temp file then supported replacement</td><td>Atomic visibility does not imply crash durability</td></tr><tr><td>Compression wrapper</td><td>Dispose wrapper, use leaveOpen if retaining base</td><td>Final metadata may be written on disposal</td></tr></tbody></table></div>
+<p>Do not check <code>File.Exists</code> and assume a later open will succeed: another process can change the file between them, and Exists may hide access problems. Handle failures at open/read/write. For archives, use supported extraction APIs with path protections, but also bound entry count and expanded size; path validation alone does not prevent decompression bombs or disk exhaustion. Measure throughput and allocation on realistic storage before tuning buffers or adding Pipelines.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Ownership follows the wrapper contract</h3><p class="viz-sub">Default wrapper disposal commonly closes the underlying stream.</p><div class="grid-3"><div class="mini-card a"><h4>Caller owns destination</h4>The copy helper borrows it and leaves it open.</div><div class="mini-card p"><h4>Wrapper owns base stream</h4>Dispose writer/compressor to flush and finalize output.</div><div class="mini-card y"><h4>leaveOpen: true</h4>Finalize the wrapper while retaining the base stream for its owner's next operation.</div></div><p class="viz-cap">Rewind a seekable MemoryStream before reading its content through a reader; ToArray itself does not require rewinding.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">Who should dispose streams and their wrappers?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The component that owns a resource should dispose it according to the API's contract. A helper borrowing caller-owned streams should leave them open unless it explicitly documents ownership transfer. Wrappers commonly close underlying streams by default; leaveOpen preserves the base stream when required. Use using for IDisposable and await using only when async disposal is supported.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Owner → wrapper → finalization → next operation.</em> "I dispose a compressor to finalize its output, keeping the MemoryStream open if the caller needs its bytes. I rewind before reading through a stream reader, rather than confusing cursor position with valid length." State the contract in helper signatures/docs.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does .NET 8 StreamReader support await using?</strong> No; use ordinary using with async reads.</li><li><strong>Does MemoryStream.ToArray need Position zero?</strong> No; it copies valid contents independent of the current cursor.</li><li><strong>Does flushing a compressor replace disposal?</strong> It may not finalize the compressed format; dispose it before consuming final output.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">How would you build a reliable hot-folder ingestion worker?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Treat watcher events as hints that work may exist, not an exactly-once delivery log. Register handlers before enabling notifications, enqueue bounded work quickly, and verify file readiness before processing. Deduplicate or make processing idempotent, handle overflow/errors with directory reconciliation, and account for restarts. A producer can publish a completed file by renaming from a private staging name under an agreed protocol.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Notification → readiness → durable/idempotent processing → reconciliation.</em> "I keep event handlers short and let an owned worker process candidates. A startup scan and overflow recovery close gaps that notifications alone cannot cover." Explain the producer completion convention.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does Created mean the copy is complete?</strong> No; the producer may still be writing.</li><li><strong>Is increasing the watcher buffer sufficient?</strong> No; events can still be lost and restart gaps remain.</li><li><strong>Do network shares behave identically to local disk?</strong> No; test the filesystem/provider and use polling/reconciliation where needed.</li></ul></div></div></details></div>
+<div class="lesson-note note-body" data-source="File Handling/file-handling.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="file-handling-in-c--interview-guide">File Handling in C# — Interview Guide<a class="anchor" href="#file-handling-in-c--interview-guide" aria-label="Link">#</a></h3>
+<blockquote class="note-quote"><p>Senior-level production-grade reference. Covers I/O primitives, async patterns, large-file strategies, and ecosystem libraries.</p></blockquote>
+<hr></details><h3 id="2-minute-revision-sheet">2-Minute Revision Sheet</h3><div class="table-wrap"><table><thead><tr><th>Topic</th><th>Key Class / Method</th><th>Pitfall</th></tr></thead><tbody><tr><td>Read entire file</td><td><code>File.ReadAllText</code></td><td>Loads all into RAM — avoid for large files</td></tr><tr><td>Stream line-by-line</td><td><code>StreamReader.ReadLine</code></td><td>Always <code>using</code> / <code>await using</code></td></tr><tr><td>Async read</td><td><code>File.ReadAllTextAsync</code></td><td>Don't block with <code>.Result</code></td></tr><tr><td>Large files</td><td><code>FileStream</code> + buffer / <code>Span&lt;byte&gt;</code></td><td>Buffer size matters (4–64 KB)</td></tr><tr><td>In-memory stream</td><td><code>MemoryStream</code></td><td><code>Position = 0</code> before reading back</td></tr><tr><td>Watch for changes</td><td><code>FileSystemWatcher</code></td><td>Events fire on thread-pool thread</td></tr><tr><td>JSON</td><td><code>JsonSerializer.Deserialize</code></td><td><code>JsonSerializerOptions</code> reuse</td></tr><tr><td>CSV</td><td>Manual split / <code>CsvHelper</code></td><td>Quoted fields break naive <code>Split(&#x27;,&#x27;)</code></td></tr><tr><td>Compression</td><td><code>GZipStream</code> / <code>ZipArchive</code></td><td>Wrap order matters (outer = zip)</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="File Handling/file-handling.md"><h3 id="full-interview-qa-rapid-fire">Full Interview Q&amp;A Rapid-Fire</h3><ol><li><strong>Q: Difference between <code>FileMode.Append</code> and opening with <code>FileAccess.Write</code> + seeking to end?</strong>
+A: <code>FileMode.Append</code> uses atomic OS append semantics — the seek-to-end happens atomically in the kernel, making it safe for concurrent log writers. Manual seek + write has a TOCTOU race.</li><li><strong>Q: How do you safely write a config file without corruption if the process crashes mid-write?</strong>
+A: Write-to-temp-file then <code>File.Move</code> (atomic on same volume): <code>File.WriteAllText(&quot;config.tmp&quot;, json); File.Move(&quot;config.tmp&quot;, &quot;config.json&quot;, overwrite: true);</code></li><li><strong>Q: When is <code>MemoryStream</code> preferable to <code>FileStream</code>?</strong>
+A: Unit tests (no disk I/O), in-process transformations (compress/serialize without temp files), HTTP response buffering.</li><li><strong>Q: What is the LOH threshold and why does it matter for file I/O?</strong>
+A: Objects ≥ 85,000 bytes go to the Large Object Heap, which is only collected in Gen2 GC and never compacted (unless <code>GCSettings.LargeObjectHeapCompactionMode</code> is set). Large <code>byte[]</code> buffers should be rented from <code>ArrayPool&lt;byte&gt;</code> to avoid LOH fragmentation.</li><li><strong>Q: How does <code>System.IO.Pipelines</code> improve on raw <code>Stream</code>?</strong>
+A: Pipelines expose a <code>PipeReader/PipeWriter</code> with backpressure support, zero-copy buffer management (<code>ReadOnlySequence&lt;byte&gt;</code>), and automatic buffer recycling — ideal for parsing protocols from network or file streams.</li></ol></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/exception-handling.html"><small>← Previous</small><span>Exception Handling</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/multithreading-overview.html"><small>Next →</small><span>Multithreading Overview</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

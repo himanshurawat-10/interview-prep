@@ -1,0 +1,38 @@
+{
+  "angular-search": {
+    "old_cancelled": true,
+    "recovered": true,
+    "destroy_cancelled": true
+  },
+  "angular-identity": {
+    "same_reference_total": 3,
+    "immutable_total": 6,
+    "node_reused": true
+  },
+  "angular-forms": {
+    "range_rejected": true,
+    "pending": true,
+    "taken_rejected": true,
+    "network_failed_closed": true,
+    "recovered": true,
+    "disabled_omitted": true,
+    "raw_includes_disabled": true
+  },
+  "angular-router": {
+    "denied_loader_calls": 0,
+    "allowed_loader_calls": 1,
+    "private_instances": 1
+  },
+  "angular-sanitization": {
+    "safe_markup": true,
+    "script_removed": true,
+    "handler_removed": true,
+    "executed": false
+  },
+  "angular-hydration": {
+    "server_rendered": true,
+    "node_reused": true,
+    "click_count": 1,
+    "browser_global_guard": true
+  }
+}

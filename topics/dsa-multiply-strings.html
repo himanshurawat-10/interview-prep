@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multiply Strings · Knowledge Hub</title>
+<meta name="description" content="Multiply two nonnegative integers represented as decimal strings.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-multiply-strings">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Math &amp; Geometry</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Math &amp; Geometry</span></div><h1>Multiply Strings</h1><p class="lesson-intro">Multiply two nonnegative integers represented as decimal strings.</p><p class="muted">2 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-multiply-strings"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-2">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Multiply two nonnegative integers represented as decimal strings. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/multiply-strings/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [&quot;12&quot;, &quot;13&quot;]
+Expected: &quot;156&quot;</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Strip leading zeros while preserving a single zero result; do not parse entire inputs into bounded integers.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>12 ×13</h3><div class="dsa-state"><div class="dsa-cell">unit products accumulate by digit positions</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Partial products</h3><div class="dsa-state"><div class="dsa-cell">12×3=36</div><div class="dsa-cell">12×10=120</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Carry-normalized result</h3><div class="dsa-state"><div class="dsa-cell">156</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Products of positions i and j contribute to output positions i+j and i+j+1.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Multiplication. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Multiplication &amp; Addition</a><small class="dsa-role">Baseline</small></td><td><code>O(min(m, n) * (m + n))</code></td><td><code>O(m + n)</code></td></tr><tr><td><a href="#approach-2">2. Multiplication</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(m * n)</code></td><td><code>O(m + n)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Multiplication &amp; Addition</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>This approach mimics how we multiply numbers by hand. We multiply the larger number by each digit of the smaller number (starting from the rightmost digit), shifting the result appropriately by appending zeros. Then we add all these partial products together. This simulates the grade-school multiplication algorithm but operates entirely on strings to handle arbitrarily large numbers.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>If either number is "0", return "0" immediately.</li><li>Ensure <code>num1</code> is the longer number (swap if needed for efficiency).</li><li>For each digit in <code>num2</code> from right to left:
+<ul><li>Multiply <code>num1</code> by that single digit using a helper function.</li><li>Append the appropriate number of trailing zeros based on the digit's position.</li><li>Add this partial <code>res</code> to the running total using a string addition helper.</li></ul></li><li>The string addition and multiplication helpers handle <code>carry</code> values and build the result digit by digit.</li><li>Return the accumulated <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/multiply-strings/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Multiplication &amp; Addition · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public String multiply(String num1, String num2) {
+        if (num1.equals(&quot;0&quot;) || num2.equals(&quot;0&quot;)) return &quot;0&quot;;
+
+        if (num1.length() &lt; num2.length()) {
+            return multiply(num2, num1);
+        }
+
+        String res = &quot;&quot;;
+        int zero = 0;
+        for (int i = num2.length() - 1; i &gt;= 0; i--) {
+            String cur = mul(num1, num2.charAt(i), zero);
+            res = add(res, cur);
+            zero++;
+        }
+
+        return res;
+    }
+
+    private String mul(String s, char d, int zero) {
+        int i = s.length() - 1, carry = 0;
+        int digit = d - &#x27;0&#x27;;
+        StringBuilder cur = new StringBuilder();
+
+        while (i &gt;= 0 || carry &gt; 0) {
+            int n = (i &gt;= 0) ? s.charAt(i) - &#x27;0&#x27; : 0;
+            int prod = n * digit + carry;
+            cur.append(prod % 10);
+            carry = prod / 10;
+            i--;
+        }
+
+        return cur.reverse().toString() + &quot;0&quot;.repeat(zero);
+    }
+
+    private String add(String num1, String num2) {
+        int i = num1.length() - 1, j = num2.length() - 1, carry = 0;
+        StringBuilder res = new StringBuilder();
+
+        while (i &gt;= 0 || j &gt;= 0 || carry &gt; 0) {
+            int n1 = (i &gt;= 0) ? num1.charAt(i) - &#x27;0&#x27; : 0;
+            int n2 = (j &gt;= 0) ? num2.charAt(j) - &#x27;0&#x27; : 0;
+            int total = n1 + n2 + carry;
+            res.append(total % 10);
+            carry = total / 10;
+            i--;
+            j--;
+        }
+
+        return res.reverse().toString();
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/multiply-strings/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Multiplication &amp; Addition · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public string Multiply(string num1, string num2) {
+        if (num1 == &quot;0&quot; || num2 == &quot;0&quot;) return &quot;0&quot;;
+
+        if (num1.Length &lt; num2.Length) {
+            return Multiply(num2, num1);
+        }
+
+        string res = &quot;&quot;;
+        int zero = 0;
+        for (int i = num2.Length - 1; i &gt;= 0; i--) {
+            string cur = Mul(num1, num2[i], zero);
+            res = Add(res, cur);
+            zero++;
+        }
+
+        return res;
+    }
+
+    private string Mul(string s, char d, int zero) {
+        int i = s.Length - 1, carry = 0;
+        int digit = d - &#x27;0&#x27;;
+        var cur = new List&lt;char&gt;();
+
+        while (i &gt;= 0 || carry &gt; 0) {
+            int n = (i &gt;= 0) ? s[i] - &#x27;0&#x27; : 0;
+            int prod = n * digit + carry;
+            cur.Add((char)(&#x27;0&#x27; + (prod % 10)));
+            carry = prod / 10;
+            i--;
+        }
+
+        cur.Reverse();
+        return new string(cur.ToArray()) + new string(&#x27;0&#x27;, zero);
+    }
+
+    private string Add(string num1, string num2) {
+        int i = num1.Length - 1, j = num2.Length - 1, carry = 0;
+        var res = new List&lt;char&gt;();
+
+        while (i &gt;= 0 || j &gt;= 0 || carry &gt; 0) {
+            int n1 = (i &gt;= 0) ? num1[i] - &#x27;0&#x27; : 0;
+            int n2 = (j &gt;= 0) ? num2[j] - &#x27;0&#x27; : 0;
+            int total = n1 + n2 + carry;
+            res.Add((char)(&#x27;0&#x27; + (total % 10)));
+            carry = total / 10;
+            i--;
+            j--;
+        }
+
+        res.Reverse();
+        return new string(res.ToArray());
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(min(m, n) * (m + n))</code></li><li>Space complexity: <code>O(m + n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the length of the string <code>num1</code> and <code>n</code> is the length of the string <code>num2</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution" open><summary><span class="qa-num">2</span><span>Multiplication · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>Instead of generating partial products and adding them as separate strings, we can use a single result array to accumulate all digit multiplications in place. When we multiply digit <code>i</code> of <code>num1</code> by digit <code>j</code> of <code>num2</code>, the result contributes to position <code>i + j</code> in the final answer. By reversing both strings first, we can work with indices that naturally align with place values. After processing all digit pairs, we handle carries and convert the result array back to a string.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>If either number is "0", return "0" immediately.</li><li>Create a result array of size <code>len(num1) + len(num2)</code> initialized to zeros.</li><li>Reverse both input strings so index <code>0</code> corresponds to the ones place.</li><li>For each pair of indices <code>(i1, i2)</code>:
+<ul><li>Multiply the corresponding digits.</li><li>Add the product to <code>res[i1 + i2]</code>.</li><li>Propagate any <code>carry</code> to <code>res[i1 + i2 + 1]</code>.</li><li>Keep only the ones digit at <code>res[i1 + i2]</code>.</li></ul></li><li>Reverse the <code>res</code> array, skip leading zeros, and join the digits into a string.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/multiply-strings/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Multiplication · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public String multiply(String num1, String num2) {
+        if (num1.equals(&quot;0&quot;) || num2.equals(&quot;0&quot;)) {
+            return &quot;0&quot;;
+        }
+
+        int[] res = new int[num1.length() + num2.length()];
+        num1 = new StringBuilder(num1).reverse().toString();
+        num2 = new StringBuilder(num2).reverse().toString();
+        for (int i1 = 0; i1 &lt; num1.length(); i1++) {
+            for (int i2 = 0; i2 &lt; num2.length(); i2++) {
+                int digit = (num1.charAt(i1) - &#x27;0&#x27;) * (num2.charAt(i2) - &#x27;0&#x27;);
+                res[i1 + i2] += digit;
+                res[i1 + i2 + 1] += res[i1 + i2] / 10;
+                res[i1 + i2] %= 10;
+            }
+        }
+
+        StringBuilder result = new StringBuilder();
+        int i = res.length - 1;
+        while (i &gt;= 0 &amp;&amp; res[i] == 0) {
+            i--;
+        }
+        while (i &gt;= 0) {
+            result.append(res[i--]);
+        }
+        return result.toString();
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/multiply-strings/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Multiplication · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public string Multiply(string num1, string num2) {
+        if (new string[] { num1, num2 }.Contains(&quot;0&quot;)) {
+            return &quot;0&quot;;
+        }
+
+        int[] res = new int[num1.Length + num2.Length];
+        num1 = new string(num1.Reverse().ToArray());
+        num2 = new string(num2.Reverse().ToArray());
+        for (int i1 = 0; i1 &lt; num1.Length; i1++) {
+            for (int i2 = 0; i2 &lt; num2.Length; i2++) {
+                int digit = (num1[i1] - &#x27;0&#x27;) * (num2[i2] - &#x27;0&#x27;);
+                res[i1 + i2] += digit;
+                res[i1 + i2 + 1] += res[i1 + i2] / 10;
+                res[i1 + i2] %= 10;
+            }
+        }
+
+        Array.Reverse(res);
+        int beg = 0;
+        while (beg &lt; res.Length &amp;&amp; res[beg] == 0) {
+            beg++;
+        }
+
+        string[] result = res.Skip(beg).Select(x =&gt; x.ToString()).ToArray();
+        return string.Join(&quot;&quot;, result);
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(m + n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the length of the string <code>num1</code> and <code>n</code> is the length of the string <code>num2</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Products of positions i and j contribute to output positions i+j and i+j+1.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Strip leading zeros while preserving a single zero result; do not parse entire inputs into bounded integers.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Multiplication. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/multiply-strings.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-powx-n.html"><small>← Previous</small><span>Pow(x, n)</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-detect-squares.html"><small>Next →</small><span>Detect Squares</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

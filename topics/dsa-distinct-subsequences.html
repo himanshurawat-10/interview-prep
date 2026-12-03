@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Distinct Subsequences · Knowledge Hub</title>
+<meta name="description" content="Count subsequences of one string that equal a target string.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-distinct-subsequences">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>2-D Dynamic Programming</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty hard">Hard</span><span class="muted">2-D Dynamic Programming</span></div><h1>Distinct Subsequences</h1><p class="lesson-intro">Count subsequences of one string that equal a target string.</p><p class="muted">5 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-distinct-subsequences"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-4">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Count subsequences of one string that equal a target string. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/distinct-subsequences/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [&quot;bab&quot;, &quot;b&quot;]
+Expected: 2</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Update compressed DP backward so the same source position cannot satisfy multiple target positions.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Source bab / target b</h3><div class="dsa-state"><div class="dsa-cell">empty target has one match</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Read first b</h3><div class="dsa-state"><div class="dsa-cell">one way</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Read a then final b</h3><div class="dsa-state"><div class="dsa-cell">retain old way</div><div class="dsa-cell">add new way → 2</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>A matching source character may be used or skipped; both possibilities contribute.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Dynamic Programming (Space Optimized). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Recursion</a><small class="dsa-role">Baseline</small></td><td><code>O(2 ^ m)</code></td><td><code>O(m)</code></td></tr><tr><td><a href="#approach-2">2. Dynamic Programming (Top-Down)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(m * n)</code></td><td><code>O(m * n)</code></td></tr><tr><td><a href="#approach-3">3. Dynamic Programming (Bottom-Up)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(m * n)</code></td><td><code>O(m * n)</code></td></tr><tr><td><a href="#approach-4">4. Dynamic Programming (Space Optimized)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(m * n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-5">5. Dynamic Programming (Optimal)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(m * n)</code></td><td><code>O(n)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Recursion</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>This problem asks how many <strong>distinct subsequences</strong> of string <code>s</code> are equal to string <code>t</code>.</p>
+<p>A subsequence is formed by deleting some characters from <code>s</code> without changing the order of the remaining characters.</p>
+<p>At every position in <code>s</code>, we have a choice:</p>
+<ul><li><strong>skip</strong> the current character in <code>s</code></li><li><strong>use</strong> the current character, but only if it matches the current character in <code>t</code></li></ul>
+<p>The recursive function represents:
+<strong>“How many ways can we form <code>t[j:]</code> using characters from <code>s[i:]</code>?”</strong></p>
+<p>If we successfully match all characters of <code>t</code>, we have found one valid subsequence.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>If <code>t</code> is longer than <code>s</code>, return <code>0</code> immediately since it is impossible.</li><li>Define a recursive function <code>dfs(i, j)</code>:
+<ul><li><code>i</code> is the current index in <code>s</code></li><li><code>j</code> is the current index in <code>t</code></li></ul></li><li>If <code>j</code> reaches the end of <code>t</code>:
+<ul><li>Return <code>1</code> because a valid subsequence has been formed</li></ul></li><li>If <code>i</code> reaches the end of <code>s</code> before <code>t</code> is finished:
+<ul><li>Return <code>0</code> because no valid subsequence can be formed</li></ul></li><li>Always consider skipping the current character in <code>s</code>:
+<ul><li><code>res = dfs(i + 1, j)</code></li></ul></li><li>If <code>s[i] == t[j]</code>:
+<ul><li>Also consider using this character to match <code>t[j]</code></li><li>Add <code>dfs(i + 1, j + 1)</code> to <code>res</code></li></ul></li><li>Return the total count <code>res</code></li><li>Start the recursion from <code>(0, 0)</code> and return the final result</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/distinct-subsequences/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Recursion · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int numDistinct(String s, String t) {
+        if (t.length() &gt; s.length()) {
+            return 0;
+        }
+        return dfs(s, t, 0, 0);
+    }
+
+    private int dfs(String s, String t, int i, int j) {
+        if (j == t.length()) {
+            return 1;
+        }
+        if (i == s.length()) {
+            return 0;
+        }
+
+        int res = dfs(s, t, i + 1, j);
+        if (s.charAt(i) == t.charAt(j)) {
+            res += dfs(s, t, i + 1, j + 1);
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/distinct-subsequences/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Recursion · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int NumDistinct(string s, string t) {
+        if (t.Length &gt; s.Length) {
+            return 0;
+        }
+        return Dfs(s, t, 0, 0);
+    }
+
+    private int Dfs(string s, string t, int i, int j) {
+        if (j == t.Length) {
+            return 1;
+        }
+        if (i == s.Length) {
+            return 0;
+        }
+
+        int res = Dfs(s, t, i + 1, j);
+        if (s[i] == t[j]) {
+            res += Dfs(s, t, i + 1, j + 1);
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(2 ^ m)</code></li><li>Space complexity: <code>O(m)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the length of the string <code>s</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Dynamic Programming (Top-Down)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>This problem asks us to count how many <strong>distinct subsequences</strong> of string <code>s</code> are equal to string <code>t</code>.</p>
+<p>The recursive solution works by trying all possibilities, but it repeats the same subproblems many times. To make it efficient, we use <strong>top-down dynamic programming (memoization)</strong>.</p>
+<p>A state is uniquely identified by:</p>
+<ul><li><code>i</code>: the current index in <code>s</code></li><li><code>j</code>: the current index in <code>t</code></li></ul>
+<p>The recursive function answers the question:
+<strong>“How many ways can we form <code>t[j:]</code> using characters from <code>s[i:]</code>?”</strong></p>
+<p>By storing the result for each <code>(i, j)</code> pair, we avoid recomputing the same state again and again.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>If the length of <code>t</code> is greater than the length of <code>s</code>, return <code>0</code> since it is impossible to form <code>t</code>.</li><li>Create a memoization map <code>dp</code> where:
+<ul><li>the key is <code>(i, j)</code></li><li>the value is the number of ways to form <code>t[j:]</code> from <code>s[i:]</code></li></ul></li><li>Define a recursive function <code>dfs(i, j)</code>:
+<ul><li><code>i</code> represents the current position in <code>s</code></li><li><code>j</code> represents the current position in <code>t</code></li></ul></li><li>If <code>j</code> reaches the end of <code>t</code>:
+<ul><li>Return <code>1</code> because a valid subsequence has been formed</li></ul></li><li>If <code>i</code> reaches the end of <code>s</code> before <code>t</code> is fully matched:
+<ul><li>Return <code>0</code></li></ul></li><li>If the state <code>(i, j)</code> is already in <code>dp</code>:
+<ul><li>Return the cached result</li></ul></li><li>Always consider skipping the current character in <code>s</code>:
+<ul><li><code>res = dfs(i + 1, j)</code></li></ul></li><li>If <code>s[i]</code> matches <code>t[j]</code>:
+<ul><li>Also consider using this character</li><li>Add <code>dfs(i + 1, j + 1)</code> to <code>res</code></li></ul></li><li>Store <code>res</code> in <code>dp[(i, j)]</code> and return it</li><li>Start the recursion from <code>(0, 0)</code> and return the final result</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/distinct-subsequences/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Top-Down) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    private int[][] dp;
+
+    public int numDistinct(String s, String t) {
+        int m = s.length(), n = t.length();
+        if (n &gt; m) return 0;
+        dp = new int[m + 1][n + 1];
+        for (int i = 0; i &lt;= m; i++) {
+            Arrays.fill(dp[i], -1);
+        }
+        return dfs(s, t, 0, 0);
+    }
+
+    private int dfs(String s, String t, int i, int j) {
+        if (j == t.length()) return 1;
+        if (i == s.length()) return 0;
+        if (dp[i][j] != -1) return dp[i][j];
+
+        int res = dfs(s, t, i + 1, j);
+        if (s.charAt(i) == t.charAt(j)) {
+            res += dfs(s, t, i + 1, j + 1);
+        }
+        dp[i][j] = res;
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/distinct-subsequences/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Top-Down) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private int?[,] dp;
+
+    public int NumDistinct(string s, string t) {
+        int m = s.Length, n = t.Length;
+        if (n &gt; m) return 0;
+        dp = new int?[m + 1, n + 1];
+        return Dfs(s, t, 0, 0);
+    }
+
+    private int Dfs(string s, string t, int i, int j) {
+        if (j == t.Length) return 1;
+        if (i == s.Length) return 0;
+        if (dp[i, j].HasValue) return dp[i, j].Value;
+
+        int res = Dfs(s, t, i + 1, j);
+        if (s[i] == t[j]) {
+            res += Dfs(s, t, i + 1, j + 1);
+        }
+        dp[i, j] = res;
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the length of the string <code>s</code> and <code>n</code> is the length of the string <code>t</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Dynamic Programming (Bottom-Up)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We want to count how many <strong>distinct subsequences</strong> of string <code>s</code> are equal to string <code>t</code>.</p>
+<p>A subsequence is formed by deleting characters from <code>s</code> without changing the order.
+So for every character in <code>s</code>, we have a choice:</p>
+<ul><li><strong>skip</strong> it</li><li><strong>use</strong> it (only if it matches the current character in <code>t</code>)</li></ul>
+<p>Instead of solving this recursively, we use <strong>bottom-up dynamic programming</strong> by building answers for smaller suffixes first.</p>
+<p>We define a DP state that answers:
+<strong>“How many ways can we form <code>t[j:]</code> using <code>s[i:]</code>?”</strong></p>
+<p>By filling a DP table from the end of the strings toward the beginning, we ensure that all required subproblems are already solved.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Let <code>m = len(s)</code> and <code>n = len(t)</code>.</li><li>Create a 2D DP table <code>dp</code> of size <code>(m + 1) x (n + 1)</code>:
+<ul><li><code>dp[i][j]</code> represents the number of ways to form <code>t[j:]</code> from <code>s[i:]</code></li></ul></li><li>Initialize the base case:
+<ul><li>For all <code>i</code>, set <code>dp[i][n] = 1</code></li><li>This means there is exactly one way to form an empty string <code>t</code> (by choosing nothing)</li></ul></li><li>Fill the table from bottom to top and right to left:</li><li>For each position <code>(i, j)</code>:
+<ul><li>Always consider skipping <code>s[i]</code>:
+<ul><li><code>dp[i][j] = dp[i + 1][j]</code></li></ul></li><li>If <code>s[i] == t[j]</code>:
+<ul><li>Also consider using <code>s[i]</code> to match <code>t[j]</code></li><li>Add <code>dp[i + 1][j + 1]</code> to <code>dp[i][j]</code></li></ul></li></ul></li><li>After filling the table, <code>dp[0][0]</code> contains the total number of distinct subsequences</li><li>Return <code>dp[0][0]</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/distinct-subsequences/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Bottom-Up) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int numDistinct(String s, String t) {
+        int m = s.length(), n = t.length();
+        int[][] dp = new int[m + 1][n + 1];
+
+        for (int i = 0; i &lt;= m; i++) {
+            dp[i][n] = 1;
+        }
+
+        for (int i = m - 1; i &gt;= 0; i--) {
+            for (int j = n - 1; j &gt;= 0; j--) {
+                dp[i][j] = dp[i + 1][j];
+                if (s.charAt(i) == t.charAt(j)) {
+                    dp[i][j] += dp[i + 1][j + 1];
+                }
+            }
+        }
+
+        return dp[0][0];
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/distinct-subsequences/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Bottom-Up) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int NumDistinct(string s, string t) {
+        int m = s.Length, n = t.Length;
+        int[,] dp = new int[m + 1, n + 1];
+
+        for (int i = 0; i &lt;= m; i++) {
+            dp[i, n] = 1;
+        }
+
+        for (int i = m - 1; i &gt;= 0; i--) {
+            for (int j = n - 1; j &gt;= 0; j--) {
+                dp[i, j] = dp[i + 1, j];
+                if (s[i] == t[j]) {
+                    dp[i, j] += dp[i + 1, j + 1];
+                }
+            }
+        }
+
+        return dp[0, 0];
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the length of the string <code>s</code> and <code>n</code> is the length of the string <code>t</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution" open><summary><span class="qa-num">4</span><span>Dynamic Programming (Space Optimized) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>We want to count how many <strong>distinct subsequences</strong> of string <code>s</code> are equal to string <code>t</code>.</p>
+<p>From the bottom-up DP approach, we know that:</p>
+<ul><li><code>dp[i][j]</code> depends only on values from the <strong>next row</strong> (<code>i + 1</code>)</li><li>we never need older rows once a new row is computed</li></ul>
+<p>This means we can <strong>optimize space</strong> by keeping only two 1D arrays:</p>
+<ul><li>one representing results for <code>i + 1</code></li><li>one representing results for the current <code>i</code></li></ul>
+<p>The key idea stays the same:
+At each position, we can either:</p>
+<ul><li>skip the current character in <code>s</code></li><li>or use it if it matches the current character in <code>t</code></li></ul>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Let <code>m = len(s)</code> and <code>n = len(t)</code>.</li><li>Create two 1D arrays of size <code>n + 1</code>:
+<ul><li><code>dp</code> represents results for the next row (<code>i + 1</code>)</li><li><code>nextDp</code> represents results for the current row (<code>i</code>)</li></ul></li><li>Initialize the base case:
+<ul><li>Set <code>dp[n] = 1</code> and <code>nextDp[n] = 1</code></li><li>There is exactly one way to form an empty <code>t</code></li></ul></li><li>Iterate over string <code>s</code> from right to left:</li><li>For each index <code>i</code>, iterate over string <code>t</code> from right to left:
+<ul><li>Always carry over the value from skipping <code>s[i]</code>:
+<ul><li><code>nextDp[j] = dp[j]</code></li></ul></li><li>If <code>s[i] == t[j]</code>:
+<ul><li>Add the number of ways from matching both characters:
+<ul><li><code>nextDp[j] += dp[j + 1]</code></li></ul></li></ul></li></ul></li><li>After finishing the row, copy <code>nextDp</code> into <code>dp</code></li><li>After processing all characters, <code>dp[0]</code> contains the total number of distinct subsequences</li><li>Return <code>dp[0]</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/distinct-subsequences/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Space Optimized) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int numDistinct(String s, String t) {
+        int m = s.length(), n = t.length();
+        int[] dp = new int[n + 1];
+        int[] nextDp = new int[n + 1];
+
+        dp[n] = nextDp[n] = 1;
+        for (int i = m - 1; i &gt;= 0; i--) {
+            for (int j = n - 1; j &gt;= 0; j--) {
+                nextDp[j] = dp[j];
+                if (s.charAt(i) == t.charAt(j)) {
+                    nextDp[j] += dp[j + 1];
+                }
+            }
+            dp = nextDp.clone();
+        }
+
+        return dp[0];
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/distinct-subsequences/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Space Optimized) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int NumDistinct(string s, string t) {
+        int m = s.Length, n = t.Length;
+        int[] dp = new int[n + 1];
+        int[] nextDp = new int[n + 1];
+
+        dp[n] = nextDp[n] = 1;
+        for (int i = m - 1; i &gt;= 0; i--) {
+            for (int j = n - 1; j &gt;= 0; j--) {
+                nextDp[j] = dp[j];
+                if (s[i] == t[j]) {
+                    nextDp[j] += dp[j + 1];
+                }
+            }
+            dp = (int[])nextDp.Clone();
+        }
+
+        return dp[0];
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the length of the string <code>s</code> and <code>n</code> is the length of the string <code>t</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-5"><details class="dsa-solution"><summary><span class="qa-num">5</span><span>Dynamic Programming (Optimal)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a4-intuition">Intuition<a class="anchor" href="#a4-intuition" aria-label="Link">#</a></h3>
+<p>We want to count how many <strong>distinct subsequences</strong> of <code>s</code> equal <code>t</code>.</p>
+<p>From the classic DP idea:</p>
+<ul><li><code>dp[i][j]</code> = number of ways to form <code>t[j:]</code> using <code>s[i:]</code></li><li>Transition:
+<ul><li>always can skip <code>s[i]</code> -&gt; <code>dp[i+1][j]</code></li><li>if <code>s[i] == t[j]</code>, we can also match them -&gt; <code>dp[i+1][j+1]</code></li></ul></li></ul>
+<p>The space-optimized version uses a 1D array where <code>dp[j]</code> represents the values from the "next row" (<code>i+1</code>).
+But when updating <code>dp[j]</code> in-place, we still need access to the old value of <code>dp[j+1]</code> (which corresponds to <code>dp[i+1][j+1]</code>).</p>
+<p>To solve this without an extra array, we carry that needed diagonal value using a single variable (<code>prev</code>), which always holds the correct "old <code>dp[j+1]</code>" for the current update.</p>
+<h3 id="a4-algorithm">Algorithm<a class="anchor" href="#a4-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Let <code>m = len(s)</code> and <code>n = len(t)</code>.</li><li>Create a 1D array <code>dp</code> of size <code>n + 1</code>:
+<ul><li><code>dp[j]</code> represents the number of ways to form <code>t[j:]</code> using the suffix of <code>s</code> currently being processed</li></ul></li><li>Initialize the base case:
+<ul><li><code>dp[n] = 1</code> because there is exactly one way to form an empty <code>t</code> (choose nothing)</li></ul></li><li>Iterate through <code>s</code> from right to left (from <code>m - 1</code> down to <code>0</code>):
+<ul><li>Set <code>prev = 1</code> which corresponds to the diagonal value <code>dp[i+1][n]</code> (always <code>1</code>)</li></ul></li><li>For each character <code>s[i]</code>, iterate through <code>t</code> from right to left (from <code>n - 1</code> down to <code>0</code>):
+<ul><li>Start with <code>res = dp[j]</code> (skipping <code>s[i]</code>)</li><li>If <code>s[i] == t[j]</code>, add <code>prev</code> (matching both characters)</li><li>Update <code>prev</code> to the old <code>dp[j]</code> before overwriting it (so it becomes the next diagonal)</li><li>Write <code>dp[j] = res</code></li></ul></li><li>After processing all characters, <code>dp[0]</code> contains the total number of distinct subsequences of <code>s</code> that equal <code>t</code></li><li>Return <code>dp[0]</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/distinct-subsequences/4/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Optimal) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int numDistinct(String s, String t) {
+        int m = s.length(), n = t.length();
+        int[] dp = new int[n + 1];
+
+        dp[n] = 1;
+        for (int i = m - 1; i &gt;= 0; i--) {
+            int prev = 1;
+            for (int j = n - 1; j &gt;= 0; j--) {
+                int res = dp[j];
+                if (s.charAt(i) == t.charAt(j)) {
+                    res += prev;
+                }
+
+                prev = dp[j];
+                dp[j] = res;
+            }
+        }
+
+        return dp[0];
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/distinct-subsequences/4/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Optimal) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int NumDistinct(string s, string t) {
+        int m = s.Length, n = t.Length;
+        int[] dp = new int[n + 1];
+
+        dp[n] = 1;
+        for (int i = m - 1; i &gt;= 0; i--) {
+            int prev = 1;
+            for (int j = n - 1; j &gt;= 0; j--) {
+                int res = dp[j];
+                if (s[i] == t[j]) {
+                    res += prev;
+                }
+
+                prev = dp[j];
+                dp[j] = res;
+            }
+        }
+
+        return dp[0];
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the length of the string <code>s</code> and <code>n</code> is the length of the string <code>t</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>A matching source character may be used or skipped; both possibilities contribute.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Update compressed DP backward so the same source position cannot satisfy multiple target positions.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Dynamic Programming (Space Optimized). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/count-subsequences.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-longest-increasing-path-in-a-matrix.html"><small>← Previous</small><span>Longest Increasing Path In a Matrix</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-edit-distance.html"><small>Next →</small><span>Edit Distance</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

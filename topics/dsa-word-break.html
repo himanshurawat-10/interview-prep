@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Break · Knowledge Hub</title>
+<meta name="description" content="Decide whether a string can be segmented into reusable dictionary words.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-word-break">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>1-D Dynamic Programming</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">1-D Dynamic Programming</span></div><h1>Word Break</h1><p class="lesson-intro">Decide whether a string can be segmented into reusable dictionary words.</p><p class="muted">6 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-word-break"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-5">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Decide whether a string can be segmented into reusable dictionary words. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/word-break/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [&quot;catsdog&quot;, [&quot;cats&quot;, &quot;dog&quot;]]
+Expected: true</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>A word may be reused; a partial prefix match does not make the full string segmentable.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>String catsdog</h3><div class="dsa-state"><div class="dsa-cell">dp0=true</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Match cats at prefix4</h3><div class="dsa-state"><div class="dsa-cell">dp4=true</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Match dog from4 to7</h3><div class="dsa-state"><div class="dsa-cell">dp7=true</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>A reachable prefix ends at a valid dictionary boundary.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Dynamic Programming (Bottom-Up). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Recursion</a><small class="dsa-role">Baseline</small></td><td><code>O(t * m ^ n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-2">2. Recursion (Hash Set)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O( (n * 2 ^ n) + m)</code></td><td><code>O(n + (m * t))</code></td></tr><tr><td><a href="#approach-3">3. Dynamic Programming (Top-Down)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n * m * t)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-4">4. Dynamic Programming (Hash Set)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O((t ^ 2 * n) + m)</code></td><td><code>O(n + (m * t))</code></td></tr><tr><td><a href="#approach-5">5. Dynamic Programming (Bottom-Up)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n * m * t)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-6">6. Dynamic Programming (Trie)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O((n * t ^ 2) + m)</code></td><td><code>O(n + (m * t))</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Recursion</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>At every index <code>i</code> in the string, we want to decide:</p>
+<blockquote class="note-quote"><p><strong>Can the suffix starting at index <code>i</code> be segmented into valid dictionary words?</strong></p></blockquote>
+<p>The recursive idea is:</p>
+<ul><li>Try <strong>every word</strong> in <code>wordDict</code></li><li>If a word matches the string starting at position <code>i</code></li><li>Recursively check whether the <strong>remaining substring</strong> (starting at <code>i + len(word)</code>) can also be broken successfully</li></ul>
+<p>If <strong>any path</strong> reaches the end of the string, the answer is <code>true</code>.</p>
+<p>This is a classic <strong>decision-based recursion</strong> where:</p>
+<ul><li>Each index <code>i</code> represents a subproblem</li><li>Base case: reaching the end means a valid segmentation</li></ul>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Define a recursive function <code>dfs(i)</code>:
+<ul><li>If <code>i == len(s)</code>, return <code>true</code></li></ul></li><li>For each word <code>w</code> in <code>wordDict</code>:
+<ul><li>Check if <code>w</code> matches <code>s[i : i + len(w)]</code></li><li>If it matches and <code>dfs(i + len(w))</code> is <code>true</code>, return <code>true</code></li></ul></li><li>If no word leads to a valid segmentation, return <code>false</code></li><li>Start recursion from index <code>0</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/word-break/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Recursion · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean wordBreak(String s, List&lt;String&gt; wordDict) {
+        return dfs(s, wordDict, 0);
+    }
+
+    private boolean dfs(String s, List&lt;String&gt; wordDict, int i) {
+        if (i == s.length()) {
+            return true;
+        }
+
+        for (String w : wordDict) {
+            if (i + w.length() &lt;= s.length() &amp;&amp;
+                s.substring(i, i + w.length()).equals(w)) {
+                if (dfs(s, wordDict, i + w.length())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/word-break/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Recursion · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool WordBreak(string s, List&lt;string&gt; wordDict) {
+        return Dfs(s, wordDict, 0);
+    }
+
+    private bool Dfs(string s, List&lt;string&gt; wordDict, int i) {
+        if (i == s.Length) {
+            return true;
+        }
+
+        foreach (string w in wordDict) {
+            if (i + w.Length &lt;= s.Length &amp;&amp;
+                s.Substring(i, w.Length) == w) {
+                if (Dfs(s, wordDict, i + w.Length)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(t * m ^ n)</code></li><li>Space complexity: <code>O(n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the length of the string <code>s</code>, <code>m</code> is the number of words in <code>wordDict</code> and <code>t</code> is the maximum length of any word in <code>wordDict</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Recursion (Hash Set)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>This version improves the brute-force recursion by <strong>optimizing word lookup</strong>.</p>
+<p>Instead of trying every word from <code>wordDict</code> at each index, we:</p>
+<ul><li>Fix a starting index <code>i</code></li><li>Try <strong>all possible substrings</strong> <code>s[i : j+1]</code></li><li>Check if the substring exists in a <strong>Hash Set</strong> (<code>O(1)</code> lookup)</li></ul>
+<p>If a valid word is found:</p>
+<ul><li>Recursively check whether the remaining suffix starting at <code>j + 1</code> can be segmented</li></ul>
+<p>The key idea:</p>
+<blockquote class="note-quote"><p>If we can split the string at <strong>any valid word boundary</strong> and the rest is solvable, then the whole string is solvable.</p></blockquote>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Convert <code>wordDict</code> into a hash set <code>wordSet</code> for fast lookup</li><li>Define a recursive function <code>dfs(i)</code>:
+<ul><li>If <code>i == len(s)</code>, return <code>true</code></li></ul></li><li>For every <code>j</code> from <code>i</code> to <code>len(s) - 1</code>:
+<ul><li>If <code>s[i : j + 1]</code> is in <code>wordSet</code>
+<ul><li>If <code>dfs(j + 1)</code> is <code>true</code>, return <code>true</code></li></ul></li></ul></li><li>If no split works, return <code>false</code></li><li>Start recursion from index <code>0</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/word-break/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Recursion (Hash Set) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean wordBreak(String s, List&lt;String&gt; wordDict) {
+        HashSet&lt;String&gt; wordSet = new HashSet&lt;&gt;(wordDict);
+
+        return dfs(s, wordSet, 0);
+    }
+
+    private boolean dfs(String s, HashSet&lt;String&gt; wordSet, int i) {
+        if (i == s.length()) {
+            return true;
+        }
+
+        for (int j = i; j &lt; s.length(); j++) {
+            if (wordSet.contains(s.substring(i, j + 1))) {
+                if (dfs(s, wordSet, j + 1)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/word-break/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Recursion (Hash Set) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool WordBreak(string s, List&lt;string&gt; wordDict) {
+        HashSet&lt;string&gt; wordSet = new HashSet&lt;string&gt;(wordDict);
+        return Dfs(s, wordSet, 0);
+    }
+
+    private bool Dfs(string s, HashSet&lt;string&gt; wordSet, int i) {
+        if (i == s.Length) {
+            return true;
+        }
+
+        for (int j = i; j &lt; s.Length; j++) {
+            if (wordSet.Contains(s.Substring(i, j - i + 1))) {
+                if (Dfs(s, wordSet, j + 1)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O( (n * 2 ^ n) + m)</code></li><li>Space complexity: <code>O(n + (m * t))</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the length of the string <code>s</code> and <code>m</code> is the number of words in <code>wordDict</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Dynamic Programming (Top-Down)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>This is an <strong>optimized version of recursion using memoization</strong>.</p>
+<p>The key observation:</p>
+<ul><li>While recursively checking splits, the <strong>same index <code>i</code> is reached many times</strong></li><li>The result of <code>dfs(i)</code> (can suffix <code>s[i:]</code> be segmented?) <strong>never changes</strong></li></ul>
+<p>So we <strong>cache the result for each index</strong>:</p>
+<ul><li>If <code>dfs(i)</code> was already computed, reuse it</li><li>This avoids recomputing exponential subtrees</li></ul>
+<p>In short:</p>
+<blockquote class="note-quote"><p>Convert exponential recursion into linear states using memoization.</p></blockquote>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Use a hash map <code>memo</code> where:
+<ul><li><code>memo[i] = true/false</code> means whether <code>s[i:]</code> can be segmented</li><li>Base case: <code>memo[len(s)] = true</code></li></ul></li><li>Define <code>dfs(i)</code>:
+<ul><li>If <code>i</code> is in <code>memo</code>, return <code>memo[i]</code></li></ul></li><li>For each word <code>w</code> in <code>wordDict</code>:
+<ul><li>If <code>s[i : i + len(w)] == w</code>
+<ul><li>Recursively call <code>dfs(i + len(w))</code></li><li>If it returns <code>true</code>, store <code>memo[i] = true</code> and return <code>true</code></li></ul></li></ul></li><li>If no word leads to a valid split:
+<ul><li>Store <code>memo[i] = false</code></li></ul></li><li>Return <code>dfs(0)</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/word-break/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Top-Down) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    private Map&lt;Integer, Boolean&gt; memo;
+
+    public boolean wordBreak(String s, List&lt;String&gt; wordDict) {
+        memo = new HashMap&lt;&gt;();
+        memo.put(s.length(), true);
+        return dfs(s, wordDict, 0);
+    }
+
+    private boolean dfs(String s, List&lt;String&gt; wordDict, int i) {
+        if (memo.containsKey(i)) {
+            return memo.get(i);
+        }
+
+        for (String w : wordDict) {
+            if (i + w.length() &lt;= s.length() &amp;&amp;
+                s.substring(i, i + w.length()).equals(w)) {
+                if (dfs(s, wordDict, i + w.length())) {
+                    memo.put(i, true);
+                    return true;
+                }
+            }
+        }
+        memo.put(i, false);
+        return false;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/word-break/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Top-Down) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private Dictionary&lt;int, bool&gt; memo;
+
+    public bool WordBreak(string s, List&lt;string&gt; wordDict) {
+        memo = new Dictionary&lt;int, bool&gt; { { s.Length, true } };
+        return Dfs(s, wordDict, 0);
+    }
+
+    private bool Dfs(string s, List&lt;string&gt; wordDict, int i) {
+        if (memo.ContainsKey(i)) {
+            return memo[i];
+        }
+
+        foreach (var w in wordDict) {
+            if (i + w.Length &lt;= s.Length &amp;&amp;
+                s.Substring(i, w.Length) == w) {
+                if (Dfs(s, wordDict, i + w.Length)) {
+                    memo[i] = true;
+                    return true;
+                }
+            }
+        }
+        memo[i] = false;
+        return false;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n * m * t)</code></li><li>Space complexity: <code>O(n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the length of the string <code>s</code>, <code>m</code> is the number of words in <code>wordDict</code> and <code>t</code> is the maximum length of any word in <code>wordDict</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution"><summary><span class="qa-num">4</span><span>Dynamic Programming (Hash Set)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>This approach is a <strong>top-down dynamic programming solution with pruning</strong>.</p>
+<p>Key ideas:</p>
+<ul><li>Checking every possible substring is expensive.</li><li>A word can only be as long as the <strong>maximum word length</strong> in <code>wordDict</code>.</li><li>Use a <strong>Hash Set</strong> for <code>O(1)</code> word lookup.</li><li>Use <strong>memoization</strong> so each index in the string is solved only once.</li></ul>
+<p>So we:</p>
+<ul><li>Limit how far we try to split from each index</li><li>Cache results for indices to avoid repeated work</li></ul>
+<p>This turns exponential recursion into efficient DP.</p>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Convert <code>wordDict</code> into a hash set <code>wordSet</code></li><li>Compute <code>t</code> = maximum length of any word in <code>wordDict</code></li><li>Use a <code>memo</code> map where <code>memo[i]</code> means:
+<ul><li>Can substring <code>s[i:]</code> be segmented?</li></ul></li><li>Define <code>dfs(i)</code>:
+<ul><li>If <code>i</code> is in <code>memo</code>, return <code>memo[i]</code></li><li>If <code>i == len(s)</code>, return <code>true</code></li></ul></li><li>For <code>j</code> from <code>i</code> to <code>min(len(s), i + t) - 1</code>:
+<ul><li>If <code>s[i : j + 1]</code> is in <code>wordSet</code>
+<ul><li>If <code>dfs(j + 1)</code> is <code>true</code>, store and return <code>true</code></li></ul></li></ul></li><li>If no valid split works:
+<ul><li>Store <code>memo[i] = false</code></li></ul></li><li>Return <code>dfs(0)</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/word-break/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Hash Set) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    private HashSet&lt;String&gt; wordSet;
+    private Boolean[] memo;
+    private int t;
+
+    public boolean wordBreak(String s, List&lt;String&gt; wordDict) {
+        wordSet = new HashSet&lt;&gt;(wordDict);
+        memo = new Boolean[s.length()];
+        t = 0;
+        for (int i = 0; i &lt; wordDict.size(); i++) {
+            t = Math.max(t, wordDict.get(i).length());
+        }
+        return dfs(s, 0);
+    }
+
+    private boolean dfs(String s, int i) {
+        if (i == s.length()) {
+            return true;
+        }
+        if (memo[i] != null) {
+            return memo[i];
+        }
+
+        for (int j = i; j &lt; Math.min(i + t, s.length()); j++) {
+            if (wordSet.contains(s.substring(i, j + 1))) {
+                if (dfs(s, j + 1)) {
+                    memo[i] = true;
+                    return true;
+                }
+            }
+        }
+        memo[i] = false;
+        return false;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/word-break/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Hash Set) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private HashSet&lt;string&gt; wordSet;
+    private Dictionary&lt;int, bool&gt; memo;
+    private int t;
+
+    public bool WordBreak(string s, List&lt;string&gt; wordDict) {
+        wordSet = new HashSet&lt;string&gt;(wordDict);
+        memo = new Dictionary&lt;int, bool&gt;();
+        t = 0;
+        foreach (var w in wordDict) {
+            t = Math.Max(t, w.Length);
+        }
+        return Dfs(s, 0);
+    }
+
+    private bool Dfs(string s, int i) {
+        if (i == s.Length) {
+            return true;
+        }
+        if (memo.ContainsKey(i)) {
+            return memo[i];
+        }
+
+        for (int j = i; j &lt; Math.Min(i + t, s.Length); j++) {
+            if (wordSet.Contains(s.Substring(i, j - i + 1))) {
+                if (Dfs(s, j + 1)) {
+                    memo[i] = true;
+                    return true;
+                }
+            }
+        }
+        memo[i] = false;
+        return false;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O((t ^ 2 * n) + m)</code></li><li>Space complexity: <code>O(n + (m * t))</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the length of the string <code>s</code>, <code>m</code> is the number of words in <code>wordDict</code> and <code>t</code> is the maximum length of any word in <code>wordDict</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-5"><details class="dsa-solution" open><summary><span class="qa-num">5</span><span>Dynamic Programming (Bottom-Up) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a4-intuition">Intuition<a class="anchor" href="#a4-intuition" aria-label="Link">#</a></h3>
+<p>This is a <strong>bottom-up dynamic programming</strong> approach.</p>
+<p>Instead of trying to split the string recursively, we solve the problem <strong>from the end of the string toward the start</strong>.</p>
+<p>Key idea:</p>
+<ul><li><code>dp[i]</code> means <strong>whether the substring <code>s[i:]</code> can be segmented</strong></li><li>If we know the answer for future positions, we can decide the current one</li><li>We reuse already computed results → no recursion, no stack overhead</li></ul>
+<h3 id="a4-algorithm">Algorithm<a class="anchor" href="#a4-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create a boolean array <code>dp</code> of size <code>len(s) + 1</code>
+<ul><li><code>dp[i]</code> = <code>true</code> if <code>s[i:]</code> can be segmented</li></ul></li><li>Base case:
+<ul><li><code>dp[len(s)] = true</code> (empty string is valid)</li></ul></li><li>Iterate <code>i</code> from <code>len(s) - 1</code> down to <code>0</code>:
+<ul><li>For each word <code>w</code> in <code>wordDict</code>:
+<ul><li>If <code>s[i : i + len(w)] == w</code>
+<ul><li>Set <code>dp[i] = dp[i + len(w)]</code></li></ul></li><li>If <code>dp[i]</code> becomes <code>true</code>, break early</li></ul></li></ul></li><li>Return <code>dp[0]</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/word-break/4/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Bottom-Up) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean wordBreak(String s, List&lt;String&gt; wordDict) {
+        boolean[] dp = new boolean[s.length() + 1];
+        dp[s.length()] = true;
+
+        for (int i = s.length() - 1; i &gt;= 0; i--) {
+            for (String w : wordDict) {
+                if ((i + w.length()) &lt;= s.length() &amp;&amp;
+                     s.substring(i, i + w.length()).equals(w)) {
+                    dp[i] = dp[i + w.length()];
+                }
+                if (dp[i]) {
+                    break;
+                }
+            }
+        }
+
+        return dp[0];
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/word-break/4/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Bottom-Up) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool WordBreak(string s, List&lt;string&gt; wordDict) {
+        bool[] dp = new bool[s.Length + 1];
+        dp[s.Length] = true;
+
+        for (int i = s.Length - 1; i &gt;= 0; i--) {
+            foreach (string w in wordDict) {
+                if ((i + w.Length) &lt;= s.Length &amp;&amp;
+                     s.Substring(i, w.Length) == w) {
+                    dp[i] = dp[i + w.Length];
+                }
+                if (dp[i]) {
+                    break;
+                }
+            }
+        }
+
+        return dp[0];
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n * m * t)</code></li><li>Space complexity: <code>O(n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the length of the string <code>s</code>, <code>m</code> is the number of words in <code>wordDict</code> and <code>t</code> is the maximum length of any word in <code>wordDict</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-6"><details class="dsa-solution"><summary><span class="qa-num">6</span><span>Dynamic Programming (Trie)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a5-intuition">Intuition<a class="anchor" href="#a5-intuition" aria-label="Link">#</a></h3>
+<p>The normal DP checks every word at every index, which can waste time comparing strings again and again.</p>
+<p>A <strong>Trie</strong> stores all dictionary words like a prefix tree, so from any starting index <code>i</code> in <code>s</code>, we can <strong>walk forward character-by-character</strong> and quickly know:</p>
+<ul><li>whether the current prefix matches some dictionary word path</li><li>and when we hit a complete word (<code>is_word = true</code>)</li></ul>
+<p>We still use DP:</p>
+<ul><li><code>dp[i]</code> = can we break the suffix <code>s[i:]</code> into dictionary words?</li><li>If from <code>i</code> we can reach some <code>j</code> where <code>s[i..j]</code> is a word, then <code>dp[i] = dp[j+1]</code></li></ul>
+<p>Trie helps us <em>find valid words starting at <code>i</code> efficiently</em>.</p>
+<h3 id="a5-algorithm">Algorithm<a class="anchor" href="#a5-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Build a Trie from all words in <code>wordDict</code>.</li><li>Create a boolean DP array <code>dp</code> of size <code>n + 1</code> where <code>n = len(s)</code>.
+<ul><li><code>dp[n] = true</code> (empty suffix is always valid)</li></ul></li><li>Let <code>t</code> be the maximum word length in the dictionary (use it as a bound).</li><li>Fill DP from right to left:
+<ul><li>For each index <code>i</code> from <code>n</code> down to <code>0</code>:
+<ul><li>Try all end positions <code>j</code> from <code>i</code> to <code>min(n-1, i+t-1)</code>:
+<ul><li>If <code>s[i..j]</code> is a word in the Trie, set <code>dp[i] = dp[j+1]</code></li><li>If <code>dp[i]</code> becomes <code>true</code>, stop early for this <code>i</code></li></ul></li></ul></li></ul></li><li>Return <code>dp[0]</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/word-break/5/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Trie) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">class TrieNode {
+    HashMap&lt;Character, TrieNode&gt; children;
+    boolean isWord;
+
+    public TrieNode() {
+        children = new HashMap&lt;&gt;();
+        isWord = false;
+    }
+}
+
+class Trie {
+    TrieNode root;
+
+    public Trie() {
+        root = new TrieNode();
+    }
+
+    public void insert(String word) {
+        TrieNode node = root;
+        for (char c : word.toCharArray()) {
+            node.children.putIfAbsent(c, new TrieNode());
+            node = node.children.get(c);
+        }
+        node.isWord = true;
+    }
+
+    public boolean search(String s, int i, int j) {
+        TrieNode node = root;
+        for (int idx = i; idx &lt;= j; idx++) {
+            if (!node.children.containsKey(s.charAt(idx))) {
+                return false;
+            }
+            node = node.children.get(s.charAt(idx));
+        }
+        return node.isWord;
+    }
+}
+
+public class Solution {
+    public boolean wordBreak(String s, List&lt;String&gt; wordDict) {
+        Trie trie = new Trie();
+        for (String word : wordDict) {
+            trie.insert(word);
+        }
+
+        int n = s.length();
+        boolean[] dp = new boolean[n + 1];
+        dp[n] = true;
+
+        int maxLen = 0;
+        for (String word : wordDict) {
+            maxLen = Math.max(maxLen, word.length());
+        }
+
+        for (int i = n - 1; i &gt;= 0; i--) {
+            for (int j = i; j &lt; Math.min(n, i + maxLen); j++) {
+                if (trie.search(s, i, j)) {
+                    dp[i] = dp[j + 1];
+                    if (dp[i]) break;
+                }
+            }
+        }
+
+        return dp[0];
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/word-break/5/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Trie) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class TrieNode {
+    public Dictionary&lt;char, TrieNode&gt; Children;
+    public bool IsWord;
+
+    public TrieNode() {
+        Children = new Dictionary&lt;char, TrieNode&gt;();
+        IsWord = false;
+    }
+}
+
+public class Trie {
+    public TrieNode Root;
+
+    public Trie() {
+        Root = new TrieNode();
+    }
+
+    public void Insert(string word) {
+        TrieNode node = Root;
+        foreach (char c in word) {
+            if (!node.Children.ContainsKey(c)) {
+                node.Children[c] = new TrieNode();
+            }
+            node = node.Children[c];
+        }
+        node.IsWord = true;
+    }
+
+    public bool Search(string s, int i, int j) {
+        TrieNode node = Root;
+        for (int idx = i; idx &lt;= j; idx++) {
+            if (!node.Children.ContainsKey(s[idx])) {
+                return false;
+            }
+            node = node.Children[s[idx]];
+        }
+        return node.IsWord;
+    }
+}
+
+public class Solution {
+    public bool WordBreak(string s, List&lt;string&gt; wordDict) {
+        Trie trie = new Trie();
+        foreach (string word in wordDict) {
+            trie.Insert(word);
+        }
+
+        int n = s.Length;
+        bool[] dp = new bool[n + 1];
+        dp[n] = true;
+
+        int maxLen = 0;
+        foreach (string word in wordDict) {
+            maxLen = Math.Max(maxLen, word.Length);
+        }
+
+        for (int i = n - 1; i &gt;= 0; i--) {
+            for (int j = i; j &lt; Math.Min(n, i + maxLen); j++) {
+                if (trie.Search(s, i, j)) {
+                    dp[i] = dp[j + 1];
+                    if (dp[i]) break;
+                }
+            }
+        }
+
+        return dp[0];
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O((n * t ^ 2) + m)</code></li><li>Space complexity: <code>O(n + (m * t))</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the length of the string <code>s</code>, <code>m</code> is the number of words in <code>wordDict</code> and <code>t</code> is the maximum length of any word in <code>wordDict</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>A reachable prefix ends at a valid dictionary boundary.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>A word may be reused; a partial prefix match does not make the full string segmentable.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Dynamic Programming (Bottom-Up). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/word-break.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-maximum-product-subarray.html"><small>← Previous</small><span>Maximum Product Subarray</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-longest-increasing-subsequence.html"><small>Next →</small><span>Longest Increasing Subsequence</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

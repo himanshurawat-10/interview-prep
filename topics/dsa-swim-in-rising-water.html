@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swim In Rising Water · Knowledge Hub</title>
+<meta name="description" content="Find the minimum water level permitting a path across a rising-elevation grid.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-swim-in-rising-water">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Advanced Graphs</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty hard">Hard</span><span class="muted">Advanced Graphs</span></div><h1>Swim In Rising Water</h1><p class="lesson-intro">Find the minimum water level permitting a path across a rising-elevation grid.</p><p class="muted">5 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-swim-in-rising-water"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-4">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Find the minimum water level permitting a path across a rising-elevation grid. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/swim-in-rising-water/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[[0, 3], [2, 1]]]
+Expected: 2</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Summing elevations solves a different problem; movement requires every visited cell to be submerged.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Grid [[0,3],[2,1]]</h3><div class="dsa-state"><div class="dsa-cell">start elevation0</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Choose neighbor elevation2</h3><div class="dsa-state"><div class="dsa-cell">path bottleneck max(0,2)=2</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Reach destination1</h3><div class="dsa-state"><div class="dsa-cell">bottleneck max(2,1)=2</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>A path cost is its maximum elevation, and relaxation minimizes that bottleneck.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Dijkstra&#x27;s Algorithm. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O(4 ^ (n ^ 2))</code></td><td><code>O(n ^ 2)</code></td></tr><tr><td><a href="#approach-2">2. Depth First Search</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n ^ 4)</code></td><td><code>O(n ^ 2)</code></td></tr><tr><td><a href="#approach-3">3. Binary Search + DFS</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n ^ 2 log n)</code></td><td><code>O(n ^ 2)</code></td></tr><tr><td><a href="#approach-4">4. Dijkstra&#x27;s Algorithm</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n ^ 2 log n)</code></td><td><code>O(n ^ 2)</code></td></tr><tr><td><a href="#approach-5">5. Kruskal&#x27;s Algorithm</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n ^ 2 log n)</code></td><td><code>O(n ^ 2)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>This brute force tries <strong>every possible path</strong> from the top-left to the bottom-right.</p>
+<p>While walking, your “time” is not the number of steps — it’s the <strong>maximum height value you have stepped on so far</strong>, because you must wait until water rises to at least that height to pass those cells.</p>
+<p>So for each path:</p>
+<ul><li>The cost of the path = <strong>max cell value on that path</strong></li><li>We want the path with the <strong>minimum</strong> such cost (minimize the worst height you had to cross).</li></ul>
+<p>The DFS explores all routes, keeps a <code>visited</code> grid to avoid looping, and returns the best (minimum) possible maximum-height value among all paths.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Start <code>dfs</code> from <code>(0, 0)</code> with initial time <code>t = 0</code>.</li><li>For a cell <code>(r, c)</code>:
+<ul><li>If out of bounds or already visited → return a very large number (invalid path).</li><li>Update <code>t = max(t, grid[r][c])</code> (time needed to stand on this cell).</li><li>If <code>(r, c)</code> is the destination <code>(n-1, n-1)</code> → return <code>t</code>.</li></ul></li><li>Mark <code>(r, c)</code> as visited.</li><li>Recursively try all 4 directions (up, down, left, right).</li><li>Take the minimum result among the 4 recursive calls (best path from here).</li><li>Unmark <code>(r, c)</code> (backtrack) and return that minimum.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/swim-in-rising-water/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int swimInWater(int[][] grid) {
+        int n = grid.length;
+        boolean[][] visit = new boolean[n][n];
+
+        return dfs(grid, visit, 0, 0, 0);
+    }
+
+    private int dfs(int[][] grid, boolean[][] visit,
+                    int r, int c, int t) {
+        int n = grid.length;
+        if (r &lt; 0 || c &lt; 0 || r &gt;= n || c &gt;= n || visit[r][c]) {
+            return 1000000;
+        }
+        if (r == n - 1 &amp;&amp; c == n - 1) {
+            return Math.max(t, grid[r][c]);
+        }
+        visit[r][c] = true;
+        t = Math.max(t, grid[r][c]);
+        int res = Math.min(Math.min(dfs(grid, visit, r + 1, c, t),
+                                     dfs(grid, visit, r - 1, c, t)),
+                           Math.min(dfs(grid, visit, r, c + 1, t),
+                                    dfs(grid, visit, r, c - 1, t)));
+        visit[r][c] = false;
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/swim-in-rising-water/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int SwimInWater(int[][] grid) {
+        int n = grid.Length;
+        bool[][] visit = new bool[n][];
+        for (int i = 0; i &lt; n; i++) {
+            visit[i] = new bool[n];
+        }
+        return Dfs(grid, visit, 0, 0, 0);
+    }
+
+    private int Dfs(int[][] grid, bool[][] visit,
+                    int r, int c, int t) {
+        int n = grid.Length;
+        if (r &lt; 0 || c &lt; 0 || r &gt;= n ||
+            c &gt;= n || visit[r][c]) {
+            return 1000000;
+        }
+        if (r == n - 1 &amp;&amp; c == n - 1) {
+            return Math.Max(t, grid[r][c]);
+        }
+        visit[r][c] = true;
+        t = Math.Max(t, grid[r][c]);
+        int res = Math.Min(Math.Min(Dfs(grid, visit, r + 1, c, t),
+                                     Dfs(grid, visit, r - 1, c, t)),
+                           Math.Min(Dfs(grid, visit, r, c + 1, t),
+                                    Dfs(grid, visit, r, c - 1, t)));
+        visit[r][c] = false;
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(4 ^ (n ^ 2))</code></li><li>Space complexity: <code>O(n ^ 2)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Depth First Search</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>Here we turn the problem into a <strong>yes/no question</strong>:</p>
+<blockquote class="note-quote"><p>“If the water level is <code>t</code>, can I reach the bottom-right?”</p></blockquote>
+<p>At water level <code>t</code>, you are only allowed to step on cells with <code>grid[r][c] &lt;= t</code>.
+So we try a DFS that only walks through “allowed” cells.
+Then we <strong>increase <code>t</code> gradually</strong> from the smallest possible height to the largest, and return the first <code>t</code> where reaching the end becomes possible.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Compute:
+<ul><li><code>minH</code> = minimum value in the grid (smallest possible water level to consider)</li><li><code>maxH</code> = maximum value in the grid (guaranteed enough water level)</li></ul></li><li>Define <code>canReach(t)</code> using <code>dfs</code>:
+<ul><li>Start from <code>(0,0)</code></li><li>You can move 4 directions.</li><li>You <strong>cannot</strong> enter a cell if:
+<ul><li>it is out of bounds, or</li><li>already visited, or</li><li>its height <code>&gt; t</code> (not flooded enough yet)</li></ul></li><li>If you reach <code>(n-1, n-1)</code>, return <code>true</code>.</li></ul></li><li>For <code>t</code> from <code>minH</code> to <code>maxH</code>:
+<ul><li>If <code>canReach(t)</code> is <code>true</code>, return <code>t</code> (first possible time).</li><li>Otherwise reset <code>visited</code> and try the next <code>t</code>.</li></ul></li><li>If none worked earlier, return <code>maxH</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/swim-in-rising-water/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Depth First Search · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int swimInWater(int[][] grid) {
+        int n = grid.length;
+        boolean[][] visit = new boolean[n][n];
+        int minH = grid[0][0], maxH = grid[0][0];
+        for (int row = 0; row &lt; n; row++) {
+            for (int col = 0; col &lt; n; col++) {
+                maxH = Math.max(maxH, grid[row][col]);
+                minH = Math.min(minH, grid[row][col]);
+            }
+        }
+
+        for (int t = minH; t &lt; maxH; t++) {
+            if (dfs(grid, visit, 0, 0, t)) {
+                return t;
+            }
+            for (int r = 0; r &lt; n; r++) {
+                Arrays.fill(visit[r], false);
+            }
+        }
+        return maxH;
+    }
+
+    private boolean dfs(int[][] grid, boolean[][] visit, int r, int c, int t) {
+        if (r &lt; 0 || c &lt; 0 || r &gt;= grid.length ||
+            c &gt;= grid.length || visit[r][c] || grid[r][c] &gt; t) {
+            return false;
+        }
+        if (r == grid.length - 1 &amp;&amp; c == grid.length - 1) {
+            return true;
+        }
+        visit[r][c] = true;
+        return dfs(grid, visit, r + 1, c, t) ||
+               dfs(grid, visit, r - 1, c, t) ||
+               dfs(grid, visit, r, c + 1, t) ||
+               dfs(grid, visit, r, c - 1, t);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/swim-in-rising-water/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Depth First Search · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int SwimInWater(int[][] grid) {
+        int n = grid.Length;
+        bool[][] visit = new bool[n][];
+        for (int i = 0; i &lt; n; i++) {
+            visit[i] = new bool[n];
+        }
+        int minH = grid[0][0], maxH = grid[0][0];
+        for (int row = 0; row &lt; n; row++) {
+            for (int col = 0; col &lt; n; col++) {
+                maxH = Math.Max(maxH, grid[row][col]);
+                minH = Math.Min(minH, grid[row][col]);
+            }
+        }
+
+        for (int t = minH; t &lt; maxH; t++) {
+            if (dfs(grid, visit, 0, 0, t)) {
+                return t;
+            }
+            for (int r = 0; r &lt; n; r++) {
+                Array.Fill(visit[r], false);
+            }
+        }
+        return maxH;
+    }
+
+    private bool dfs(int[][] grid, bool[][] visit, int r, int c, int t) {
+        if (r &lt; 0 || c &lt; 0 || r &gt;= grid.Length ||
+            c &gt;= grid.Length || visit[r][c] || grid[r][c] &gt; t) {
+            return false;
+        }
+        if (r == grid.Length - 1 &amp;&amp; c == grid.Length - 1) {
+            return true;
+        }
+        visit[r][c] = true;
+        return dfs(grid, visit, r + 1, c, t) ||
+               dfs(grid, visit, r - 1, c, t) ||
+               dfs(grid, visit, r, c + 1, t) ||
+               dfs(grid, visit, r, c - 1, t);
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 4)</code></li><li>Space complexity: <code>O(n ^ 2)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Binary Search + DFS</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>Instead of trying every water level <code>t</code> one by one, we <strong>binary search the answer</strong>.</p>
+<p>Key idea:</p>
+<ul><li>If you <strong>can</strong> reach the bottom-right at water level <code>t</code>, then you can also reach it at any <strong>higher</strong> level (<code>t+1, t+2, ...</code>).  </li><li>If you <strong>cannot</strong> reach at <code>t</code>, you also cannot reach at any <strong>lower</strong> level.</li></ul>
+<p>So the condition “reachable at <code>t</code>” is <strong>monotonic</strong> → perfect for binary search.</p>
+<p>To test a fixed <code>t</code>, run a <strong>DFS</strong> from <code>(0,0)</code> and only move through cells with <code>height &lt;= t</code>.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Compute the search range:
+<ul><li><code>low = minimum height in grid</code></li><li><code>high = maximum height in grid</code></li></ul></li><li>Define <code>canReach(t)</code> using <code>dfs</code>:
+<ul><li>Start at <code>(0,0)</code></li><li>Move in 4 directions.</li><li>Reject moves that are:
+<ul><li>out of bounds, or</li><li>already visited, or</li><li>on a cell with <code>grid[r][c] &gt; t</code></li></ul></li><li>If <code>dfs</code> reaches <code>(n-1, n-1)</code>, return <code>true</code>, else <code>false</code>.</li></ul></li><li>Binary search on <code>t</code>:
+<ul><li><code>mid = (low + high) // 2</code></li><li>If <code>canReach(mid)</code> is <code>true</code> → try smaller time: <code>high = mid</code></li><li>Else → need more water: <code>low = mid + 1</code></li><li>Reset <code>visited</code> before the next <code>dfs</code> check.</li></ul></li><li>When <code>low == high</code>, that value is the minimum time needed.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/swim-in-rising-water/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Binary Search + DFS · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int swimInWater(int[][] grid) {
+        int n = grid.length;
+        boolean[][] visit = new boolean[n][n];
+        int minH = grid[0][0], maxH = grid[0][0];
+        for (int row = 0; row &lt; n; row++) {
+            for (int col = 0; col &lt; n; col++) {
+                maxH = Math.max(maxH, grid[row][col]);
+                minH = Math.min(minH, grid[row][col]);
+            }
+        }
+
+        int l = minH, r = maxH;
+        while (l &lt; r) {
+            int m = (l + r) &gt;&gt; 1;
+            if (dfs(grid, visit, 0, 0, m)) {
+                r = m;
+            } else {
+                l = m + 1;
+            }
+            for (int row = 0; row &lt; n; row++) {
+                Arrays.fill(visit[row], false);
+            }
+        }
+        return r;
+    }
+
+    private boolean dfs(int[][] grid, boolean[][] visit, int r, int c, int t) {
+        if (r &lt; 0 || c &lt; 0 || r &gt;= grid.length ||
+            c &gt;= grid.length || visit[r][c] || grid[r][c] &gt; t) {
+            return false;
+        }
+        if (r == grid.length - 1 &amp;&amp; c == grid.length - 1) {
+            return true;
+        }
+        visit[r][c] = true;
+        return dfs(grid, visit, r + 1, c, t) ||
+               dfs(grid, visit, r - 1, c, t) ||
+               dfs(grid, visit, r, c + 1, t) ||
+               dfs(grid, visit, r, c - 1, t);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/swim-in-rising-water/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Binary Search + DFS · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int SwimInWater(int[][] grid) {
+        int n = grid.Length;
+        bool[][] visit = new bool[n][];
+        for (int i = 0; i &lt; n; i++) {
+            visit[i] = new bool[n];
+        }
+        int minH = grid[0][0], maxH = grid[0][0];
+        for (int row = 0; row &lt; n; row++) {
+            for (int col = 0; col &lt; n; col++) {
+                maxH = Math.Max(maxH, grid[row][col]);
+                minH = Math.Min(minH, grid[row][col]);
+            }
+        }
+
+        int l = minH, r = maxH;
+        while (l &lt; r) {
+            int m = (l + r) &gt;&gt; 1;
+            if (dfs(grid, visit, 0, 0, m)) {
+                r = m;
+            } else {
+                l = m + 1;
+            }
+            for (int row = 0; row &lt; n; row++) {
+                Array.Fill(visit[row], false);
+            }
+        }
+        return r;
+    }
+
+    private bool dfs(int[][] grid, bool[][] visit, int r, int c, int t) {
+        if (r &lt; 0 || c &lt; 0 || r &gt;= grid.Length ||
+            c &gt;= grid.Length || visit[r][c] || grid[r][c] &gt; t) {
+            return false;
+        }
+        if (r == grid.Length - 1 &amp;&amp; c == grid.Length - 1) {
+            return true;
+        }
+        visit[r][c] = true;
+        return dfs(grid, visit, r + 1, c, t) ||
+               dfs(grid, visit, r - 1, c, t) ||
+               dfs(grid, visit, r, c + 1, t) ||
+               dfs(grid, visit, r, c - 1, t);
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2 log n)</code>
+<ul><li>The binary search runs for <code>O(log(n ^ 2))</code> iterations because the height range contains at most <code>n ^ 2</code> values. Since <code>log(n ^ 2) = 2log n</code>, this simplifies to <code>O(log n)</code> iterations, with each DFS taking <code>O(n ^ 2)</code> time.</li></ul></li><li>Space complexity: <code>O(n ^ 2)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution" open><summary><span class="qa-num">4</span><span>Dijkstra&#x27;s Algorithm · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>Think of each cell’s height as the <strong>earliest time</strong> you’re allowed to stand on it (water must be at least that high).
+While moving from start to end, the <strong>total time of a path</strong> is not the sum — it’s the <strong>maximum height</strong> you ever step on (because water must rise to that max).</p>
+<p>So the problem becomes:</p>
+<blockquote class="note-quote"><p>Find a path from (0,0) to (n-1,n-1) that <strong>minimizes the maximum cell height</strong> along the path.</p></blockquote>
+<p>That is exactly what Dijkstra can solve if we define:</p>
+<ul><li><strong>cost to reach a cell</strong> = smallest possible “maximum height so far”.</li></ul>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Use a min-heap storing states: <code>(timeSoFar, r, c)</code>, where <code>timeSoFar = max height on the path up to (r,c)</code>.</li><li>Start by pushing the start cell: <code>(grid[0][0], 0, 0)</code>.</li><li>Repeatedly:
+<ul><li>Pop the cell with the <strong>smallest</strong> <code>timeSoFar</code>.</li><li>If it's the destination, return <code>timeSoFar</code> (this is optimal).</li><li>For each of 4 neighbors:
+<ul><li>If valid and not visited, compute:
+<ul><li><code>newTime = max(timeSoFar, grid[nr][nc])</code></li></ul></li><li>Push <code>(newTime, nr, nc)</code> into the heap.</li></ul></li></ul></li><li>Use a <code>visited</code> set so each cell is processed once (when it's popped with the best possible <code>timeSoFar</code>).</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/swim-in-rising-water/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dijkstra&#x27;s Algorithm · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int swimInWater(int[][] grid) {
+        int N = grid.length;
+        boolean[][] visit = new boolean[N][N];
+        PriorityQueue&lt;int[]&gt; minHeap = new PriorityQueue&lt;&gt;(
+            Comparator.comparingInt(a -&gt; a[0])
+        );
+        int[][] directions = {
+            {0, 1}, {0, -1}, {1, 0}, {-1, 0}
+        };
+
+        minHeap.offer(new int[]{grid[0][0], 0, 0});
+        visit[0][0] = true;
+
+        while (!minHeap.isEmpty()) {
+            int[] curr = minHeap.poll();
+            int t = curr[0], r = curr[1], c = curr[2];
+            if (r == N - 1 &amp;&amp; c == N - 1) {
+                return t;
+            }
+            for (int[] dir : directions) {
+                int neiR = r + dir[0], neiC = c + dir[1];
+                if (neiR &gt;= 0 &amp;&amp; neiC &gt;= 0 &amp;&amp; neiR &lt; N &amp;&amp;
+                    neiC &lt; N &amp;&amp; !visit[neiR][neiC]) {
+                    visit[neiR][neiC] = true;
+                    minHeap.offer(new int[]{
+                        Math.max(t, grid[neiR][neiC]),
+                        neiR, neiC
+                    });
+                }
+            }
+        }
+        return N * N;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/swim-in-rising-water/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dijkstra&#x27;s Algorithm · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int SwimInWater(int[][] grid) {
+        int N = grid.Length;
+        var visit = new HashSet&lt;(int, int)&gt;();
+        var minHeap = new PriorityQueue&lt;(int t, int r, int c), int&gt;();
+        int[][] directions = {
+            new int[]{0, 1}, new int[]{0, -1},
+            new int[]{1, 0}, new int[]{-1, 0}
+        };
+
+        minHeap.Enqueue((grid[0][0], 0, 0), grid[0][0]);
+        visit.Add((0, 0));
+
+        while (minHeap.Count &gt; 0) {
+            var curr = minHeap.Dequeue();
+            int t = curr.t, r = curr.r, c = curr.c;
+            if (r == N - 1 &amp;&amp; c == N - 1) {
+                return t;
+            }
+            foreach (var dir in directions) {
+                int neiR = r + dir[0], neiC = c + dir[1];
+                if (neiR &lt; 0 || neiC &lt; 0 || neiR &gt;= N ||
+                    neiC &gt;= N || visit.Contains((neiR, neiC))) {
+                    continue;
+                }
+                visit.Add((neiR, neiC));
+                minHeap.Enqueue(
+                    (Math.Max(t, grid[neiR][neiC]), neiR, neiC),
+                    Math.Max(t, grid[neiR][neiC]));
+            }
+        }
+
+        return N * N;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2 log n)</code></li><li>Space complexity: <code>O(n ^ 2)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-5"><details class="dsa-solution"><summary><span class="qa-num">5</span><span>Kruskal&#x27;s Algorithm</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a4-intuition">Intuition<a class="anchor" href="#a4-intuition" aria-label="Link">#</a></h3>
+<p>Water level <code>t</code> rises over time. At time <code>t</code>, you’re allowed to step only on cells with height <code>&lt;= t</code>.
+So as <code>t</code> increases, <strong>more cells become “open”</strong> and neighboring open cells form bigger connected regions.</p>
+<p>We want the <strong>earliest time <code>t</code></strong> when the start cell <code>(0,0)</code> and end cell <code>(N-1,N-1)</code> become part of the <strong>same connected component</strong>.</p>
+<p>DSU (Union-Find) is perfect for this: it quickly merges neighboring open cells and checks if start and end are connected.</p>
+<h3 id="a4-algorithm-kruskal-style-using-dsu">Algorithm (Kruskal-style using DSU)<a class="anchor" href="#a4-algorithm-kruskal-style-using-dsu" aria-label="Link">#</a></h3>
+<ol><li>Create a list of all cells as <code>(height, r, c)</code> and sort by <code>height</code> (smallest first).</li><li>Initialize <code>dsu</code> for <code>N*N</code> cells (each cell is a node with <code>id = r*N + c</code>).</li><li>Process cells in increasing height order:
+<ul><li>Current cell <code>(r,c)</code> becomes "open" at time <code>t = height</code>.</li><li>For each of its 4 neighbors:
+<ul><li>If the neighbor's height <code>&lt;= t</code>, it is already open (or also open now), so <strong>union</strong> the two cells.</li></ul></li><li>After unions, check if <code>start</code> (<code>0</code>) and <code>end</code> (<code>N*N-1</code>) are connected.</li><li>The first <code>t</code> where they connect is the answer.</li></ul></li><li>Return that <code>t</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/swim-in-rising-water/4/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Kruskal&#x27;s Algorithm · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">class DSU {
+    private int[] Parent;
+    private int[] Size;
+
+    public DSU(int n) {
+        Parent = new int[n + 1];
+        Size = new int[n + 1];
+        for (int i = 0; i &lt;= n; i++) Parent[i] = i;
+        Arrays.fill(Size, 1);
+    }
+
+    public int find(int node) {
+        if (Parent[node] != node)
+            Parent[node] = find(Parent[node]);
+        return Parent[node];
+    }
+
+    public boolean union(int u, int v) {
+        int pu = find(u), pv = find(v);
+        if (pu == pv) return false;
+        if (Size[pu] &lt; Size[pv]) {
+            int temp = pu;
+            pu = pv;
+            pv = temp;
+        }
+        Size[pu] += Size[pv];
+        Parent[pv] = pu;
+        return true;
+    }
+
+    public boolean connected(int u, int v) {
+        return find(u) == find(v);
+    }
+}
+
+public class Solution {
+    public int swimInWater(int[][] grid) {
+        int N = grid.length;
+        DSU dsu = new DSU(N * N);
+        List&lt;int[]&gt; positions = new ArrayList&lt;&gt;();
+        for (int r = 0; r &lt; N; r++)
+            for (int c = 0; c &lt; N; c++)
+                positions.add(new int[]{grid[r][c], r, c});
+        positions.sort(Comparator.comparingInt(a -&gt; a[0]));
+        int[][] directions = {
+            {0, 1}, {1, 0}, {0, -1}, {-1, 0}
+        };
+
+        for (int[] pos : positions) {
+            int t = pos[0], r = pos[1], c = pos[2];
+            for (int[] dir : directions) {
+                int nr = r + dir[0], nc = c + dir[1];
+                if (nr &gt;= 0 &amp;&amp; nr &lt; N &amp;&amp; nc &gt;= 0 &amp;&amp;
+                    nc &lt; N &amp;&amp; grid[nr][nc] &lt;= t) {
+                    dsu.union(r * N + c, nr * N + nc);
+                }
+            }
+            if (dsu.connected(0, N * N - 1)) return t;
+        }
+        return N * N;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/swim-in-rising-water/4/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Kruskal&#x27;s Algorithm · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class DSU {
+    private int[] Parent, Size;
+
+    public DSU(int n) {
+        Parent = new int[n + 1];
+        Size = new int[n + 1];
+        for (int i = 0; i &lt;= n; i++) Parent[i] = i;
+        Array.Fill(Size, 1);
+    }
+
+    public int Find(int node) {
+        if (Parent[node] != node)
+            Parent[node] = Find(Parent[node]);
+        return Parent[node];
+    }
+
+    public bool Union(int u, int v) {
+        int pu = Find(u), pv = Find(v);
+        if (pu == pv) return false;
+        if (Size[pu] &lt; Size[pv]) {
+            int temp = pu;
+            pu = pv;
+            pv = temp;
+        }
+        Size[pu] += Size[pv];
+        Parent[pv] = pu;
+        return true;
+    }
+
+    public bool Connected(int u, int v) {
+        return Find(u) == Find(v);
+    }
+}
+
+public class Solution {
+    public int SwimInWater(int[][] grid) {
+        int N = grid.Length;
+        DSU dsu = new DSU(N * N);
+        List&lt;int[]&gt; positions = new List&lt;int[]&gt;();
+        for (int r = 0; r &lt; N; r++)
+            for (int c = 0; c &lt; N; c++)
+                positions.Add(new int[] {grid[r][c], r, c});
+        positions.Sort((a, b) =&gt; a[0] - b[0]);
+        int[][] directions = new int[][] {
+            new int[] {0, 1}, new int[] {1, 0},
+            new int[] {0, -1}, new int[] {-1, 0}
+        };
+
+        foreach (var pos in positions) {
+            int t = pos[0], r = pos[1], c = pos[2];
+            foreach (var dir in directions) {
+                int nr = r + dir[0], nc = c + dir[1];
+                if (nr &gt;= 0 &amp;&amp; nr &lt; N &amp;&amp; nc &gt;= 0 &amp;&amp;
+                    nc &lt; N &amp;&amp; grid[nr][nc] &lt;= t) {
+                    dsu.Union(r * N + c, nr * N + nc);
+                }
+            }
+            if (dsu.Connected(0, N * N - 1)) return t;
+        }
+        return N * N;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2 log n)</code></li><li>Space complexity: <code>O(n ^ 2)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>A path cost is its maximum elevation, and relaxation minimizes that bottleneck.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Summing elevations solves a different problem; movement requires every visited cell to be submerged.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Dijkstra&#x27;s Algorithm. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/swim-in-rising-water.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-network-delay-time.html"><small>← Previous</small><span>Network Delay Time</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-alien-dictionary.html"><small>Next →</small><span>Alien Dictionary</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

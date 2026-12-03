@@ -1,0 +1,824 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTTP for Backend Engineers · Knowledge Hub</title>
+<meta name="description" content="HTTP is a **contract that intermediaries act on**. Your method, status code and headers tell browsers, CDNs, proxies and retry policies what they may do with a request. Idempotency is about **server state, not identical responses**. `GET/PUT/DELETE` are idempotent by contract; make `POST` idempotent">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="http-for-backend">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧱 Backend Principles</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧱 Backend Principles</span></div><h1>HTTP for Backend Engineers</h1><div class="tags"><a class="tag" href="../index.html?tag=backend">#backend</a><a class="tag" href="../index.html?tag=http">#http</a><a class="tag" href="../index.html?tag=rest">#rest</a><a class="tag" href="../index.html?tag=caching">#caching</a><a class="tag" href="../index.html?tag=aspnet-core">#aspnet-core</a><a class="tag" href="../index.html?tag=security">#security</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Backend Principles/notes4.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Messages, transport and protocol evolution</a><a href="#lesson-2">Methods, retries and status codes</a><a href="#lesson-3">Browser access and cached representations</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>HTTP is a <strong>contract that intermediaries act on</strong>. Your method, status code and headers tell browsers, CDNs, proxies and retry policies what they may do with a request.</li><li>Idempotency is about <strong>server state, not identical responses</strong>. <code>GET/PUT/DELETE</code> are idempotent by contract; make <code>POST</code> idempotent with an <code>Idempotency-Key</code>.</li><li>CORS is a <em>browser read-permission</em> policy, not auth. ETags serve both caching (<code>If-None-Match</code> → <code>304</code>) and lost-update prevention (<code>If-Match</code> → <code>412</code>).</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Messages, transport and protocol evolution</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Read the request as instructions for several components, then separate HTTP semantics from transport details. Headers, negotiation, streaming and connection management belong to the same end-to-end contract.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-you-are-writing-instructions-for-machines-youll-never-see">The mental model: you are writing instructions for machines you'll never see<a class="anchor" href="#the-mental-model-you-are-writing-instructions-for-machines-youll-never-see" aria-label="Link">#</a></h3>
+<p>Every response you send is read by software you don't control: the browser's cache and CORS engine, a CDN, a corporate proxy, Polly retry policies in the calling service, an API gateway, monitoring that alerts on 5xx rates. They don't read your docs. They read <strong>method semantics, status codes and headers</strong>. So "HTTP correctness" is not pedantry:</p>
+<ul><li><code>GET</code> that mutates state → link prefetchers and crawlers trigger your side effect.</li><li><code>200 {&quot;error&quot;:&quot;not found&quot;}</code> → the CDN caches the error page and your 5xx alert never fires.</li><li>Missing <code>Vary: Origin</code> → the CDN serves one origin's CORS headers to another origin.</li><li>A <code>302</code> after a <code>POST</code> → some clients replay it as <code>GET</code> and the body silently disappears.</li></ul>
+<p>The notes cover the protocol thoroughly. This section maps it onto <strong>ASP.NET Core</strong> and the production bugs that come up most.</p></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes4.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="understanding-http-for-backend-engineers-where-it-all-starts">Understanding HTTP for Backend Engineers: Where It All Starts<a class="anchor" href="#understanding-http-for-backend-engineers-where-it-all-starts" aria-label="Link">#</a></h3>
+<blockquote class="note-quote"><p>HTTP is not merely the syntax used to call an API. It is the contract that lets browsers, mobile apps, proxies, CDNs, load balancers, caches, gateways, and backend services cooperate without knowing one another's implementations.</p></blockquote>
+<p>This chapter follows the themes in <a href="https://www.youtube.com/watch?v=a3C1DMswClQ" target="_blank" rel="noopener">Understanding HTTP for backend engineers, where it all starts</a>, then goes beyond the video into the details that matter when designing and operating production backends.</p></details><h3 id="video-map">Video map</h3><div class="table-wrap"><table><thead><tr><th style="text-align:right">Time</th><th>Topic</th></tr></thead><tbody><tr><td style="text-align:right"><a href="https://www.youtube.com/watch?v=a3C1DMswClQ" target="_blank" rel="noopener">00:00</a></td><td>Introduction</td></tr><tr><td style="text-align:right"><a href="https://www.youtube.com/watch?v=a3C1DMswClQ&amp;amp;t=15s" target="_blank" rel="noopener">00:15</a></td><td>HTTP introduction</td></tr><tr><td style="text-align:right"><a href="https://www.youtube.com/watch?v=a3C1DMswClQ&amp;amp;t=346s" target="_blank" rel="noopener">05:46</a></td><td>Evolution of HTTP</td></tr><tr><td style="text-align:right"><a href="https://www.youtube.com/watch?v=a3C1DMswClQ&amp;amp;t=449s" target="_blank" rel="noopener">07:29</a></td><td>HTTP messages</td></tr><tr><td style="text-align:right"><a href="https://www.youtube.com/watch?v=a3C1DMswClQ&amp;amp;t=549s" target="_blank" rel="noopener">09:09</a></td><td>Why headers exist</td></tr><tr><td style="text-align:right"><a href="https://www.youtube.com/watch?v=a3C1DMswClQ&amp;amp;t=682s" target="_blank" rel="noopener">11:22</a></td><td>Types of headers</td></tr><tr><td style="text-align:right"><a href="https://www.youtube.com/watch?v=a3C1DMswClQ&amp;amp;t=983s" target="_blank" rel="noopener">16:23</a></td><td>HTTP methods</td></tr><tr><td style="text-align:right"><a href="https://www.youtube.com/watch?v=a3C1DMswClQ&amp;amp;t=1083s" target="_blank" rel="noopener">18:03</a></td><td>Idempotent versus non-idempotent operations</td></tr><tr><td style="text-align:right"><a href="https://www.youtube.com/watch?v=a3C1DMswClQ&amp;amp;t=1207s" target="_blank" rel="noopener">20:07</a></td><td><code>OPTIONS</code> and the CORS workflow</td></tr><tr><td style="text-align:right"><a href="https://www.youtube.com/watch?v=a3C1DMswClQ&amp;amp;t=1784s" target="_blank" rel="noopener">29:44</a></td><td>CORS demonstration</td></tr><tr><td style="text-align:right"><a href="https://www.youtube.com/watch?v=a3C1DMswClQ&amp;amp;t=2331s" target="_blank" rel="noopener">38:51</a></td><td>Response status codes</td></tr><tr><td style="text-align:right"><a href="https://www.youtube.com/watch?v=a3C1DMswClQ&amp;amp;t=3140s" target="_blank" rel="noopener">52:20</a></td><td>Status-code demonstration</td></tr><tr><td style="text-align:right"><a href="https://www.youtube.com/watch?v=a3C1DMswClQ&amp;amp;t=3320s" target="_blank" rel="noopener">55:20</a></td><td>HTTP caching</td></tr><tr><td style="text-align:right"><a href="https://www.youtube.com/watch?v=a3C1DMswClQ&amp;amp;t=3749s" target="_blank" rel="noopener">01:02:29</a></td><td>Content negotiation</td></tr><tr><td style="text-align:right"><a href="https://www.youtube.com/watch?v=a3C1DMswClQ&amp;amp;t=4013s" target="_blank" rel="noopener">01:06:53</a></td><td>Compression</td></tr><tr><td style="text-align:right"><a href="https://www.youtube.com/watch?v=a3C1DMswClQ&amp;amp;t=4131s" target="_blank" rel="noopener">01:08:51</a></td><td>Persistent connections and keep-alive</td></tr><tr><td style="text-align:right"><a href="https://www.youtube.com/watch?v=a3C1DMswClQ&amp;amp;t=4264s" target="_blank" rel="noopener">01:11:04</a></td><td>Multipart data and chunked transfer</td></tr><tr><td style="text-align:right"><a href="https://www.youtube.com/watch?v=a3C1DMswClQ&amp;amp;t=4518s" target="_blank" rel="noopener">01:15:18</a></td><td>TLS and HTTPS</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes4.md"><h3 id="1-http-is-a-semantic-contract">1. HTTP is a semantic contract</h3><p>HTTP stands for <strong>Hypertext Transfer Protocol</strong>, but modern HTTP moves much more than hypertext. It carries HTML pages, JSON APIs, images, video segments, file uploads, event streams, RPC-like calls, and machine-to-machine traffic.</p>
+<p>The protocol defines a vocabulary:</p>
+<ul><li>a <strong>client</strong> sends a request;</li><li>a <strong>server</strong> sends a response;</li><li>a <strong>method</strong> states the intended operation;</li><li>a <strong>target URI</strong> identifies the resource;</li><li><strong>fields</strong> (usually called headers) carry metadata and control information;</li><li>optional <strong>content</strong> carries a representation or input;</li><li>a <strong>status code</strong> reports the result.</li></ul>
+<p>The important word is <em>semantics</em>. <code>GET</code> means retrieval and is expected to be safe. <code>PUT</code> means replacing the state of a target resource and is expected to be idempotent. A cache is allowed to reuse a response only under HTTP caching rules. Redirect codes tell a client whether it may change the method when following the new location.</p>
+<p>You can build an endpoint that violates these meanings, but generic infrastructure will behave according to the protocol—not according to the private intention in your application code.</p>
+<h5 id="resource-versus-representation">Resource versus representation<a class="anchor" href="#resource-versus-representation" aria-label="Link">#</a></h5>
+<p>A URI identifies a <strong>resource</strong>, not necessarily a physical file or database row.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">https://api.example.com/users/42</code></pre></div>
+<p>The resource is the concept "user 42." A response body is one <strong>representation</strong> of it. Depending on negotiation and authorization, the same resource could produce:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">Content-Type: application/json</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{&quot;id&quot;:42,&quot;displayName&quot;:&quot;Asha&quot;}</code></pre></div>
+<p>or:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">Content-Type: text/html; charset=utf-8</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-html">HTML</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-html">&lt;article&gt;&lt;h1&gt;Asha&lt;/h1&gt;&lt;/article&gt;</code></pre></div>
+<p>This separation explains why headers such as <code>Content-Type</code>, <code>Content-Language</code>, and <code>Content-Encoding</code> describe the representation rather than the abstract resource.</p>
+<h5 id="stateless-does-not-mean-the-server-stores-no-state">Stateless does not mean "the server stores no state"<a class="anchor" href="#stateless-does-not-mean-the-server-stores-no-state" aria-label="Link">#</a></h5>
+<p>HTTP is a <strong>stateless application protocol</strong>: each request has its own meaning and cannot depend on hidden protocol context from a previous request. It does not mean that a backend cannot store users, sessions, carts, or orders.</p>
+<p>State is usually made explicit through:</p>
+<ul><li>a session identifier in a cookie;</li><li>an access token in <code>Authorization</code>;</li><li>a resource identifier in the URI;</li><li>a validator such as an <code>ETag</code>;</li><li>durable state in a database.</li></ul>
+<p>The application can be stateful while each HTTP request remains independently understandable. This is what allows a load balancer to send consecutive requests to different application instances, provided the required state is shared or encoded in the request.</p>
+<h5 id="client-and-server-are-roles-not-machine-types">Client and server are roles, not machine types<a class="anchor" href="#client-and-server-are-roles-not-machine-types" aria-label="Link">#</a></h5>
+<p>In one exchange, the client initiates the request and the server answers it. A service can play both roles:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Browser  --request--&gt;  API service  --request--&gt;  Payment service
+client                  server/client              server</code></pre></div>
+<p>A reverse proxy similarly acts as a server toward the browser and a client toward the origin.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes4.md"><h3 id="2-where-http-sits-in-a-real-request">2. Where HTTP sits in a real request</h3><p>Consider:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">https://api.example.com/orders/ord_123?expand=items</code></pre></div>
+<p>The URL contains:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">scheme      https
+host        api.example.com
+port        443 (implied by https)
+path        /orders/ord_123
+query       expand=items
+fragment    none</code></pre></div>
+<p>A fragment such as <code>#shipping</code> is normally interpreted by the user agent and is not sent as part of the HTTP request target.</p>
+<p>The journey is roughly:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Parse URL
+   ↓
+Resolve DNS
+   ↓
+Open TCP + TLS, or QUIC
+   ↓
+Send HTTP request
+   ↓
+CDN / WAF / reverse proxy / load balancer
+   ↓
+Application middleware and handler
+   ↓
+Cache / database / downstream services
+   ↓
+Send HTTP response
+   ↓
+Client interprets status, headers, and content</code></pre></div>
+<p>HTTP is the application-layer portion of this journey. DNS discovers an address. TCP or QUIC transports bytes reliably. TLS provides authentication, confidentiality, and integrity. HTTP assigns meaning to the exchanged messages.</p>
+<h5 id="the-origin-is-not-necessarily-the-first-server-reached">The origin is not necessarily the first server reached<a class="anchor" href="#the-origin-is-not-necessarily-the-first-server-reached" aria-label="Link">#</a></h5>
+<p>A public request can pass through several intermediaries:</p>
+<ul><li>a CDN may answer from cache;</li><li>a web application firewall may reject malicious input;</li><li>a reverse proxy may terminate TLS;</li><li>a load balancer may choose an application instance;</li><li>an API gateway may authenticate, rate-limit, or transform the request;</li><li>a service mesh proxy may route internal traffic.</li></ul>
+<p>Each hop affects latency and failure behavior. It also explains status codes such as <code>502 Bad Gateway</code> and <code>504 Gateway Timeout</code>: the HTTP endpoint that replied may be a gateway reporting a failure in an upstream service.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes4.md"><h3 id="3-how-http-evolved-without-changing-its-core-meaning">3. How HTTP evolved without changing its core meaning</h3><p>The semantics of requests, methods, fields, status codes, and resources remain broadly consistent across versions. What changes is how those messages are represented and transported.</p>
+<div class="table-wrap"><table><thead><tr><th>Version</th><th>Wire model</th><th>Important improvement</th><th>Remaining trade-off</th></tr></thead><tbody><tr><td>HTTP/0.9</td><td>Minimal request, body-only response</td><td>Extremely simple retrieval</td><td>No headers or status codes</td></tr><tr><td>HTTP/1.0</td><td>Text messages, commonly one request per connection</td><td>General metadata and response statuses</td><td>Repeated connection setup was expensive</td></tr><tr><td>HTTP/1.1</td><td>Text messages over persistent TCP</td><td>Connection reuse, required <code>Host</code>, chunked transfer</td><td>Practical concurrency often needs several TCP connections</td></tr><tr><td>HTTP/2</td><td>Binary frames and concurrent streams over one TCP connection</td><td>Multiplexing and HPACK header compression</td><td>TCP packet loss can delay all streams on that connection</td></tr><tr><td>HTTP/3</td><td>HTTP semantics over QUIC/UDP</td><td>Independent transport streams and faster connection establishment</td><td>More implementation and network-path complexity</td></tr></tbody></table></div>
+<h5 id="http11-reuse-the-connection">HTTP/1.1: reuse the connection<a class="anchor" href="#http11-reuse-the-connection" aria-label="Link">#</a></h5>
+<p>Opening a connection costs round trips and resources. HTTP/1.1 made persistent connections the default, allowing a connection to carry several exchanges:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">TCP/TLS connection
+  ├─ request A → response A
+  ├─ request B → response B
+  └─ request C → response C</code></pre></div>
+<p>HTTP/1.1 pipelining technically allowed multiple outstanding requests, but response ordering caused application-layer head-of-line blocking and support was difficult. Clients typically opened several connections instead.</p>
+<h5 id="http2-one-connection-many-logical-streams">HTTP/2: one connection, many logical streams<a class="anchor" href="#http2-one-connection-many-logical-streams" aria-label="Link">#</a></h5>
+<p>HTTP/2 breaks messages into binary frames and associates them with stream IDs:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">One TCP connection
+  ├─ stream 1: GET /index.html
+  ├─ stream 3: GET /app.js
+  └─ stream 5: GET /api/profile</code></pre></div>
+<p>Frames from different streams can be interleaved. This removes HTTP/1.1 response-order blocking and compresses repetitive fields. It does <strong>not</strong> remove TCP-level head-of-line blocking: one lost TCP segment can temporarily hold back data for every stream on the connection.</p>
+<p>HTTP/2 server push exists in the protocol, but it has seen limited practical benefit and is not a reason by itself to choose HTTP/2.</p>
+<h5 id="http3-independent-streams-over-quic">HTTP/3: independent streams over QUIC<a class="anchor" href="#http3-independent-streams-over-quic" aria-label="Link">#</a></h5>
+<p>HTTP/3 maps HTTP onto QUIC. QUIC runs over UDP but implements reliable delivery, congestion control, security, and independent streams in user space. Losing a packet for one stream does not require completed data for unrelated streams to wait behind it.</p>
+<p>HTTP/3 does not make packet loss disappear. It changes the scope of the blocking and improves connection establishment and migration behavior.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes4.md"><h3 id="4-http-messages-meaning-versus-wire-format">4. HTTP messages: meaning versus wire format</h3><p>Developers usually learn HTTP using its HTTP/1.1 text form because it is readable:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">POST /orders HTTP/1.1
+Host: api.example.com
+Authorization: Bearer eyJ...
+Content-Type: application/json
+Accept: application/json
+Content-Length: 49
+
+{&quot;productId&quot;:&quot;p_123&quot;,&quot;quantity&quot;:2}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">HTTP/1.1 201 Created
+Content-Type: application/json
+Location: /orders/ord_789
+Cache-Control: no-store
+Content-Length: 47
+
+{&quot;id&quot;:&quot;ord_789&quot;,&quot;status&quot;:&quot;pending&quot;}</code></pre></div>
+<p>Conceptually, a request contains:</p>
+<ol><li>method;</li><li>target;</li><li>protocol version or equivalent control data;</li><li>fields;</li><li>optional content.</li></ol>
+<p>A response contains:</p>
+<ol><li>status code;</li><li>fields;</li><li>optional content.</li></ol>
+<p>HTTP/2 and HTTP/3 do not send the literal start lines shown above. They encode control data as pseudo-fields and carry fields and content in binary frames. Application frameworks reconstruct the same semantic request and response objects, which is why most business code is version-independent.</p>
+<h5 id="message-framing-is-security-sensitive">Message framing is security-sensitive<a class="anchor" href="#message-framing-is-security-sensitive" aria-label="Link">#</a></h5>
+<p>The receiver must know where one message ends. In HTTP/1.1 this may come from:</p>
+<ul><li><code>Content-Length</code>;</li><li><code>Transfer-Encoding: chunked</code>;</li><li>method/status rules that forbid a body;</li><li>closing the connection in older patterns.</li></ul>
+<p>Conflicting interpretations of <code>Content-Length</code> and <code>Transfer-Encoding</code> between proxies and origins can create <strong>HTTP request smuggling</strong> vulnerabilities. Production servers and intermediaries should strictly reject ambiguous framing rather than guessing.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes4.md"><h3 id="5-headers-the-protocols-control-plane">5. Headers: the protocol's control plane</h3><p>HTTP fields are key-value metadata. They let generic components understand how to route, authenticate, cache, negotiate, secure, and interpret a message without understanding its application-specific body.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">Authorization: Bearer eyJ...
+Accept: application/json
+If-None-Match: &quot;product-42-v7&quot;
+Traceparent: 00-4bf92f...-00f067...-01</code></pre></div>
+<p>Field names are case-insensitive. Field values are not universally case-insensitive; their syntax depends on the field definition. Applications should use conventional casing for readability and must never assume arbitrary headers can be merged with commas—<code>Set-Cookie</code> is an important exception.</p>
+<h5 id="useful-categories">Useful categories<a class="anchor" href="#useful-categories" aria-label="Link">#</a></h5>
+<p>The older labels "general," "request," "response," and "entity" headers are helpful pedagogically, but modern HTTP specifications define fields by semantics and context. For backend work, these functional groups are more useful:</p>
+<div class="table-wrap"><table><thead><tr><th>Purpose</th><th>Request examples</th><th>Response examples</th></tr></thead><tbody><tr><td>Routing</td><td><code>Host</code>, <code>Forwarded</code></td><td><code>Location</code>, <code>Via</code></td></tr><tr><td>Authentication</td><td><code>Authorization</code>, <code>Cookie</code></td><td><code>WWW-Authenticate</code>, <code>Set-Cookie</code></td></tr><tr><td>Representation</td><td><code>Content-Type</code>, <code>Content-Length</code></td><td><code>Content-Type</code>, <code>Content-Encoding</code></td></tr><tr><td>Negotiation</td><td><code>Accept</code>, <code>Accept-Language</code>, <code>Accept-Encoding</code></td><td><code>Vary</code></td></tr><tr><td>Caching</td><td><code>If-None-Match</code>, <code>If-Modified-Since</code></td><td><code>Cache-Control</code>, <code>ETag</code>, <code>Last-Modified</code></td></tr><tr><td>CORS</td><td><code>Origin</code>, <code>Access-Control-Request-Method</code></td><td><code>Access-Control-Allow-Origin</code></td></tr><tr><td>Range transfer</td><td><code>Range</code>, <code>If-Range</code></td><td><code>Accept-Ranges</code>, <code>Content-Range</code></td></tr><tr><td>Security</td><td>request context such as <code>Origin</code></td><td><code>Strict-Transport-Security</code>, <code>Content-Security-Policy</code></td></tr><tr><td>Observability</td><td><code>traceparent</code>, correlation ID</td><td>correlation ID, <code>Server-Timing</code></td></tr></tbody></table></div>
+<h5 id="content-headers-answer-different-questions">Content headers answer different questions<a class="anchor" href="#content-headers-answer-different-questions" aria-label="Link">#</a></h5>
+<p>These are frequently confused:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">Content-Type: application/json; charset=utf-8
+Content-Encoding: gzip
+Content-Length: 812</code></pre></div>
+<ul><li><code>Content-Type</code> says what the decoded content represents.</li><li><code>Content-Encoding</code> says which coding was applied to that representation.</li><li><code>Content-Length</code> says how many bytes are in the transferred content for this message framing—not the size after decompression.</li></ul>
+<h5 id="end-to-end-versus-hop-by-hop-information">End-to-end versus hop-by-hop information<a class="anchor" href="#end-to-end-versus-hop-by-hop-information" aria-label="Link">#</a></h5>
+<p>Most fields describe the request or response across the entire chain. A few HTTP/1.1 fields apply only to one transport connection. <code>Connection</code>, for example, is hop-by-hop and must not be blindly forwarded by a proxy.</p>
+<p>This matters when writing gateways. Copying every inbound header to an upstream request can leak credentials, preserve invalid hop-by-hop fields, enable spoofing, or corrupt framing. Use an allowlist or a protocol-aware proxy library.</p>
+<h5 id="never-blindly-trust-forwarding-headers">Never blindly trust forwarding headers<a class="anchor" href="#never-blindly-trust-forwarding-headers" aria-label="Link">#</a></h5>
+<p>Headers such as <code>Forwarded</code> and <code>X-Forwarded-For</code> can describe the original client behind a proxy. A direct client can also forge them. Trust these fields only when they were sanitized and set by a known reverse proxy, and configure the trusted proxy chain precisely.</p>
+<p>Otherwise, IP-based rate limiting, audit logs, HTTPS detection, and redirect generation can all be bypassed or corrupted.</p>
+<hr></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>Anatomy of a request: who reads which part</h3>
+  <p class="viz-sub">The same bytes are interpreted by different components. Each line is an instruction to someone.</p>
+  <svg viewBox="0 0 880 330" role="img" aria-label="HTTP request lines annotated with which component reads them: router, proxy, auth handler, cache, CORS, model binder">
+    <defs>
+      <marker id="http-for-backend-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-a"/></marker>
+    </defs>
+    <rect x="15" y="15" width="450" height="300" rx="10" class="s-box"/>
+    <text x="30" y="44" class="s-mono">PATCH /api/orders/ord_789 HTTP/1.1</text>
+    <text x="30" y="72" class="s-mono">Host: api.contoso.com</text>
+    <text x="30" y="100" class="s-mono">Authorization: Bearer eyJhbGciOi…</text>
+    <text x="30" y="128" class="s-mono">Origin: https:&#47;&#47;app.contoso.com</text>
+    <text x="30" y="156" class="s-mono">If-Match: "AAAAAAAAB9E="</text>
+    <text x="30" y="184" class="s-mono">Content-Type: application/json</text>
+    <text x="30" y="212" class="s-mono">Content-Length: 22</text>
+    <text x="30" y="240" class="s-mono">traceparent: 00-4bf9…-01</text>
+    <text x="30" y="268" class="s-tm">(blank line ends the header section)</text>
+    <text x="30" y="296" class="s-mono">{"status":"cancelled"}</text>
+    <line x1="470" y1="40" x2="560" y2="40" class="s-line-a" marker-end="url(#http-for-backend-arr)"/>
+    <text x="570" y="44" class="s-t">Routing → endpoint + method match (else 405)</text>
+    <line x1="470" y1="68" x2="560" y2="68" class="s-line-a" marker-end="url(#http-for-backend-arr)"/>
+    <text x="570" y="72" class="s-t">Reverse proxy / Kestrel host filtering</text>
+    <line x1="470" y1="96" x2="560" y2="96" class="s-line-a" marker-end="url(#http-for-backend-arr)"/>
+    <text x="570" y="100" class="s-t">JwtBearerHandler → HttpContext.User (else 401)</text>
+    <line x1="470" y1="124" x2="560" y2="124" class="s-line-a" marker-end="url(#http-for-backend-arr)"/>
+    <text x="570" y="128" class="s-t">CORS middleware → Access-Control-* headers</text>
+    <line x1="470" y1="152" x2="560" y2="152" class="s-line-a" marker-end="url(#http-for-backend-arr)"/>
+    <text x="570" y="156" class="s-t">Your handler → version check (else 412)</text>
+    <line x1="470" y1="180" x2="560" y2="180" class="s-line-a" marker-end="url(#http-for-backend-arr)"/>
+    <text x="570" y="184" class="s-t">Input formatter selection (else 415)</text>
+    <line x1="470" y1="208" x2="560" y2="208" class="s-line-a" marker-end="url(#http-for-backend-arr)"/>
+    <text x="570" y="212" class="s-t">Message framing + body size limit (else 413)</text>
+    <line x1="470" y1="236" x2="560" y2="236" class="s-line-a" marker-end="url(#http-for-backend-arr)"/>
+    <text x="570" y="240" class="s-t">OpenTelemetry → joins the distributed trace</text>
+    <line x1="470" y1="292" x2="560" y2="292" class="s-line-a" marker-end="url(#http-for-backend-arr)"/>
+    <text x="570" y="296" class="s-t">Model binding + validation (else 400 / 422)</text>
+  </svg>
+  <p class="viz-cap">In HTTP/2 and HTTP/3 the start line becomes pseudo-headers (<code>:method</code>, <code>:path</code>) in binary frames, but your handler sees the same <code>HttpRequest</code>.</p>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">What changed between HTTP/1.1, HTTP/2 and HTTP/3, and does it affect backend code?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>HTTP/1.1 is text-based with persistent connections, but each connection handles one response at a time, so browsers open around 6 connections per host (application-level head-of-line blocking). HTTP/2 multiplexes many streams over <strong>one TCP connection</strong> with binary frames and HPACK header compression. A lost TCP packet still stalls every stream (TCP head-of-line blocking). HTTP/3 runs over <strong>QUIC (UDP)</strong>: streams are independent at the transport layer, the handshake is faster (TLS 1.3 built in, 0-RTT resumption), and connections survive network changes. Semantics (methods, status codes, headers) are identical, so handler code doesn't change. What does change is operations: gRPC requires HTTP/2, Kestrel needs HTTP/3 enabled, <code>Connection</code>/<code>Transfer-Encoding: chunked</code> don't exist in h2/h3, and proxies terminate and downgrade protocols.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Compare along one axis, <em>where head-of-line blocking happens</em>: application (1.1) → TCP (2) → per stream (3). Then say "semantics are unchanged, so it's an infrastructure choice", and give the practical .NET facts (gRPC, Kestrel config, HttpClient <code>DefaultRequestVersion</code>).</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Should you still bundle and shard assets for h2?</strong> Domain sharding hurts with h2. Moderate bundling still helps with compression.</li><li><strong>Is HTTP/2 server push useful?</strong> Practically no. Browsers removed support, and 103 Early Hints replaced it.</li><li><strong>Why can a single HttpClient connection bottleneck with h2?</strong> The server's max concurrent streams. <code>SocketsHttpHandler.EnableMultipleHttp2Connections = true</code> fixes it.</li></ul></div></div></details></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes4.md"><h3 id="11-content-negotiation-one-resource-several-representations">11. Content negotiation: one resource, several representations</h3><p>Content negotiation lets a client express preferences and lets the server select a representation.</p>
+<h5 id="media-type">Media type<a class="anchor" href="#media-type" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">Accept: application/json</code></pre></div>
+<p>The server reports what it actually selected:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">Content-Type: application/json; charset=utf-8</code></pre></div>
+<p><code>Accept</code> describes desired <strong>response</strong> types. <code>Content-Type</code> describes the content actually present in the current request or response.</p>
+<p>If a client sends JSON but declares form data, parsing according to the body rather than the declared type creates ambiguity and security risk. Reject unsupported request media types with <code>415 Unsupported Media Type</code>.</p>
+<p>If the server cannot produce any acceptable response representation, it can return <code>406 Not Acceptable</code>.</p>
+<h5 id="quality-weights">Quality weights<a class="anchor" href="#quality-weights" aria-label="Link">#</a></h5>
+<p>A client can rank choices:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">Accept: application/json, text/html;q=0.8, */*;q=0.1
+Accept-Language: en-IN, en;q=0.9, hi;q=0.7
+Accept-Encoding: br, gzip;q=0.8, identity;q=0.1</code></pre></div>
+<p><code>q</code> values range from <code>0</code> to <code>1</code>; a larger value means stronger preference, while <code>q=0</code> means unacceptable.</p>
+<p>The server is not required to implement every requested dimension. Overly clever negotiation can make APIs harder to test and cache. Many APIs intentionally support one response media type and version it explicitly.</p>
+<h5 id="negotiation-changes-the-cache-key">Negotiation changes the cache key<a class="anchor" href="#negotiation-changes-the-cache-key" aria-label="Link">#</a></h5>
+<p>When a response changes according to <code>Accept-Encoding</code> or <code>Accept-Language</code>, say so:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">Vary: Accept-Encoding, Accept-Language</code></pre></div>
+<p>Without <code>Vary</code>, a shared cache might reuse a Brotli-compressed or Hindi response for a client that requested neither.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes4.md"><h3 id="12-compression-trade-cpu-for-fewer-bytes">12. Compression: trade CPU for fewer bytes</h3><p>Text formats such as HTML, CSS, JavaScript, JSON, XML, and SVG often compress extremely well. The client advertises supported content codings:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">Accept-Encoding: br, gzip</code></pre></div>
+<p>The server selects one:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">Content-Encoding: br
+Vary: Accept-Encoding</code></pre></div>
+<p>The body now contains Brotli-coded bytes. After decoding them, the result has the media type declared by <code>Content-Type</code>.</p>
+<h5 id="practical-policy">Practical policy<a class="anchor" href="#practical-policy" aria-label="Link">#</a></h5>
+<p>Compression is generally valuable when:</p>
+<ul><li>the content is compressible;</li><li>the body is large enough to justify CPU and metadata overhead;</li><li>latency or bandwidth matters;</li><li>the representation is not already compressed.</li></ul>
+<p>It is often wasteful for JPEG, PNG, WebP, MP4, ZIP, and other already compressed formats. For small payloads, headers and compressor startup can cost more than the bytes saved.</p>
+<p>Precompressing versioned static assets avoids repeated CPU work. Dynamic API responses may be compressed by the application server, reverse proxy, or CDN.</p>
+<h5 id="compression-and-secrets">Compression and secrets<a class="anchor" href="#compression-and-secrets" aria-label="Link">#</a></h5>
+<p>Compressing attacker-controlled input together with secrets can leak information through compressed response size in certain contexts. HTTPS hides the contents, not the ciphertext length. Avoid reflecting untrusted text into responses that also contain sensitive tokens, and follow current platform mitigations for compression side-channel attacks.</p>
+<h5 id="do-not-use-compression-to-excuse-oversized-apis">Do not use compression to excuse oversized APIs<a class="anchor" href="#do-not-use-compression-to-excuse-oversized-apis" aria-label="Link">#</a></h5>
+<p>A 25 MB JSON response becoming 3 MB on the wire is still expensive to generate, parse, allocate, and hold in memory. Pagination, field selection, summaries, binary formats, and better resource boundaries may solve the underlying design problem.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes4.md"><h3 id="13-persistent-connections-pooling-and-backpressure">13. Persistent connections, pooling, and backpressure</h3><p>Connection establishment is expensive:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">DNS (sometimes cached)
+TCP handshake (HTTP/1.1 and HTTP/2)
+TLS handshake
+HTTP exchange</code></pre></div>
+<p>Reusing a connection amortizes those costs and preserves congestion-control knowledge.</p>
+<h5 id="http11-keep-alive">HTTP/1.1 keep-alive<a class="anchor" href="#http11-keep-alive" aria-label="Link">#</a></h5>
+<p>Persistent connections are the default in HTTP/1.1. <code>Connection: keep-alive</code> is therefore usually redundant in HTTP/1.1, though it was used to request persistence in older HTTP/1.0 interactions.</p>
+<p><code>keep-alive</code> does not mean forever. Either endpoint or an intermediary can close an idle connection. Clients must tolerate closure and reconnect safely.</p>
+<p><code>Connection</code> and <code>Keep-Alive</code> are connection-specific HTTP/1.x fields. They are not used as ordinary forwarding fields in HTTP/2 or HTTP/3.</p>
+<h5 id="client-connection-pools">Client connection pools<a class="anchor" href="#client-connection-pools" aria-label="Link">#</a></h5>
+<p>Backend services should normally reuse HTTP client instances and connection pools rather than create a new connection for every downstream request. A pool needs limits:</p>
+<ul><li>maximum connections;</li><li>idle timeout;</li><li>connection lifetime;</li><li>connect timeout;</li><li>response-header and overall request deadlines;</li><li>pending-request queue limit.</li></ul>
+<p>An unlimited pool can overwhelm the dependency. A pool that is too small creates local queueing and latency. Measure before tuning.</p>
+<h5 id="multiplexing-is-not-unlimited-concurrency">Multiplexing is not unlimited concurrency<a class="anchor" href="#multiplexing-is-not-unlimited-concurrency" aria-label="Link">#</a></h5>
+<p>HTTP/2 and HTTP/3 streams share connections and flow-control windows. The peer advertises limits, while the backend still has finite CPU, memory, database connections, and downstream capacity.</p>
+<p>Bound concurrent work and propagate cancellation when the caller no longer needs a response. Otherwise, a disconnected client can leave expensive database or upstream work running uselessly.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes4.md"><h3 id="14-bodies-multipart-forms-streaming-and-ranges">14. Bodies, multipart forms, streaming, and ranges</h3><p>Several mechanisms commonly get grouped under "sending data in chunks," but they solve different problems.</p>
+<h5 id="json-request-content">JSON request content<a class="anchor" href="#json-request-content" aria-label="Link">#</a></h5>
+<p>JSON is ideal for structured textual data:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">POST /users HTTP/1.1
+Content-Type: application/json
+
+{&quot;name&quot;:&quot;Asha&quot;,&quot;email&quot;:&quot;asha@example.com&quot;}</code></pre></div>
+<p>Embedding binary data as Base64 makes it roughly one-third larger before JSON and transport overhead. For substantial files, use a binary-aware upload design.</p>
+<h5 id="multipartform-data"><code>multipart/form-data</code><a class="anchor" href="#multipartform-data" aria-label="Link">#</a></h5>
+<p>Multipart content carries several named parts, commonly fields plus files:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">POST /documents HTTP/1.1
+Content-Type: multipart/form-data; boundary=Boundary7MA4YWxk
+
+--Boundary7MA4YWxk
+Content-Disposition: form-data; name=&quot;title&quot;
+
+Quarterly report
+--Boundary7MA4YWxk
+Content-Disposition: form-data; name=&quot;file&quot;; filename=&quot;report.pdf&quot;
+Content-Type: application/pdf
+
+...binary PDF bytes...
+--Boundary7MA4YWxk--</code></pre></div>
+<p>The boundary separates <strong>parts</strong>. It does not by itself mean that a file was divided into resumable network chunks. A streaming multipart parser can process parts without buffering the entire upload, but resumable multipart uploads—such as object-storage upload APIs—are a separate application protocol.</p>
+<p>Never trust the client-supplied filename or <code>Content-Type</code>. Enforce size limits while reading, generate storage names, inspect actual content where appropriate, scan untrusted files, and keep uploads outside executable application directories.</p>
+<h5 id="message-framing-with-chunked-transfer">Message framing with chunked transfer<a class="anchor" href="#message-framing-with-chunked-transfer" aria-label="Link">#</a></h5>
+<p>When an HTTP/1.1 sender does not know the content length up front, it can use:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">Transfer-Encoding: chunked</code></pre></div>
+<p>The wire representation contains hexadecimal chunk lengths followed by data and a terminating zero-length chunk. Frameworks normally hide this syntax.</p>
+<p>Chunked transfer encoding is an HTTP/1.1 framing mechanism. HTTP/2 and HTTP/3 use their own frames and stream termination, so they do not use <code>Transfer-Encoding: chunked</code> in the same way.</p>
+<p>Transfer chunks are not application records. Chunk boundaries can change across intermediaries and must not be used to delimit JSON objects or business messages.</p>
+<h5 id="streaming-a-large-download">Streaming a large download<a class="anchor" href="#streaming-a-large-download" aria-label="Link">#</a></h5>
+<p>A server can stream a large response without reading the whole object into memory. Under HTTP/1.1 it can use a known <code>Content-Length</code> or chunked framing; HTTP/2 and HTTP/3 use data frames.</p>
+<p>The media type remains the type of the file:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">HTTP/1.1 200 OK
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=&quot;backup.tar&quot;</code></pre></div>
+<p><code>text/event-stream</code> is not a generic large-file transport. It is the media type for <strong>Server-Sent Events (SSE)</strong>, a specific UTF-8 event format for a long-lived server-to-browser stream:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">HTTP/1.1 200 OK
+Content-Type: text/event-stream
+Cache-Control: no-cache
+
+event: order-status
+data: {&quot;orderId&quot;:&quot;ord_789&quot;,&quot;status&quot;:&quot;shipped&quot;}
+</code></pre></div>
+<h5 id="range-requests-and-resumable-downloads">Range requests and resumable downloads<a class="anchor" href="#range-requests-and-resumable-downloads" aria-label="Link">#</a></h5>
+<p>A client can request part of a representation:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">GET /videos/demo.mp4 HTTP/1.1
+Range: bytes=1000000-1999999</code></pre></div>
+<p>The server replies:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">HTTP/1.1 206 Partial Content
+Accept-Ranges: bytes
+Content-Range: bytes 1000000-1999999/9000000
+Content-Length: 1000000</code></pre></div>
+<p>Ranges enable seeking and resuming. Validators and <code>If-Range</code> help ensure the client does not combine bytes from different versions of a resource.</p>
+<h5 id="direct-to-object-storage-upload">Direct-to-object-storage upload<a class="anchor" href="#direct-to-object-storage-upload" aria-label="Link">#</a></h5>
+<p>For very large files, a scalable pattern is:</p>
+<ol><li>client asks the backend for upload authorization;</li><li>backend authenticates, checks quota, and creates a short-lived signed URL or multipart-upload session;</li><li>client uploads directly to object storage;</li><li>client or storage event reports completion;</li><li>a worker validates, scans, or transforms the object;</li><li>backend marks it ready.</li></ol>
+<p>The backend remains the authorization authority without proxying every byte.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes4.md"><h3 id="15-tls-and-https-securing-the-transport">15. TLS and HTTPS: securing the transport</h3><p>SSL is the obsolete predecessor. Modern secure HTTP uses <strong>TLS</strong>. HTTPS means HTTP semantics communicated over an authenticated and encrypted secure transport.</p>
+<p>TLS provides three central properties:</p>
+<ul><li><strong>authentication</strong>: the client can verify that the server controls the identity named by the certificate;</li><li><strong>confidentiality</strong>: observers cannot read the application bytes;</li><li><strong>integrity</strong>: tampering is detected.</li></ul>
+<p>TLS does not prove that the application is honest, bug-free, or authorized to perform a business action. It secures the channel to the authenticated endpoint.</p>
+<h5 id="a-simplified-tls-13-handshake">A simplified TLS 1.3 handshake<a class="anchor" href="#a-simplified-tls-13-handshake" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">ClientHello
+  supported TLS versions
+  cipher suites
+  key share
+  server name (typically)
+  application protocols (ALPN)
+
+ServerHello
+  selected parameters
+  server key share
+  certificate and proof of private-key possession
+
+Both sides derive session keys
+Encrypted application traffic begins</code></pre></div>
+<p>The actual protocol is carefully designed and more detailed, but the important backend result is that HTTP bytes are protected after negotiation.</p>
+<p>ALPN lets endpoints select an application protocol such as <code>h2</code> for HTTP/2. HTTP/3 uses QUIC's integrated TLS 1.3 handshake.</p>
+<h5 id="certificate-validation">Certificate validation<a class="anchor" href="#certificate-validation" aria-label="Link">#</a></h5>
+<p>The client checks, among other things:</p>
+<ul><li>the certificate chains to a trusted authority;</li><li>the hostname matches;</li><li>the certificate is currently valid;</li><li>required usage and signature constraints are satisfied.</li></ul>
+<p>Disabling certificate verification to "fix" a development error removes endpoint authentication and makes interception possible. Use a trusted local development CA or correctly configured test certificate instead.</p>
+<h5 id="tls-termination-and-internal-traffic">TLS termination and internal traffic<a class="anchor" href="#tls-termination-and-internal-traffic" aria-label="Link">#</a></h5>
+<p>TLS is often terminated at a load balancer, CDN, or reverse proxy:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Browser ==HTTPS==&gt; Load balancer ==HTTP or HTTPS==&gt; Application</code></pre></div>
+<p>The first encrypted segment does not automatically secure the internal segment. Choose internal TLS, network isolation, workload identity, or mutual TLS according to the environment and threat model.</p>
+<p>When a trusted proxy terminates TLS, the application may learn the original scheme through sanitized forwarding metadata. Do not trust arbitrary client-supplied forwarding headers.</p>
+<h5 id="hsts">HSTS<a class="anchor" href="#hsts" aria-label="Link">#</a></h5>
+<p>An HTTPS response can instruct browsers to use HTTPS for future visits:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">Strict-Transport-Security: max-age=31536000; includeSubDomains</code></pre></div>
+<p>HSTS is powerful and persistent. Enable <code>includeSubDomains</code> only when every relevant subdomain supports HTTPS. Preload submission is an even stronger operational commitment.</p>
+<h5 id="cookies-over-https">Cookies over HTTPS<a class="anchor" href="#cookies-over-https" aria-label="Link">#</a></h5>
+<p>A production session cookie commonly uses:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">Set-Cookie: session=opaque-value; Secure; HttpOnly; SameSite=Lax; Path=/</code></pre></div>
+<ul><li><code>Secure</code>: send only over secure transport;</li><li><code>HttpOnly</code>: hide from JavaScript APIs, reducing token theft through some XSS paths;</li><li><code>SameSite</code>: restrict some cross-site sending behavior and help mitigate CSRF;</li><li><code>Path</code> and optionally <code>Domain</code>: define cookie scope.</li></ul>
+<p>These attributes complement rather than replace output encoding, Content Security Policy, CSRF defenses, short session lifetimes, rotation, and server-side authorization.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes4.md"><h3 id="16-reading-http-with-command-line-tools">16. Reading HTTP with command-line tools</h3><h5 id="inspect-response-fields">Inspect response fields<a class="anchor" href="#inspect-response-fields" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-bash">Bash</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-bash">curl -i https://api.example.com/health</code></pre></div>
+<p>Use <code>-I</code> for a <code>HEAD</code> request:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-bash">Bash</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-bash">curl -I https://static.example.com/app.js</code></pre></div>
+<h5 id="show-connection-and-tls-details">Show connection and TLS details<a class="anchor" href="#show-connection-and-tls-details" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-bash">Bash</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-bash">curl -v https://api.example.com/orders/ord_789</code></pre></div>
+<p>Verbose output may contain credentials or cookies. Redact it before placing it in tickets, chat, or logs.</p>
+<h5 id="send-json-correctly">Send JSON correctly<a class="anchor" href="#send-json-correctly" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-bash">Bash</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-bash">curl -i https://api.example.com/orders \
+  -X POST \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -H &#x27;Accept: application/json&#x27; \
+  --data &#x27;{&quot;productId&quot;:&quot;p_123&quot;,&quot;quantity&quot;:2}&#x27;</code></pre></div>
+<h5 id="reproduce-a-cors-preflight">Reproduce a CORS preflight<a class="anchor" href="#reproduce-a-cors-preflight" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-bash">Bash</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-bash">curl -i https://api.example.com/orders/ord_789 \
+  -X OPTIONS \
+  -H &#x27;Origin: https://shop.example&#x27; \
+  -H &#x27;Access-Control-Request-Method: PATCH&#x27; \
+  -H &#x27;Access-Control-Request-Headers: authorization,content-type&#x27;</code></pre></div>
+<p>This shows what the server returns, but <code>curl</code> will not enforce the browser's final CORS decision.</p>
+<h5 id="test-conditional-retrieval">Test conditional retrieval<a class="anchor" href="#test-conditional-retrieval" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-bash">Bash</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-bash">curl -i https://api.example.com/catalog \
+  -H &#x27;If-None-Match: &quot;catalog-v27&quot;&#x27;</code></pre></div>
+<h5 id="inspect-the-route-not-just-the-body">Inspect the route, not just the body<a class="anchor" href="#inspect-the-route-not-just-the-body" aria-label="Link">#</a></h5>
+<p>When debugging production HTTP, capture:</p>
+<ul><li>method and sanitized target;</li><li>selected protocol version;</li><li>response status;</li><li>important cache and content fields;</li><li>request/correlation ID;</li><li>redirect chain;</li><li>DNS/connect/TLS/time-to-first-byte timings;</li><li>which proxy or upstream generated the response.</li></ul>
+<p>Avoid recording secrets or full sensitive bodies merely because a debugging tool makes it easy.</p>
+<hr></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Methods, retries and status codes</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Choose a method by its semantics and a response by the outcome. Work through idempotency and conditional updates so retries and conflicts have predictable behavior.</p>
+<div class="lesson-note note-body" data-source="Backend Principles/notes4.md"><h3 id="6-methods-the-verbs-of-http">6. Methods: the verbs of HTTP</h3><p>An HTTP method communicates intent to clients, caches, proxies, frameworks, and operators. Choosing the method is not cosmetic.</p>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Intended meaning</th><th style="text-align:center">Safe</th><th style="text-align:center">Idempotent</th><th>Common successful response</th></tr></thead><tbody><tr><td><code>GET</code></td><td>Retrieve a representation</td><td style="text-align:center">Yes</td><td style="text-align:center">Yes</td><td><code>200</code>, <code>206</code>, <code>304</code></td></tr><tr><td><code>HEAD</code></td><td>Retrieve the same metadata as <code>GET</code>, without response content</td><td style="text-align:center">Yes</td><td style="text-align:center">Yes</td><td><code>200</code>, <code>304</code></td></tr><tr><td><code>POST</code></td><td>Process submitted data according to resource semantics</td><td style="text-align:center">No</td><td style="text-align:center">No, by default</td><td><code>200</code>, <code>201</code>, <code>202</code>, <code>204</code></td></tr><tr><td><code>PUT</code></td><td>Create or replace the state of the target resource</td><td style="text-align:center">No</td><td style="text-align:center">Yes</td><td><code>200</code>, <code>201</code>, <code>204</code></td></tr><tr><td><code>PATCH</code></td><td>Apply a partial modification</td><td style="text-align:center">No</td><td style="text-align:center">Not guaranteed</td><td><code>200</code>, <code>204</code></td></tr><tr><td><code>DELETE</code></td><td>Remove the association/current state of the target resource</td><td style="text-align:center">No</td><td style="text-align:center">Yes</td><td><code>200</code>, <code>202</code>, <code>204</code></td></tr><tr><td><code>OPTIONS</code></td><td>Describe communication options</td><td style="text-align:center">Yes</td><td style="text-align:center">Yes</td><td><code>200</code>, <code>204</code></td></tr><tr><td><code>CONNECT</code></td><td>Establish a tunnel</td><td style="text-align:center">No</td><td style="text-align:center">No</td><td><code>2xx</code></td></tr><tr><td><code>TRACE</code></td><td>Diagnostic loopback</td><td style="text-align:center">Yes</td><td style="text-align:center">Yes</td><td><code>200</code></td></tr></tbody></table></div>
+<p><code>Safe</code> means the client did not request a state-changing action. Logging, metrics, billing for bandwidth, or cache population can still occur as incidental side effects. A <code>GET</code> endpoint that deletes data violates method semantics and can be triggered unexpectedly by crawlers, link previewers, prefetchers, and caches.</p>
+<h5 id="get-and-head">GET and HEAD<a class="anchor" href="#get-and-head" aria-label="Link">#</a></h5>
+<p>Use <code>GET</code> to retrieve data. Query parameters select or filter the representation:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">GET /orders?status=pending&amp;limit=50 HTTP/1.1
+Host: api.example.com
+Accept: application/json</code></pre></div>
+<p>Do not place secrets in URLs. URLs commonly appear in browser history, proxy logs, analytics, monitoring systems, screenshots, and referrer information.</p>
+<p><code>HEAD</code> asks for the fields that a corresponding <code>GET</code> would return, without response content. It is useful for validators, metadata, and availability checks, but the server must avoid generating a misleading <code>Content-Length</code> or performing unnecessarily expensive body work.</p>
+<h5 id="post">POST<a class="anchor" href="#post" aria-label="Link">#</a></h5>
+<p><code>POST</code> means "process this representation according to the target resource's semantics." It is broader than "create."</p>
+<p>Examples:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">POST /orders                 # create under a server-assigned ID
+POST /reports/monthly:run    # initiate an action
+POST /search                 # submit a complex query body</code></pre></div>
+<p>When a resource is created, return <code>201 Created</code> and preferably a <code>Location</code> field identifying it:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">HTTP/1.1 201 Created
+Location: /orders/ord_789
+Content-Type: application/json</code></pre></div>
+<h5 id="put-versus-patch">PUT versus PATCH<a class="anchor" href="#put-versus-patch" aria-label="Link">#</a></h5>
+<p><code>PUT /profiles/42</code> asks the server to make that target's state match the supplied representation. Repeating the same complete replacement has the same intended state, so <code>PUT</code> is idempotent.</p>
+<p><code>PATCH</code> applies a change document. Whether repeating it is safe depends on the patch operation:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{&quot;displayName&quot;:&quot;Asha&quot;}</code></pre></div>
+<p>Setting a field to a value can be naturally idempotent. An operation such as <code>{&quot;increment&quot;: 1}</code> is not.</p>
+<h5 id="delete-does-not-require-the-second-response-to-match-the-first">DELETE does not require the second response to match the first<a class="anchor" href="#delete-does-not-require-the-second-response-to-match-the-first" aria-label="Link">#</a></h5>
+<p>Idempotency concerns intended server state, not identical response codes:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">First DELETE /users/42  → 204 No Content
+Second DELETE /users/42 → 404 Not Found</code></pre></div>
+<p>After both requests, the user-to-resource association is absent. The operation is still idempotent.</p>
+<h5 id="options-is-broader-than-cors">OPTIONS is broader than CORS<a class="anchor" href="#options-is-broader-than-cors" aria-label="Link">#</a></h5>
+<p><code>OPTIONS</code> asks what communication options are available for a target or server. CORS preflight uses it, but that is not its only meaning. A normal response may include:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">HTTP/1.1 204 No Content
+Allow: GET, HEAD, PUT, DELETE, OPTIONS</code></pre></div>
+<p><code>Allow</code> describes methods supported by the resource. The <code>Access-Control-Allow-*</code> fields answer browser CORS questions and are a separate concern.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes4.md"><h3 id="7-idempotency-the-property-that-makes-retries-survivable">7. Idempotency: the property that makes retries survivable</h3><p>An operation is idempotent when performing the same intended request multiple times has the same intended effect as performing it once.</p>
+<p>This is about <strong>server state</strong>, not:</p>
+<ul><li>receiving byte-for-byte identical responses;</li><li>producing no logs;</li><li>taking the same amount of time;</li><li>returning the same timestamp;</li><li>avoiding all incidental work.</li></ul>
+<h5 id="why-backend-engineers-care">Why backend engineers care<a class="anchor" href="#why-backend-engineers-care" aria-label="Link">#</a></h5>
+<p>Networks create ambiguous outcomes:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Client sends POST /payments
+Server charges the card and commits
+Response is lost
+Client times out</code></pre></div>
+<p>The client cannot tell whether the server never received the request or completed it and lost the response. Retrying a non-idempotent operation can charge twice.</p>
+<h5 id="idempotency-keys-for-post">Idempotency keys for POST<a class="anchor" href="#idempotency-keys-for-post" aria-label="Link">#</a></h5>
+<p>A common API design is:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">POST /payments HTTP/1.1
+Idempotency-Key: checkout_7f29
+Content-Type: application/json
+
+{&quot;orderId&quot;:&quot;ord_789&quot;,&quot;amount&quot;:49900,&quot;currency&quot;:&quot;INR&quot;}</code></pre></div>
+<p>The server stores something like:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">(caller, operation, idempotency-key)
+    → request fingerprint
+    → processing state
+    → final status and response</code></pre></div>
+<p>On a retry:</p>
+<ul><li>same key and same request: wait for or return the original outcome;</li><li>same key with different input: reject it, usually as a conflict or validation error;</li><li>expired key: apply the documented retention behavior.</li></ul>
+<p>The uniqueness check and business mutation must be coordinated atomically. An in-memory map on one application instance is not enough in a horizontally scaled service.</p>
+<h5 id="idempotency-is-not-deduplication-forever">Idempotency is not deduplication forever<a class="anchor" href="#idempotency-is-not-deduplication-forever" aria-label="Link">#</a></h5>
+<p>Keys need a scope and retention period. Storing every key forever is usually impractical. APIs should document:</p>
+<ul><li>who generates the key;</li><li>key format and maximum length;</li><li>whether the key is scoped per account or endpoint;</li><li>how long results are retained;</li><li>behavior while the original operation is still running;</li><li>behavior when request content differs.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes4.md"><h3 id="9-status-codes-are-part-of-the-api-contract">9. Status codes are part of the API contract</h3><p>A status code summarizes the result at the HTTP layer. The body can provide domain-specific details, but clients, proxies, retry policies, monitors, and caches should be able to understand the broad outcome without parsing application prose.</p>
+<h5 id="the-five-classes">The five classes<a class="anchor" href="#the-five-classes" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th style="text-align:right">Class</th><th>Meaning</th><th>Backend interpretation</th></tr></thead><tbody><tr><td style="text-align:right"><code>1xx</code></td><td>Informational</td><td>The exchange is continuing</td></tr><tr><td style="text-align:right"><code>2xx</code></td><td>Successful</td><td>The request was received and successfully handled in the stated way</td></tr><tr><td style="text-align:right"><code>3xx</code></td><td>Redirection</td><td>Another location or cached representation is involved</td></tr><tr><td style="text-align:right"><code>4xx</code></td><td>Client-side request problem</td><td>Repeating unchanged usually will not help</td></tr><tr><td style="text-align:right"><code>5xx</code></td><td>Server failed to fulfill a valid-looking request</td><td>Retry may help, but only with policy and safety</td></tr></tbody></table></div>
+<h5 id="useful-success-codes">Useful success codes<a class="anchor" href="#useful-success-codes" aria-label="Link">#</a></h5>
+<h6 id="200-ok"><code>200 OK</code><a class="anchor" href="#200-ok" aria-label="Link">#</a></h6>
+<p>The operation succeeded. For <code>GET</code>, the response normally contains a representation. For a mutation, it can contain the updated resource or operation result.</p>
+<h6 id="201-created"><code>201 Created</code><a class="anchor" href="#201-created" aria-label="Link">#</a></h6>
+<p>One or more resources were created. Return a <code>Location</code> field when there is a primary created resource:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">HTTP/1.1 201 Created
+Location: /users/usr_123</code></pre></div>
+<h6 id="202-accepted"><code>202 Accepted</code><a class="anchor" href="#202-accepted" aria-label="Link">#</a></h6>
+<p>The server accepted the request for processing, but processing has not completed. This is useful for asynchronous jobs:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">HTTP/1.1 202 Accepted
+Location: /jobs/job_456
+Retry-After: 5</code></pre></div>
+<p>Do not return <code>202</code> if the system has no durable job, no way to observe progress, and no recovery plan. "We started a background thread" is not durable acceptance.</p>
+<h6 id="204-no-content"><code>204 No Content</code><a class="anchor" href="#204-no-content" aria-label="Link">#</a></h6>
+<p>The operation succeeded and there is no response content. Do not attach a JSON body to a <code>204</code> response.</p>
+<h6 id="206-partial-content"><code>206 Partial Content</code><a class="anchor" href="#206-partial-content" aria-label="Link">#</a></h6>
+<p>The response satisfies a range request and contains only part of the selected representation. This powers resumable downloads and media seeking.</p>
+<h5 id="redirects-method-preservation-matters">Redirects: method preservation matters<a class="anchor" href="#redirects-method-preservation-matters" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th style="text-align:right">Code</th><th>Typical meaning</th><th>Method behavior to design for</th></tr></thead><tbody><tr><td style="text-align:right"><code>301</code></td><td>Permanent redirect</td><td>Historical clients may turn <code>POST</code> into <code>GET</code></td></tr><tr><td style="text-align:right"><code>302</code></td><td>Temporary redirect</td><td>Historical clients may turn <code>POST</code> into <code>GET</code></td></tr><tr><td style="text-align:right"><code>303</code></td><td>See another resource</td><td>Follow using <code>GET</code>/<code>HEAD</code>; useful after a form submission</td></tr><tr><td style="text-align:right"><code>307</code></td><td>Temporary redirect</td><td>Preserve method and content</td></tr><tr><td style="text-align:right"><code>308</code></td><td>Permanent redirect</td><td>Preserve method and content</td></tr></tbody></table></div>
+<p>Use <code>307</code> or <code>308</code> when forwarding a mutation must not silently become <code>GET</code>.</p>
+<p><code>304 Not Modified</code> is not a normal redirect and does not mean success without context. It answers a conditional retrieval request and tells the client to reuse its cached representation.</p>
+<h5 id="common-client-error-codes">Common client-error codes<a class="anchor" href="#common-client-error-codes" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th style="text-align:right">Code</th><th>Use it when</th><th>Common mistake</th></tr></thead><tbody><tr><td style="text-align:right"><code>400 Bad Request</code></td><td>Request syntax or basic structure is invalid</td><td>Using it for every possible failure</td></tr><tr><td style="text-align:right"><code>401 Unauthorized</code></td><td>Authentication is missing or invalid</td><td>Name is historical: it means unauthenticated, not merely unauthorized</td></tr><tr><td style="text-align:right"><code>403 Forbidden</code></td><td>Identity is known but the action is not permitted</td><td>Revealing sensitive resource existence when <code>404</code> would be safer</td></tr><tr><td style="text-align:right"><code>404 Not Found</code></td><td>No current representation/resource is available or disclosed</td><td>Returning <code>200</code> with <code>{&quot;error&quot;:&quot;not found&quot;}</code></td></tr><tr><td style="text-align:right"><code>405 Method Not Allowed</code></td><td>Resource exists but does not support this method</td><td>Omitting the required <code>Allow</code> field</td></tr><tr><td style="text-align:right"><code>406 Not Acceptable</code></td><td>Available representations cannot satisfy <code>Accept</code></td><td>Ignoring negotiation while claiming to support it</td></tr><tr><td style="text-align:right"><code>409 Conflict</code></td><td>Request conflicts with current resource state</td><td>Using it for malformed input</td></tr><tr><td style="text-align:right"><code>410 Gone</code></td><td>Resource was intentionally removed and is expected to remain unavailable</td><td>Using it when absence might be temporary or unknown</td></tr><tr><td style="text-align:right"><code>412 Precondition Failed</code></td><td><code>If-Match</code> or another precondition failed</td><td>Overwriting data despite a stale validator</td></tr><tr><td style="text-align:right"><code>413 Content Too Large</code></td><td>Request content exceeds server limits</td><td>Reading the entire body before enforcing the limit</td></tr><tr><td style="text-align:right"><code>415 Unsupported Media Type</code></td><td>Request <code>Content-Type</code> is unsupported</td><td>Treating media-type mismatch as JSON validation failure</td></tr><tr><td style="text-align:right"><code>422 Unprocessable Content</code></td><td>Syntax is valid but instructions/content cannot be processed</td><td>Using it without field-level problem details</td></tr><tr><td style="text-align:right"><code>429 Too Many Requests</code></td><td>Caller exceeded a rate limit</td><td>Failing to communicate retry/reset information when available</td></tr></tbody></table></div>
+<h5 id="common-server-error-codes">Common server-error codes<a class="anchor" href="#common-server-error-codes" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th style="text-align:right">Code</th><th>Meaning</th></tr></thead><tbody><tr><td style="text-align:right"><code>500 Internal Server Error</code></td><td>Unexpected server failure without a more specific status</td></tr><tr><td style="text-align:right"><code>501 Not Implemented</code></td><td>Server does not support the requested functionality; not a placeholder for unfinished application work</td></tr><tr><td style="text-align:right"><code>502 Bad Gateway</code></td><td>Gateway received an invalid/failed response from an upstream</td></tr><tr><td style="text-align:right"><code>503 Service Unavailable</code></td><td>Service is temporarily unable to handle the request, often overload or maintenance</td></tr><tr><td style="text-align:right"><code>504 Gateway Timeout</code></td><td>Gateway did not receive an upstream response in time</td></tr></tbody></table></div>
+<p>A timeout observed by your handler is not automatically a <code>504</code>; that code specifically describes a gateway/proxy role. An application can use <code>500</code>, <code>503</code>, or a domain-appropriate result depending on what failed and whether the service is temporarily unavailable.</p>
+<h5 id="machine-readable-errors">Machine-readable errors<a class="anchor" href="#machine-readable-errors" aria-label="Link">#</a></h5>
+<p>Keep status and body aligned. A useful error response contains a stable machine-readable type or code, a human-readable explanation, and safe details:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">HTTP/1.1 409 Conflict
+Content-Type: application/problem+json</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;type&quot;: &quot;https://api.example.com/problems/seat-already-reserved&quot;,
+  &quot;title&quot;: &quot;Seat is no longer available&quot;,
+  &quot;status&quot;: 409,
+  &quot;detail&quot;: &quot;Seat A12 was reserved by another checkout.&quot;,
+  &quot;instance&quot;: &quot;/checkouts/chk_789&quot;
+}</code></pre></div>
+<p>Do not leak stack traces, SQL fragments, credentials, access tokens, or internal topology in public errors. Correlate the response with internal diagnostics using a request ID.</p>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-3-status-codes-that-say-exactly-what-happened">Real-world example 3: status codes that say exactly what happened<a class="anchor" href="#real-world-example-3-status-codes-that-say-exactly-what-happened" aria-label="Link">#</a></h3>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">app.MapPost(&quot;/api/reports&quot;, async (ReportRequest req, IReportQueue queue, CancellationToken ct) =&gt;
+{
+    if (req.From &gt; req.To)                                               // syntactically fine, semantically invalid
+        return Results.ValidationProblem(new Dictionary&lt;string, string[]&gt;
+            { [&quot;to&quot;] = [&quot;&#x27;to&#x27; must be after &#x27;from&#x27;&quot;] }, statusCode: StatusCodes.Status422UnprocessableEntity);
+
+    var jobId = await queue.EnqueueAsync(req, ct);                       // durable job, not a Task.Run
+    return Results.Accepted($&quot;/api/reports/jobs/{jobId}&quot;, new { jobId }); // 202 + Location to poll
+});</code></pre></div>
+<p><code>Results.Created</code>/<code>CreatedAtRoute</code> → <code>201</code> + <code>Location</code>. <code>Results.NoContent()</code> → <code>204</code> with no body. <code>Results.Problem(...)</code> → <code>application/problem+json</code> (RFC 9457) with a <code>traceId</code> when <code>AddProblemDetails()</code> is registered.</p></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Choosing the status code: a decision flow</h3>
+  <p class="viz-sub">Run these checks in roughly the order ASP.NET Core's pipeline does. Stop at the first one that fails.</p>
+  <svg viewBox="0 0 880 470" role="img" aria-label="Decision flow from authentication to success status codes">
+    <defs>
+      <marker id="http-for-backend-arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head"/></marker>
+      <marker id="http-for-backend-arr-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-r"/></marker>
+    </defs>
+    <rect x="200" y="12" width="300" height="38" rx="8" class="s-box-y"/>
+    <text x="350" y="36" text-anchor="middle" class="s-tb">Valid credentials present?</text>
+    <rect x="200" y="72" width="300" height="38" rx="8" class="s-box-y"/>
+    <text x="350" y="96" text-anchor="middle" class="s-tb">Allowed to act on THIS resource?</text>
+    <rect x="200" y="132" width="300" height="38" rx="8" class="s-box-y"/>
+    <text x="350" y="156" text-anchor="middle" class="s-tb">Resource exists (and may be disclosed)?</text>
+    <rect x="200" y="192" width="300" height="38" rx="8" class="s-box-y"/>
+    <text x="350" y="216" text-anchor="middle" class="s-tb">Content-Type supported + body parses?</text>
+    <rect x="200" y="252" width="300" height="38" rx="8" class="s-box-y"/>
+    <text x="350" y="276" text-anchor="middle" class="s-tb">Business rules satisfied?</text>
+    <rect x="200" y="312" width="300" height="38" rx="8" class="s-box-y"/>
+    <text x="350" y="336" text-anchor="middle" class="s-tb">State/version matches (If-Match)?</text>
+    <line x1="350" y1="50" x2="350" y2="70" class="s-line" marker-end="url(#http-for-backend-arr2)"/>
+    <line x1="350" y1="110" x2="350" y2="130" class="s-line" marker-end="url(#http-for-backend-arr2)"/>
+    <line x1="350" y1="170" x2="350" y2="190" class="s-line" marker-end="url(#http-for-backend-arr2)"/>
+    <line x1="350" y1="230" x2="350" y2="250" class="s-line" marker-end="url(#http-for-backend-arr2)"/>
+    <line x1="350" y1="290" x2="350" y2="310" class="s-line" marker-end="url(#http-for-backend-arr2)"/>
+    <line x1="350" y1="350" x2="350" y2="378" class="s-line" marker-end="url(#http-for-backend-arr2)"/>
+    <text x="362" y="66" class="s-tg">yes</text>
+    <line x1="500" y1="31" x2="560" y2="31" class="s-line-r" marker-end="url(#http-for-backend-arr-r)"/>
+    <text x="570" y="36" class="s-tr">401 + WWW-Authenticate</text>
+    <line x1="500" y1="91" x2="560" y2="91" class="s-line-r" marker-end="url(#http-for-backend-arr-r)"/>
+    <text x="570" y="96" class="s-tr">403 (or 404 to hide existence)</text>
+    <line x1="500" y1="151" x2="560" y2="151" class="s-line-r" marker-end="url(#http-for-backend-arr-r)"/>
+    <text x="570" y="156" class="s-tr">404 (410 if deliberately removed)</text>
+    <line x1="500" y1="211" x2="560" y2="211" class="s-line-r" marker-end="url(#http-for-backend-arr-r)"/>
+    <text x="570" y="216" class="s-tr">415 media type · 400 malformed · 413 too big</text>
+    <line x1="500" y1="271" x2="560" y2="271" class="s-line-r" marker-end="url(#http-for-backend-arr-r)"/>
+    <text x="570" y="276" class="s-tr">422 invalid values · 409 conflicts with state</text>
+    <line x1="500" y1="331" x2="560" y2="331" class="s-line-r" marker-end="url(#http-for-backend-arr-r)"/>
+    <text x="570" y="336" class="s-tr">412 stale version · 428 If-Match missing</text>
+    <rect x="15" y="382" width="850" height="74" rx="10" class="s-box-g"/>
+    <text x="440" y="406" text-anchor="middle" class="s-tb">Success: pick the 2xx that describes what happened</text>
+    <text x="440" y="430" text-anchor="middle" class="s-t">200 body · 201 created + Location · 202 queued + Location · 204 no body · 206 range · 304 not modified (conditional GET)</text>
+    <text x="440" y="448" text-anchor="middle" class="s-tm">Dependency failures: 502/504 only when acting as a gateway; 503 + Retry-After when overloaded; 500 for bugs</text>
+  </svg>
+  <p class="viz-cap">The order matters for security. Check authorization before existence, or an attacker can enumerate IDs from the difference between 403 and 404.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">What does idempotent mean in HTTP, which methods are idempotent, and how do you make a <code>POST</code> safe to retry?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>An operation is idempotent if repeating the same request leaves the server in the same <em>intended state</em> as doing it once. Responses may differ: a second <code>DELETE</code> returning <code>404</code> is fine. <code>GET</code>, <code>HEAD</code>, <code>OPTIONS</code>, <code>PUT</code> and <code>DELETE</code> are idempotent by contract (and <code>GET</code>/<code>HEAD</code>/<code>OPTIONS</code> are also <em>safe</em>). <code>POST</code> and <code>PATCH</code> are not guaranteed to be. To make <code>POST /payments</code> retry-safe, the client sends an <code>Idempotency-Key</code>. The server stores <code>(caller, key) → request hash + final response</code> under a unique constraint, in the same transaction as the effect. A replay returns the stored response, and a reused key with a different body is rejected.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Define (state, not response) → classify methods → why it matters (timeouts make outcomes ambiguous, and retries are automatic in Polly, gateways and browsers) → key design.</em> Opener: "Idempotency is what makes retries survivable. The client can't tell 'never arrived' from 'committed but the response was lost'."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is <code>PATCH</code> idempotent?</strong> It depends on the patch. <code>{&quot;status&quot;:&quot;cancelled&quot;}</code> is; <code>{&quot;op&quot;:&quot;increment&quot;}</code> is not.</li><li><strong>Safe vs idempotent?</strong> Safe = no requested state change (GET). Idempotent = repeats are harmless (PUT/DELETE change state but are idempotent).</li><li><strong>Where should the dedupe live?</strong> In the database next to the effect, not in an in-memory dictionary on one pod.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">When do you return 400 vs 422, 401 vs 403, and 409 vs 412?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><strong>400</strong>: the request is malformed (broken JSON, wrong types, missing required structure). <strong>422</strong>: it parsed fine but the values break rules (end date before start date). <strong>401</strong>: no valid credentials, so authenticate and retry, and it must carry <code>WWW-Authenticate</code>. <strong>403</strong>: identity known but not permitted, and retrying won't help. Use <strong>404</strong> instead when even confirming existence leaks information. <strong>409</strong>: the request conflicts with the resource's <em>current state</em> (seat already booked, duplicate username). <strong>412</strong>: a precondition the <em>client</em> supplied (<code>If-Match</code> ETag) failed, so it's editing a stale version. Always pair the code with <code>application/problem+json</code> details.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Group the codes in pairs and give a one-line rule plus an example for each. Mention that ASP.NET Core's <code>[ApiController]</code> returns <code>400 ValidationProblemDetails</code> by default, and that many teams standardize on 400 for all validation errors. Consistency matters more than 400 vs 422.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why not return 200 with an error body?</strong> Caches, monitoring, retry policies and client libraries all rely on the status class.</li><li><strong>Which errors are retryable?</strong> 408, 429 (honour <code>Retry-After</code>), 502, 503, 504, and network errors. Retry non-idempotent requests only with an idempotency key.</li><li><strong><code>500</code> vs <code>503</code>?</strong> 500 = a bug. 503 = temporarily unavailable or overloaded (add <code>Retry-After</code>).</li></ul></div></div></details></div>
+<div class="lesson-explanation prose"><h3 id="when-to-use-which-method--status">When to use which method / status<a class="anchor" href="#when-to-use-which-method--status" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>You want to…</th><th>Method</th><th>Success status</th></tr></thead><tbody><tr><td>Create, with the server choosing the ID</td><td><code>POST /orders</code> (+ <code>Idempotency-Key</code>)</td><td><code>201</code> + <code>Location</code></td></tr><tr><td>Create or replace at a client-known URI</td><td><code>PUT /users/42/avatar</code></td><td><code>201</code> (created) / <code>200</code> or <code>204</code> (replaced)</td></tr><tr><td>Partially update</td><td><code>PATCH</code> (merge-patch or JSON Patch)</td><td><code>200</code> with resource / <code>204</code></td></tr><tr><td>Start long-running work</td><td><code>POST /reports</code></td><td><code>202</code> + <code>Location: /jobs/{id}</code></td></tr><tr><td>Run a complex search with a large body</td><td><code>POST /orders/search</code> (not cacheable), or <code>QUERY</code> where supported</td><td><code>200</code></td></tr><tr><td>Delete</td><td><code>DELETE /orders/42</code></td><td><code>204</code> (repeat → <code>404</code> is still idempotent)</td></tr></tbody></table></div></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Browser access and cached representations</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">CORS controls browser access to a response; cache directives control reuse of a representation. Keep both policies explicit and use the configuration and ETag examples to reason about real requests.</p>
+<div class="lesson-note note-body" data-source="Backend Principles/notes4.md"><h3 id="8-cors-a-browser-response-sharing-policy">8. CORS: a browser response-sharing policy</h3><p>CORS—<strong>Cross-Origin Resource Sharing</strong>—is frequently mistaken for server authentication, a network firewall, or a general API security feature. It is none of those.</p>
+<p>CORS is part of the browser's Fetch model. It allows a server to state which origins running in a browser may read a cross-origin response.</p>
+<h5 id="what-is-an-origin">What is an origin?<a class="anchor" href="#what-is-an-origin" aria-label="Link">#</a></h5>
+<p>An origin is the tuple:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">(scheme, host, port)</code></pre></div>
+<p>These are different origins:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">https://app.example.com
+https://api.example.com       # different host
+http://app.example.com        # different scheme
+https://app.example.com:8443  # different port</code></pre></div>
+<p>Paths do not affect the origin. <code>https://app.example.com/a</code> and <code>https://app.example.com/b</code> are same-origin.</p>
+<h5 id="the-same-origin-policy-comes-first">The Same-Origin Policy comes first<a class="anchor" href="#the-same-origin-policy-comes-first" aria-label="Link">#</a></h5>
+<p>A malicious page can often cause a browser to send requests to another site—for example, an image load or form submission. The Same-Origin Policy primarily prevents the malicious page's JavaScript from freely reading cross-origin responses and interacting with protected data.</p>
+<p>CORS selectively relaxes that reading restriction. It does not stop requests from <code>curl</code>, Postman, a mobile app, a backend service, or malware. Those clients are not enforcing browser CORS rules.</p>
+<p>Therefore:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">CORS is not authentication.
+CORS is not authorization.
+CORS is not CSRF protection.
+CORS is not a substitute for validating every request.</code></pre></div>
+<h5 id="a-cors-safelisted-request">A CORS-safelisted request<a class="anchor" href="#a-cors-safelisted-request" aria-label="Link">#</a></h5>
+<p>For certain methods, fields, and media types, the browser can send the actual request immediately:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">GET /public-products HTTP/1.1
+Host: api.example.com
+Origin: https://shop.example</code></pre></div>
+<p>The server opts into sharing the response:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">HTTP/1.1 200 OK
+Access-Control-Allow-Origin: https://shop.example
+Vary: Origin
+Content-Type: application/json</code></pre></div>
+<p>If the allow-origin field is missing or incompatible, the browser makes the response unavailable to the calling JavaScript. The network request may still have reached the server and caused effects—one reason CORS must not be confused with CSRF protection.</p>
+<p>The term "simple request" is common teaching language. The Fetch standard uses the more precise ideas of CORS-safelisted methods, request headers, and content types.</p>
+<h5 id="preflight">Preflight<a class="anchor" href="#preflight" aria-label="Link">#</a></h5>
+<p>Before a request outside the safelist, the browser may ask permission with <code>OPTIONS</code>:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">OPTIONS /orders/ord_789 HTTP/1.1
+Host: api.example.com
+Origin: https://shop.example
+Access-Control-Request-Method: PATCH
+Access-Control-Request-Headers: authorization, content-type</code></pre></div>
+<p>The server can approve it:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">HTTP/1.1 204 No Content
+Access-Control-Allow-Origin: https://shop.example
+Access-Control-Allow-Methods: PATCH
+Access-Control-Allow-Headers: Authorization, Content-Type
+Access-Control-Max-Age: 600
+Vary: Origin</code></pre></div>
+<p>Only after a successful preflight does the browser send the <code>PATCH</code>. The exact status does not have to be <code>204</code>; it merely needs to be a successful response with valid CORS fields. <code>204</code> is convenient because there is no response content.</p>
+<p>Typical preflight triggers include:</p>
+<ul><li><code>PUT</code>, <code>PATCH</code>, or <code>DELETE</code>;</li><li>an <code>Authorization</code> request header;</li><li>a non-safelisted request header;</li><li><code>Content-Type: application/json</code>;</li><li>other conditions defined by the Fetch standard.</li></ul>
+<h5 id="credentials-and-the-wildcard-trap">Credentials and the wildcard trap<a class="anchor" href="#credentials-and-the-wildcard-trap" aria-label="Link">#</a></h5>
+<p>For credentialed cross-origin requests, the frontend explicitly opts in:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-javascript">JavaScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-javascript">fetch(&quot;https://api.example.com/me&quot;, {
+  credentials: &quot;include&quot;
+});</code></pre></div>
+<p>The server must return an explicit allowed origin and allow credentials:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">Access-Control-Allow-Origin: https://app.example
+Access-Control-Allow-Credentials: true</code></pre></div>
+<p><code>Access-Control-Allow-Origin: *</code> cannot be used to expose a credentialed response. Reflecting any incoming <code>Origin</code> without checking an allowlist is effectively an unsafe wildcard and can expose private data.</p>
+<p>When the response varies by requesting origin, <code>Vary: Origin</code> prevents a shared cache from serving one origin's CORS-enabled response to another.</p>
+<h5 id="cors-troubleshooting-model">CORS troubleshooting model<a class="anchor" href="#cors-troubleshooting-model" aria-label="Link">#</a></h5>
+<p>When a browser reports a CORS failure, ask in order:</p>
+<ol><li>What are the page origin and target origin?</li><li>Was there a preflight?</li><li>Did the preflight reach the intended route?</li><li>Did authentication middleware incorrectly reject <code>OPTIONS</code>?</li><li>Are method and requested headers explicitly allowed?</li><li>Are credentials involved?</li><li>Is the returned origin exact, including scheme and port?</li><li>Did a redirect, gateway, or error response omit CORS fields?</li><li>Is a CDN serving a response cached for another origin?</li></ol>
+<h5 id="why-a-proxy-tool-can-bypass-cors">Why a proxy tool can "bypass" CORS<a class="anchor" href="#why-a-proxy-tool-can-bypass-cors" aria-label="Link">#</a></h5>
+<p>Tools such as Burp Suite, <code>curl</code>, and Postman can send the same HTTP request and display the response regardless of CORS fields. This is expected. CORS is enforced by browser JavaScript environments, not by the HTTP server as an access-control boundary.</p>
+<p>If a supposedly protected API becomes accessible by removing an <code>Origin</code> header or using a non-browser client, the API was relying on CORS for authorization and was insecurely designed.</p>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2-cors-and-proxies-configured-the-way-production-needs">Real-world example 2: CORS and proxies configured the way production needs<a class="anchor" href="#real-world-example-2-cors-and-proxies-configured-the-way-production-needs" aria-label="Link">#</a></h3>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">builder.Services.AddCors(o =&gt; o.AddPolicy(&quot;spa&quot;, p =&gt; p
+    .WithOrigins(&quot;https://app.contoso.com&quot;)             // explicit allowlist, never reflect Origin blindly
+    .WithMethods(&quot;GET&quot;, &quot;POST&quot;, &quot;PUT&quot;, &quot;PATCH&quot;, &quot;DELETE&quot;)
+    .WithHeaders(&quot;Authorization&quot;, &quot;Content-Type&quot;, &quot;Idempotency-Key&quot;)
+    .AllowCredentials()                                  // illegal together with AllowAnyOrigin(); the builder throws
+    .SetPreflightMaxAge(TimeSpan.FromMinutes(10))));
+
+builder.Services.Configure&lt;ForwardedHeadersOptions&gt;(o =&gt;
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.KnownProxies.Add(IPAddress.Parse(&quot;10.0.0.4&quot;));     // trust X-Forwarded-* ONLY from your load balancer
+});
+
+var app = builder.Build();
+app.UseForwardedHeaders();      // first, so Request.Scheme, RemoteIpAddress and redirects are correct
+app.UseExceptionHandler();
+app.UseHttpsRedirection();      // sends 307 by default, so a redirected POST stays a POST
+app.UseRouting();
+app.UseCors(&quot;spa&quot;);             // before auth, so preflight OPTIONS is answered without a token
+app.UseAuthentication();
+app.UseAuthorization();</code></pre></div>
+<blockquote class="note-quote callout-gotcha"><p><strong>"CORS error" in the browser console is often a 500 in disguise.</strong> If the endpoint throws and the error response has no <code>Access-Control-Allow-Origin</code>, the browser hides the real status and reports CORS. Check the server logs or the network tab's raw response before you touch the CORS policy. Related cause: auth middleware rejecting the <code>OPTIONS</code> preflight because it carries no token.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong><code>X-Forwarded-For</code> is attacker-writable.</strong> If you rate-limit or audit by <code>RemoteIpAddress</code> behind a load balancer, you either see the LB's IP for everyone, or (with a careless <code>KnownNetworks</code> clear) you trust a header any client can set. Configure <code>KnownProxies</code>/<code>KnownNetworks</code> precisely.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong>Writing headers after the body has started throws.</strong> <code>Response.Headers[...] = ...</code> after <code>await next()</code> or after <code>WriteAsync</code> raises <em>"Headers are read-only, response has already started"</em>. Use <code>Response.OnStarting(...)</code> for late headers such as timing or correlation IDs.</p></blockquote></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>CORS preflight: what the browser actually does</h3>
+  <p class="viz-sub">A <code>PATCH</code> with <code>Authorization</code> and JSON from <code>app.contoso.com</code> to <code>api.contoso.com</code>.</p>
+  <svg viewBox="0 0 860 380" role="img" aria-label="Sequence diagram: browser JS calls fetch, browser sends OPTIONS preflight, API approves, browser sends actual PATCH, API responds with allow origin, browser exposes response to JS">
+    <defs>
+      <marker id="http-for-backend-arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-a"/></marker>
+      <marker id="http-for-backend-arr3g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-g"/></marker>
+    </defs>
+    <rect x="30" y="12" width="150" height="36" rx="8" class="s-box-p"/>
+    <text x="105" y="35" text-anchor="middle" class="s-tb">SPA JavaScript</text>
+    <rect x="330" y="12" width="150" height="36" rx="8" class="s-box-c"/>
+    <text x="405" y="35" text-anchor="middle" class="s-tb">Browser (Fetch)</text>
+    <rect x="660" y="12" width="170" height="36" rx="8" class="s-box-a"/>
+    <text x="745" y="35" text-anchor="middle" class="s-tb">API (ASP.NET Core)</text>
+    <line x1="105" y1="48" x2="105" y2="340" class="s-line s-dash"/>
+    <line x1="405" y1="48" x2="405" y2="340" class="s-line s-dash"/>
+    <line x1="745" y1="48" x2="745" y2="340" class="s-line s-dash"/>
+    <line x1="105" y1="78" x2="400" y2="78" class="s-line-a" marker-end="url(#http-for-backend-arr3)"/>
+    <text x="252" y="71" text-anchor="middle" class="s-mono">fetch(url, {method:'PATCH'})</text>
+    <text x="415" y="102" class="s-tm">not safelisted → preflight needed</text>
+    <line x1="405" y1="128" x2="740" y2="128" class="s-line-a" marker-end="url(#http-for-backend-arr3)"/>
+    <text x="575" y="121" text-anchor="middle" class="s-mono">OPTIONS + Origin + Access-Control-Request-*</text>
+    <line x1="745" y1="168" x2="410" y2="168" class="s-line-g" marker-end="url(#http-for-backend-arr3g)"/>
+    <text x="575" y="161" text-anchor="middle" class="s-mono">204 Allow-Origin/Methods/Headers, Max-Age</text>
+    <text x="415" y="192" class="s-tg">✔ origin, method, headers all allowed</text>
+    <line x1="405" y1="222" x2="740" y2="222" class="s-line-a" marker-end="url(#http-for-backend-arr3)"/>
+    <text x="575" y="215" text-anchor="middle" class="s-mono">PATCH + Authorization + body</text>
+    <text x="755" y="250" class="s-tm">auth, handler</text>
+    <text x="755" y="266" class="s-tm">side effects run</text>
+    <line x1="745" y1="286" x2="410" y2="286" class="s-line-g" marker-end="url(#http-for-backend-arr3g)"/>
+    <text x="575" y="279" text-anchor="middle" class="s-mono">200 + Access-Control-Allow-Origin</text>
+    <line x1="405" y1="326" x2="110" y2="326" class="s-line-g" marker-end="url(#http-for-backend-arr3g)"/>
+    <text x="252" y="319" text-anchor="middle" class="s-tg">response readable by JS</text>
+    <text x="430" y="366" text-anchor="middle" class="s-tr">curl / Postman / another server skip all of this, so CORS never protects the API itself</text>
+  </svg>
+  <p class="viz-cap">If the actual response lacks <code>Access-Control-Allow-Origin</code>, the request <b>still ran on the server</b>. Only JavaScript's ability to read the result was blocked.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">A request works in Postman but the browser reports a CORS error. Explain CORS and how you would debug it.</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Browsers apply the Same-Origin Policy: script from origin A can't <em>read</em> responses from origin B unless B opts in with <code>Access-Control-Allow-Origin</code>. For non-safelisted requests (PUT/PATCH/DELETE, an <code>Authorization</code> header, <code>application/json</code>), the browser first sends an <code>OPTIONS</code> preflight, and the server must approve the origin, method and headers. Postman isn't a browser, so it ignores all of this. That's why CORS is <strong>not</strong> a security boundary for the API. To debug: check whether a preflight was sent and what it returned. Common causes are auth middleware rejecting <code>OPTIONS</code>, a method or header missing from the policy, <code>AllowAnyOrigin</code> combined with credentials, a redirect or 500 response without CORS headers, or a CDN missing <code>Vary: Origin</code>.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Same-origin policy → what CORS relaxes → preflight trigger rules → why Postman differs → a structured debugging checklist → the .NET config (<code>UseCors</code> after <code>UseRouting</code>, before auth).</em></p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does CORS stop CSRF?</strong> No. A cross-site form POST is sent anyway. Use SameSite cookies and antiforgery tokens.</li><li><strong>Can I use <code>*</code> with cookies?</strong> No. Credentialed responses need an exact origin plus <code>Access-Control-Allow-Credentials: true</code>.</li><li><strong>How do you cut preflight latency?</strong> <code>Access-Control-Max-Age</code> (browsers cap it), or serve the API from the same origin behind a reverse proxy.</li></ul></div></div></details></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes4.md"><h3 id="10-http-caching-freshness-validation-and-reuse">10. HTTP caching: freshness, validation, and reuse</h3><p>Caching is not simply "save this response for N seconds." HTTP caching answers several distinct questions:</p>
+<ol><li>May this response be stored?</li><li>Which cache may store it?</li><li>How long is it fresh?</li><li>Can stale data be reused?</li><li>How can it be revalidated cheaply?</li><li>Which request fields select different representations?</li></ol>
+<h5 id="the-cache-journey">The cache journey<a class="anchor" href="#the-cache-journey" aria-label="Link">#</a></h5>
+<p>Initial request:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">GET /assets/app.4f3a.js HTTP/1.1
+Host: static.example.com</code></pre></div>
+<p>Response:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">HTTP/1.1 200 OK
+Content-Type: text/javascript
+Cache-Control: public, max-age=31536000, immutable
+ETag: &quot;4f3a-9c21&quot;</code></pre></div>
+<p>For a content-hashed filename, one year is safe because changed content receives a new URL.</p>
+<p>For a revalidated API representation:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">HTTP/1.1 200 OK
+Cache-Control: private, max-age=0, must-revalidate
+ETag: &quot;order-789-v12&quot;</code></pre></div>
+<p>The client later asks:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">GET /orders/ord_789 HTTP/1.1
+If-None-Match: &quot;order-789-v12&quot;</code></pre></div>
+<p>If unchanged:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">HTTP/1.1 304 Not Modified
+ETag: &quot;order-789-v12&quot;</code></pre></div>
+<p>The client reuses the stored body. A <code>304</code> response does not contain the selected representation's body.</p>
+<h5 id="no-store-and-no-cache-are-not-synonyms"><code>no-store</code> and <code>no-cache</code> are not synonyms<a class="anchor" href="#no-store-and-no-cache-are-not-synonyms" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">Cache-Control: no-store</code></pre></div>
+<p>Do not store the response in a cache.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">Cache-Control: no-cache</code></pre></div>
+<p>The response may be stored, but it must be validated with the origin before reuse unless another directive permits disconnected/stale reuse. The name is historically confusing.</p>
+<p>Other important directives:</p>
+<div class="table-wrap"><table><thead><tr><th>Directive</th><th>Meaning</th></tr></thead><tbody><tr><td><code>max-age=60</code></td><td>Fresh for 60 seconds in applicable caches</td></tr><tr><td><code>s-maxage=300</code></td><td>Shared-cache freshness override</td></tr><tr><td><code>private</code></td><td>Intended for private caches, not shared caches</td></tr><tr><td><code>public</code></td><td>Explicitly permits shared-cache storage where other rules allow</td></tr><tr><td><code>must-revalidate</code></td><td>Once stale, do not reuse without successful validation</td></tr><tr><td><code>immutable</code></td><td>Content will not change while fresh</td></tr><tr><td><code>stale-while-revalidate=30</code></td><td>May serve stale briefly while refreshing in the background</td></tr><tr><td><code>stale-if-error=600</code></td><td>May use stale content during an error for the stated period</td></tr></tbody></table></div>
+<h5 id="validators-etag-and-last-modified">Validators: ETag and Last-Modified<a class="anchor" href="#validators-etag-and-last-modified" aria-label="Link">#</a></h5>
+<p>An <code>ETag</code> is an opaque validator selected by the server:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">ETag: &quot;catalog-v27&quot;
+ETag: W/&quot;catalog-v27&quot;</code></pre></div>
+<p>A strong validator represents byte-equivalent content for relevant comparisons. A weak validator, prefixed with <code>W/</code>, means representations are semantically equivalent even if bytes differ.</p>
+<p><code>Last-Modified</code> uses time and is less precise, but is useful when modification time is naturally available:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">Last-Modified: Tue, 13 Oct 2026 08:30:00 GMT</code></pre></div>
+<p>When both are available, entity tags generally provide a more reliable application-defined validator.</p>
+<h5 id="etags-can-prevent-lost-updates">ETags can prevent lost updates<a class="anchor" href="#etags-can-prevent-lost-updates" aria-label="Link">#</a></h5>
+<p>Validators are useful beyond cache revalidation. A client can update only the version it read:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">PUT /profiles/42 HTTP/1.1
+If-Match: &quot;profile-42-v8&quot;
+Content-Type: application/json</code></pre></div>
+<p>If the current version is now <code>v9</code>, the server returns:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">HTTP/1.1 412 Precondition Failed</code></pre></div>
+<p>This is HTTP-level optimistic concurrency control. It prevents one editor from silently overwriting another editor's changes.</p>
+<h5 id="vary-protects-cache-correctness"><code>Vary</code> protects cache correctness<a class="anchor" href="#vary-protects-cache-correctness" aria-label="Link">#</a></h5>
+<p>If representation selection depends on request fields, the response should describe those dimensions:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">Vary: Accept-Encoding, Accept-Language</code></pre></div>
+<p>A cache then keeps distinct variants. Forgetting <code>Vary</code> can serve compressed bytes to a client that did not request them, the wrong language, or incorrect origin-specific CORS fields.</p>
+<p><code>Vary: *</code> effectively prevents normal reuse because every request is considered different.</p>
+<h5 id="never-cache-user-specific-data-accidentally">Never cache user-specific data accidentally<a class="anchor" href="#never-cache-user-specific-data-accidentally" aria-label="Link">#</a></h5>
+<p>Responses containing account, authorization, or session-specific content need deliberate policy. Common protections include:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-http">HTTP</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-http">Cache-Control: private, no-store</code></pre></div>
+<p>But policy should match the threat model. <code>private</code> permits a browser cache while preventing shared-cache reuse; <code>no-store</code> asks caches not to retain it. Authentication alone does not excuse vague cache behavior.</p>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1-etags-for-cheap-revalidation-and-lost-update-protection">Real-world example 1: ETags for cheap revalidation <em>and</em> lost-update protection<a class="anchor" href="#real-world-example-1-etags-for-cheap-revalidation-and-lost-update-protection" aria-label="Link">#</a></h3>
+<p>Use EF Core's <code>rowversion</code> concurrency token as the validator. One mechanism serves both caching and optimistic concurrency:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">app.MapGet(&quot;/api/products/{id:int}&quot;, async (int id, HttpContext http, CatalogDb db, CancellationToken ct) =&gt;
+{
+    var p = await db.Products.AsNoTracking().SingleOrDefaultAsync(x =&gt; x.Id == id, ct);
+    if (p is null) return Results.NotFound();
+
+    var etag = $&quot;\&quot;{Convert.ToBase64String(p.RowVersion)}\&quot;&quot;;
+    http.Response.Headers.ETag = etag;
+    http.Response.Headers.CacheControl = &quot;private, no-cache&quot;;          // store, but revalidate every time
+
+    return http.Request.Headers.IfNoneMatch == etag
+        ? Results.StatusCode(StatusCodes.Status304NotModified)          // no body: saves bandwidth + serialization
+        : Results.Ok(p.ToDto());
+});
+
+app.MapPut(&quot;/api/products/{id:int}&quot;, async (int id, ProductDto dto, HttpContext http, CatalogDb db, CancellationToken ct) =&gt;
+{
+    var ifMatch = http.Request.Headers.IfMatch.ToString();
+    if (string.IsNullOrEmpty(ifMatch))
+        return Results.StatusCode(StatusCodes.Status428PreconditionRequired);   // force clients to send the version
+
+    var p = await db.Products.FindAsync([id], ct);
+    if (p is null) return Results.NotFound();
+
+    db.Entry(p).Property(x =&gt; x.RowVersion).OriginalValue =
+        Convert.FromBase64String(ifMatch.Trim(&#x27;&quot;&#x27;));                    // the version the client last saw
+    p.Apply(dto);
+    try   { await db.SaveChangesAsync(ct); }                            // UPDATE … WHERE Id=@id AND RowVersion=@v
+    catch (DbUpdateConcurrencyException) { return Results.StatusCode(StatusCodes.Status412PreconditionFailed); }
+
+    http.Response.Headers.ETag = $&quot;\&quot;{Convert.ToBase64String(p.RowVersion)}\&quot;&quot;;
+    return Results.NoContent();
+});</code></pre></div>
+<p>Two editors load version <code>v8</code>. The first <code>PUT</code> succeeds and creates <code>v9</code>. The second sends <code>If-Match: v8</code>, gets <code>412</code>, and must reload. Without this, the second save <strong>silently overwrites</strong> the first.</p></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">How do ETags work, and what's the difference between <code>no-cache</code> and <code>no-store</code>?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>An ETag is an opaque version identifier for a representation. On a later <code>GET</code>, the client sends <code>If-None-Match: &quot;v12&quot;</code>. If the version is unchanged, the server replies <code>304 Not Modified</code> with no body and the client reuses its copy. On writes, the client sends <code>If-Match: &quot;v12&quot;</code>. If someone else changed the resource, the server replies <code>412 Precondition Failed</code>. That's optimistic concurrency over HTTP. <code>no-store</code> means "never keep this response anywhere" (sensitive data). <code>no-cache</code> means "you may store it but must revalidate before every reuse", which pairs naturally with ETags.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Validator concept → revalidation flow (304) → concurrency flow (412) → cache directives contrast → .NET implementation with an EF Core rowversion.</em> Mention that strong ETags must change when bytes change (including compression), and weak <code>W/</code> ETags mean semantic equivalence.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does a 304 save server work?</strong> It saves bandwidth and serialization. To save DB work too, compute the ETag from a cheap version column.</li><li><strong><code>private</code> vs <code>public</code>?</strong> <code>private</code> = browser only. <code>public</code>/<code>s-maxage</code> = shared caches (CDN) may store it. Never cache per-user data as public.</li><li><strong>Why <code>Vary</code>?</strong> It tells caches which request headers (Accept-Encoding, Origin, Accept-Language) select different variants.</li></ul></div></div></details></div>
+<div class="lesson-explanation prose"><h3 id="corrections-and-additions-to-the-notes">Corrections and additions to the notes<a class="anchor" href="#corrections-and-additions-to-the-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> the sample <code>POST /orders</code> declares <code>Content-Length: 49</code> for the body <code>{&quot;productId&quot;:&quot;p_123&quot;,&quot;quantity&quot;:2}</code>, which is <strong>34 bytes</strong>. The <code>201</code> response declares <code>47</code> for a <strong>35-byte</strong> body. In real HTTP/1.1 that mismatch is a framing error. The server would wait for 15 bytes that never arrive (then time out), or a proxy would treat the leftovers as the start of the next message. That is exactly the request-smuggling risk the notes describe in §4. Let the framework compute <code>Content-Length</code>. Never hand-set it.</li><li><strong>Addition:</strong> a <code>401</code> <strong>must</strong> include a <code>WWW-Authenticate</code> header naming the scheme (<code>Bearer error=&quot;invalid_token&quot;</code>). ASP.NET Core's <code>JwtBearerHandler</code> adds it on challenge. Hand-rolled middleware that writes <code>401</code> usually forgets it.</li><li><strong>Addition:</strong> collection endpoints with no matches should return <code>200 []</code>, not <code>404</code>. The collection resource exists; it's just empty.</li><li><strong>Nuance:</strong> <code>PATCH</code> with <code>application/json-patch+json</code> (RFC 6902) is <em>not</em> the same as sending a partial JSON object (<code>application/merge-patch+json</code>, RFC 7396). In merge-patch, <code>null</code> means "remove", which surprises people whose DTOs use <code>null</code> for "not provided".</li></ul></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes4.md"><h3 id="17-production-design-checklist">17. Production design checklist</h3><p>Before publishing an endpoint, ask:</p>
+<h5 id="semantics">Semantics<a class="anchor" href="#semantics" aria-label="Link">#</a></h5>
+<ul><li>Does the method express the intended action?</li><li>Is a safe method truly safe?</li><li>Is the operation idempotent, or does it support an idempotency key?</li><li>Do the status code and body agree?</li><li>If a resource is created or asynchronous work begins, is its location discoverable?</li></ul>
+<h5 id="inputs-and-representations">Inputs and representations<a class="anchor" href="#inputs-and-representations" aria-label="Link">#</a></h5>
+<ul><li>Are <code>Content-Type</code>, size, syntax, and semantic constraints validated?</li><li>Is response negotiation intentional?</li><li>Are uploads streamed and bounded?</li><li>Are filenames and media types treated as untrusted?</li></ul>
+<h5 id="authentication-and-browser-behavior">Authentication and browser behavior<a class="anchor" href="#authentication-and-browser-behavior" aria-label="Link">#</a></h5>
+<ul><li>Is authorization enforced independently of CORS and the frontend?</li><li>Are cookies scoped and protected appropriately?</li><li>Does CORS use an explicit allowlist when credentials are involved?</li><li>Are preflight and error responses handled consistently?</li></ul>
+<h5 id="reliability">Reliability<a class="anchor" href="#reliability" aria-label="Link">#</a></h5>
+<ul><li>What happens if the request is retried?</li><li>What happens if the client disconnects?</li><li>Do downstream calls have deadlines?</li><li>Are retryable operations actually safe to retry?</li><li>Can the result be reconciled after an ambiguous timeout?</li></ul>
+<h5 id="caching-and-intermediaries">Caching and intermediaries<a class="anchor" href="#caching-and-intermediaries" aria-label="Link">#</a></h5>
+<ul><li>May the response be stored, and by whom?</li><li>What is its freshness lifetime?</li><li>Does it need an <code>ETag</code> or <code>Last-Modified</code> validator?</li><li>Does <code>Vary</code> cover every negotiated dimension?</li><li>Can a proxy safely forward the selected fields?</li></ul>
+<h5 id="security-and-operations">Security and operations<a class="anchor" href="#security-and-operations" aria-label="Link">#</a></h5>
+<ul><li>Is HTTPS enforced end to end as required by the threat model?</li><li>Are trusted proxy boundaries configured precisely?</li><li>Are header and body limits enforced before expensive work?</li><li>Are logs structured, correlated, and free of secrets?</li><li>Can metrics distinguish client errors, server errors, upstream errors, and saturation?</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes4.md"><h3 id="18-the-mental-model-to-keep">18. The mental model to keep</h3><p>When an HTTP call fails, do not think only in terms of "frontend called backend." Ask which layer made the decision:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Did DNS resolve the intended address?
+Did the connection and TLS handshake succeed?
+Which HTTP version was negotiated?
+Did a CDN, WAF, proxy, or gateway answer first?
+Was the request framed and parsed as intended?
+Did authentication and authorization succeed?
+Did content negotiation select a usable representation?
+Was the response served from cache or revalidated?
+Did browser policy hide an otherwise successful response?
+Was the connection closed before the client observed the result?</code></pre></div>
+<p>HTTP expertise is the ability to follow one logical operation across all of those boundaries while preserving the protocol's semantics. Once those semantics are correct, frameworks become implementation details rather than magic.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/notes4.md"><h3 id="standards-and-further-reading">Standards and further reading</h3><ul><li><a href="https://www.rfc-editor.org/rfc/rfc9110.html" target="_blank" rel="noopener">RFC 9110 — HTTP Semantics</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc9111.html" target="_blank" rel="noopener">RFC 9111 — HTTP Caching</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc9112.html" target="_blank" rel="noopener">RFC 9112 — HTTP/1.1</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc9113.html" target="_blank" rel="noopener">RFC 9113 — HTTP/2</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc9114.html" target="_blank" rel="noopener">RFC 9114 — HTTP/3</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc8446.html" target="_blank" rel="noopener">RFC 8446 — TLS 1.3</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc7578.html" target="_blank" rel="noopener">RFC 7578 — multipart/form-data</a></li><li><a href="https://fetch.spec.whatwg.org/" target="_blank" rel="noopener">WHATWG Fetch Standard — CORS and browser fetching</a></li></ul></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/backend-fundamentals.html"><small>← Previous</small><span>Backend Fundamentals</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/authentication-authorization.html"><small>Next →</small><span>Authentication &amp; Authorization</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

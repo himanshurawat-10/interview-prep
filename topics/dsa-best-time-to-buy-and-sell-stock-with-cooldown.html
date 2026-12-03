@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Best Time to Buy And Sell Stock With Cooldown · Knowledge Hub</title>
+<meta name="description" content="Maximize stock profit with unlimited trades and a one-day cooldown after selling.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-best-time-to-buy-and-sell-stock-with-cooldown">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>2-D Dynamic Programming</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">2-D Dynamic Programming</span></div><h1>Best Time to Buy And Sell Stock With Cooldown</h1><p class="lesson-intro">Maximize stock profit with unlimited trades and a one-day cooldown after selling.</p><p class="muted">4 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-best-time-to-buy-and-sell-stock-with-cooldown"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-4">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Maximize stock profit with unlimited trades and a one-day cooldown after selling. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock-with-cooldown/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[1, 2, 3, 0, 2]]
+Expected: 3</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>A sale&#x27;s profit cannot fund a purchase on the immediately following day.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Prices [1,2,3,0,2]</h3><div class="dsa-state"><div class="dsa-cell">buy at1</div><div class="dsa-cell">sell at2</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Cooldown at price3</h3><div class="dsa-state"><div class="dsa-cell">cannot buy that day</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Buy at0 / sell at2</h3><div class="dsa-state"><div class="dsa-cell">profits1+2=3</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Holding, just-sold and resting states distinguish whether buying is currently legal.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Dynamic Programming (Space Optimized). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Recursion</a><small class="dsa-role">Baseline</small></td><td><code>O(2 ^ n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-2">2. Dynamic Programming (Top-Down)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-3">3. Dynamic Programming (Bottom-Up)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-4">4. Dynamic Programming (Space Optimized)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n)</code></td><td><code>O(1)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Recursion</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>This problem is about deciding the best days to buy and sell a stock to maximize profit, with one important rule: <strong>after selling a stock, you must wait one day before buying again (cooldown)</strong>.</p>
+<p>At every day, we have two possible states:</p>
+<ul><li>we are <strong>allowed to buy</strong> (we are not holding a stock)</li><li>we are <strong>allowed to sell</strong> (we are currently holding a stock)</li></ul>
+<p>Using recursion, we try <strong>all possible decisions</strong> starting from day <code>0</code> and choose the one that gives the maximum profit.
+At each step, we either:</p>
+<ul><li>take an action (buy or sell), or</li><li>skip the day (cooldown)</li></ul>
+<p>The recursive function represents:
+<strong>"What is the maximum profit we can make starting from day <code>i</code>, given whether we are allowed to buy or not?"</strong></p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Define a recursive function <code>dfs(i, buying)</code>:
+<ul><li><code>i</code> represents the current day</li><li><code>buying</code> indicates whether we are allowed to buy (<code>true</code>) or must sell (<code>false</code>)</li></ul></li><li>If <code>i</code> goes beyond the last day:
+<ul><li>Return <code>0</code> because no more profit can be made</li></ul></li><li>Always compute the option to <strong>skip the current day</strong> (cooldown):
+<ul><li>Move to the next day without changing state</li></ul></li><li>If we are allowed to buy:
+<ul><li>Option 1: Buy the stock today (subtract price and move to selling state)</li><li>Option 2: Skip the day</li><li>Take the maximum of these two options</li></ul></li><li>If we are holding a stock:
+<ul><li>Option 1: Sell the stock today (add price and skip the next day due to cooldown)</li><li>Option 2: Skip the day</li><li>Take the maximum of these two options</li></ul></li><li>Start the recursion from day <code>0</code> with <code>buying = true</code></li><li>Return the result of this initial call</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/best-time-to-buy-and-sell-stock-with-cooldown/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Recursion · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int maxProfit(int[] prices) {
+
+        return dfs(0, true, prices);
+    }
+
+    private int dfs(int i, boolean buying, int[] prices) {
+        if (i &gt;= prices.length) {
+            return 0;
+        }
+
+        int cooldown = dfs(i + 1, buying, prices);
+        if (buying) {
+            int buy = dfs(i + 1, false, prices) - prices[i];
+            return Math.max(buy, cooldown);
+        } else {
+            int sell = dfs(i + 2, true, prices) + prices[i];
+            return Math.max(sell, cooldown);
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/best-time-to-buy-and-sell-stock-with-cooldown/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Recursion · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int MaxProfit(int[] prices) {
+        return Dfs(0, true, prices);
+    }
+
+    private int Dfs(int i, bool buying, int[] prices) {
+        if (i &gt;= prices.Length) {
+            return 0;
+        }
+
+        int cooldown = Dfs(i + 1, buying, prices);
+        if (buying) {
+            int buy = Dfs(i + 1, false, prices) - prices[i];
+            return Math.Max(buy, cooldown);
+        } else {
+            int sell = Dfs(i + 2, true, prices) + prices[i];
+            return Math.Max(sell, cooldown);
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(2 ^ n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Dynamic Programming (Top-Down)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>This problem asks for the maximum profit from buying and selling stocks, with the restriction that <strong>after selling a stock, you must wait one day before buying again (cooldown)</strong>.</p>
+<p>The recursive solution tries all possible choices, but it repeats the same calculations many times. To make it efficient, we use <strong>Dynamic Programming (Top-Down)</strong> with memoization.</p>
+<p>We define a state using:</p>
+<ul><li>the current day <code>i</code></li><li>whether we are allowed to buy (<code>buying = true</code>) or must sell (<code>buying = false</code>)</li></ul>
+<p>For each state, we store the best profit we can achieve so that we never compute it again.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create a memoization table <code>dp</code> where:
+<ul><li>the key is <code>(i, buying)</code></li><li>the value is the maximum profit from day <code>i</code> with the given state</li></ul></li><li>Define a recursive function <code>dfs(i, buying)</code>:
+<ul><li><code>i</code> is the current day</li><li><code>buying</code> indicates whether we can buy or must sell</li></ul></li><li>If <code>i</code> is beyond the last day:
+<ul><li>Return <code>0</code> since no more profit can be made</li></ul></li><li>If the state <code>(i, buying)</code> is already in <code>dp</code>:
+<ul><li>Return the stored result to avoid recomputation</li></ul></li><li>Always consider the option to <strong>skip the current day</strong> (cooldown):
+<ul><li>Move to the next day without changing the state</li></ul></li><li>If we are allowed to buy:
+<ul><li>Option 1: Buy the stock today (subtract price and move to selling state)</li><li>Option 2: Skip the day</li><li>Store the maximum of these two options in <code>dp</code></li></ul></li><li>If we are holding a stock:
+<ul><li>Option 1: Sell the stock today (add price and skip the next day due to cooldown)</li><li>Option 2: Skip the day</li><li>Store the maximum of these two options in <code>dp</code></li></ul></li><li>Start the recursion from day <code>0</code> with <code>buying = true</code></li><li>Return the result from this initial call</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/best-time-to-buy-and-sell-stock-with-cooldown/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Top-Down) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    private Map&lt;String, Integer&gt; dp = new HashMap&lt;&gt;();
+
+    public int maxProfit(int[] prices) {
+        return dfs(0, true, prices);
+    }
+
+    private int dfs(int i, boolean buying, int[] prices) {
+        if (i &gt;= prices.length) {
+            return 0;
+        }
+
+        String key = i + &quot;-&quot; + buying;
+        if (dp.containsKey(key)) {
+            return dp.get(key);
+        }
+
+        int cooldown = dfs(i + 1, buying, prices);
+        if (buying) {
+            int buy = dfs(i + 1, false, prices) - prices[i];
+            dp.put(key, Math.max(buy, cooldown));
+        } else {
+            int sell = dfs(i + 2, true, prices) + prices[i];
+            dp.put(key, Math.max(sell, cooldown));
+        }
+
+        return dp.get(key);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/best-time-to-buy-and-sell-stock-with-cooldown/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Top-Down) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private Dictionary&lt;(int, bool), int&gt; dp =
+                    new Dictionary&lt;(int, bool), int&gt;();
+
+    public int MaxProfit(int[] prices) {
+        return Dfs(0, true, prices);
+    }
+
+    private int Dfs(int i, bool buying, int[] prices) {
+        if (i &gt;= prices.Length) {
+            return 0;
+        }
+
+        var key = (i, buying);
+        if (dp.ContainsKey(key)) {
+            return dp[key];
+        }
+
+        int cooldown = Dfs(i + 1, buying, prices);
+        if (buying) {
+            int buy = Dfs(i + 1, false, prices) - prices[i];
+            dp[key] = Math.Max(buy, cooldown);
+        } else {
+            int sell = Dfs(i + 2, true, prices) + prices[i];
+            dp[key] = Math.Max(sell, cooldown);
+        }
+
+        return dp[key];
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Dynamic Programming (Bottom-Up)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>This problem is about maximizing stock trading profit with a <strong>cooldown rule</strong>:
+after selling a stock, you must wait <strong>one full day</strong> before buying again.</p>
+<p>Instead of using recursion, we solve this using <strong>bottom-up dynamic programming</strong>, where we build the solution starting from the <strong>last day</strong> and move backward to day <code>0</code>.</p>
+<p>At every day, we only care about two possible states:</p>
+<ul><li><strong>buying = true</strong> → we do not own a stock and are allowed to buy</li><li><strong>buying = false</strong> → we currently own a stock and are allowed to sell</li></ul>
+<p>For each day and state, we compute the <strong>maximum profit possible from that point onward</strong> and store it in a table.
+This way, future decisions are already known when we process earlier days.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Let <code>n</code> be the number of days.</li><li>Create a 2D DP table <code>dp</code> of size <code>(n + 1) x 2</code>:
+<ul><li><code>dp[i][1]</code> → maximum profit starting at day <code>i</code> when we are allowed to buy</li><li><code>dp[i][0]</code> → maximum profit starting at day <code>i</code> when we are holding a stock</li></ul></li><li>Initialize the DP table with <code>0</code> since no profit can be made after the last day.</li><li>Traverse days from <code>n - 1</code> down to <code>0</code>.</li><li>For each day <code>i</code>, evaluate both states:
+<ul><li><strong>If buying is allowed</strong>:
+<ul><li>Option 1: Buy today (subtract price and move to selling state on next day)</li><li>Option 2: Skip today (cooldown, stay in buying state)</li><li>Store the maximum of these two choices in <code>dp[i][1]</code></li></ul></li><li><strong>If holding a stock</strong>:
+<ul><li>Option 1: Sell today (add price and skip one day due to cooldown)</li><li>Option 2: Skip today (cooldown, stay in selling state)</li><li>Store the maximum of these two choices in <code>dp[i][0]</code></li></ul></li></ul></li><li>After filling the table, the answer is stored in <code>dp[0][1]</code>, meaning:
+<ul><li>starting from day <code>0</code> with permission to buy</li></ul></li><li>Return <code>dp[0][1]</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/best-time-to-buy-and-sell-stock-with-cooldown/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Bottom-Up) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int maxProfit(int[] prices) {
+        int n = prices.length;
+        int[][] dp = new int[n + 1][2];
+
+        for (int i = n - 1; i &gt;= 0; i--) {
+            for (int buying = 1; buying &gt;= 0; buying--) {
+                if (buying == 1) {
+                    int buy = dp[i + 1][0] - prices[i];
+                    int cooldown = dp[i + 1][1];
+                    dp[i][1] = Math.max(buy, cooldown);
+                } else {
+                    int sell = (i + 2 &lt; n) ? dp[i + 2][1] + prices[i] : prices[i];
+                    int cooldown = dp[i + 1][0];
+                    dp[i][0] = Math.max(sell, cooldown);
+                }
+            }
+        }
+
+        return dp[0][1];
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/best-time-to-buy-and-sell-stock-with-cooldown/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Bottom-Up) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int MaxProfit(int[] prices) {
+        int n = prices.Length;
+        int[,] dp = new int[n + 1, 2];
+
+        for (int i = n - 1; i &gt;= 0; i--) {
+            for (int buying = 1; buying &gt;= 0; buying--) {
+                if (buying == 1) {
+                    int buy = dp[i + 1, 0] - prices[i];
+                    int cooldown = dp[i + 1, 1];
+                    dp[i, 1] = Math.Max(buy, cooldown);
+                } else {
+                    int sell = (i + 2 &lt; n) ? dp[i + 2, 1] + prices[i] : prices[i];
+                    int cooldown = dp[i + 1, 0];
+                    dp[i, 0] = Math.Max(sell, cooldown);
+                }
+            }
+        }
+
+        return dp[0, 1];
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution" open><summary><span class="qa-num">4</span><span>Dynamic Programming (Space Optimized) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>This problem follows the same idea as the previous dynamic programming solutions:
+we want to maximize profit while respecting the <strong>cooldown rule</strong> (after selling, we must wait one day before buying again).</p>
+<p>In the bottom-up DP approach, we only ever use values from the <strong>next day</strong> and the <strong>day after next</strong>. That means we do not need a full DP table — we can <strong>compress the state</strong> into a few variables.</p>
+<p>Instead of storing results for every day, we keep track of:</p>
+<ul><li>the best profit if we are allowed to buy on the next day</li><li>the best profit if we are allowed to sell on the next day</li><li>the best profit if we are allowed to buy two days ahead (needed for cooldown)</li></ul>
+<p>By updating these values while iterating backward, we achieve the same result using constant space.</p>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize variables to represent future DP states:
+<ul><li><code>dp1_buy</code>: profit if we can buy on the next day</li><li><code>dp1_sell</code>: profit if we can sell on the next day</li><li><code>dp2_buy</code>: profit if we can buy two days ahead (used after selling)</li></ul></li><li>Traverse the prices array from the last day to the first day.</li><li>For each day:
+<ul><li>Compute the best profit if we are allowed to buy:
+<ul><li>either buy today (use next day’s sell profit minus price)</li><li>or skip today (keep next day’s buy profit)</li></ul></li><li>Compute the best profit if we are allowed to sell:
+<ul><li>either sell today (use profit from two days ahead plus price)</li><li>or skip today (keep next day’s sell profit)</li></ul></li></ul></li><li>Shift the state variables forward to represent the next iteration:
+<ul><li>update <code>dp2_buy</code></li><li>update <code>dp1_buy</code> and <code>dp1_sell</code></li></ul></li><li>After processing all days, <code>dp1_buy</code> represents the maximum profit starting from day <code>0</code> with permission to buy</li><li>Return <code>dp1_buy</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/best-time-to-buy-and-sell-stock-with-cooldown/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Space Optimized) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int maxProfit(int[] prices) {
+        int n = prices.length;
+        int dp1_buy = 0, dp1_sell = 0;
+        int dp2_buy = 0;
+
+        for (int i = n - 1; i &gt;= 0; i--) {
+            int dp_buy = Math.max(dp1_sell - prices[i], dp1_buy);
+            int dp_sell = Math.max(dp2_buy + prices[i], dp1_sell);
+            dp2_buy = dp1_buy;
+            dp1_buy = dp_buy;
+            dp1_sell = dp_sell;
+        }
+
+        return dp1_buy;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/best-time-to-buy-and-sell-stock-with-cooldown/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Space Optimized) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int MaxProfit(int[] prices) {
+        int n = prices.Length;
+        int dp1_buy = 0, dp1_sell = 0;
+        int dp2_buy = 0;
+
+        for (int i = n - 1; i &gt;= 0; i--) {
+            int dp_buy = Math.Max(dp1_sell - prices[i], dp1_buy);
+            int dp_sell = Math.Max(dp2_buy + prices[i], dp1_sell);
+            dp2_buy = dp1_buy;
+            dp1_buy = dp_buy;
+            dp1_sell = dp_sell;
+        }
+
+        return dp1_buy;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Holding, just-sold and resting states distinguish whether buying is currently legal.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>A sale&#x27;s profit cannot fund a purchase on the immediately following day.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Dynamic Programming (Space Optimized). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/buy-and-sell-crypto-with-cooldown.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-longest-common-subsequence.html"><small>← Previous</small><span>Longest Common Subsequence</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-coin-change-ii.html"><small>Next →</small><span>Coin Change II</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

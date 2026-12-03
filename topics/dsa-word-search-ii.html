@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Search II · Knowledge Hub</title>
+<meta name="description" content="Find dictionary words formed by adjacent board cells without reusing a cell.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-word-search-ii">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Tries</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty hard">Hard</span><span class="muted">Tries</span></div><h1>Word Search II</h1><p class="lesson-intro">Find dictionary words formed by adjacent board cells without reusing a cell.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-word-search-ii"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-3">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Find dictionary words formed by adjacent board cells without reusing a cell. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/word-search-ii/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[&quot;ab&quot;, &quot;cd&quot;], [&quot;ab&quot;, &quot;ac&quot;, &quot;ad&quot;]]
+Expected: [&quot;ab&quot;, &quot;ac&quot;]</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Restore visited cells after backtracking and deduplicate a word found on multiple paths.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Board ab/cd</h3><div class="dsa-state"><div class="dsa-cell">trie stores ab,ac,ad</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Start at a</h3><div class="dsa-state"><div class="dsa-cell">right b finds ab</div><div class="dsa-cell">down c finds ac</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Try ad</h3><div class="dsa-state"><div class="dsa-cell">no adjacent d from a → reject</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>A trie node restricts DFS to dictionary prefixes while the visited set protects the current path.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Backtracking (Trie). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Backtracking</a><small class="dsa-role">Baseline</small></td><td><code>O(w * m * n * 4 * 3 ^ t - 1)</code></td><td><code>O(t)</code></td></tr><tr><td><a href="#approach-2">2. Backtracking (Trie + Hash Set)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(m * n * 4 * 3 ^ (t - 1) + s)</code></td><td><code>O(s)</code></td></tr><tr><td><a href="#approach-3">3. Backtracking (Trie)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(m * n * 4 * 3 ^ (t - 1) + s)</code></td><td><code>O(s)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Backtracking</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>For each word, we try to <strong>trace it on the board</strong> by walking through adjacent cells (up/down/left/right).
+To avoid using the same cell twice in one word path, we <strong>temporarily mark the cell as visited</strong>, and then restore it after exploring (classic backtracking).</p>
+<p>If we can match all characters of a word in order, that word is found and added to the result.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Let <code>ROWS</code>, <code>COLS</code> be board dimensions.</li><li>For each <code>word</code> in <code>words</code>:
+<ol><li>Try every cell <code>(r, c)</code> as a possible starting point (only if it matches <code>word[0]</code>).</li><li>Run a <code>DFS</code>/backtracking function <code>backtrack(r, c, i)</code> where:
+<ul><li><code>i</code> = current index in <code>word</code> we need to match.</li><li>Base case: if <code>i == len(word)</code>, return <code>true</code> (whole word matched).</li><li>If out of bounds or board cell doesn't match <code>word[i]</code>, return <code>false</code>.</li><li>Mark the cell as visited (e.g., replace with <code>*</code>).</li><li>Recurse to 4 neighbors with <code>i + 1</code>.</li><li>Restore the original character (undo the choice).</li><li>Return whether any neighbor path succeeded.</li></ul></li><li>If any start cell succeeds, add <code>word</code> to the answer list and stop searching this word.</li></ol></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/word-search-ii/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Backtracking · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public List&lt;String&gt; findWords(char[][] board, String[] words) {
+        int ROWS = board.length, COLS = board[0].length;
+        List&lt;String&gt; res = new ArrayList&lt;&gt;();
+
+        for (String word : words) {
+            boolean flag = false;
+            for (int r = 0; r &lt; ROWS &amp;&amp; !flag; r++) {
+                for (int c = 0; c &lt; COLS; c++) {
+                    if (board[r][c] != word.charAt(0)) continue;
+                    if (backtrack(board, r, c, word, 0)) {
+                        res.add(word);
+                        flag = true;
+                        break;
+                    }
+                }
+            }
+        }
+        return res;
+    }
+
+    private boolean backtrack(char[][] board, int r, int c, String word, int i) {
+        if (i == word.length()) return true;
+        if (r &lt; 0 || c &lt; 0 || r &gt;= board.length ||
+            c &gt;= board[0].length || board[r][c] != word.charAt(i))
+            return false;
+
+        board[r][c] = &#x27;*&#x27;;
+        boolean ret = backtrack(board, r + 1, c, word, i + 1) ||
+                      backtrack(board, r - 1, c, word, i + 1) ||
+                      backtrack(board, r, c + 1, word, i + 1) ||
+                      backtrack(board, r, c - 1, word, i + 1);
+        board[r][c] = word.charAt(i);
+        return ret;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/word-search-ii/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Backtracking · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public List&lt;string&gt; FindWords(char[][] board, string[] words) {
+        int ROWS = board.Length, COLS = board[0].Length;
+        List&lt;string&gt; res = new List&lt;string&gt;();
+
+        foreach (string word in words) {
+            bool flag = false;
+            for (int r = 0; r &lt; ROWS &amp;&amp; !flag; r++) {
+                for (int c = 0; c &lt; COLS; c++) {
+                    if (board[r][c] != word[0]) continue;
+                    if (Backtrack(board, r, c, word, 0)) {
+                        res.Add(word);
+                        flag = true;
+                        break;
+                    }
+                }
+            }
+        }
+        return res;
+    }
+
+    private bool Backtrack(char[][] board, int r, int c, string word, int i) {
+        if (i == word.Length) return true;
+        if (r &lt; 0 || c &lt; 0 || r &gt;= board.Length ||
+            c &gt;= board[0].Length || board[r][c] != word[i])
+            return false;
+
+        board[r][c] = &#x27;*&#x27;;
+        bool ret = Backtrack(board, r + 1, c, word, i + 1) ||
+                   Backtrack(board, r - 1, c, word, i + 1) ||
+                   Backtrack(board, r, c + 1, word, i + 1) ||
+                   Backtrack(board, r, c - 1, word, i + 1);
+        board[r][c] = word[i];
+        return ret;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(w * m * n * 4 * 3 ^ t - 1)</code></li><li>Space complexity: <code>O(t)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>w</code> is the number of words, <code>m</code> is the number of rows, <code>n</code> is the number of columns and <code>t</code> is the maximum length of any word in the array <code>words</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Backtracking (Trie + Hash Set)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>Searching each word separately repeats the same work many times.
+A <strong>Trie (prefix tree)</strong> lets us share work: while walking on the board, we only continue paths that match <strong>some prefix</strong> of the given words.
+So the board <code>DFS</code> explores "possible prefixes", and whenever the Trie node says <strong>this prefix is a complete word</strong>, we record it.</p>
+<p>We also need to avoid reusing the same cell in a single path, so we keep a <strong>visited set</strong> during the current <code>DFS</code> path (and backtrack/remove when returning).</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li><strong>Build a Trie</strong> from all <code>words</code>.
+<ul><li>Each Trie node stores <code>children</code> (next letters) and <code>isWord</code> (<code>true</code> if a word ends here).</li></ul></li><li>Initialize:
+<ul><li><code>res</code> as a set (to avoid duplicates).</li><li><code>visit</code> as a set for the current <code>DFS</code> path.</li></ul></li><li>Define <code>DFS</code> <code>dfs(r, c, node, wordSoFar)</code>:
+<ol><li>If <code>(r,c)</code> is out of bounds, already visited, or <code>board[r][c]</code> is not in <code>node.children</code>, stop.</li><li>Mark <code>(r,c)</code> visited.</li><li>Move Trie pointer: <code>node = node.children[board[r][c]]</code></li><li>Append current char to <code>wordSoFar</code>.</li><li>If <code>node.isWord == true</code>, add <code>wordSoFar</code> to <code>res</code>.</li><li>Recurse to 4 neighbors (up/down/left/right) using the updated <code>node</code> and <code>wordSoFar</code>.</li><li>Backtrack: remove <code>(r,c)</code> from <code>visit</code>.</li></ol></li><li>Run <code>DFS</code> starting from <strong>every cell</strong> <code>(r, c)</code> with the Trie root.</li><li>Return all collected words from <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/word-search-ii/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Backtracking (Trie + Hash Set) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">class TrieNode {
+    Map&lt;Character, TrieNode&gt; children;
+    boolean isWord;
+
+    public TrieNode() {
+        children = new HashMap&lt;&gt;();
+        isWord = false;
+    }
+
+    public void addWord(String word) {
+        TrieNode cur = this;
+        for (char c : word.toCharArray()) {
+            cur.children.putIfAbsent(c, new TrieNode());
+            cur = cur.children.get(c);
+        }
+        cur.isWord = true;
+    }
+}
+
+public class Solution {
+    private Set&lt;String&gt; res;
+    private boolean[][] visit;
+
+    public List&lt;String&gt; findWords(char[][] board, String[] words) {
+        TrieNode root = new TrieNode();
+        for (String word : words) {
+            root.addWord(word);
+        }
+
+        int ROWS = board.length, COLS = board[0].length;
+        res = new HashSet&lt;&gt;();
+        visit = new boolean[ROWS][COLS];
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                dfs(board, r, c, root, &quot;&quot;);
+            }
+        }
+        return new ArrayList&lt;&gt;(res);
+    }
+
+    private void dfs(char[][] board, int r, int c, TrieNode node, String word) {
+        int ROWS = board.length, COLS = board[0].length;
+        if (r &lt; 0 || c &lt; 0 || r &gt;= ROWS ||
+            c &gt;= COLS || visit[r][c] ||
+            !node.children.containsKey(board[r][c])) {
+            return;
+        }
+
+        visit[r][c] = true;
+        node = node.children.get(board[r][c]);
+        word += board[r][c];
+        if (node.isWord) {
+            res.add(word);
+        }
+
+        dfs(board, r + 1, c, node, word);
+        dfs(board, r - 1, c, node, word);
+        dfs(board, r, c + 1, node, word);
+        dfs(board, r, c - 1, node, word);
+
+        visit[r][c] = false;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/word-search-ii/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Backtracking (Trie + Hash Set) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class TrieNode {
+    public Dictionary&lt;char, TrieNode&gt; Children = new Dictionary&lt;char, TrieNode&gt;();
+    public bool IsWord = false;
+
+    public void AddWord(string word) {
+        TrieNode cur = this;
+        foreach (char c in word) {
+            if (!cur.Children.ContainsKey(c)) {
+                cur.Children[c] = new TrieNode();
+            }
+            cur = cur.Children[c];
+        }
+        cur.IsWord = true;
+    }
+}
+
+public class Solution {
+    private HashSet&lt;string&gt; res = new HashSet&lt;string&gt;();
+    private bool[,] visit;
+    public List&lt;string&gt; FindWords(char[][] board, string[] words) {
+        TrieNode root = new TrieNode();
+        foreach (string word in words) {
+            root.AddWord(word);
+        }
+
+        int ROWS = board.Length, COLS = board[0].Length;
+        visit = new bool[ROWS, COLS];
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                Dfs(board, r, c, root, &quot;&quot;);
+            }
+        }
+        return new List&lt;string&gt;(res);
+    }
+
+    private void Dfs(char[][] board, int r, int c, TrieNode node, string word) {
+        int ROWS = board.Length, COLS = board[0].Length;
+        if (r &lt; 0 || c &lt; 0 || r &gt;= ROWS ||
+            c &gt;= COLS || visit[r, c] ||
+            !node.Children.ContainsKey(board[r][c])) {
+            return;
+        }
+
+        visit[r, c] = true;
+        node = node.Children[board[r][c]];
+        word += board[r][c];
+        if (node.IsWord) {
+            res.Add(word);
+        }
+
+        Dfs(board, r + 1, c, node, word);
+        Dfs(board, r - 1, c, node, word);
+        Dfs(board, r, c + 1, node, word);
+        Dfs(board, r, c - 1, node, word);
+
+        visit[r, c] = false;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n * 4 * 3 ^ (t - 1) + s)</code></li><li>Space complexity: <code>O(s)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows, <code>n</code> is the number of columns, <code>t</code> is the maximum length of any word in the array <code>words</code> and <code>s</code> is the sum of the lengths of all the words.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution" open><summary><span class="qa-num">3</span><span>Backtracking (Trie) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We still do <code>DFS</code> on the board, but we guide the <code>DFS</code> using a <strong>Trie</strong> so we only walk paths that match prefixes of the given words.</p>
+<p>This version is faster because it adds <strong>aggressive pruning</strong>:</p>
+<ul><li>Each Trie node keeps <code>refs</code> = "how many words in the dictionary still pass through this node".</li><li>When we successfully find one or more words, each <code>DFS</code> call returns how many new words it found below its current prefix.</li><li>We subtract that count from <code>refs</code> as <code>DFS</code> unwinds, removing the found words from every Trie node on their paths.</li><li>If after removal a node's <code>refs</code> becomes <code>0</code>, that branch is <strong>dead</strong> (no remaining words use it), so we physically cut the pointer from its parent (<code>prev.children[...] = null</code>).
+That prevents future <code>DFS</code> calls from exploring useless prefixes.</li></ul>
+<p>Also, instead of using a visited set, we mark the board in-place:</p>
+<ul><li>Temporarily set <code>board[r][c] = &#x27;*&#x27;</code> while exploring that path.</li><li>Restore it when backtracking.</li></ul>
+<h4 id="a2-what-the-trie-stores">What the Trie stores<a class="anchor" href="#a2-what-the-trie-stores" aria-label="Link">#</a></h4>
+<p>Each node has:</p>
+<ul><li><code>children[26]</code>: next letters (array, faster than hashmap)</li><li><code>idx</code>: index of a word in <code>words</code> if a word ends here, else <code>-1</code></li><li><code>refs</code>: number of “still-alive” words that go through this node (including end words)</li></ul>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li><strong>Build the Trie</strong>:
+<ul><li>Insert every word <code>words[i]</code>.</li><li>While inserting, increment <code>refs</code> on every node along the path.</li><li>At the end node, store <code>idx = i</code>.</li></ul></li><li><strong><code>DFS</code> from every board cell</strong>:
+<ul><li><code>dfs(r, c, node)</code> tries to extend the current Trie path using <code>board[r][c]</code>.</li></ul></li><li><strong><code>DFS</code> rules</strong>:
+<ul><li>Stop if:
+<ul><li>out of bounds, or</li><li>cell is already used in current path (<code>&#x27;*&#x27;</code>), or</li><li>Trie has no child for <code>board[r][c]</code></li></ul></li><li>Otherwise:
+<ol><li>Take letter <code>ch = board[r][c]</code>, move to <code>child = node.children[ch]</code></li><li>Mark cell as visited: <code>board[r][c] = &#x27;*&#x27;</code></li><li>If <code>child.idx != -1</code>, we found a word:
+<ul><li>add <code>words[child.idx]</code> to result</li><li>set <code>child.idx = -1</code> (avoid duplicates)</li><li>initialize <code>found = 1</code></li></ul></li><li>Recurse into 4 neighbors with <code>child</code>, adding their returned counts to <code>found</code></li><li>Decrease <code>child.refs</code> by <code>found</code></li><li>If <code>child.refs == 0</code>, cut this branch from its parent:
+<ul><li><code>node.children[ch] = null</code></li></ul></li><li>Restore the board cell and return <code>found</code> so every ancestor can update its own <code>refs</code></li></ol></li></ul></li><li>After each top-level <code>DFS</code>, decrease <code>root.refs</code> by the returned count.</li><li>Return collected results.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/word-search-ii/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Backtracking (Trie) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">class TrieNode {
+    TrieNode[] children = new TrieNode[26];
+    int idx = -1;
+    int refs = 0;
+
+    public void addWord(String word, int i) {
+        TrieNode cur = this;
+        cur.refs++;
+        for (char c : word.toCharArray()) {
+            int index = c - &#x27;a&#x27;;
+            if (cur.children[index] == null) {
+                cur.children[index] = new TrieNode();
+            }
+            cur = cur.children[index];
+            cur.refs++;
+        }
+        cur.idx = i;
+    }
+}
+
+public class Solution {
+    List&lt;String&gt; res = new ArrayList&lt;&gt;();
+
+    public List&lt;String&gt; findWords(char[][] board, String[] words) {
+        TrieNode root = new TrieNode();
+        for (int i = 0; i &lt; words.length; i++) {
+            root.addWord(words[i], i);
+        }
+
+        for (int r = 0; r &lt; board.length; r++) {
+            for (int c = 0; c &lt; board[0].length; c++) {
+                root.refs -= dfs(board, root, r, c, words);
+            }
+        }
+
+        return res;
+    }
+
+    private int dfs(char[][] board, TrieNode node, int r, int c, String[] words) {
+        if (r &lt; 0 || c &lt; 0 || r &gt;= board.length ||
+            c &gt;= board[0].length || board[r][c] == &#x27;*&#x27; ||
+            node.children[board[r][c] - &#x27;a&#x27;] == null) {
+            return 0;
+        }
+
+        char temp = board[r][c];
+        board[r][c] = &#x27;*&#x27;;
+        TrieNode prev = node;
+        node = node.children[temp - &#x27;a&#x27;];
+        int found = 0;
+        if (node.idx != -1) {
+            res.add(words[node.idx]);
+            node.idx = -1;
+            found++;
+        }
+
+        found += dfs(board, node, r + 1, c, words);
+        found += dfs(board, node, r - 1, c, words);
+        found += dfs(board, node, r, c + 1, words);
+        found += dfs(board, node, r, c - 1, words);
+
+        board[r][c] = temp;
+        node.refs -= found;
+        if (node.refs == 0) {
+            prev.children[temp - &#x27;a&#x27;] = null;
+        }
+        return found;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/word-search-ii/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Backtracking (Trie) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">class TrieNode {
+    public TrieNode[] children = new TrieNode[26];
+    public int idx = -1;
+    public int refs = 0;
+
+    public void AddWord(string word, int i) {
+        TrieNode cur = this;
+        cur.refs++;
+        foreach (char c in word) {
+            int index = c - &#x27;a&#x27;;
+            if (cur.children[index] == null) {
+                cur.children[index] = new TrieNode();
+            }
+            cur = cur.children[index];
+            cur.refs++;
+        }
+        cur.idx = i;
+    }
+}
+
+public class Solution {
+    private List&lt;string&gt; res = new List&lt;string&gt;();
+
+    public List&lt;string&gt; FindWords(char[][] board, string[] words) {
+        TrieNode root = new TrieNode();
+        for (int i = 0; i &lt; words.Length; i++) {
+            root.AddWord(words[i], i);
+        }
+
+        for (int r = 0; r &lt; board.Length; r++) {
+            for (int c = 0; c &lt; board[0].Length; c++) {
+                root.refs -= Dfs(board, root, r, c, words);
+            }
+        }
+
+        return res;
+    }
+
+    private int Dfs(char[][] board, TrieNode node, int r, int c, string[] words) {
+        if (r &lt; 0 || c &lt; 0 || r &gt;= board.Length ||
+            c &gt;= board[0].Length || board[r][c] == &#x27;*&#x27; ||
+            node.children[board[r][c] - &#x27;a&#x27;] == null) {
+            return 0;
+        }
+
+        char temp = board[r][c];
+        board[r][c] = &#x27;*&#x27;;
+        TrieNode prev = node;
+        node = node.children[temp - &#x27;a&#x27;];
+        int found = 0;
+        if (node.idx != -1) {
+            res.Add(words[node.idx]);
+            node.idx = -1;
+            found++;
+        }
+
+        found += Dfs(board, node, r + 1, c, words);
+        found += Dfs(board, node, r - 1, c, words);
+        found += Dfs(board, node, r, c + 1, words);
+        found += Dfs(board, node, r, c - 1, words);
+
+        board[r][c] = temp;
+        node.refs -= found;
+        if (node.refs == 0) {
+            prev.children[temp - &#x27;a&#x27;] = null;
+        }
+        return found;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n * 4 * 3 ^ (t - 1) + s)</code></li><li>Space complexity: <code>O(s)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows, <code>n</code> is the number of columns, <code>t</code> is the maximum length of any word in the array <code>words</code> and <code>s</code> is the sum of the lengths of all the words.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>A trie node restricts DFS to dictionary prefixes while the visited set protects the current path.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Restore visited cells after backtracking and deduplicate a word found on multiple paths.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Backtracking (Trie). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/search-for-word-ii.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-design-add-and-search-words-data-structure.html"><small>← Previous</small><span>Design Add And Search Words Data Structure</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-kth-largest-element-in-a-stream.html"><small>Next →</small><span>Kth Largest Element In a Stream</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

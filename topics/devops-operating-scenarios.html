@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terraform Gates, Pod Diagnosis &amp; Rollout Decisions · Knowledge Hub</title>
+<meta name="description" content="Terraform Gates, Pod Diagnosis &amp; Rollout Decisions through real-project constraints, exact code and checked expected outcomes. Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="devops-operating-scenarios">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧪 Interview Lab: DevOps</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧪 Interview Lab: DevOps</span></div><h1>Terraform Gates, Pod Diagnosis &amp; Rollout Decisions</h1><div class="tags"><a class="tag" href="../index.html?tag=devops">#devops</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=scenario">#scenario</a><a class="tag" href="../index.html?tag=verified">#verified</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">A Terraform plan would replace a production resource</a><a href="#lesson-2">A pod is unhealthy: distinguish the failure before changing it</a><a href="#lesson-3">The canary is healthy by average but its tail is worse</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Terraform Gates, Pod Diagnosis &amp; Rollout Decisions through real-project constraints, exact code and checked expected outcomes.</li><li>Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. A Terraform plan would replace a production resource</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Scenario devops-iac · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="a-terraform-plan-would-replace-a-production-resource">A Terraform plan would replace a production resource<a class="anchor" href="#a-terraform-plan-would-replace-a-production-resource" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> A plan includes delete/create replacement of a production resource. How do you stop accidental destructive promotion and review the exact plan?</p>
+<p><strong>Interview answer.</strong> Validate configuration, generate a saved plan from the reviewed inputs, inspect its machine-readable actions and gate destructive changes on explicit reviewed recovery/approval. Protect state and apply the reviewed saved plan under an appropriate identity.</p>
+<p><strong>Why this works.</strong> The included provider-free terraform_data example passes init, format, validate and plan; it creates only a local plan, with no apply. Its variable validations constrain environment/digest. A policy fixture rejects delete/create replacement in production without approval and a reason, including approval with an empty reason. prevent_destroy is a configuration guard; removing the resource block also removes that protection. Real environments need remote encrypted/locked state, IAM boundaries, drift review, provider/version pinning, policy coverage for indirect changes and protected plan artifacts that can contain sensitive values.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/devops/policies.py">devops/policies.py</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">def allow_plan(plan, environment, approved=False, reason=&#x27;&#x27;):
+    destructive = any(&#x27;delete&#x27; in r[&#x27;change&#x27;][&#x27;actions&#x27;]
+                      for r in plan.get(&#x27;resource_changes&#x27;, []))
+    return not (environment == &#x27;production&#x27; and destructive
+                and not (approved and reason.strip()))</code></pre></div>
+<p><strong>Companion setup: devops/main.tf.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-hcl">Terraform</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-hcl">terraform {
+  required_version = &quot;= 1.14.0&quot;
+}
+variable &quot;environment&quot; {
+  type    = string
+  default = &quot;test&quot;
+  validation {
+    condition     = contains([&quot;test&quot;, &quot;production&quot;], var.environment)
+    error_message = &quot;Use test or production.&quot;
+  }
+}
+variable &quot;artifact_digest&quot; {
+  type    = string
+  default = &quot;sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;
+  validation {
+    condition     = can(regex(&quot;^sha256:[0-9a-f]{64}$&quot;, var.artifact_digest))
+    error_message = &quot;Supply a SHA256 artifact digest.&quot;
+  }
+}
+resource &quot;terraform_data&quot; &quot;release&quot; {
+  input = { environment = var.environment, digest = var.artifact_digest }
+  lifecycle {
+    prevent_destroy = true
+  }
+}</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;create&quot;: true,
+  &quot;replacement&quot;: false,
+  &quot;approval_without_reason&quot;: false,
+  &quot;approved_replacement&quot;: true
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Actual Terraform 1.14 local built-in-resource plan plus policy fixtures; no AWS provider, state apply or infrastructure change. <a href="../coverage-audit.html#devops">See the six-track audit and evidence</a>.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz" data-case="devops-iac"><h3>A Terraform plan would replace a production resource</h3><div class="grid-3"><div class="mini-card a"><h4>1. Review inputs</h4><p>environment + SHA256 digest<br>validate / plan</p></div><div class="mini-card p"><h4>2. Inspect actions</h4><p>delete or replacement?<br>production gate</p></div><div class="mini-card g"><h4>3. Approve concrete plan</h4><p>reason + recovery review<br>no apply in this lab</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">A plan includes delete/create replacement of a production resource. How do you stop accidental destructive promotion and review the exact plan?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Validate configuration, generate a saved plan from the reviewed inputs, inspect its machine-readable actions and gate destructive changes on explicit reviewed recovery/approval. Protect state and apply the reviewed saved plan under an appropriate identity.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>The included provider-free terraform_data example passes init, format, validate and plan; it creates only a local plan, with no apply. Its variable validations constrain environment/digest. A policy fixture rejects delete/create replacement in production without approval and a reason, including approval with an empty reason. prevent_destroy is a configuration guard; removing the resource block also removes that protection. Real environments need remote encrypted/locked state, IAM boundaries, drift review, provider/version pinning, policy coverage for indirect changes and protected plan artifacts that can contain sensitive values.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>What if someone changes variables after review? Does sensitive=true encrypt state? How do imports, moved blocks and drift affect the plan?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. A pod is unhealthy: distinguish the failure before changing it</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Scenario devops-diagnostics · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="a-pod-is-unhealthy-distinguish-the-failure-before-changing-it">A pod is unhealthy: distinguish the failure before changing it<a class="anchor" href="#a-pod-is-unhealthy-distinguish-the-failure-before-changing-it" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> A pod is not ready. Another is restarting, and another cannot pull its image. Which evidence changes your next action?</p>
+<p><strong>Interview answer.</strong> Inspect pod events, current/previous container state, restart counts, readiness response and resource usage. Choose diagnostics for the observed phase instead of repeatedly deleting pods or increasing limits without evidence.</p>
+<p><strong>Why this works.</strong> Synthetic Kubernetes status objects produce separate next steps for OOMKilled, ImagePullBackOff, CrashLoopBackOff and unready status. Use kubectl describe pod &lt;name&gt;, kubectl logs &lt;name&gt; --previous and kubectl get events with the correct namespace/context and authorized access. An OOM kill needs working-set/limit and allocation evidence; image pull failure needs image/registry/network checks; a crash needs exit code and previous logs. CPU throttling, DNS, disk/ephemeral storage and node pressure are additional hypotheses. kubectl top requires a metrics source; a single snapshot cannot prove a leak.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/devops/policies.py">devops/policies.py</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">def diagnose(pod):
+    findings = []
+    for status in pod.get(&#x27;status&#x27;, {}).get(&#x27;containerStatuses&#x27;, []):
+        previous = status.get(&#x27;lastState&#x27;, {}).get(&#x27;terminated&#x27;, {})
+        waiting = status.get(&#x27;state&#x27;, {}).get(&#x27;waiting&#x27;, {})
+        if previous.get(&#x27;reason&#x27;) == &#x27;OOMKilled&#x27;:
+            findings.append(&#x27;Inspect memory limit, working set and allocation/leak profile&#x27;)
+        if waiting.get(&#x27;reason&#x27;) == &#x27;ImagePullBackOff&#x27;:
+            findings.append(&#x27;Inspect image reference, registry credentials and network events&#x27;)
+        if waiting.get(&#x27;reason&#x27;) == &#x27;CrashLoopBackOff&#x27;:
+            findings.append(&#x27;Inspect previous logs, exit code and startup configuration&#x27;)
+        if not status.get(&#x27;ready&#x27;, False):
+            findings.append(&#x27;Inspect readiness response and dependency health before restarting&#x27;)
+    return findings</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;oom&quot;: 1,
+  &quot;pull&quot;: 1,
+  &quot;crash&quot;: 1,
+  &quot;unready&quot;: 1
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Executable diagnostic classification of fixtures; commands are a runbook, not executed against a live cluster. <a href="../coverage-audit.html#devops">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="devops-diagnostics"><h3>A pod is unhealthy: distinguish the failure before changing it</h3><div class="grid-3"><div class="mini-card a"><h4>1. Pull/start</h4><p>ImagePullBackOff or crash<br>events / image / previous logs</p></div><div class="mini-card p"><h4>2. Run</h4><p>OOMKilled<br>limit + working set + profile</p></div><div class="mini-card g"><h4>3. Serve</h4><p>not ready<br>probe + dependency evidence</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">A pod is not ready. Another is restarting, and another cannot pull its image. Which evidence changes your next action?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Inspect pod events, current/previous container state, restart counts, readiness response and resource usage. Choose diagnostics for the observed phase instead of repeatedly deleting pods or increasing limits without evidence.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Synthetic Kubernetes status objects produce separate next steps for OOMKilled, ImagePullBackOff, CrashLoopBackOff and unready status. Use kubectl describe pod &lt;name&gt;, kubectl logs &lt;name&gt; --previous and kubectl get events with the correct namespace/context and authorized access. An OOM kill needs working-set/limit and allocation evidence; image pull failure needs image/registry/network checks; a crash needs exit code and previous logs. CPU throttling, DNS, disk/ephemeral storage and node pressure are additional hypotheses. kubectl top requires a metrics source; a single snapshot cannot prove a leak.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>Why can a pod be Running yet receive no traffic? What if the process exits 0 repeatedly? How do you distinguish an app OOM from node pressure?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. The canary is healthy by average but its tail is worse</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Scenario devops-rollout · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="the-canary-is-healthy-by-average-but-its-tail-is-worse">The canary is healthy by average but its tail is worse<a class="anchor" href="#the-canary-is-healthy-by-average-but-its-tail-is-worse" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> A candidate release has worse p95 and error rate, or the artifact differs from the reviewed digest. Should it be promoted? Is rolling back safe after a schema change?</p>
+<p><strong>Interview answer.</strong> Gate promotion on sufficient representative traffic, explicit latency/error objectives and immutable artifact identity. Validate mixed-version schema compatibility before relying on binary rollback. Abort or pause when the evidence violates the contract.</p>
+<p><strong>Why this works.</strong> The policy accepts a 10,000-request candidate with 0.5% errors and p95 180 ms against a 150 ms baseline. It rejects a 5%-error/600 ms candidate, digest mismatch, incompatible rollback and a ten-request sample. The 1% error/2× p95 thresholds are illustrative. Production requires matched workload/tenant/region comparisons, meaningful observation windows, absolute SLOs, saturation/cost and statistical reasoning; a relative threshold can still accept an already unhealthy baseline. Rollback does not reconstruct dropped data. Use expand-and-contract and a restore/forward-fix plan.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/devops/policies.py">devops/policies.py</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-python">Python</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-python">def promotion_gate(baseline, candidate, digest, expected_digest,
+                   old_binary_accepts_schema):
+    # Example operational guardrails, not a statistical significance test.
+    enough_data = candidate[&#x27;requests&#x27;] &gt;= 1000
+    healthy = (candidate[&#x27;errors&#x27;] / max(candidate[&#x27;requests&#x27;], 1) &lt;= .01
+               and candidate[&#x27;p95_ms&#x27;] &lt;= 2 * baseline[&#x27;p95_ms&#x27;])
+    return (enough_data and healthy and digest == expected_digest
+            and old_binary_accepts_schema)</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;good&quot;: true,
+  &quot;bad&quot;: false,
+  &quot;wrong_digest&quot;: false,
+  &quot;incompatible_rollback&quot;: false,
+  &quot;small_sample&quot;: false
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Executed deterministic policy fixtures; no traffic shift, statistical canary analysis or cloud rollout. <a href="../coverage-audit.html#devops">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="devops-rollout"><h3>The canary is healthy by average but its tail is worse</h3><div class="grid-3"><div class="mini-card a"><h4>1. Compare</h4><p>baseline p95 150 ms<br>candidate traffic + error rate</p></div><div class="mini-card p"><h4>2. Bad candidate</h4><p>p95 600 ms / errors 5%<br>promotion false</p></div><div class="mini-card g"><h4>3. Identity and recovery</h4><p>same reviewed digest<br>old binary accepts schema</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">A candidate release has worse p95 and error rate, or the artifact differs from the reviewed digest. Should it be promoted? Is rolling back safe after a schema change?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Gate promotion on sufficient representative traffic, explicit latency/error objectives and immutable artifact identity. Validate mixed-version schema compatibility before relying on binary rollback. Abort or pause when the evidence violates the contract.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>The policy accepts a 10,000-request candidate with 0.5% errors and p95 180 ms against a 150 ms baseline. It rejects a 5%-error/600 ms candidate, digest mismatch, incompatible rollback and a ten-request sample. The 1% error/2× p95 thresholds are illustrative. Production requires matched workload/tenant/region comparisons, meaningful observation windows, absolute SLOs, saturation/cost and statistical reasoning; a relative threshold can still accept an already unhealthy baseline. Rollback does not reconstruct dropped data. Use expand-and-contract and a restore/forward-fix plan.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>What if canary traffic misses the largest tenant? What if errors are rare? When is a forward fix safer than rollback?</p></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws" target="_blank" rel="noopener noreferrer">GitHub OIDC with AWS</a></li><li><a href="https://kubernetes.io/docs/concepts/workloads/pods/probes/" target="_blank" rel="noopener noreferrer">Kubernetes probes</a></li><li><a href="https://developer.hashicorp.com/terraform/language/meta-arguments/lifecycle" target="_blank" rel="noopener noreferrer">Terraform lifecycle</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/devops-artifact-scenarios.html"><small>← Previous</small><span>CI Identity, Container Artifacts &amp; Safe Draining</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><span></span></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

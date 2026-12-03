@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multithreading Overview · Knowledge Hub</title>
+<meta name="description" content="Threads in one process **share the heap and statics** but each has its **own stack** — shared mutable state is the root of every race and every lock. Classify work first: **CPU-bound** → `Parallel`/`Task.Run` (≈ core count); **I/O-bound** → `async`/`await` (no thread held while waiting). Raw `new Th">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="multithreading-overview">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧵 Multithreading</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧵 Multithreading</span></div><h1>Multithreading Overview</h1><div class="tags"><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=threads">#threads</a><a class="tag" href="../index.html?tag=concurrency">#concurrency</a><a class="tag" href="../index.html?tag=async">#async</a><a class="tag" href="../index.html?tag=performance">#performance</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Multithreading/multithreading.md</code>, <code>Multithreading/Multithreading_Summary.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Processes, shared memory and concurrency</a><a href="#lesson-2">I/O concurrency and CPU parallelism</a><a href="#lesson-3">Coordination, background workers and tool choice</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Threads in one process <strong>share the heap and statics</strong> but each has its <strong>own stack</strong> — shared mutable state is the root of every race and every lock.</li><li>Classify work first: <strong>CPU-bound</strong> → <code>Parallel</code>/<code>Task.Run</code> (≈ core count); <strong>I/O-bound</strong> → <code>async</code>/<code>await</code> (no thread held while waiting).</li><li>Raw <code>new Thread()</code> is rarely right in modern .NET — prefer <code>Task</code>, <code>Parallel</code>, <code>Channel&lt;T&gt;</code> and <code>BackgroundService</code>, which all sit on the ThreadPool.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Processes, shared memory and concurrency</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Identify which memory is shared before discussing threads. Compare concurrency with parallel execution using the process diagram and your foundational examples.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-workers-sharing-one-kitchen">The mental model: workers sharing one kitchen<a class="anchor" href="#the-mental-model-workers-sharing-one-kitchen" aria-label="Link">#</a></h3>
+<p>A <strong>process</strong> is a kitchen: one address space, one set of shelves (the managed heap, statics, loaded assemblies, open handles). A <strong>thread</strong> is a cook in that kitchen: it has its own notepad (its <strong>stack</strong> of local variables and return addresses), its own hands (CPU registers, instruction pointer) and optionally its own drawer (<code>[ThreadStatic]</code> / <code>ThreadLocal&lt;T&gt;</code>), but <strong>every object on the heap is reachable by every cook</strong>. That single fact explains the whole topic:</p>
+<ul><li>Threads are cheap to communicate between (just pass a reference) — and dangerous for the same reason (two cooks grab the same bowl).</li><li>Locals are thread-safe <em>by default</em> because they live on the private stack — <strong>unless</strong> a lambda captures them, which hoists them into a heap-allocated closure shared by every thread that runs the lambda.</li><li>Processes are isolated: to share data across them you need IPC (pipes, sockets, memory-mapped files, a database, a message broker).</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="concurrency--speed-up">Concurrency ≠ speed-up<a class="anchor" href="#concurrency--speed-up" aria-label="Link">#</a></h3>
+<p>Concurrency is about <strong>structure</strong> (several things in progress), parallelism is about <strong>execution</strong> (several things computing at the same instant). The notes' "10 s → 5 s" example works only because <code>Thread.Sleep</code> <em>doesn't use the CPU</em> — it behaves like I/O. Replace the sleeps with real computation on a single core and the threaded version takes ~10 s <strong>plus</strong> context-switch overhead. Rule of thumb:</p>
+<ul><li><strong>CPU-bound</strong> speed-up is capped by core count (and by Amdahl's law: the serial part of the work limits the total gain).</li><li><strong>I/O-bound</strong> "speed-up" comes from <em>overlapping waits</em>, which needs <strong>no extra threads at all</strong> with <code>async</code>/<code>await</code>.</li></ul></div>
+<div class="lesson-note note-body" data-source="Multithreading/multithreading.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="multithreading-fundamentals-in-c---complete-interview-guide">Multithreading Fundamentals in C# - Complete Interview Guide<a class="anchor" href="#multithreading-fundamentals-in-c---complete-interview-guide" aria-label="Link">#</a></h3>
+<hr></details><h3 id="topic-overview">📌 Topic Overview</h3><p><strong>Multithreading</strong> in C# is the capability of the .NET runtime to create and manage multiple concurrent threads of execution within a single application process.</p>
+<p>Multithreading allows applications to perform heavy background computations, handle multiple concurrent requests, and keep User Interfaces (UI) responsive without freezing.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text"> ┌──────────────────────────────────────────────────────────────────────────────────┐
+ │                            PROCESS VS THREAD                                     │
+ ├────────────────────────────────────────┬─────────────────────────────────────────┤
+ │               PROCESS                  │                 THREAD                  │
+ ├────────────────────────────────────────┼─────────────────────────────────────────┤
+ │ Heavyweight OS execution container.    │ Lightweight execution unit within process.│
+ │ Isolated memory address space.         │ Shares process heap memory with siblings.│
+ │ Expensive context switches.            │ Inexpensive context switches.           │
+ └────────────────────────────────────────┴─────────────────────────────────────────┘</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/multithreading.md"><h3 id="concurrency-vs-parallelism">⚡ Concurrency vs. Parallelism</h3><div class="table-wrap"><table><thead><tr><th>Concept</th><th>Description</th><th>Hardware Behavior</th></tr></thead><tbody><tr><td><strong>Concurrency</strong></td><td>Managing multiple tasks at the same time by interleaving execution.</td><td>Can run on a <strong>Single Core CPU</strong> via context switching.</td></tr><tr><td><strong>Parallelism</strong></td><td>Executing multiple tasks <strong>simultaneously</strong> at the exact same physical instant.</td><td>Requires <strong>Multi-Core CPUs</strong> (e.g. Core 1 runs Task A, Core 2 runs Task B).</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/multithreading.md"><h3 id="code-example-single-threaded-vs-multi-threaded-execution">💻 Code Example: Single-Threaded vs. Multi-Threaded Execution</h3><h5 id="scenario-executing-3-independent-tasks">Scenario: Executing 3 independent tasks.<a class="anchor" href="#scenario-executing-3-independent-tasks" aria-label="Link">#</a></h5>
+<h6 id="single-threaded-sequential-execution---total-time--10s">❌ Single-Threaded (Sequential execution - Total Time = 10s):<a class="anchor" href="#single-threaded-sequential-execution---total-time--10s" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public static void RunSequentially()
+{
+    TaskA(); // Takes 3s
+    TaskB(); // Takes 5s (Database delay)
+    TaskC(); // Takes 2s
+    // Total execution time: 3s + 5s + 2s = 10 seconds!
+}</code></pre></div>
+<h6 id="multi-threaded-concurrent-execution---total-time--5s">✅ Multi-Threaded (Concurrent execution - Total Time ≈ 5s):<a class="anchor" href="#multi-threaded-concurrent-execution---total-time--5s" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Threading;
+
+public class Program
+{
+    public static void Main()
+    {
+        Console.WriteLine(&quot;Main Thread Started...&quot;);
+
+        Thread t1 = new Thread(TaskA) { Name = &quot;Worker-A&quot; };
+        Thread t2 = new Thread(TaskB) { Name = &quot;Worker-B&quot; };
+        Thread t3 = new Thread(TaskC) { Name = &quot;Worker-C&quot; };
+
+        // All 3 tasks execute concurrently on separate threads!
+        t1.Start();
+        t2.Start();
+        t3.Start();
+
+        t1.Join();
+        t2.Join();
+        t3.Join();
+
+        Console.WriteLine(&quot;All tasks completed concurrently!&quot;);
+    }
+
+    private static void TaskA()
+    {
+        Console.WriteLine(&quot;[TaskA] Started&quot;);
+        Thread.Sleep(3000);
+        Console.WriteLine(&quot;[TaskA] Ended&quot;);
+    }
+
+    private static void TaskB()
+    {
+        Console.WriteLine(&quot;[TaskB] Started&quot;);
+        Thread.Sleep(5000);
+        Console.WriteLine(&quot;[TaskB] Ended&quot;);
+    }
+
+    private static void TaskC()
+    {
+        Console.WriteLine(&quot;[TaskC] Started&quot;);
+        Thread.Sleep(2000);
+        Console.WriteLine(&quot;[TaskC] Ended&quot;);
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/Multithreading_Summary.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="c-multithreading--synchronization---master-revision-summary">C# Multithreading &amp; Synchronization - Master Revision Summary<a class="anchor" href="#c-multithreading--synchronization---master-revision-summary" aria-label="Link">#</a></h3>
+<hr></details><h3 id="master-concept-map">📌 Master Concept Map</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">                               ┌─────────────────────────────┐
+                               │  MULTITHREADING IN C#       │
+                               └──────────────┬──────────────┘
+                                              │
+         ┌────────────────────────────────────┼────────────────────────────────────┐
+         ▼                                    ▼                                    ▼
+┌─────────────────┐                  ┌─────────────────┐                  ┌─────────────────┐
+│ Thread Basics   │                  │ Synchronization │                  │ Thread Pooling  │
+├─────────────────┤                  ├─────────────────┤                  ├─────────────────┤
+│ Process vs      │                  │ Exclusive vs    │                  │ ThreadPool      │
+│ Thread          │                  │ Non-Exclusive   │                  │ Background      │
+│ Foreground vs   │                  │ lock / Monitor  │                  │ Worker Threads  │
+│ Background      │                  │ Mutex /         │                  │ Task.Run()      │
+│ Thread.Join()   │                  │ Semaphore(Slim) │                  │ Async / Await   │
+└─────────────────┘                  └─────────────────┘                  └─────────────────┘</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/Multithreading_Summary.md"><h3 id="1-multithreading-basics--core-definitions">🚀 1. Multithreading Basics &amp; Core Definitions</h3><ul><li><strong>Process</strong>: Heavyweight OS execution container with an isolated virtual memory space.</li><li><strong>Thread</strong>: Lightweight unit of execution inside a process sharing the same heap memory space with sibling threads.</li><li><strong>Concurrency vs Parallelism</strong>:
+<ul><li><em>Concurrency</em>: Interleaved execution on one or more CPU cores.</li><li><em>Parallelism</em>: Simultaneous execution at the exact same physical instant on multi-core CPUs.</li></ul></li><li><strong>Foreground vs Background Threads</strong>:
+<ul><li><em>Foreground</em>: Keeps the app process alive until finished (<code>new Thread()</code>).</li><li><em>Background</em>: Terminated abruptly when all foreground threads exit (<code>ThreadPool</code> threads, <code>Task</code>s).</li></ul></li></ul>
+<hr></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>Process vs thread: what is shared, what is private</h3>
+  <p class="viz-sub">All threads of a process see the same heap and statics; each thread owns its stack, registers and thread-local slots.</p>
+  <svg viewBox="0 0 860 400" role="img" aria-label="Process A contains a shared heap and static area and three threads each with a private stack; Process B is isolated and can only communicate through IPC">
+    <defs>
+      <marker id="multithreading-overview-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-a"/></marker>
+      <marker id="multithreading-overview-arr-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-r"/></marker>
+    </defs>
+    <rect x="14" y="14" width="600" height="372" rx="14" class="s-box"/>
+    <text x="314" y="40" text-anchor="middle" class="s-tb">Process A — one virtual address space</text>
+    <rect x="34" y="56" width="560" height="96" rx="10" class="s-box-g"/>
+    <text x="314" y="80" text-anchor="middle" class="s-tb">SHARED: managed heap · static fields · loaded code · handles</text>
+    <rect x="54" y="94" width="120" height="40" rx="6" class="s-box"/>
+    <text x="114" y="119" text-anchor="middle" class="s-mono">Order #42</text>
+    <rect x="194" y="94" width="150" height="40" rx="6" class="s-box"/>
+    <text x="269" y="119" text-anchor="middle" class="s-mono">static _cache</text>
+    <rect x="364" y="94" width="210" height="40" rx="6" class="s-box-r"/>
+    <text x="469" y="119" text-anchor="middle" class="s-mono">closure { int i }</text>
+    <rect x="34" y="210" width="170" height="160" rx="10" class="s-box-a"/>
+    <text x="119" y="234" text-anchor="middle" class="s-tb">Thread 1 (Main)</text>
+    <text x="119" y="258" text-anchor="middle" class="s-tm">own stack: locals, frames</text>
+    <text x="119" y="278" text-anchor="middle" class="s-tm">own registers / IP</text>
+    <text x="119" y="298" text-anchor="middle" class="s-tm">ThreadLocal slots</text>
+    <text x="119" y="340" text-anchor="middle" class="s-mono">var total = 0;</text>
+    <rect x="229" y="210" width="170" height="160" rx="10" class="s-box-a"/>
+    <text x="314" y="234" text-anchor="middle" class="s-tb">Thread 2</text>
+    <text x="314" y="258" text-anchor="middle" class="s-tm">own stack: locals, frames</text>
+    <text x="314" y="278" text-anchor="middle" class="s-tm">own registers / IP</text>
+    <text x="314" y="298" text-anchor="middle" class="s-tm">ThreadLocal slots</text>
+    <text x="314" y="340" text-anchor="middle" class="s-mono">var order = ...;</text>
+    <rect x="424" y="210" width="170" height="160" rx="10" class="s-box-a"/>
+    <text x="509" y="234" text-anchor="middle" class="s-tb">Thread 3 (pool)</text>
+    <text x="509" y="258" text-anchor="middle" class="s-tm">own stack: locals, frames</text>
+    <text x="509" y="278" text-anchor="middle" class="s-tm">own registers / IP</text>
+    <text x="509" y="298" text-anchor="middle" class="s-tm">ThreadLocal slots</text>
+    <text x="509" y="340" text-anchor="middle" class="s-mono">var order = ...;</text>
+    <line x1="119" y1="206" x2="114" y2="138" class="s-line-a" marker-end="url(#multithreading-overview-arr)"/>
+    <line x1="314" y1="206" x2="130" y2="138" class="s-line-a" marker-end="url(#multithreading-overview-arr)"/>
+    <line x1="509" y1="206" x2="140" y2="138" class="s-line-a" marker-end="url(#multithreading-overview-arr)"/>
+    <text x="594" y="180" text-anchor="end" class="s-ta">same reference → race risk</text>
+    <rect x="660" y="56" width="186" height="150" rx="14" class="s-box-p"/>
+    <text x="753" y="86" text-anchor="middle" class="s-tb">Process B</text>
+    <text x="753" y="110" text-anchor="middle" class="s-tm">separate address space</text>
+    <text x="753" y="130" text-anchor="middle" class="s-tm">own heap, own threads</text>
+    <text x="753" y="150" text-anchor="middle" class="s-tm">cannot see Order #42</text>
+    <line x1="620" y1="300" x2="742" y2="212" class="s-line-r s-dash" marker-end="url(#multithreading-overview-arr-r)"/>
+    <text x="736" y="262" text-anchor="middle" class="s-tr">IPC only:</text>
+    <text x="736" y="280" text-anchor="middle" class="s-tm">pipes · sockets · MMF</text>
+    <text x="736" y="298" text-anchor="middle" class="s-tm">named Mutex · DB · queue</text>
+  </svg>
+  <p class="viz-cap">The red box is the classic trap: a captured loop variable lives in a heap closure, so it is shared by every thread that runs the lambda.</p>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">What is the difference between a process and a thread, and what do threads in the same process share?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A process is an OS container with its own isolated virtual address space, handles and security context; a thread is a schedulable unit of execution inside a process. Threads of one process <strong>share</strong> the managed heap, static fields, loaded code and handles, but each has its <strong>own</strong> stack (locals, call frames), CPU register state and thread-local storage. That sharing makes inter-thread communication cheap and is exactly why shared mutable objects need synchronization; processes need IPC to communicate.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Container vs worker → what's shared vs private → consequence.</em> "A process is the isolation boundary, a thread is the unit the scheduler runs. Threads share the heap and statics but each has a private stack, so locals are safe and shared objects aren't — that's why we need locks or immutable data. Crossing processes needs IPC such as pipes, sockets or a named Mutex."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Are local variables always thread-safe?</strong> Only if not captured by a lambda/async state machine shared across threads, and only the variable — not the object it references.</li><li><strong>Why is a thread switch cheaper than a process switch?</strong> Same address space, so no page-table/TLB switch; it's still a kernel transition though.</li><li><strong>What is <code>ThreadLocal&lt;T&gt;</code> / <code>[ThreadStatic]</code>?</strong> Per-thread copies of a static; beware with the ThreadPool and <code>async</code> (use <code>AsyncLocal&lt;T&gt;</code> to flow with the logical call).</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">Explain concurrency vs parallelism with a .NET example of each.</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><strong>Concurrency</strong> means multiple tasks are <em>in progress</em> during overlapping time periods — possible on one core by interleaving, and the essence of async I/O (e.g., <code>Task.WhenAll</code> over three HTTP calls on a single thread). <strong>Parallelism</strong> means multiple computations execute <em>at the same instant</em> on different cores (e.g., <code>Parallel.ForEach</code> resizing images). Parallelism is a subset of concurrency; you can have concurrency with zero parallelism.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Give a one-liner each, then a concrete .NET API for each, then the punchline: "Concurrency is about dealing with many things, parallelism about doing many things at once — async I/O is concurrency without needing more threads."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does multithreading speed up CPU work on one core?</strong> No — it adds context-switch overhead.</li><li><strong>What limits parallel speed-up?</strong> Core count, Amdahl's law (serial portion), memory bandwidth, lock contention, false sharing.</li><li><strong>Is async parallel?</strong> Not inherently; <code>await</code> frees the thread, the I/O happens in the OS/hardware.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. I/O concurrency and CPU parallelism</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Choose the execution model from the workload. The paired API and batch examples show why waiting for I/O and spending CPU time need different resource budgets.</p>
+<div class="lesson-note note-body" data-source="Multithreading/multithreading.md"><h3 id="the-net-concurrency-evolution">🚀 The .NET Concurrency Evolution</h3><p>Over the years, C# has evolved its concurrency model for higher abstraction and performance:</p>
+<ol><li><strong>C# 1.0 — Raw <code>Thread</code> Class</strong>: Manual creation of OS threads (<code>new Thread()</code>). High memory overhead (~1MB per thread), error-prone.</li><li><strong>C# 2.0 — <code>ThreadPool</code></strong>: Managed collection of reusable worker threads. Eliminates per-task thread creation overhead.</li><li><strong>C# 4.0 — Task Parallel Library (TPL)</strong>: <code>Task</code> and <code>Task&lt;TResult&gt;</code> abstractions over the ThreadPool, supporting continuations and cancellation.</li><li><strong>C# 5.0 — <code>async</code> / <code>await</code></strong>: Non-blocking asynchronous pattern for I/O-bound operations without thread blocking.</li></ol>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/Multithreading_Summary.md"><h3 id="2-thread-lifecycle--control">🔄 2. Thread Lifecycle &amp; Control</h3><ul><li><strong>States</strong>: <code>Unstarted</code> ➔ <code>Running</code> ➔ <code>WaitSleepJoin</code> ➔ <code>Stopped</code>.</li><li><strong><code>Thread.Join()</code></strong>: Blocks calling thread until target thread completes execution.</li><li><strong><code>Thread.IsAlive</code></strong>: Returns <code>true</code> if thread is active/running, <code>false</code> otherwise.</li><li><strong>Obsolete APIs</strong>: Avoid <code>Thread.Abort()</code> / <code>Thread.Suspend()</code>. Use <strong><code>CancellationToken</code></strong> for safe cooperative cancellation.</li></ul>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1--io-bound-fan-out-in-an-api-no-threads-consumed-while-waiting">Real-world example 1 — I/O-bound fan-out in an API (no threads consumed while waiting)<a class="anchor" href="#real-world-example-1--io-bound-fan-out-in-an-api-no-threads-consumed-while-waiting" aria-label="Link">#</a></h3>
+<p>A product page needs price, stock and reviews from three downstream services. Threads would just sit blocked on sockets; <code>async</code> lets the request thread go back to the pool while the network does the work:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public async Task&lt;ProductPageDto&gt; GetProductPageAsync(int id, CancellationToken ct)
+{
+    Task&lt;Price&gt;   priceTask   = _pricing.GetPriceAsync(id, ct);     // all three requests are in flight now
+    Task&lt;Stock&gt;   stockTask   = _inventory.GetStockAsync(id, ct);
+    Task&lt;Review[]&gt; reviewTask = _reviews.GetTopReviewsAsync(id, ct);
+
+    await Task.WhenAll(priceTask, stockTask, reviewTask);           // total ≈ slowest call, 0 threads blocked
+
+    return new ProductPageDto(await priceTask, await stockTask, await reviewTask);
+}</code></pre></div></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2--cpu-bound-batch-with-bounded-parallelism">Real-world example 2 — CPU-bound batch with bounded parallelism<a class="anchor" href="#real-world-example-2--cpu-bound-batch-with-bounded-parallelism" aria-label="Link">#</a></h3>
+<p>Generating thumbnails for 5,000 uploaded images is pure CPU. Use the cores you have, no more, and support cancellation:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">var options = new ParallelOptions
+{
+    MaxDegreeOfParallelism = Environment.ProcessorCount,   // &gt; cores = more switching, not more speed
+    CancellationToken = ct
+};
+
+Parallel.ForEach(imagePaths, options, path =&gt;
+{
+    using var image = Image.Load(path);                     // locals → each worker&#x27;s own stack/objects
+    image.Mutate(x =&gt; x.Resize(320, 0));
+    image.Save(ThumbnailPath(path));
+});</code></pre></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Concurrency vs parallelism vs async I/O</h3>
+  <p class="viz-sub">Same three jobs (A = 3 units, B = 5, C = 2) scheduled three different ways.</p>
+  <svg viewBox="0 0 860 330" role="img" aria-label="Timeline comparing single-core interleaving, multi-core parallel execution, and async I/O where no thread is held during the wait">
+    <text x="16" y="24" class="s-tb">① 1 core, 3 CPU-bound threads — concurrent, NOT faster (≈10 units + switches)</text>
+    <rect x="16"  y="36" width="60" height="30" rx="4" class="s-box-a"/><text x="46"  y="56" text-anchor="middle" class="s-t">A</text>
+    <rect x="80"  y="36" width="60" height="30" rx="4" class="s-box-p"/><text x="110" y="56" text-anchor="middle" class="s-t">B</text>
+    <rect x="144" y="36" width="60" height="30" rx="4" class="s-box-g"/><text x="174" y="56" text-anchor="middle" class="s-t">C</text>
+    <rect x="208" y="36" width="60" height="30" rx="4" class="s-box-a"/><text x="238" y="56" text-anchor="middle" class="s-t">A</text>
+    <rect x="272" y="36" width="60" height="30" rx="4" class="s-box-p"/><text x="302" y="56" text-anchor="middle" class="s-t">B</text>
+    <rect x="336" y="36" width="60" height="30" rx="4" class="s-box-g"/><text x="366" y="56" text-anchor="middle" class="s-t">C</text>
+    <rect x="400" y="36" width="60" height="30" rx="4" class="s-box-a"/><text x="430" y="56" text-anchor="middle" class="s-t">A</text>
+    <rect x="464" y="36" width="60" height="30" rx="4" class="s-box-p"/><text x="494" y="56" text-anchor="middle" class="s-t">B</text>
+    <rect x="528" y="36" width="60" height="30" rx="4" class="s-box-p"/><text x="558" y="56" text-anchor="middle" class="s-t">B</text>
+    <rect x="592" y="36" width="60" height="30" rx="4" class="s-box-p"/><text x="622" y="56" text-anchor="middle" class="s-t">B</text>
+    <text x="16" y="86" class="s-tr">↑ a context switch between every slice — pure overhead, no speed-up</text>
+
+    <text x="16" y="114" class="s-tb">② 3 cores — truly parallel (≈5 units = longest job)</text>
+    <text x="16" y="146" class="s-tm">Core 1</text><rect x="80" y="128" width="180" height="26" rx="4" class="s-box-a"/><text x="170" y="146" text-anchor="middle" class="s-t">A (3)</text>
+    <text x="16" y="178" class="s-tm">Core 2</text><rect x="80" y="160" width="300" height="26" rx="4" class="s-box-p"/><text x="230" y="178" text-anchor="middle" class="s-t">B (5)</text>
+    <text x="16" y="210" class="s-tm">Core 3</text><rect x="80" y="192" width="120" height="26" rx="4" class="s-box-g"/><text x="140" y="210" text-anchor="middle" class="s-t">C (2)</text>
+
+    <text x="16" y="256" class="s-tb">③ I/O-bound with async — the waits overlap, threads are free meanwhile</text>
+    <text x="16" y="288" class="s-tm">1 thread</text>
+    <rect x="80"  y="270" width="24" height="26" rx="4" class="s-box-y"/>
+    <rect x="108" y="270" width="24" height="26" rx="4" class="s-box-y"/>
+    <rect x="136" y="270" width="24" height="26" rx="4" class="s-box-y"/>
+    <rect x="164" y="270" width="216" height="26" rx="4" class="s-box s-dash"/>
+    <text x="272" y="288" text-anchor="middle" class="s-tm">network/disk busy · 0 threads blocked</text>
+    <rect x="384" y="270" width="24" height="26" rx="4" class="s-box-y"/>
+    <text x="400" y="320" text-anchor="middle" class="s-tm">continuation</text>
+    <text x="122" y="320" text-anchor="middle" class="s-tm">start A, B, C</text>
+    <text x="620" y="288" class="s-tg">thread served other requests here</text>
+  </svg>
+  <p class="viz-cap">The notes' "10 s → 5 s" result is case ③ in disguise: <code>Thread.Sleep</code> doesn't use CPU, so three threads overlap the waits. With async you'd get the same 5 s using zero blocked threads.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">How do you decide between <code>Task.Run</code>, <code>async</code>/<code>await</code>, <code>Parallel.ForEach</code> and a dedicated <code>Thread</code>?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>First classify the work. <strong>I/O-bound</strong> → <code>async</code>/<code>await</code> end to end (no thread is held while waiting); never wrap sync I/O in <code>Task.Run</code> on a server. <strong>CPU-bound collection processing</strong> → <code>Parallel.ForEach</code>/PLINQ with a bounded degree of parallelism. <strong>Offloading CPU work from a UI thread</strong> → <code>await Task.Run(...)</code>. A <strong>dedicated <code>Thread</code></strong> (or <code>TaskCreationOptions.LongRunning</code>) only for long-lived blocking loops, STA/COM requirements or custom stack size/priority — otherwise you'd starve or bypass the ThreadPool for no gain.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Use a decision tree: <em>wait vs compute → server vs UI → short vs forever.</em> Mention that in ASP.NET Core <code>Task.Run</code> just moves work from one pool thread to another, adding overhead without freeing anything.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why not <code>Task.Run</code> in an ASP.NET Core controller?</strong> Request already runs on a pool thread; hopping adds cost and can worsen starvation.</li><li><strong><code>Parallel.ForEachAsync</code> vs <code>Task.WhenAll</code>?</strong> <code>ForEachAsync</code> bounds concurrency (<code>MaxDegreeOfParallelism</code>); <code>WhenAll</code> over 10,000 tasks starts them all at once.</li><li><strong>What does <code>LongRunning</code> do?</strong> Hints the default scheduler to create a dedicated thread instead of using a pool worker.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">What is context switching and how do you recognise too much of it?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A context switch is the OS saving one thread's registers/stack pointer and restoring another's so it can run on that core. It costs kernel time plus cache/TLB warm-up for the new thread, and does no useful work. Excessive switching (oversubscription — far more runnable threads than cores — or heavy lock contention) shows up as high CPU with low throughput, a large "context switches/sec" counter, and many threads in the process. The fix is fewer runnable threads: bounded parallelism, async I/O instead of blocking threads, and shorter/less contended locks.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Define → cost → symptom → fix.</em> Tie it back to design: "I size CPU work to the core count and use async for waits, so the scheduler isn't juggling hundreds of runnable threads."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is a blocked thread costing CPU?</strong> Not CPU, but memory (stack), kernel object and a pool slot — that's why blocking hurts scalability.</li><li><strong>How do you measure it?</strong> PerfMon/<code>dotnet-counters</code> (thread count, ThreadPool queue length, lock contention count), OS context-switch counters.</li><li><strong>Spinning vs blocking?</strong> Spinning avoids a switch for very short waits but burns CPU; <code>SpinWait</code>/<code>SemaphoreSlim</code> spin briefly before blocking.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Coordination, background workers and tool choice</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">A safe worker needs ownership, bounded input and a shutdown contract. Connect that lifecycle to synchronization choices, deadlock prevention and thread-pool capacity.</p>
+<div class="lesson-note note-body" data-source="Multithreading/multithreading.md"><h3 id="interview-questions--answers">🎯 Interview Questions &amp; Answers</h3><h5 id="q1-what-is-context-switching-and-why-is-it-expensive">Q1: What is Context Switching and why is it expensive?<a class="anchor" href="#q1-what-is-context-switching-and-why-is-it-expensive" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer</strong>: Context switching is the process where the OS CPU scheduler saves the execution state (registers, stack pointer) of an active thread and restores the state of another thread. Excessive context switching consumes CPU cycles without performing real application work (Thread Thrashing).</li></ul>
+<h5 id="q2-what-is-the-difference-between-cpu-bound-and-io-bound-operations">Q2: What is the difference between CPU-Bound and I/O-Bound operations?<a class="anchor" href="#q2-what-is-the-difference-between-cpu-bound-and-io-bound-operations" aria-label="Link">#</a></h5>
+<ul><li><strong>CPU-Bound</strong>: Heavy mathematical calculations, image processing, data compression. Best handled using <strong>Parallel Tasks / ThreadPool (<code>Task.Run</code>)</strong>.</li><li><strong>I/O-Bound</strong>: File access, database queries, network HTTP requests. Best handled using <strong>Non-blocking <code>async</code> / <code>await</code></strong> (Zero thread overhead while waiting).</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/multithreading.md"><h3 id="notes--best-practices-summary">📝 Notes &amp; Best Practices Summary</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">===================================================================================
+                   MULTITHREADING FUNDAMENTALS CHEAT SHEET
+===================================================================================
+
+• Process vs Thread       ➜ Process = App container; Thread = Lightweight execution unit.
+• Concurrency             ➜ Interleaved execution (1 or more cores).
+• Parallelism             ➜ Simultaneous execution at the exact same instant (Multi-core).
+• CPU-Bound Tasks         ➜ Use Task.Run() / ThreadPool.
+• I/O-Bound Tasks         ➜ Use async/await without blocking threads.
+===================================================================================</code></pre></div></div>
+<div class="lesson-note note-body" data-source="Multithreading/Multithreading_Summary.md"><h3 id="3-thread-synchronization-primitives-matrix">🔒 3. Thread Synchronization Primitives Matrix</h3><div class="table-wrap"><table><thead><tr><th>Primitive</th><th>Type</th><th>Scope</th><th>Concurrency Limit</th><th>Primary Enterprise Use Case</th></tr></thead><tbody><tr><td><strong><code>lock</code></strong></td><td>Exclusive</td><td>In-Process</td><td>1 Thread</td><td>Simple thread-safe critical sections.</td></tr><tr><td><strong><code>Monitor</code></strong></td><td>Exclusive</td><td>In-Process</td><td>1 Thread</td><td>Advanced locking with timeouts (<code>TryEnter</code>) &amp; signaling (<code>Wait</code>/<code>Pulse</code>).</td></tr><tr><td><strong><code>Mutex</code></strong></td><td>Exclusive</td><td>Cross-Process</td><td>1 Thread</td><td>Single-instance app enforcement (<code>Global\MutexName</code>).</td></tr><tr><td><strong><code>Semaphore</code></strong></td><td>Non-Exclusive</td><td>Cross-Process</td><td>$N$ Threads</td><td>Limiting external system resource access.</td></tr><tr><td><strong><code>SemaphoreSlim</code></strong></td><td>Non-Exclusive</td><td>In-Process</td><td>$N$ Threads</td><td>In-app rate limiting &amp; async HTTP throttling (<code>WaitAsync</code>).</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/Multithreading_Summary.md"><h3 id="4-deadlocks--prevention">🛑 4. Deadlocks &amp; Prevention</h3><p>A <strong>Deadlock</strong> occurs when two or more threads are permanently blocked waiting for each other's locks.</p>
+<h5 id="4-coffman-conditions">4 Coffman Conditions<a class="anchor" href="#4-coffman-conditions" aria-label="Link">#</a></h5>
+<ol><li><strong>Mutual Exclusion</strong>: Non-shareable resource locks.</li><li><strong>Hold and Wait</strong>: Thread holds resource while waiting for another.</li><li><strong>No Preemption</strong>: Resources cannot be forcibly taken.</li><li><strong>Circular Wait</strong>: Closed chain of dependency (A waits B, B waits A).</li></ol>
+<h5 id="prevention-techniques">Prevention Techniques<a class="anchor" href="#prevention-techniques" aria-label="Link">#</a></h5>
+<ol><li><strong>Lock Ordering Hierarchy</strong>: Always acquire locks in the exact same global order across all threads.</li><li><strong>Timeouts</strong>: Use <code>Monitor.TryEnter(lockObj, timeout)</code> instead of indefinite blocking <code>lock</code>.</li></ol>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/Multithreading_Summary.md"><h3 id="5-rapid-revision-cheat-sheet">🎯 5. Rapid Revision Cheat Sheet</h3><ul><li>✔ <strong><code>lock</code> internally converts to</strong>: <code>Monitor.Enter(obj, ref lockTaken)</code> inside <code>try...finally { Monitor.Exit(obj); }</code>.</li><li>✔ <strong>Always lock on</strong>: <code>private readonly object _lockObj = new object();</code>.</li><li>❌ <strong>Never lock on</strong>: <code>this</code>, <code>typeof(MyClass)</code>, or string literals (<code>&quot;myString&quot;</code>).</li><li>✔ <strong><code>Sleep()</code> vs <code>Wait()</code></strong>: <code>Thread.Sleep()</code> retains held locks; <code>Monitor.Wait()</code> releases held lock and waits for <code>Pulse()</code>.</li><li>✔ <strong><code>ThreadPool</code></strong>: Recycles background threads to eliminate ~1MB stack memory overhead per task.</li><li>✔ <strong>Modern .NET Standard</strong>: Prefer <code>Task.Run()</code> and <code>async</code>/<code>await</code> over raw <code>new Thread()</code>.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/Multithreading_Summary.md"><h3 id="6-modern-net-concurrency-learning-roadmap">🗺️ 6. Modern .NET Concurrency Learning Roadmap</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">[ Raw Threading ] ──► [ ThreadPool ] ──► [ TPL (Task/Task&lt;T&gt;) ] ──► [ async / await ] ──► [ Concurrent Collections / Channels ]</code></pre></div></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-3--a-long-lived-background-consumer-the-modern-worker-thread">Real-world example 3 — a long-lived background consumer (the modern "worker thread")<a class="anchor" href="#real-world-example-3--a-long-lived-background-consumer-the-modern-worker-thread" aria-label="Link">#</a></h3>
+<p>Instead of <code>new Thread(Loop) { IsBackground = true }</code>, a hosted service reading from a <code>Channel&lt;T&gt;</code> gives you lifetime management, graceful shutdown and back-pressure:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public sealed class EmailDispatcher(Channel&lt;EmailMessage&gt; queue, ISmtpSender smtp) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        await foreach (var msg in queue.Reader.ReadAllAsync(stoppingToken))
+            await smtp.SendAsync(msg, stoppingToken);       // thread returned to the pool between messages
+    }
+}
+// Program.cs
+builder.Services.AddSingleton(Channel.CreateBounded&lt;EmailMessage&gt;(1_000));
+builder.Services.AddHostedService&lt;EmailDispatcher&gt;();</code></pre></div>
+<blockquote class="note-quote callout-gotcha"><p><strong>Captured loop variables are shared heap state.</strong> <code>for (int i = 0; i &lt; 3; i++) new Thread(() =&gt; Console.WriteLine(i)).Start();</code> can print <code>3 3 3</code> because all lambdas share <em>one</em> hoisted <code>i</code>. Copy it (<code>int n = i;</code>) or use <code>foreach</code> (C# 5+ gives each iteration a fresh variable). The same trap silently corrupts counters, lists and <code>Dictionary</code> instances captured by parallel lambdas.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong>More threads is not more throughput.</strong> Blocking a ThreadPool thread on I/O (<code>.Result</code>, <code>Thread.Sleep</code>, sync DB calls) forces the pool to inject new threads slowly (roughly one or two per second once past the minimum), so a burst of traffic causes <strong>thread-pool starvation</strong>: low CPU, climbing latency, timeouts. Fix the blocking, don't raise <code>SetMinThreads</code> as a cure.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><strong><code>static</code> mutable fields are process-wide.</strong> A "harmless" <code>static List&lt;string&gt; _cache</code> or <code>static int _counter</code> in a singleton service is touched by every request thread in ASP.NET Core. Use <code>ConcurrentDictionary</code>, <code>Interlocked</code>, <code>IMemoryCache</code>, or a lock — see the Thread Synchronization page.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="corrections--nuances-to-the-notes">Corrections &amp; nuances to the notes<a class="anchor" href="#corrections--nuances-to-the-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> the <code>ThreadPool</code> is not a C# 2.0 feature — <code>System.Threading.ThreadPool</code> shipped with <strong>.NET Framework 1.0</strong>. The evolution list mixes language versions (C# 5 <code>async</code>/<code>await</code>) with library features (TPL is .NET 4.0); the order is right, the labels aren't.</li><li><strong>Correction:</strong> in modern .NET "~1 MB per thread" is <strong>reserved virtual address space</strong>, not committed RAM — pages are committed as the stack grows. The real costs of a thread are kernel objects, creation/teardown time, GC stack scanning and context switches. Defaults also vary by OS (Linux/macOS use different secondary-thread stack sizes).</li><li><strong>Nuance:</strong> thread context switches are cheaper than process switches mainly because the <strong>address space (page tables/TLB) doesn't change</strong> — but they're still a kernel transition costing microseconds, plus cold CPU caches afterwards.</li><li><strong>Nuance (summary matrix):</strong> <code>Semaphore</code> is cross-process only when <strong>named</strong>, and named semaphores are <strong>Windows-only</strong> in .NET; named <code>Mutex</code> works cross-platform.</li><li><strong>Update:</strong> the roadmap ends at Channels but .NET 9 adds <code>System.Threading.Lock</code> (a dedicated lock type the <code>lock</code> statement recognises) — see the Monitor Class page.</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="which-tool-for-which-job">Which tool for which job<a class="anchor" href="#which-tool-for-which-job" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Workload</th><th>Use</th><th>Avoid</th></tr></thead><tbody><tr><td>Waiting on network/DB/disk</td><td><code>async</code>/<code>await</code>, <code>Task.WhenAll</code></td><td><code>Task.Run</code> around sync I/O, <code>.Result</code></td></tr><tr><td>CPU-heavy loop over a collection</td><td><code>Parallel.ForEach</code>, PLINQ</td><td>Unbounded <code>Task.Run</code> per item</td></tr><tr><td>Offload CPU work from a UI thread</td><td><code>await Task.Run(...)</code></td><td>Doing it on the UI thread</td></tr><tr><td>Producer/consumer pipeline</td><td><code>Channel&lt;T&gt;</code> + <code>BackgroundService</code></td><td><code>while(true)</code> polling a <code>List&lt;T&gt;</code></td></tr><tr><td>Dedicated thread (STA/COM, custom priority, blocking native loop)</td><td><code>new Thread</code> or <code>TaskCreationOptions.LongRunning</code></td><td>Hogging a pool thread forever</td></tr><tr><td>Throttle concurrent outbound calls</td><td><code>SemaphoreSlim.WaitAsync</code>, <code>Parallel.ForEachAsync</code></td><td>Fire-and-forget loops</td></tr></tbody></table></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Picking the right abstraction in modern .NET</h3>
+  <p class="viz-sub">Start from <b>what the work spends its time on</b>, not from "I need a thread".</p>
+  <div class="grid-3">
+    <div class="mini-card y"><h4>Waiting (I/O)</h4><code>async</code>/<code>await</code>, <code>Task.WhenAll</code>, <code>Parallel.ForEachAsync</code> with a max degree. No extra threads.</div>
+    <div class="mini-card p"><h4>Computing (CPU)</h4><code>Parallel.For/ForEach</code>, PLINQ, <code>await Task.Run</code> from UI. Degree ≈ <code>ProcessorCount</code>.</div>
+    <div class="mini-card g"><h4>Streaming / queue</h4><code>Channel&lt;T&gt;</code> + <code>BackgroundService</code>; bounded channel = back-pressure.</div>
+    <div class="mini-card c"><h4>Dedicated forever-thread</h4><code>new Thread</code>, or a <code>Task</code> created with the <code>LongRunning</code> option (STA/COM, native blocking loop).</div>
+    <div class="mini-card r"><h4>Shared mutable state</h4><code>Interlocked</code> → <code>lock</code>/<code>Lock</code> → <code>SemaphoreSlim</code> (async) → concurrent collections.</div>
+    <div class="mini-card a"><h4>Cancellation</h4>Thread a <code>CancellationToken</code> through everything. Never <code>Thread.Abort</code>.</div>
+  </div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">What is ThreadPool starvation and how does it relate to multithreading choices?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The ThreadPool keeps a small number of worker threads (≈ core count) and injects new ones slowly when work queues up. If code <strong>blocks</strong> pool threads — <code>.Result</code>, <code>.Wait()</code>, <code>Thread.Sleep</code>, synchronous DB/HTTP calls — the queued work (including the continuations that would unblock them) waits for threads that arrive at roughly one or two per second. Symptoms: low CPU, steadily rising latency, timeouts, <code>ThreadPool.ThreadCount</code> climbing, large <code>PendingWorkItemCount</code>. The fix is to remove sync-over-async and use <code>async</code> end to end; raising <code>SetMinThreads</code> is only a temporary band-aid.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Describe it as a production incident: <em>symptom → diagnosis with <code>dotnet-counters</code> → root cause (blocking) → real fix.</em> This shows you understand that threads are a scarce, shared resource on a server.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why is CPU low if the app is "overloaded"?</strong> Threads are blocked waiting, not computing.</li><li><strong>Does <code>ConfigureAwait(false)</code> fix starvation?</strong> No — it avoids context capture, not blocking.</li><li><strong>Where is the deadlock version of this?</strong> UI/classic ASP.NET <code>SynchronizationContext</code> — see the Deadlock page.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/file-handling.html"><small>← Previous</small><span>File Handling</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/thread-class.html"><small>Next →</small><span>The Thread Class</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

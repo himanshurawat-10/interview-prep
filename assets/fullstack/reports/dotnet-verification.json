@@ -1,0 +1,9 @@
+{
+  "date": "2026-12-02",
+  "cases": 24,
+  "passed": 24,
+  "failures": {},
+  "inputs_sha256": "974adc72b229456fb45bd7e8b68c79523501ce5adbab49c684ffcdba39930365",
+  "runtime": ".NET 10",
+  "scope": "Executed CLR simulations, real localhost ASP.NET Core HTTP/cookie/antiforgery/CORS contracts and configured resilience handler with a stub transport; not deployed production services."
+}

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prevent write skew with serializable transactions · Knowledge Hub</title>
+<meta name="description" content="Two on-call doctors each see two active doctors and try to go off-call in separate serializable transactions. Verify only one commits, a serialization failure occurs, and one doctor remains available.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/queries.css">
+</head>
+<body data-root="../" data-page="lab-serializable">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../query-practice.html">SQL + LINQ + EF practice</a><span>›</span>Transactions and concurrency</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-query">Execution lab</span><span class="muted">Transactions and concurrency</span></div><h1>Prevent write skew with serializable transactions</h1><p class="lesson-intro">Two on-call doctors each see two active doctors and try to go off-call in separate serializable transactions. Verify only one commits, a serialization failure occurs, and one doctor remains available.</p><label class="query-practice"><input type="checkbox" data-query-practiced="lab-serializable"> I can reproduce and explain this outcome</label></header>
+<nav class="jump"><a href="#problem">Problem</a><a href="#solutions">SQL + C#</a><a href="#answer">Expected outcome</a><a href="#visual">Visual walkthrough</a><a href="#evidence">Executed evidence</a><a href="#interview">Follow-ups</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Problem statement and setup</h2></div><p>Two on-call doctors each see two active doctors and try to go off-call in separate serializable transactions. Verify only one commits, a serialization failure occurs, and one doctor remains available.</p><p>Use a fresh disposable PostgreSQL database and the supplied .NET10/Npgsql EF10.0.0 project. The fixture contains five customers, eight orders, ten notes, versioned accounts, two worker jobs, two on-call doctors and private generated plan tables. Local LINQ behavior labs declare their tiny inputs in the method.</p><p><a href="../assets/queries/sql-linq-ef-labs.zip" download>Download the runnable lab project and fixtures</a> · <a href="../assets/queries/live/README.txt">Setup and execution instructions</a></p><div class="mini-card p"><h3>Two-session schedule</h3><p>The SQL reference needs separate sessions following its comments. The C# runner coordinates the schedule automatically. Do not paste both sessions into one command and expect concurrency.</p></div></section>
+<section class="hub-section " id="solutions"><div class="sec-head"><h2>Solutions and explanation</h2></div><div class="query-language" role="group" aria-label="Choose solution language"><button class="btn-sm" data-query-language="both" aria-pressed="true">SQL + C#</button><button class="btn-sm" data-query-language="sql" aria-pressed="false">SQL</button><button class="btn-sm" data-query-language="linq" aria-pressed="false">C# / LINQ / EF</button></div><div class="query-solution-grid"><div class="query-solution" data-query-code="sql"><h3>Working SQL reference</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><span class="code-title">Prevent write skew with serializable transactions</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- Both sessions: BEGIN ISOLATION LEVEL SERIALIZABLE;
+SELECT count(*) FROM query_lab.doctors WHERE on_call;
+-- Both read2 before either writes.
+-- A: UPDATE query_lab.doctors SET on_call=false WHERE id=1; COMMIT;
+-- B: UPDATE query_lab.doctors SET on_call=false WHERE id=2; COMMIT;
+-- One transaction may fail at update or commit with40001; ROLLBACK and retry the entire business operation.</code></pre></div><a href="../assets/queries/live/lab-serializable.sql" download>Download SQL reference</a></div><div class="query-solution" data-query-code="linq"><h3>Executed C# lab method</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Prevent write skew with serializable transactions</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">static async Task&lt;object&gt; Serializable() {
+    await using var a=await Open();await using var b=await Open();await using var ta=await a.BeginTransactionAsync(IsolationLevel.Serializable);await using var tb=await b.BeginTransactionAsync(IsolationLevel.Serializable);
+    int seenA=Convert.ToInt32(await Scalar(a,&quot;SELECT count(*) FROM query_lab.doctors WHERE on_call&quot;,ta));
+    int seenB=Convert.ToInt32(await Scalar(b,&quot;SELECT count(*) FROM query_lab.doctors WHERE on_call&quot;,tb));
+    async Task&lt;string&gt; Finish(NpgsqlConnection c,NpgsqlTransaction tx,int id) {
+        try { await Sql(c,$&quot;UPDATE query_lab.doctors SET on_call=false WHERE id={id}&quot;,tx);await tx.CommitAsync();return &quot;committed&quot;; }
+        // A failed COMMIT can already complete the transaction. Its outer
+        // await-using scope disposes/rolls back any still-open transaction.
+        catch(PostgresException e) when(e.SqlState==&quot;40001&quot;) { return e.SqlState; }
+    }
+    var outcomes=await Task.WhenAll(Finish(a,ta,1),Finish(b,tb,2));
+    return new { both_saw_two=seenA==2&amp;&amp;seenB==2,committed=outcomes.Count(x=&gt;x==&quot;committed&quot;),serialization_failures=outcomes.Count(x=&gt;x==&quot;40001&quot;),on_call=await Number(&quot;SELECT count(*) FROM query_lab.doctors WHERE on_call&quot;) };
+}</code></pre></div><p class="small">This method uses shared helpers/models in the complete runnable project. PostgreSQL-specific operations use SQL/Npgsql explicitly where standard LINQ has no corresponding operator.</p><a href="../assets/queries/live/Program.cs" download>Download complete C# source</a></div></div><div class="query-explanation"><h3>Explanation</h3><ol><li>The invariant is at least one doctor remains on call, even though the clients update different rows.</li><li>Serializable detects an execution that cannot safely appear as a serial ordering and aborts one transaction.</li><li>A retry must reevaluate the business condition, not blindly repeat the off-call write. The harness uses a coordinated two-reader schedule.</li></ol></div></section>
+<section class="hub-section " id="answer"><div class="sec-head"><h2>Expected outcome</h2></div><div class="table-wrap query-table"><table><caption>Independent expected outcome · matched by the executed C# lab</caption><thead><tr><th scope="col">metric</th><th scope="col">expected value</th></tr></thead><tbody><tr><td>both_saw_two</td><td>true</td></tr><tr><td>committed</td><td>1</td></tr><tr><td>serialization_failures</td><td>1</td></tr><tr><td>on_call</td><td>1</td></tr></tbody></table></div><p class="small muted">Exception flags and command counts are part of the contract for the tested shape. Plan observations are specific to the generated fixture; victim identity and production timings are not fixed.</p></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Visual walkthrough</h2></div><div class="query-trace"><div class="query-trace-controls" hidden><button class="btn-sm" data-query-prev>← Previous</button><output data-query-position aria-live="polite"></output><button class="btn-sm" data-query-next>Next →</button><button class="btn-sm" data-query-reset>Reset</button></div><div class="query-frame" data-query-frame="0"><p class="query-step-label">Step 1 of3</p><h3>Initial predicate</h3><div class="grid-2"><div class="mini-card a"><p>2 on call</p></div><div class="mini-card p"><p>both sessions read2</p></div></div></div><div class="query-frame" data-query-frame="1"><p class="query-step-label">Step 2 of3</p><h3>Concurrent writes</h3><div class="grid-2"><div class="mini-card a"><p>A turns1 off</p></div><div class="mini-card p"><p>B turns2 off</p></div></div></div><div class="query-frame" data-query-frame="2"><p class="query-step-label">Step 3 of3</p><h3>Serializable resolution</h3><div class="grid-2"><div class="mini-card a"><p>one40001</p></div><div class="mini-card p"><p>one doctor still on call</p></div></div><div class="table-wrap query-table"><table><caption>Verified observed result</caption><thead><tr><th scope="col">metric</th><th scope="col">observed value</th></tr></thead><tbody><tr><td>both_saw_two</td><td>true</td></tr><tr><td>committed</td><td>1</td></tr><tr><td>serialization_failures</td><td>1</td></tr><tr><td>on_call</td><td>1</td></tr></tbody></table></div></div></div><div class="mini-card p"><h3>Common mistake</h3><p>Serializable is a correctness mechanism with abort/retry behavior, not a promise that every transaction succeeds.</p></div></section>
+<section class="hub-section " id="evidence"><div class="sec-head"><h2>Execution evidence and practical limits</h2></div><p>All31 execution labs were checked against independent expected metrics using .NET10 and native PostgreSQL18.7. Twenty-seven single-session SQL reference scripts also ran independently; four multi-session schedules were reproduced through separate Npgsql connections. No PostgreSQL service was installed, and the private test instance was stopped afterwards.</p><details class="query-input"><summary>Actual captured SQL from this lab</summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><span class="code-title">Captured command templates</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT count(*) FROM query_lab.doctors WHERE on_call
+
+SELECT count(*) FROM query_lab.doctors WHERE on_call
+
+UPDATE query_lab.doctors SET on_call=false WHERE id=1
+
+UPDATE query_lab.doctors SET on_call=false WHERE id=2
+
+SELECT count(*) FROM query_lab.doctors WHERE on_call</code></pre></div><p>EF parameter placeholders are bound by the driver. Use the runnable C# project to bind them; these captured templates are evidence, not standalone psql scripts.</p></details><p><a href="../assets/queries/live-verification.json">Verification report</a> · <a href="https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying" target="_blank" rel="noopener noreferrer">EF querying reference</a> · <a href="https://www.postgresql.org/docs/18/transaction-iso.html" target="_blank" rel="noopener noreferrer">PostgreSQL isolation reference</a></p></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Interview follow-ups</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>What outcome should you predict before running the lab?</span></summary><div class="qa-body"><p>The invariant is at least one doctor remains on call, even though the clients update different rows.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>What implementation boundary matters?</span></summary><div class="qa-body"><p>A retry must reevaluate the business condition, not blindly repeat the off-call write. The harness uses a coordinated two-reader schedule.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Which mistake would you watch for in a real project?</span></summary><div class="qa-body"><p>Serializable is a correctness mechanism with abort/retry behavior, not a promise that every transaction succeeds.</p></div></details></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/lab-deadlock.html"><small>← Previous</small><span>Create and recover from a two-session deadlock</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/lab-isolation-snapshots.html"><small>Next →</small><span>Observe statement snapshots versus transaction snapshots</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/queries.js"></script>
+</body>
+</html>

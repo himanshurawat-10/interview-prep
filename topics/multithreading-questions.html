@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multithreading Interview Questions · Knowledge Hub</title>
+<meta name="description" content="Pick the primitive by **scope** (one process vs many), **count** (1 vs N), and **whether the critical section contains `await`** — that one question eliminates most wrong answers. `count++` is a read-modify-write race; fix with `Interlocked`, a `lock`, or by not sharing state at all (immutability, `">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="multithreading-questions">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧵 Multithreading</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧵 Multithreading</span></div><h1>Multithreading Interview Questions</h1><div class="tags"><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=threads">#threads</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=async">#async</a><a class="tag" href="../index.html?tag=locking">#locking</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Multithreading/multithreading-questions.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Atomic updates and shared-state design</a><a href="#lesson-2">Choosing an execution and synchronization tool</a><a href="#lesson-3">Producer-consumer and the modern roadmap</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Pick the primitive by <strong>scope</strong> (one process vs many), <strong>count</strong> (1 vs N), and <strong>whether the critical section contains <code>await</code></strong> — that one question eliminates most wrong answers.</li><li><code>count++</code> is a read-modify-write race; fix with <code>Interlocked</code>, a <code>lock</code>, or by not sharing state at all (immutability, <code>Channel&lt;T&gt;</code>, per-thread data).</li><li>Modern interviews expect <code>Task</code>/<code>async</code>, <code>Channel&lt;T&gt;</code>, concurrent collections and cancellation — raw <code>Thread</code> + <code>Monitor</code> is the warm-up, not the answer.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Atomic updates and shared-state design</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Start by asking whether state can be confined or immutable. Where sharing remains necessary, trace a lost update and match the entire operation to the synchronization contract.</p>
+<div class="lesson-note note-body" data-source="Multithreading/multithreading-questions.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="c-multithreading--synchronization---interview-questions--answers">C# Multithreading &amp; Synchronization - Interview Questions &amp; Answers<a class="anchor" href="#c-multithreading--synchronization---interview-questions--answers" aria-label="Link">#</a></h3>
+<hr></details><h3 id="high-frequency-interview-questions">🎯 High-Frequency Interview Questions</h3><h5 id="q1-what-is-the-exact-difference-between-lock-and-monitor-in-c">Q1: What is the exact difference between <code>lock</code> and <code>Monitor</code> in C#?<a class="anchor" href="#q1-what-is-the-exact-difference-between-lock-and-monitor-in-c" aria-label="Link">#</a></h5>
+<p><strong>Answer</strong>:
+The <code>lock</code> keyword is syntactic sugar generated by the C# compiler around the <code>System.Threading.Monitor</code> class.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// What you write:
+lock (_lockObject)
+{
+    // Critical Section
+}
+
+// What compiler generates:
+bool lockWasTaken = false;
+try
+{
+    Monitor.Enter(_lockObject, ref lockWasTaken);
+    // Critical Section
+}
+finally
+{
+    if (lockWasTaken)
+    {
+        Monitor.Exit(_lockObject);
+    }
+}</code></pre></div>
+<p><strong>Key Advantage of <code>Monitor</code></strong>: While <code>lock</code> enforces a rigid block structure, <code>Monitor</code> offers advanced control:</p>
+<ul><li><code>Monitor.TryEnter()</code> allows acquiring locks with a timeout instead of blocking indefinitely.</li><li><code>Monitor.Wait()</code>, <code>Monitor.Pulse()</code>, and <code>Monitor.PulseAll()</code> enable inter-thread signaling for producer-consumer workflows.</li></ul>
+<hr>
+<h5 id="q2-how-do-mutex-and-semaphore-differ-regarding-process-boundaries">Q2: How do <code>Mutex</code> and <code>Semaphore</code> differ regarding process boundaries?<a class="anchor" href="#q2-how-do-mutex-and-semaphore-differ-regarding-process-boundaries" aria-label="Link">#</a></h5>
+<p><strong>Answer</strong>:</p>
+<ul><li><strong>Scope</strong>: <code>lock</code> and <code>Monitor</code> protect resources shared by threads within the <strong>same application process</strong> (In-Process). A Named <code>Mutex</code> and Named <code>Semaphore</code> are native Operating System constructs, allowing them to synchronize threads across <strong>different system processes</strong> (Cross-Process).</li><li><strong>Named Primitives</strong>: By providing a unique global string name (<code>Global\MyUniqueName</code>) to a <code>Mutex</code> or <code>Semaphore</code>, the OS guarantees that multiple running instances of your app point to the exact same system-wide handle.</li><li><strong>Ownership</strong>: A <code>Mutex</code> is an exclusive lock that enforces strict <strong>thread affinity</strong> (only the acquiring thread can release it). A <code>Semaphore</code> is a non-exclusive throttle that allows up to $N$ concurrent slots and does not enforce thread affinity for release.</li></ul>
+<hr>
+<h5 id="q3-what-is-the-threadpool-and-why-use-it-instead-of-new-thread">Q3: What is the <code>ThreadPool</code>, and why use it instead of <code>new Thread()</code>?<a class="anchor" href="#q3-what-is-the-threadpool-and-why-use-it-instead-of-new-thread" aria-label="Link">#</a></h5>
+<p><strong>Answer</strong>:
+Creating raw OS threads via <code>new Thread()</code> incurs significant overhead: allocating 1 MB of stack memory per thread, CPU cycles for thread creation/destruction, and context switching thrashing.</p>
+<p>The <code>ThreadPool</code> maintains a managed pool of pre-warmed, reusable background worker threads. When a task completes, its thread returns to the pool for reuse instead of being garbage-collected, stabilizing memory consumption and maximizing throughput.</p>
+<hr>
+<h5 id="q4-will-the-following-code-successfully-synchronize-threads">Q4: Will the following code successfully synchronize threads?<a class="anchor" href="#q4-will-the-following-code-successfully-synchronize-threads" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class InventoryManager
+{
+    private int _stockCount = 100;
+
+    public void DeductStock(int amount)
+    {
+        lock (_stockCount) // ❌ COMPILE ERROR!
+        {
+            _stockCount -= amount;
+        }
+    }
+}</code></pre></div>
+<p><strong>Answer</strong>: <strong>NO!</strong> The code will fail to compile. <code>lock</code> requires a <strong>reference type</strong> expression, whereas <code>_stockCount</code> is a value type (<code>int</code>).</p>
+<p><em>Correction</em>: Always lock on a dedicated, non-null, read-only reference object:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">private readonly object _stockLock = new object();</code></pre></div>
+<hr>
+<h5 id="q5-how-do-you-ensure-only-a-single-instance-of-a-desktop-or-service-app-runs-on-a-machine">Q5: How do you ensure only a SINGLE instance of a desktop or service app runs on a machine?<a class="anchor" href="#q5-how-do-you-ensure-only-a-single-instance-of-a-desktop-or-service-app-runs-on-a-machine" aria-label="Link">#</a></h5>
+<p><strong>Answer</strong>:
+Instantiate a Named <code>Mutex</code> at the global application entry point (<code>Program.cs</code>).</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Program
+{
+    private const string AppGuid = &quot;Global\\MyUniqueAppInstanceGuid_12345&quot;;
+
+    public static void Main()
+    {
+        using var mutex = new Mutex(initiallyOwned: true, name: AppGuid, out bool createdNew);
+
+        if (!createdNew)
+        {
+            Console.WriteLine(&quot;Another instance is already running. Exiting.&quot;);
+            return; 
+        }
+
+        Console.WriteLine(&quot;Application Started successfully.&quot;);
+        // Core application logic
+    }
+}</code></pre></div>
+<hr>
+<h5 id="q6-how-do-you-break-a-deadlock-programmatically-without-changing-lock-ordering">Q6: How do you break a deadlock programmatically without changing lock ordering?<a class="anchor" href="#q6-how-do-you-break-a-deadlock-programmatically-without-changing-lock-ordering" aria-label="Link">#</a></h5>
+<p><strong>Answer</strong>:
+Replace absolute blocking <code>lock</code> statements with <code>Monitor.TryEnter()</code> using a timeout:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">bool acquiredLock2 = false;
+lock (resource1)
+{
+    // Try to acquire resource2 for up to 2 seconds instead of hanging forever
+    Monitor.TryEnter(resource2, TimeSpan.FromSeconds(2), ref acquiredLock2);
+    
+    if (acquiredLock2)
+    {
+        try
+        {
+            // Work with both resources
+        }
+        finally
+        {
+            Monitor.Exit(resource2);
+        }
+    }
+    else
+    {
+        // Timeout! Gracefully back off, release resource1, and retry later
+    }
+}</code></pre></div>
+<hr>
+<h5 id="q7-foreground-threads-vs-background-threads">Q7: Foreground Threads vs. Background Threads<a class="anchor" href="#q7-foreground-threads-vs-background-threads" aria-label="Link">#</a></h5>
+<p><strong>Answer</strong>:</p>
+<ul><li><strong>Foreground Threads</strong>: Keep the application process alive. The CLR will not terminate the process until all foreground threads finish. (Default for <code>new Thread()</code>).</li><li><strong>Background Threads</strong> (<code>IsBackground = true</code>): Do NOT keep the application process alive. Terminated abruptly when all foreground threads finish. (Default for <code>ThreadPool</code> and <code>Task</code>).</li></ul>
+<hr>
+<h5 id="q8-what-object-references-should-never-be-used-in-a-lock-statement">Q8: What object references should NEVER be used in a <code>lock</code> statement?<a class="anchor" href="#q8-what-object-references-should-never-be-used-in-a-lock-statement" aria-label="Link">#</a></h5>
+<p><strong>Answer</strong>:</p>
+<ul><li>❌ <code>lock(this)</code>: External code can lock on your instance reference, causing unexpected deadlocks.</li><li>❌ <code>lock(typeof(MyClass))</code>: Locks the public Type object across the entire AppDomain.</li><li>❌ <code>lock(&quot;myString&quot;)</code>: Strings are <strong>interned</strong> by the CLR; separate classes locking on the same string literal will lock on the exact same heap reference!</li></ul>
+<p><em>Correct Approach</em>:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">private readonly object _lock = new object();</code></pre></div>
+<hr></div>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-three-ways-to-make-shared-state-safe">The mental model: three ways to make shared state safe<a class="anchor" href="#the-mental-model-three-ways-to-make-shared-state-safe" aria-label="Link">#</a></h3>
+<p>Every thread-safety bug is two threads touching the same memory where at least one writes. There are only three families of fixes, and naming them first makes any interview answer sound structured:</p>
+<ol><li><strong>Don't share</strong> — confine data to one thread (local variables, <code>ThreadLocal&lt;T&gt;</code>, one actor/consumer owning the state behind a <code>Channel&lt;T&gt;</code>).</li><li><strong>Don't mutate</strong> — immutable records, <code>ImmutableArray</code>/<code>ImmutableDictionary</code>, <code>FrozenDictionary</code> (.NET 8). Readers need no locks; writers publish a new snapshot with one reference swap.</li><li><strong>Synchronize</strong> — and only then choose a primitive: <code>Interlocked</code> for a single variable, <code>lock</code> for a short in-process section, <code>SemaphoreSlim</code> across <code>await</code>, <code>ReaderWriterLockSlim</code> for read-heavy data, named <code>Mutex</code> across processes. (See the <a href="mutex-class.html">Mutex</a>, <a href="semaphore-class.html">Semaphore</a>, <a href="threadpool.html">ThreadPool</a> and <a href="deadlock.html">Deadlock</a> pages for each in depth.)</li></ol></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1--the-lost-update-counter-and-three-fixes">Real-world example 1 — the lost-update counter (and three fixes)<a class="anchor" href="#real-world-example-1--the-lost-update-counter-and-three-fixes" aria-label="Link">#</a></h3>
+<p>A metrics class counts processed messages from many consumers. <code>_processed++</code> compiles to <em>load → add → store</em>; two threads can load the same value and one increment disappears. Under load you'll see counts that are consistently a few percent low.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public sealed class ConsumerMetrics
+{
+    private long _processed;
+    private long _failed;
+    private readonly object _statsLock = new();
+    private TimeSpan _maxLatency;
+
+    // ✅ Single variable → Interlocked (lock-free, ~a few ns)
+    public void OnProcessed() =&gt; Interlocked.Increment(ref _processed);
+
+    // ✅ Invariant across several fields → lock (both must change together)
+    public void OnFailed(TimeSpan latency)
+    {
+        lock (_statsLock)
+        {
+            _failed++;
+            if (latency &gt; _maxLatency) _maxLatency = latency;
+        }
+    }
+
+    // ✅ Reading a 64-bit value safely, even on 32-bit platforms
+    public long Processed =&gt; Interlocked.Read(ref _processed);
+}</code></pre></div>
+<blockquote class="note-quote callout-gotcha"><p><code>volatile</code> does <strong>not</strong> make <code>++</code> atomic. It only guarantees visibility/ordering of individual reads and writes (no caching in a register, no reordering past it). Use it for a simple "stop" flag written by one thread; use <code>Interlocked</code> or <code>lock</code> for anything read-modify-write. In practice, prefer a <code>CancellationToken</code> over a volatile stop flag.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>Why <code>count++</code> loses updates</h3>
+  <p class="viz-sub">Two threads, starting from <code>count = 41</code>. Each <code>++</code> is three separate steps.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Time</th><th>Thread A</th><th>Thread B</th><th>count in memory</th></tr></thead>
+    <tbody>
+      <tr><td>t0</td><td>load → register = 41</td><td>—</td><td>41</td></tr>
+      <tr><td>t1</td><td>—</td><td>load → register = 41</td><td>41</td></tr>
+      <tr><td>t2</td><td>add → 42</td><td>add → 42</td><td>41</td></tr>
+      <tr><td>t3</td><td class="hl-g">store 42</td><td>—</td><td>42</td></tr>
+      <tr><td>t4</td><td>—</td><td class="hl-r">store 42 (overwrites!)</td><td class="hl-r">42 — expected 43</td></tr>
+    </tbody>
+  </table></div>
+  <div class="grid-3" style="margin-top:12px">
+    <div class="mini-card g"><h4>Interlocked.Increment</h4>One atomic CPU instruction (<code>lock xadd</code>). Best for counters.</div>
+    <div class="mini-card a"><h4>lock</h4>Needed when several fields must change together.</div>
+    <div class="mini-card r"><h4>volatile</h4>Does <b>not</b> fix this — visibility only, not atomicity.</div>
+  </div>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">Why is <code>counter++</code> not thread-safe, and when would you use <code>Interlocked</code>, <code>lock</code> or <code>volatile</code>?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><code>counter++</code> is a read-modify-write: load, add, store. Two threads can load the same value and one increment is lost. <code>Interlocked.Increment/Add/CompareExchange</code> performs the whole operation atomically in hardware — ideal for a single counter or reference swap. <code>lock</code> is needed when an invariant spans <strong>several</strong> fields or a longer sequence. <code>volatile</code> only guarantees that reads/writes are not cached or reordered; it makes no compound operation atomic, so it suits a single-writer flag at most.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Draw the 3-step interleaving, then map each tool to its scope: <em>one variable → Interlocked; several → lock; visibility only → volatile.</em> Mention you'd usually avoid shared counters entirely (e.g. <code>System.Diagnostics.Metrics</code> counters).</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>What is <code>CompareExchange</code> used for?</strong> Lock-free "update if unchanged" loops, e.g. tracking a max value or lazy init.</li><li><strong>Is reading a <code>long</code> atomic?</strong> On 64-bit yes; on 32-bit not guaranteed — use <code>Interlocked.Read</code>.</li><li><strong>Does <code>lock</code> give memory visibility?</strong> Yes — entering/exiting is a full fence.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">Is <code>ConcurrentDictionary</code> completely thread-safe? What can still go wrong?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Each individual operation is atomic and thread-safe, but <strong>sequences</strong> of operations are not: check-then-act (<code>ContainsKey</code> then indexer) is still a race. <code>GetOrAdd(key, factory)</code> and <code>AddOrUpdate</code> may invoke the factory/update delegate <strong>multiple times</strong> under contention, keeping only one result — dangerous if the factory is expensive or has side effects. Enumeration is safe but is a moment-in-time-ish view, not a snapshot lock. Fix with atomic APIs (<code>GetOrAdd</code>, <code>TryUpdate</code>, <code>AddOrUpdate</code>) and <code>Lazy&lt;T&gt;</code> values for one-time creation.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Atomic per call → not per sequence → factory multiple invocation → <code>Lazy&lt;T&gt;</code> pattern.</em> That last point is the one most candidates miss.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong><code>Count</code> is expensive?</strong> Yes — it takes all internal locks; avoid in hot paths.</li><li><strong>Read-mostly dictionary built once?</strong> <code>FrozenDictionary</code> (.NET 8) is faster for lookups.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">How do you design a class to be thread-safe?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>First minimize shared mutable state: make it <strong>immutable</strong> (records, <code>init</code>, immutable collections) or <strong>confine</strong> it (one owner thread / actor behind a channel). For state that must be shared, encapsulate it privately, guard every access to it with <strong>one</strong> private lock object (never <code>this</code>, <code>typeof</code>, or strings), keep critical sections short, never call unknown code (events, callbacks) while holding the lock, and document the thread-safety guarantees. Prefer concurrent collections and <code>Interlocked</code> where they fit. Test with stress tests and tools like concurrency visualizers.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Structure as <em>avoid sharing → avoid mutation → synchronize carefully</em>. Concrete rules (private lock object, no callbacks under lock, short sections) show production experience.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why not lock on <code>this</code>?</strong> External code can lock the same object → unexpected contention/deadlock.</li><li><strong>Are static methods automatically thread-safe?</strong> No — only if they don't touch shared static state.</li><li><strong>Is an immutable object always safe?</strong> Yes for reads, provided it is safely published (fully constructed before the reference is shared).</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Choosing an execution and synchronization tool</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Separate the abstraction that represents work from the primitive that protects shared state. Use the decision tree and comparison notes to defend a choice rather than recite API names.</p>
+<div class="lesson-explanation prose"><h4 id="example-represent-completion-with-a-task">Example: represent completion with a Task<a class="anchor" href="#example-represent-completion-with-a-task" aria-label="Link">#</a></h4>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">static async Task&lt;int&gt; CountCompletedAsync(
+    IEnumerable&lt;Task&gt; operations)
+{
+    Task[] batch = operations.ToArray(); // caller supplies a bounded batch
+    await Task.WhenAll(batch);
+    return batch.Length;
+}</code></pre></div>
+<p>The Task exposes completion and failure to the caller. Choosing a Task does not by itself make shared mutable data safe.</p></div>
+<div class="lesson-note note-body" data-source="Multithreading/multithreading-questions.md"><h3 id="summary-comparison-of-synchronization-primitives">📊 Summary Comparison of Synchronization Primitives</h3><div class="table-wrap"><table><thead><tr><th>Primitive</th><th>Exclusive?</th><th>Cross-Process?</th><th>Max Concurrent Threads</th><th>Key Use Case</th></tr></thead><tbody><tr><td><strong><code>lock</code></strong></td><td>✅ Yes</td><td>❌ No</td><td>1 Thread</td><td>Simple in-process thread safety.</td></tr><tr><td><strong><code>Monitor</code></strong></td><td>✅ Yes</td><td>❌ No</td><td>1 Thread</td><td>In-process safety with timeouts (<code>TryEnter</code>) or signaling (<code>Wait</code>/<code>Pulse</code>).</td></tr><tr><td><strong><code>Mutex</code></strong></td><td>✅ Yes</td><td>✅ Yes</td><td>1 Thread</td><td>Single-instance app enforcement or cross-process file locking.</td></tr><tr><td><strong><code>Semaphore</code></strong></td><td>❌ No</td><td>✅ Yes</td><td>$N$ Threads</td><td>Cross-process resource throttling.</td></tr><tr><td><strong><code>SemaphoreSlim</code></strong></td><td>❌ No</td><td>❌ No</td><td>$N$ Threads</td><td>In-process rate limiting &amp; async throttling (<code>WaitAsync()</code>).</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="corrections--nuances-to-the-notes">Corrections &amp; nuances to the notes<a class="anchor" href="#corrections--nuances-to-the-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction (Q3):</strong> pool threads are reused instead of being <em>destroyed</em> — threads are OS resources, not garbage-collected objects. The 1 MB stack is reserved address space, committed lazily.</li><li><strong>Correction (Q6):</strong> the <code>TryEnter</code> fallback needs an explicit <strong>retry with randomized backoff</strong> after releasing <code>resource1</code>; without jitter, two threads can back off and retry in lockstep forever — a <strong>livelock</strong>. Prefer fixing lock order (see the Deadlock page).</li><li><strong>Nuance (Q7):</strong> when the last foreground thread ends, background threads are stopped <strong>abruptly — their <code>finally</code> blocks do not run</strong>. Never rely on a background thread to flush files or commit work; use <code>IHostedService.StopAsync</code> / cancellation for graceful shutdown.</li><li><strong>Nuance (Q2 / table):</strong> named <code>Semaphore</code> is Windows-only; named <code>Mutex</code> works cross-platform. The table also misses <code>Interlocked</code>, <code>ReaderWriterLockSlim</code>, <code>SpinLock</code>, and .NET 9's <code>System.Threading.Lock</code> (the <code>lock</code> statement uses its faster <code>EnterScope()</code> when you lock on a <code>Lock</code> instance).</li></ul></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Choosing a synchronization primitive</h3>
+  <p class="viz-sub">Ask three questions in order. Most interview "which one?" questions are answered by the first two.</p>
+  <svg viewBox="0 0 860 400" role="img" aria-label="Decision tree: shared mutable state? if no, no lock. Single variable? Interlocked. Crosses processes? Mutex or named Semaphore. Contains await? SemaphoreSlim. N concurrent? SemaphoreSlim N. Otherwise lock">
+    <defs>
+      <marker id="multithreading-questions-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head"/></marker>
+    </defs>
+    <rect x="20" y="20" width="200" height="54" rx="10" class="s-box-a"/>
+    <text x="120" y="43" text-anchor="middle" class="s-tb">Shared mutable state?</text>
+    <text x="120" y="62" text-anchor="middle" class="s-tm">2+ threads, 1+ writer</text>
+    <rect x="20" y="320" width="200" height="54" rx="10" class="s-box-g"/>
+    <text x="120" y="343" text-anchor="middle" class="s-tb">No lock needed</text>
+    <text x="120" y="362" text-anchor="middle" class="s-tm">immutable / confined / Channel</text>
+    <line x1="120" y1="78" x2="120" y2="314" class="s-line" marker-end="url(#multithreading-questions-arr)"/>
+    <text x="128" y="200" class="s-tr">no</text>
+    <rect x="300" y="20" width="200" height="54" rx="10" class="s-box-a"/>
+    <text x="400" y="43" text-anchor="middle" class="s-tb">One variable only?</text>
+    <text x="400" y="62" text-anchor="middle" class="s-tm">counter, flag, reference swap</text>
+    <line x1="224" y1="47" x2="294" y2="47" class="s-line" marker-end="url(#multithreading-questions-arr)"/>
+    <text x="259" y="40" text-anchor="middle" class="s-tg">yes</text>
+    <rect x="600" y="20" width="240" height="54" rx="10" class="s-box-g"/>
+    <text x="720" y="43" text-anchor="middle" class="s-tb">Interlocked</text>
+    <text x="720" y="62" text-anchor="middle" class="s-tm">Increment / Exchange / CompareExchange</text>
+    <line x1="504" y1="47" x2="594" y2="47" class="s-line" marker-end="url(#multithreading-questions-arr)"/>
+    <text x="549" y="40" text-anchor="middle" class="s-tg">yes</text>
+    <rect x="300" y="120" width="200" height="54" rx="10" class="s-box-a"/>
+    <text x="400" y="143" text-anchor="middle" class="s-tb">Crosses processes?</text>
+    <text x="400" y="162" text-anchor="middle" class="s-tm">another .exe on this machine</text>
+    <line x1="400" y1="78" x2="400" y2="114" class="s-line" marker-end="url(#multithreading-questions-arr)"/>
+    <text x="408" y="100" class="s-tr">no</text>
+    <rect x="600" y="120" width="240" height="54" rx="10" class="s-box-p"/>
+    <text x="720" y="143" text-anchor="middle" class="s-tb">Named Mutex (1)</text>
+    <text x="720" y="162" text-anchor="middle" class="s-tm">named Semaphore (N, Windows only)</text>
+    <line x1="504" y1="147" x2="594" y2="147" class="s-line" marker-end="url(#multithreading-questions-arr)"/>
+    <text x="549" y="140" text-anchor="middle" class="s-tg">yes</text>
+    <rect x="300" y="220" width="200" height="54" rx="10" class="s-box-a"/>
+    <text x="400" y="243" text-anchor="middle" class="s-tb">await inside / N slots?</text>
+    <text x="400" y="262" text-anchor="middle" class="s-tm">async section or throttling</text>
+    <line x1="400" y1="178" x2="400" y2="214" class="s-line" marker-end="url(#multithreading-questions-arr)"/>
+    <text x="408" y="200" class="s-tr">no</text>
+    <rect x="600" y="220" width="240" height="54" rx="10" class="s-box-c"/>
+    <text x="720" y="243" text-anchor="middle" class="s-tb">SemaphoreSlim</text>
+    <text x="720" y="262" text-anchor="middle" class="s-tm">(1,1) async lock · (N,N) throttle</text>
+    <line x1="504" y1="247" x2="594" y2="247" class="s-line" marker-end="url(#multithreading-questions-arr)"/>
+    <text x="549" y="240" text-anchor="middle" class="s-tg">yes</text>
+    <rect x="300" y="320" width="200" height="54" rx="10" class="s-box-y"/>
+    <text x="400" y="343" text-anchor="middle" class="s-tb">lock / Lock (.NET 9)</text>
+    <text x="400" y="362" text-anchor="middle" class="s-tm">short, sync, in-process</text>
+    <line x1="400" y1="278" x2="400" y2="314" class="s-line" marker-end="url(#multithreading-questions-arr)"/>
+    <text x="408" y="300" class="s-tr">no</text>
+    <rect x="600" y="320" width="240" height="54" rx="10" class="s-box"/>
+    <text x="720" y="343" text-anchor="middle" class="s-tb">Read-heavy? ReaderWriterLockSlim</text>
+    <text x="720" y="362" text-anchor="middle" class="s-tm">or immutable snapshot swap</text>
+    <line x1="504" y1="347" x2="594" y2="347" class="s-line s-dash" marker-end="url(#multithreading-questions-arr)"/>
+    <text x="549" y="340" text-anchor="middle" class="s-tm">refine</text>
+  </svg>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">What is the difference between a <code>Thread</code> and a <code>Task</code>?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A <code>Thread</code> is an OS thread you create and own: dedicated stack, explicit lifetime, no return value or built-in exception propagation. A <code>Task</code> is a <strong>promise of a result</strong> — a unit of work or an asynchronous operation — that usually runs on the ThreadPool <em>or uses no thread at all</em> (an I/O task just waits for a completion signal). Tasks compose (<code>await</code>, <code>WhenAll</code>, continuations), carry exceptions and cancellation, and are scheduled efficiently. Use <code>Thread</code> only for special cases: long blocking loops, STA, custom priority.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Lead with the key insight — "a Task is not a thread" — then give the I/O example (an awaited HTTP call has no thread while waiting). Finish with when you'd still create a <code>Thread</code>.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong><code>Task</code> vs <code>ValueTask</code>?</strong> <code>ValueTask</code> avoids allocation when results are often synchronous; await it only once.</li><li><strong>Can a <code>Task</code> run synchronously?</strong> Yes — an already-completed task, or <code>RunSynchronously</code>, or inline continuation.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Producer-consumer and the modern roadmap</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">A bounded asynchronous queue transfers ownership and provides backpressure. Work through the hosted-worker example before comparing it with manual signaling and raw threads.</p>
+<div class="lesson-note note-body" data-source="Multithreading/multithreading-questions.md"><h3 id="modern-net-concurrency-roadmap-what-interviewers-ask-next">📝 Modern .NET Concurrency Roadmap (What Interviewers Ask Next)</h3><p>Modern enterprise .NET interviews transition from raw threads to high-level async abstractions:</p>
+<ol><li><strong>Task Parallel Library (TPL)</strong>: <code>Task</code>, <code>Task&lt;TResult&gt;</code>, <code>Task.Run()</code>, <code>Task.WhenAll()</code>.</li><li><strong>Asynchronous Pattern</strong>: <code>async</code> / <code>await</code>, <code>SynchronizationContext</code>, <code>ConfigureAwait(false)</code>.</li><li><strong>Cooperative Cancellation</strong>: <code>CancellationToken</code>, <code>CancellationTokenSource</code>.</li><li><strong>Concurrent Collections</strong>: <code>ConcurrentDictionary&lt;K,V&gt;</code>, <code>ConcurrentQueue&lt;T&gt;</code>, <code>BlockingCollection&lt;T&gt;</code>.</li><li><strong>Parallel Processing</strong>: <code>Parallel.For()</code>, <code>Parallel.ForEach()</code>, <code>PLINQ</code>.</li><li><strong>Advanced Synchronization</strong>: <code>ReaderWriterLockSlim</code>, <code>SpinLock</code>, <code>Channel&lt;T&gt;</code>.</li></ol></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2--producerconsumer-the-modern-way-channel">Real-world example 2 — producer/consumer the modern way: <code>Channel&lt;T&gt;</code><a class="anchor" href="#real-world-example-2--producerconsumer-the-modern-way-channel" aria-label="Link">#</a></h3>
+<p>The notes mention <code>Monitor.Wait/Pulse</code> for producer–consumer. That is the textbook answer; production .NET code uses <code>System.Threading.Channels</code>: async, bounded (backpressure), and allocation-friendly.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Program.cs: one bounded queue shared by the API (producer) and a worker (consumer)
+builder.Services.AddSingleton(Channel.CreateBounded&lt;EmailJob&gt;(new BoundedChannelOptions(1_000)
+{
+    FullMode = BoundedChannelFullMode.Wait,   // producers await when full → backpressure
+    SingleReader = false
+}));
+builder.Services.AddHostedService&lt;EmailSender&gt;();
+
+// Producer: an endpoint enqueues and returns 202 immediately
+app.MapPost(&quot;/invoices/{id}/email&quot;, async (int id, Channel&lt;EmailJob&gt; ch, CancellationToken ct) =&gt;
+{
+    await ch.Writer.WriteAsync(new EmailJob(id), ct);
+    return Results.Accepted();
+});
+
+// Consumer: N parallel readers drain the queue
+public sealed class EmailSender(Channel&lt;EmailJob&gt; ch, IEmailClient client) : BackgroundService
+{
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =&gt;
+        Task.WhenAll(Enumerable.Range(0, 4).Select(async _ =&gt;
+        {
+            await foreach (var job in ch.Reader.ReadAllAsync(stoppingToken))
+                await client.SendInvoiceAsync(job.InvoiceId, stoppingToken);
+        }));
+}</code></pre></div>
+<p>No locks, no <code>Pulse</code>, no blocked threads. The same shape replaces <code>BlockingCollection&lt;T&gt;</code> (which blocks threads while waiting).</p>
+<blockquote class="note-quote callout-gotcha"><p><code>Monitor.Enter(_stockCount)</code> (the method, not the <code>lock</code> keyword) <strong>does compile</strong> with an <code>int</code> — the value is boxed into a <em>new object each call</em>. You lock one box and <code>Monitor.Exit</code> a different box → <code>SynchronizationLockException</code>, and no mutual exclusion ever happened. The <code>lock</code> keyword rejects value types precisely to prevent this.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><code>ConcurrentDictionary</code> is thread-safe per operation, not per <em>sequence</em> of operations. <code>if (!d.ContainsKey(k)) d[k] = Create();</code> is still a race, and even <code>GetOrAdd(k, factory)</code> may run the factory <strong>more than once</strong> concurrently (only one result is stored). For expensive or side-effecting factories use <code>GetOrAdd(k, _ =&gt; new Lazy&lt;T&gt;(...)).Value</code>.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="rapid-fire-revision">Rapid-fire revision<a class="anchor" href="#rapid-fire-revision" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Question</th><th>One-line answer</th></tr></thead><tbody><tr><td><code>lock</code> on a value type?</td><td>Compile error (CS0185); <code>Monitor.Enter(int)</code> boxes → broken</td></tr><tr><td><code>await</code> inside <code>lock</code>?</td><td>Compile error (CS1996) — use <code>SemaphoreSlim</code></td></tr><tr><td>Is <code>lock</code> re-entrant?</td><td>Yes (same thread can re-enter)</td></tr><tr><td><code>Thread.Sleep</code> vs <code>Task.Delay</code>?</td><td>Sleep blocks a thread; Delay is a timer + continuation</td></tr><tr><td><code>Task.WaitAll</code> vs <code>Task.WhenAll</code>?</td><td>WaitAll blocks; WhenAll returns an awaitable task</td></tr><tr><td><code>Parallel.ForEach</code> for HTTP calls?</td><td>No — use <code>Parallel.ForEachAsync</code> or <code>SemaphoreSlim</code></td></tr><tr><td>Unhandled exception in a <code>Thread</code>?</td><td>Crashes the process</td></tr><tr><td>Unhandled exception in a <code>Task</code>?</td><td>Stored in the task; rethrown on <code>await</code></td></tr><tr><td><code>ThreadLocal&lt;T&gt;</code> vs <code>AsyncLocal&lt;T&gt;</code>?</td><td>Per OS thread vs flows with the async call chain</td></tr><tr><td>Read-heavy shared cache?</td><td><code>ImmutableDictionary</code>/<code>FrozenDictionary</code> swap, or <code>ReaderWriterLockSlim</code></td></tr></tbody></table></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>The abstraction ladder interviewers walk you up</h3>
+  <p class="viz-sub">Answer at the highest level that fits; drop down only when you need control.</p>
+  <div class="layers">
+    <div class="layer g"><b>Dataflow & pipelines</b><span class="chip">Channel&lt;T&gt;</span><span class="chip">Parallel.ForEachAsync</span><span class="chip">PLINQ</span><span class="chip">TPL Dataflow</span></div>
+    <div class="layer a"><b>async / await</b><span class="chip">Task / ValueTask</span><span class="chip">WhenAll</span><span class="chip">CancellationToken</span><span class="chip">ConfigureAwait</span></div>
+    <div class="layer p"><b>Tasks</b><span class="chip">Task.Run</span><span class="chip">TaskScheduler</span><span class="chip">continuations</span></div>
+    <div class="layer y"><b>ThreadPool</b><span class="chip">work queues</span><span class="chip">hill climbing</span><span class="chip">QueueUserWorkItem</span></div>
+    <div class="layer r"><b>Threads & kernel primitives</b><span class="chip">Thread</span><span class="chip">Monitor</span><span class="chip">Mutex</span><span class="chip">Semaphore</span><span class="chip">EventWaitHandle</span></div>
+  </div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">How would you implement a producer–consumer queue in modern .NET?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Use <code>System.Threading.Channels</code>: <code>Channel.CreateBounded&lt;T&gt;(capacity)</code> with <code>FullMode = Wait</code> gives backpressure; producers <code>await writer.WriteAsync(item, ct)</code>, consumers <code>await foreach (var x in reader.ReadAllAsync(ct))</code>. It's async (no blocked threads), supports multiple readers/writers, completion (<code>writer.Complete()</code>), and is the backbone for in-process background queues in ASP.NET Core with a <code>BackgroundService</code>. Older alternatives: <code>BlockingCollection&lt;T&gt;</code> (blocks threads) or a hand-rolled <code>Monitor.Wait/Pulse</code> queue (good for explaining fundamentals).</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Mention the classic <code>Wait/Pulse</code> version briefly to show fundamentals, then pivot to <code>Channel&lt;T&gt;</code> as "what I actually ship", highlighting bounded capacity and graceful shutdown.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Bounded vs unbounded?</strong> Unbounded can grow until OOM when consumers fall behind; bounded applies backpressure.</li><li><strong>What if the app restarts?</strong> In-memory queues lose items — use a durable broker (Service Bus, SQS, RabbitMQ) for anything that must not be lost.</li><li><strong>Ordering with multiple consumers?</strong> Not guaranteed; partition by key if needed.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/threadpool.html"><small>← Previous</small><span>ThreadPool</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/abstract-classes-interfaces.html"><small>Next →</small><span>Abstract Classes &amp; Interfaces</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

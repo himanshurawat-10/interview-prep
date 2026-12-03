@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Implement Trie Prefix Tree · Knowledge Hub</title>
+<meta name="description" content="Implement insertion, whole-word search and prefix search in a trie.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-implement-trie-prefix-tree">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Tries</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Tries</span></div><h1>Implement Trie Prefix Tree</h1><p class="lesson-intro">Implement insertion, whole-word search and prefix search in a trie.</p><p class="muted">2 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-implement-trie-prefix-tree"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-1">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Implement insertion, whole-word search and prefix search in a trie. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/implement-trie-prefix-tree/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">constructor: []
+insert(&quot;car&quot;) → null
+search(&quot;car&quot;) → true
+search(&quot;ca&quot;) → false
+startsWith(&quot;ca&quot;) → true
+insert(&quot;cat&quot;) → null
+search(&quot;cat&quot;) → true</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>A prefix match is not a whole-word match.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Insert car</h3><div class="dsa-state"><div class="dsa-cell">root → c → a → r</div><div class="dsa-cell">mark r terminal</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Search ca</h3><div class="dsa-state"><div class="dsa-cell">path exists but a is not terminal → false</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Insert cat</h3><div class="dsa-state"><div class="dsa-cell">share ca</div><div class="dsa-cell">add t terminal → both words found</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>A node describes a prefix; its terminal flag separately records a complete word.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Prefix Tree (Array). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Prefix Tree (Array)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n)</code> for each function call.</td><td><code>O(t)</code></td></tr><tr><td><a href="#approach-2">2. Prefix Tree (Hash Map)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code> for each function call.</td><td><code>O(t)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution" open><summary><span class="qa-num">1</span><span>Prefix Tree (Array) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>A <strong>Prefix Tree (Trie)</strong> is a tree-like data structure designed for <strong>fast string operations</strong>.</p>
+<p>Each node represents a character, and paths from the root represent words.</p>
+<ul><li>Common prefixes are <strong>shared</strong>, which saves space.</li><li>Each node has <strong>26 children</strong> (for letters <code>a</code>-<code>z</code>), indexed directly using character positions.</li><li>A boolean flag <code>endOfWord</code> tells us whether a complete word ends at that node.</li></ul>
+<p>Why Trie is useful:</p>
+<ul><li>Searching words and prefixes is <strong>O(length of word)</strong>, not dependent on how many words exist.</li><li>Ideal for problems involving <strong>dictionary lookups</strong>, <strong>autocomplete</strong>, and <strong>prefix checks</strong>.</li></ul>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<p><strong>Data Structure</strong></p>
+<ul><li>Each node contains:
+<ul><li><code>children[26]</code>: array of child pointers (one for each letter)</li><li><code>endOfWord</code>: marks completion of a word</li></ul></li></ul>
+<hr>
+<p><strong>Insert(word)</strong></p>
+<ol><li>Start from the root.</li><li>For each character in the word:
+<ul><li>Convert character to index (<code>c - &#x27;a&#x27;</code>)</li><li>If the child node doesn’t exist, create it.</li><li>Move to the child.</li></ul></li><li>After processing all characters, mark <code>endOfWord = true</code>.</li></ol>
+<hr>
+<p><strong>Search(word)</strong></p>
+<ol><li>Start from the root.</li><li>For each character:
+<ul><li>Move to the corresponding child.</li><li>If missing, return <code>false</code>.</li></ul></li><li>After traversal:
+<ul><li>Return <code>true</code> only if <code>endOfWord</code> is <code>true</code>.</li></ul></li></ol>
+<hr>
+<p><strong>StartsWith(prefix)</strong></p>
+<ol><li>Start from the root.</li><li>Traverse characters of the prefix.</li><li>If all characters exist in sequence, return <code>true</code>.</li><li>No need to check <code>endOfWord</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/implement-trie-prefix-tree/0/PrefixTree.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Prefix Tree (Array) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">class TrieNode {
+    TrieNode[] children = new TrieNode[26];
+    boolean endOfWord = false;
+}
+
+public class PrefixTree {
+    private TrieNode root;
+
+    public PrefixTree() {
+        root = new TrieNode();
+    }
+
+    public void insert(String word) {
+        TrieNode cur = root;
+        for (char c : word.toCharArray()) {
+            int i = c - &#x27;a&#x27;;
+            if (cur.children[i] == null) {
+                cur.children[i] = new TrieNode();
+            }
+            cur = cur.children[i];
+        }
+        cur.endOfWord = true;
+    }
+
+    public boolean search(String word) {
+        TrieNode cur = root;
+        for (char c : word.toCharArray()) {
+            int i = c - &#x27;a&#x27;;
+            if (cur.children[i] == null) {
+                return false;
+            }
+            cur = cur.children[i];
+        }
+        return cur.endOfWord;
+    }
+
+    public boolean startsWith(String prefix) {
+        TrieNode cur = root;
+        for (char c : prefix.toCharArray()) {
+            int i = c - &#x27;a&#x27;;
+            if (cur.children[i] == null) {
+                return false;
+            }
+            cur = cur.children[i];
+        }
+        return true;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/implement-trie-prefix-tree/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Prefix Tree (Array) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class TrieNode {
+    public TrieNode[] children = new TrieNode[26];
+    public bool endOfWord = false;
+}
+
+public class PrefixTree {
+    private TrieNode root;
+
+    public PrefixTree() {
+        root = new TrieNode();
+    }
+
+    public void Insert(string word) {
+        TrieNode cur = root;
+        foreach (char c in word) {
+            int i = c - &#x27;a&#x27;;
+            if (cur.children[i] == null) {
+                cur.children[i] = new TrieNode();
+            }
+            cur = cur.children[i];
+        }
+        cur.endOfWord = true;
+    }
+
+    public bool Search(string word) {
+        TrieNode cur = root;
+        foreach (char c in word) {
+            int i = c - &#x27;a&#x27;;
+            if (cur.children[i] == null) {
+                return false;
+            }
+            cur = cur.children[i];
+        }
+        return cur.endOfWord;
+    }
+
+    public bool StartsWith(string prefix) {
+        TrieNode cur = root;
+        foreach (char c in prefix) {
+            int i = c - &#x27;a&#x27;;
+            if (cur.children[i] == null) {
+                return false;
+            }
+            cur = cur.children[i];
+        }
+        return true;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code> for each function call.</li><li>Space complexity: <code>O(t)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the length of the string and <code>t</code> is the total number of TrieNodes created in the Trie.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Prefix Tree (Hash Map)</span></summary><div class="dsa-solution-body"><div class="prose"></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/implement-trie-prefix-tree/1/PrefixTree.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Prefix Tree (Hash Map) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">class TrieNode {
+    HashMap&lt;Character, TrieNode&gt; children = new HashMap&lt;&gt;();
+    boolean endOfWord = false;
+}
+
+public class PrefixTree {
+    private TrieNode root;
+
+    public PrefixTree() {
+        root = new TrieNode();
+    }
+
+    public void insert(String word) {
+        TrieNode cur = root;
+        for (char c : word.toCharArray()) {
+            cur.children.putIfAbsent(c, new TrieNode());
+            cur = cur.children.get(c);
+        }
+        cur.endOfWord = true;
+    }
+
+    public boolean search(String word) {
+        TrieNode cur = root;
+        for (char c : word.toCharArray()) {
+            if (!cur.children.containsKey(c)) {
+                return false;
+            }
+            cur = cur.children.get(c);
+        }
+        return cur.endOfWord;
+    }
+
+    public boolean startsWith(String prefix) {
+        TrieNode cur = root;
+        for (char c : prefix.toCharArray()) {
+            if (!cur.children.containsKey(c)) {
+                return false;
+            }
+            cur = cur.children.get(c);
+        }
+        return true;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/implement-trie-prefix-tree/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Prefix Tree (Hash Map) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class TrieNode {
+    public Dictionary&lt;char, TrieNode&gt; children =
+                            new Dictionary&lt;char, TrieNode&gt;();
+    public bool endOfWord = false;
+}
+
+public class PrefixTree {
+    private TrieNode root;
+
+    public PrefixTree() {
+        root = new TrieNode();
+    }
+
+    public void Insert(string word) {
+        TrieNode cur = root;
+        foreach (char c in word) {
+            if (!cur.children.ContainsKey(c)) {
+                cur.children[c] = new TrieNode();
+            }
+            cur = cur.children[c];
+        }
+        cur.endOfWord = true;
+    }
+
+    public bool Search(string word) {
+        TrieNode cur = root;
+        foreach (char c in word) {
+            if (!cur.children.ContainsKey(c)) {
+                return false;
+            }
+            cur = cur.children[c];
+        }
+        return cur.endOfWord;
+    }
+
+    public bool StartsWith(string prefix) {
+        TrieNode cur = root;
+        foreach (char c in prefix) {
+            if (!cur.children.ContainsKey(c)) {
+                return false;
+            }
+            cur = cur.children[c];
+        }
+        return true;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code> for each function call.</li><li>Space complexity: <code>O(t)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the length of the string and <code>t</code> is the total number of TrieNodes created in the Trie.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>A node describes a prefix; its terminal flag separately records a complete word.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>A prefix match is not a whole-word match.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Prefix Tree (Array). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/implement-prefix-tree.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-serialize-and-deserialize-binary-tree.html"><small>← Previous</small><span>Serialize And Deserialize Binary Tree</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-design-add-and-search-words-data-structure.html"><small>Next →</small><span>Design Add And Search Words Data Structure</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

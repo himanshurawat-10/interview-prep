@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Combination Sum II · Knowledge Hub</title>
+<meta name="description" content="Find unique target-sum combinations using each candidate position at most once.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-combination-sum-ii">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Backtracking</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Backtracking</span></div><h1>Combination Sum II</h1><p class="lesson-intro">Find unique target-sum combinations using each candidate position at most once.</p><p class="muted">4 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-combination-sum-ii"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-4">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Find unique target-sum combinations using each candidate position at most once. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/combination-sum-ii/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[1, 1, 2, 3], 4]
+Expected: [[1, 3], [1, 1, 2]]</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Unlike Combination Sum, a chosen position cannot be reused.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Sort [1,1,2,3], target4</h3><div class="dsa-state"><div class="dsa-cell">start at first1</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Choose3</h3><div class="dsa-state"><div class="dsa-cell">[1,3]</div><div class="dsa-cell">choose second1 then2 → [1,1,2]</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Skip equal first-choice sibling</h3><div class="dsa-state"><div class="dsa-cell">avoid repeating [1,3]</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Advance the start index after every choice and skip equal siblings at that depth.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Backtracking (Optimal). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O(n * 2 ^ n)</code></td><td><code>O(n * 2 ^ n)</code></td></tr><tr><td><a href="#approach-2">2. Backtracking</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n * 2 ^n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-3">3. Backtracking (Hash Map)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n * 2 ^ n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-4">4. Backtracking (Optimal)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n * 2 ^ n)</code></td><td><code>O(n)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>The brute-force approach tries <strong>every possible subset</strong> of the candidate numbers.</p>
+<ul><li>We sort the array so duplicate combinations appear in the same order.</li><li>At each index, we have two choices:
+<ol><li><strong>Include</strong> the current number.</li><li><strong>Skip</strong> the current number.</li></ol></li><li>This produces all subsets (like a binary tree of choices).</li><li>Whenever a subset’s sum equals the target, we store it.</li><li>To avoid duplicate combinations, we store each result as a <strong>tuple in a set</strong>.</li></ul>
+<p>This method is easy to understand but slow because it explores <em>all</em> subsets, even invalid or duplicate ones.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li><strong>Sort</strong> the array to keep combinations in consistent order.</li><li>Use a recursive function
+<code>dfs(i, currentList, total)</code>:
+<ul><li>If <code>total == target</code>, add the tuple version of <code>currentList</code> to a set.</li><li>If <code>total &gt; target</code> or <code>i == len(candidates)</code>, stop exploring.</li></ul></li><li>At each index <code>i</code>:
+<ul><li><strong>Include</strong> the current number:
+<ul><li>Add it to <code>currentList</code>, recurse with <code>i + 1</code>, then remove it.</li></ul></li><li><strong>Exclude</strong> the current number:
+<ul><li>Recurse with <code>i + 1</code>.</li></ul></li></ul></li><li>After recursion finishes, convert all unique tuples in the set into lists and return them.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/combination-sum-ii/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    private Set&lt;List&lt;Integer&gt;&gt; res;
+
+    public List&lt;List&lt;Integer&gt;&gt; combinationSum2(int[] candidates, int target) {
+        res = new HashSet&lt;&gt;();
+        Arrays.sort(candidates);
+        generateSubsets(candidates, target, 0, new ArrayList&lt;&gt;(), 0);
+        return new ArrayList&lt;&gt;(res);
+    }
+
+    private void generateSubsets(int[] candidates, int target, int i, List&lt;Integer&gt; cur, int total) {
+        if (total == target) {
+            res.add(new ArrayList&lt;&gt;(cur));
+            return;
+        }
+        if (total &gt; target || i == candidates.length) {
+            return;
+        }
+
+        cur.add(candidates[i]);
+        generateSubsets(candidates, target, i + 1, cur, total + candidates[i]);
+        cur.remove(cur.size() - 1);
+
+        generateSubsets(candidates, target, i + 1, cur, total);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/combination-sum-ii/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private HashSet&lt;string&gt; res;
+
+    public List&lt;List&lt;int&gt;&gt; CombinationSum2(int[] candidates, int target) {
+        res = new HashSet&lt;string&gt;();
+        Array.Sort(candidates);
+        GenerateSubsets(candidates, target, 0, new List&lt;int&gt;(), 0);
+        return res.Select(s =&gt; s.Split(&#x27;,&#x27;).Select(int.Parse).ToList()).ToList();
+    }
+
+    private void GenerateSubsets(int[] candidates, int target, int i, List&lt;int&gt; cur, int total) {
+        if (total == target) {
+            res.Add(string.Join(&quot;,&quot;, cur));
+            return;
+        }
+        if (total &gt; target || i == candidates.Length) {
+            return;
+        }
+
+        cur.Add(candidates[i]);
+        GenerateSubsets(candidates, target, i + 1, cur, total + candidates[i]);
+        cur.RemoveAt(cur.Count - 1);
+
+        GenerateSubsets(candidates, target, i + 1, cur, total);
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n * 2 ^ n)</code></li><li>Space complexity: <code>O(n * 2 ^ n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Backtracking</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>The goal is to choose numbers that sum to the target, but each number can be used <strong>once</strong>, and the list may contain <strong>duplicates</strong>.
+To avoid generating duplicate combinations, we:</p>
+<ol><li><strong>Sort the array</strong> so duplicates appear next to each other.</li><li>Use <strong>backtracking</strong> to explore choices:
+<ul><li>Take the current number.</li><li>Skip the current number.</li></ul></li><li>When skipping, we <strong>skip all duplicates in one jump</strong> to avoid creating duplicate combinations like <code>[1,2,2]</code> multiple times.</li><li>If the running total exceeds the target, we stop exploring the current path early.</li></ol>
+<p>Sorting + skipping duplicates + backtracking ensures we only build valid and unique combinations.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Sort <code>candidates</code>.</li><li>Use a recursive function <code>dfs(i, cur, total)</code>:
+<ul><li>If <code>total == target</code>, add a copy of <code>cur</code> to the result.</li><li>If <code>total &gt; target</code> or <code>i == len(candidates)</code>, stop exploring.</li></ul></li><li><strong>Include</strong> the current number:
+<ul><li>Add <code>candidates[i]</code> to <code>cur</code>.</li><li>Recurse with next index <code>i + 1</code>.</li><li>Remove the number (backtrack).</li></ul></li><li><strong>Skip duplicates</strong>:
+<ul><li>Advance index <code>i</code> forward while the next number is the same.</li></ul></li><li><strong>Exclude</strong> the current number:
+<ul><li>Call <code>dfs(i + 1, cur, total)</code> after skipping duplicates.</li></ul></li><li>Return the result list.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/combination-sum-ii/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Backtracking · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    private List&lt;List&lt;Integer&gt;&gt; res;
+
+    public List&lt;List&lt;Integer&gt;&gt; combinationSum2(int[] candidates, int target) {
+        res = new ArrayList&lt;&gt;();
+        Arrays.sort(candidates);
+        dfs(candidates, target, 0, new ArrayList&lt;&gt;(), 0);
+        return res;
+    }
+
+    private void dfs(int[] candidates, int target, int i, List&lt;Integer&gt; cur, int total) {
+        if (total == target) {
+            res.add(new ArrayList&lt;&gt;(cur));
+            return;
+        }
+        if (total &gt; target || i == candidates.length) {
+            return;
+        }
+
+        cur.add(candidates[i]);
+        dfs(candidates, target, i + 1, cur, total + candidates[i]);
+        cur.remove(cur.size() - 1);
+
+        while (i + 1 &lt; candidates.length &amp;&amp; candidates[i] == candidates[i + 1]) {
+            i++;
+        }
+        dfs(candidates, target, i + 1, cur, total);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/combination-sum-ii/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Backtracking · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private List&lt;List&lt;int&gt;&gt; res;
+
+    public List&lt;List&lt;int&gt;&gt; CombinationSum2(int[] candidates, int target) {
+        res = new List&lt;List&lt;int&gt;&gt;();
+        Array.Sort(candidates);
+        Dfs(candidates, target, 0, new List&lt;int&gt;(), 0);
+        return res;
+    }
+
+    private void Dfs(int[] candidates, int target, int i, List&lt;int&gt; cur, int total) {
+        if (total == target) {
+            res.Add(new List&lt;int&gt;(cur));
+            return;
+        }
+        if (total &gt; target || i == candidates.Length) {
+            return;
+        }
+
+        cur.Add(candidates[i]);
+        Dfs(candidates, target, i + 1, cur, total + candidates[i]);
+        cur.RemoveAt(cur.Count - 1);
+
+        while (i + 1 &lt; candidates.Length &amp;&amp; candidates[i] == candidates[i + 1]) {
+            i++;
+        }
+        Dfs(candidates, target, i + 1, cur, total);
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n * 2 ^n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Backtracking (Hash Map)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>Instead of sorting and skipping duplicates, this method uses a <strong>frequency map</strong> that stores how many times each number appears.
+Example:
+If input is <code>[1,1,2,2,2,3]</code>, we convert it into:</p>
+<ul><li>Unique list: <code>[1, 2, 3]</code></li><li>Count map: <code>{1: 2, 2: 3, 3: 1}</code></li></ul>
+<p>Now each number can be chosen <strong>up to its allowed count</strong>, and we explore combinations using backtracking.
+This avoids duplicates because we never pick the same number more times than it appears.</p>
+<p>At each index <code>i</code> (pointing to unique numbers):</p>
+<ul><li><strong>Option 1: Take the number</strong>
+If its count is still &gt; 0, we include it and reduce the count.</li><li><strong>Option 2: Skip the number</strong>
+Move to next index.</li></ul>
+<p>We stop exploring a path when:</p>
+<ul><li><code>target == 0</code> → we found a valid combination</li><li><code>target &lt; 0</code> or <code>i == len(nums)</code> → invalid path</li></ul>
+<p>This ensures we explore all valid combinations while preventing duplicates naturally.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Build a <strong>frequency map</strong> (<code>count[num]++</code>) for all numbers.</li><li>Build a list of <strong>unique numbers</strong> (<code>A</code>).</li><li>Use backtracking function <code>backtrack(i, target, cur)</code>:
+<ul><li>If <code>target == 0</code>, add <code>cur</code> to the result.</li><li>If <code>target &lt; 0</code> or <code>i</code> is out of bounds, return.</li></ul></li><li><strong>Include <code>nums[i]</code></strong> if available in frequency map:
+<ul><li>Append number to <code>cur</code></li><li>Decrease count</li><li>Recurse with same index <code>i</code> (because duplicates allowed up to frequency)</li><li>Backtrack by restoring count and removing number</li></ul></li><li><strong>Exclude <code>nums[i]</code></strong>:
+<ul><li>Move to <code>i + 1</code></li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/combination-sum-ii/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Backtracking (Hash Map) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    List&lt;List&lt;Integer&gt;&gt; res = new ArrayList&lt;&gt;();
+    Map&lt;Integer, Integer&gt; count = new HashMap&lt;&gt;();
+
+    public List&lt;List&lt;Integer&gt;&gt; combinationSum2(int[] nums, int target) {
+        List&lt;Integer&gt; cur = new ArrayList&lt;&gt;();
+        List&lt;Integer&gt; A = new ArrayList&lt;&gt;();
+
+        for (int num : nums) {
+            if (!count.containsKey(num)) {
+                A.add(num);
+            }
+            count.put(num, count.getOrDefault(num, 0) + 1);
+        }
+        backtrack(A, target, cur, 0);
+        return res;
+    }
+
+    private void backtrack(List&lt;Integer&gt; nums, int target, List&lt;Integer&gt; cur, int i) {
+        if (target == 0) {
+            res.add(new ArrayList&lt;&gt;(cur));
+            return;
+        }
+        if (target &lt; 0 || i &gt;= nums.size()) {
+            return;
+        }
+
+        if (count.get(nums.get(i)) &gt; 0) {
+            cur.add(nums.get(i));
+            count.put(nums.get(i), count.get(nums.get(i)) - 1);
+            backtrack(nums, target - nums.get(i), cur, i);
+            count.put(nums.get(i), count.get(nums.get(i)) + 1);
+            cur.remove(cur.size() - 1);
+        }
+
+        backtrack(nums, target, cur, i + 1);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/combination-sum-ii/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Backtracking (Hash Map) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public List&lt;List&lt;int&gt;&gt; res = new List&lt;List&lt;int&gt;&gt;();
+    public Dictionary&lt;int, int&gt; count = new Dictionary&lt;int, int&gt;();
+
+    public List&lt;List&lt;int&gt;&gt; CombinationSum2(int[] nums, int target) {
+        List&lt;int&gt; cur = new List&lt;int&gt;();
+        List&lt;int&gt; A = new List&lt;int&gt;();
+
+        foreach (int num in nums) {
+            if (!count.ContainsKey(num)) {
+                A.Add(num);
+            }
+            if (count.ContainsKey(num)) {
+                count[num]++;
+            } else {
+                count[num] = 1;
+            }
+        }
+        Backtrack(A, target, cur, 0);
+        return res;
+    }
+
+    private void Backtrack(List&lt;int&gt; nums, int target, List&lt;int&gt; cur, int i) {
+        if (target == 0) {
+            res.Add(new List&lt;int&gt;(cur));
+            return;
+        }
+        if (target &lt; 0 || i &gt;= nums.Count) {
+            return;
+        }
+
+        if (count[nums[i]] &gt; 0) {
+            cur.Add(nums[i]);
+            count[nums[i]]--;
+            Backtrack(nums, target - nums[i], cur, i);
+            count[nums[i]]++;
+            cur.RemoveAt(cur.Count - 1);
+        }
+
+        Backtrack(nums, target, cur, i + 1);
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n * 2 ^ n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution" open><summary><span class="qa-num">4</span><span>Backtracking (Optimal) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>We need all unique combinations where each number can be used <strong>at most once</strong>, and duplicates in the input should not create duplicate combinations.</p>
+<p>To handle duplicates safely, we:</p>
+<ol><li><strong>Sort the array</strong>
+This groups equal numbers together, which helps us skip duplicates easily.</li><li>Use <strong>backtracking</strong> where at each index we decide:
+<ul><li>Take the number</li><li>Skip the number</li></ul></li><li>To avoid duplicate combinations:
+<ul><li>If <code>candidates[i] == candidates[i - 1]</code> and we are still in the same level of recursion (<code>i &gt; idx</code>),
+we <strong>skip</strong> that number.</li></ul></li><li>We stop early if <code>current_sum + candidates[i] &gt; target</code> because the list is sorted.</li></ol>
+<p>This approach explores each number only once per combination path and guarantees no repeated results.</p>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Sort the candidates.</li><li>Define a DFS function <code>dfs(idx, path, curSum)</code>:
+<ul><li>If <code>curSum == target</code>, add a copy of <code>path</code> to the result.</li><li>Loop <code>i</code> from <code>idx</code> to end:
+<ul><li>If <code>i &gt; idx</code> and the current number equals the previous → skip (duplicate control).</li><li>If adding this number exceeds <code>target</code> → break (pruning).</li><li>Include the number and recurse with <code>i + 1</code> (cannot reuse same element).</li><li>Backtrack by removing the last number.</li></ul></li></ul></li><li>Call <code>dfs(0, [], 0)</code> and return the result.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/combination-sum-ii/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Backtracking (Optimal) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    private static List&lt;List&lt;Integer&gt;&gt; res = new ArrayList&lt;&gt;();
+
+    public List&lt;List&lt;Integer&gt;&gt; combinationSum2(int[] candidates, int target) {
+        res.clear();
+        Arrays.sort(candidates);
+        dfs(0, new ArrayList&lt;&gt;(), 0, candidates, target);
+        return res;
+    }
+
+    private static void dfs(int idx, List&lt;Integer&gt; path, int cur, int[] candidates, int target) {
+        if (cur == target) {
+            res.add(new ArrayList&lt;&gt;(path));
+            return;
+        }
+        for (int i = idx; i &lt; candidates.length; i++) {
+            if (i &gt; idx &amp;&amp; candidates[i] == candidates[i - 1]) {
+                continue;
+            }
+            if (cur + candidates[i] &gt; target) {
+                break;
+            }
+
+            path.add(candidates[i]);
+            dfs(i + 1, path, cur + candidates[i], candidates, target);
+            path.remove(path.size() - 1);
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/combination-sum-ii/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Backtracking (Optimal) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private static List&lt;List&lt;int&gt;&gt; res = new List&lt;List&lt;int&gt;&gt;();
+
+    public List&lt;List&lt;int&gt;&gt; CombinationSum2(int[] candidates, int target) {
+        res.Clear();
+        Array.Sort(candidates);
+
+        dfs(0, new List&lt;int&gt;(), 0, candidates, target);
+        return res;
+    }
+
+    private void dfs(int idx, List&lt;int&gt; path, int cur, int[] candidates, int target) {
+        if (cur == target) {
+            res.Add(new List&lt;int&gt;(path));
+            return;
+        }
+        for (int i = idx; i &lt; candidates.Length; i++) {
+            if (i &gt; idx &amp;&amp; candidates[i] == candidates[i - 1]) {
+                continue;
+            }
+            if (cur + candidates[i] &gt; target) {
+                break;
+            }
+
+            path.Add(candidates[i]);
+            dfs(i + 1, path, cur + candidates[i], candidates, target);
+            path.RemoveAt(path.Count - 1);
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n * 2 ^ n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Advance the start index after every choice and skip equal siblings at that depth.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Unlike Combination Sum, a chosen position cannot be reused.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Backtracking (Optimal). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/combination-target-sum-ii.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-subsets-ii.html"><small>← Previous</small><span>Subsets II</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-word-search.html"><small>Next →</small><span>Word Search</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

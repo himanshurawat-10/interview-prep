@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maximum Product Subarray · Knowledge Hub</title>
+<meta name="description" content="Find the maximum product of a nonempty contiguous subarray.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-maximum-product-subarray">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>1-D Dynamic Programming</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">1-D Dynamic Programming</span></div><h1>Maximum Product Subarray</h1><p class="lesson-intro">Find the maximum product of a nonempty contiguous subarray.</p><p class="muted">4 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-maximum-product-subarray"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-3">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Find the maximum product of a nonempty contiguous subarray. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/maximum-product-subarray/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[-2, 3, -4]]
+Expected: 24</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Zero resets possible products; updating one state before computing the other corrupts the recurrence.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Array [-2,3,-4]</h3><div class="dsa-state"><div class="dsa-cell">maxEnd=-2</div><div class="dsa-cell">minEnd=-2</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Read3</h3><div class="dsa-state"><div class="dsa-cell">maxEnd3</div><div class="dsa-cell">minEnd-6</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Read-4</h3><div class="dsa-state"><div class="dsa-cell">swap roles</div><div class="dsa-cell">maxEnd24 → answer24</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Both maximum and minimum ending products are needed because a negative value reverses order.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Kadane&#x27;s Algorithm. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O(n ^ 2)</code></td><td><code>O(1)</code></td></tr><tr><td><a href="#approach-2">2. Sliding Window</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-3">3. Kadane&#x27;s Algorithm</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n)</code></td><td><code>O(1)</code></td></tr><tr><td><a href="#approach-4">4. Prefix &amp; Suffix</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td><code>O(1)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>A <strong>subarray product</strong> can change drastically because of:</p>
+<ul><li><strong>Negative numbers</strong> → can flip max to min and vice-versa</li><li><strong>Zero</strong> → resets the product</li></ul>
+<p>In brute force, we:</p>
+<ul><li>Fix a starting index</li><li>Keep multiplying elements to the right</li><li>Track the maximum product seen</li></ul>
+<p>This works because every possible contiguous subarray is explicitly evaluated.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize <code>res</code> with the first element.</li><li>For each starting index <code>i</code>:
+<ul><li>Set <code>cur = nums[i]</code>.</li><li>Update <code>res</code>.</li><li>For every <code>j &gt; i</code>:
+<ul><li>Multiply <code>cur *= nums[j]</code>.</li><li>Update <code>res</code>.</li></ul></li></ul></li><li>Return <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/maximum-product-subarray/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int maxProduct(int[] nums) {
+        int res = nums[0];
+
+        for (int i = 0; i &lt; nums.length; i++) {
+            int cur = nums[i];
+            res = Math.max(res, cur);
+            for (int j = i + 1; j &lt; nums.length; j++) {
+                cur *= nums[j];
+                res = Math.max(res, cur);
+            }
+        }
+
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/maximum-product-subarray/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int MaxProduct(int[] nums) {
+        int res = nums[0];
+
+        for (int i = 0; i &lt; nums.Length; i++) {
+            int cur = nums[i];
+            res = Math.Max(res, cur);
+            for (int j = i + 1; j &lt; nums.Length; j++) {
+                cur *= nums[j];
+                res = Math.Max(res, cur);
+            }
+        }
+
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Sliding Window</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>The maximum-product subarray problem is tricky because:</p>
+<ul><li>A <strong>negative</strong> number flips the sign (a very small negative can become a very large positive after another negative).</li><li>A <strong>zero</strong> breaks any product (anything crossing a zero becomes 0).</li></ul>
+<p>So we can treat the array as <strong>separate segments split by zeros</strong>.
+Inside one zero-free segment:</p>
+<ul><li>If the count of negative numbers is <strong>even</strong>, the product of the whole segment is positive → usually the best.</li><li>If the count is <strong>odd</strong>, we must <strong>drop either the prefix up to the first negative</strong> or <strong>the suffix after the last negative</strong> to make the remaining product have an even number of negatives.</li></ul>
+<p>This “sliding window” idea maintains a window that contains an allowed number of negatives (even), shrinking from the left when we exceed that.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize <code>res</code> as the maximum element seen so far (important for cases like all negatives or zeros).</li><li>Split <code>nums</code> into zero-free subarrays (segments). Each zero ends a segment.</li><li>For each segment:
+<ul><li>Count how many negatives it has.</li><li>Decide how many negatives the best window should contain:
+<ul><li>If negatives are even, keep all (<code>need = negs</code>).</li><li>If negatives are odd, keep one less (<code>need = negs - 1</code>).</li></ul></li><li>Use two pointers <code>j..i</code> with a running product:
+<ul><li>Extend <code>i</code> to the right multiplying into <code>prod</code>.</li><li>Track how many negatives are in the window.</li><li>If negatives exceed <code>need</code>, move <code>j</code> right, dividing out elements, until valid again.</li><li>Update <code>res</code> with <code>prod</code> whenever the window is valid.</li></ul></li></ul></li><li>Return <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/maximum-product-subarray/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Sliding Window · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int maxProduct(int[] nums) {
+        List&lt;List&lt;Integer&gt;&gt; A = new ArrayList&lt;&gt;();
+        List&lt;Integer&gt; cur = new ArrayList&lt;&gt;();
+        int res = Integer.MIN_VALUE;
+
+        for (int num : nums) {
+            res = Math.max(res, num);
+            if (num == 0) {
+                if (!cur.isEmpty()) A.add(cur);
+                cur = new ArrayList&lt;&gt;();
+            } else cur.add(num);
+        }
+        if (!cur.isEmpty()) A.add(cur);
+
+        for (List&lt;Integer&gt; sub : A) {
+            int negs = 0;
+            for (int i : sub) {
+                if (i &lt; 0) negs++;
+            }
+
+            int prod = 1;
+            int need = (negs % 2 == 0) ? negs : (negs - 1);
+            negs = 0;
+            for (int i = 0, j = 0; i &lt; sub.size(); i++) {
+                prod *= sub.get(i);
+                if (sub.get(i) &lt; 0) {
+                    negs++;
+                    while (negs &gt; need) {
+                        prod /= sub.get(j);
+                        if (sub.get(j) &lt; 0) negs--;
+                        j++;
+                    }
+                }
+                if (j &lt;= i) res = Math.max(res, prod);
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/maximum-product-subarray/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Sliding Window · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int MaxProduct(int[] nums) {
+        List&lt;List&lt;int&gt;&gt; A = new List&lt;List&lt;int&gt;&gt;();
+        List&lt;int&gt; cur = new List&lt;int&gt;();
+        int res = int.MinValue;
+
+        foreach (int num in nums) {
+            res = Math.Max(res, num);
+            if (num == 0) {
+                if (cur.Count &gt; 0) {
+                    A.Add(new List&lt;int&gt;(cur));
+                }
+                cur.Clear();
+            } else cur.Add(num);
+        }
+        if (cur.Count &gt; 0) A.Add(new List&lt;int&gt;(cur));
+
+        foreach (var sub in A) {
+            int negs = 0;
+            foreach (var i in sub) {
+                if (i &lt; 0) negs++;
+            }
+
+            int prod = 1;
+            int need = (negs % 2 == 0) ? negs : (negs - 1);
+            negs = 0;
+            for (int i = 0, j = 0; i &lt; sub.Count; i++) {
+                prod *= sub[i];
+                if (sub[i] &lt; 0) {
+                    negs++;
+                    while (negs &gt; need) {
+                        prod /= sub[j];
+                        if (sub[j] &lt; 0) negs--;
+                        j++;
+                    }
+                }
+                if (j &lt;= i) res = Math.Max(res, prod);
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution" open><summary><span class="qa-num">3</span><span>Kadane&#x27;s Algorithm · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>This is the <strong>Kadane-style solution adapted for products</strong>.</p>
+<p>In the classic maximum-sum subarray, we only track one value (current max sum).
+For products, that’s <strong>not enough</strong> because:</p>
+<ul><li>A <strong>negative × negative = positive</strong></li><li>A very small (negative) product can suddenly become the <strong>maximum</strong> after multiplying by another negative.</li></ul>
+<p>So at every index, we must track <strong>two values</strong>:</p>
+<ul><li><code>curMax</code>: maximum product ending at this index.</li><li><code>curMin</code>: minimum product ending at this index.</li></ul>
+<p>Why <code>curMin</code> matters:</p>
+<ul><li>If the current number is negative, multiplying it with <code>curMin</code> might produce a new maximum.</li></ul>
+<p>Zeros are naturally handled because choosing <code>num</code> alone can reset the product.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize:
+<ul><li><code>res</code> = first element (answer so far).</li><li><code>curMax = 1</code>, <code>curMin = 1</code>.</li></ul></li><li>For each number <code>num</code> in the array:
+<ul><li>Temporarily store <code>curMax * num</code> (because <code>curMax</code> will be updated).</li><li>Update <code>curMax</code> as the <strong>maximum</strong> of:
+<ul><li><code>num</code> (start new subarray).</li><li><code>num * curMax</code> (extend previous max).</li><li><code>num * curMin</code> (negative flip case).</li></ul></li><li>Update <code>curMin</code> as the <strong>minimum</strong> of:
+<ul><li><code>num</code>.</li><li>previous <code>curMax * num</code>.</li><li><code>num * curMin</code>.</li></ul></li><li>Update <code>res = max(res, curMax)</code>.</li></ul></li><li>Return <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/maximum-product-subarray/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Kadane&#x27;s Algorithm · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int maxProduct(int[] nums) {
+        int res = nums[0];
+        int curMin = 1, curMax = 1;
+
+        for (int num : nums) {
+            int tmp = curMax * num;
+            curMax = Math.max(Math.max(num * curMax, num * curMin), num);
+            curMin = Math.min(Math.min(tmp, num * curMin), num);
+            res = Math.max(res, curMax);
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/maximum-product-subarray/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Kadane&#x27;s Algorithm · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int MaxProduct(int[] nums) {
+        int res = nums[0];
+        int curMin = 1, curMax = 1;
+
+        foreach (int num in nums) {
+            int tmp = curMax * num;
+            curMax = Math.Max(Math.Max(num * curMax, num * curMin), num);
+            curMin = Math.Min(Math.Min(tmp, num * curMin), num);
+            res = Math.Max(res, curMax);
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution"><summary><span class="qa-num">4</span><span>Prefix &amp; Suffix</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>The key idea is that the <strong>maximum product subarray must appear as either</strong>:</p>
+<ul><li>a <strong>prefix product</strong> of some segment, or</li><li>a <strong>suffix product</strong> of some segment.</li></ul>
+<p>Why this works:</p>
+<ul><li>Negative numbers flip signs. If a subarray has an <strong>even number of negatives</strong>, the full product is positive.</li><li>If it has an <strong>odd number of negatives</strong>, removing either:
+<ul><li>the prefix up to the first negative, or</li><li>the suffix after the last negative
+will give the maximum product.</li></ul></li><li>Zeros break subarrays completely, so products must restart after a zero.</li></ul>
+<p>By scanning:</p>
+<ul><li>once from <strong>left to right</strong> (prefix)</li><li>once from <strong>right to left</strong> (suffix)</li></ul>
+<p>we implicitly consider all valid subarrays without explicitly tracking negatives.</p>
+<p>The <code>(prefix or 1)</code> trick resets the product after encountering <code>0</code>.</p>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize:
+<ul><li><code>res</code> as the first element.</li><li><code>prefix = 0</code>, <code>suffix = 0</code>.</li></ul></li><li>For <code>i</code> from <code>0</code> to <code>n - 1</code>:
+<ul><li>Update prefix product:
+<ul><li><code>prefix = nums[i] * (prefix if prefix != 0 else 1)</code>.</li></ul></li><li>Update suffix product:
+<ul><li><code>suffix = nums[n - 1 - i] * (suffix if suffix != 0 else 1)</code>.</li></ul></li><li>Update result:
+<ul><li><code>res = max(res, prefix, suffix)</code>.</li></ul></li></ul></li><li>Return <code>res</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/maximum-product-subarray/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Prefix &amp; Suffix · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int maxProduct(int[] nums) {
+        int n = nums.length;
+        int res = nums[0];
+        int prefix = 0, suffix = 0;
+
+        for (int i = 0; i &lt; n; i++) {
+            prefix = nums[i] * (prefix == 0 ? 1 : prefix);
+            suffix = nums[n - 1 - i] * (suffix == 0 ? 1 : suffix);
+            res = Math.max(res, Math.max(prefix, suffix));
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/maximum-product-subarray/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Prefix &amp; Suffix · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int MaxProduct(int[] nums) {
+        int n = nums.Length;
+        int res = nums[0];
+        int prefix = 0, suffix = 0;
+
+        for (int i = 0; i &lt; n; i++) {
+            prefix = nums[i] * (prefix == 0 ? 1 : prefix);
+            suffix = nums[n - 1 - i] * (suffix == 0 ? 1 : suffix);
+            res = Math.Max(res, Math.Max(prefix, suffix));
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Both maximum and minimum ending products are needed because a negative value reverses order.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Zero resets possible products; updating one state before computing the other corrupts the recurrence.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Kadane&#x27;s Algorithm. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/maximum-product-subarray.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-coin-change.html"><small>← Previous</small><span>Coin Change</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-word-break.html"><small>Next →</small><span>Word Break</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

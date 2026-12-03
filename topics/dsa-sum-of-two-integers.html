@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sum of Two Integers · Knowledge Hub</title>
+<meta name="description" content="Add two signed 32-bit integers using bit operations.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-sum-of-two-integers">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Bit Manipulation</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Bit Manipulation</span></div><h1>Sum of Two Integers</h1><p class="lesson-intro">Add two signed 32-bit integers using bit operations.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-sum-of-two-integers"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-3">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Add two signed 32-bit integers using bit operations. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/sum-of-two-integers/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [-3, 5]
+Expected: 2</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Language integer width and overflow behavior matter; Python requires masking while Java and C# here use 32-bit values.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Inputs -3 and5</h3><div class="dsa-state"><div class="dsa-cell">work with 32-bit two&#x27;s-complement patterns</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Separate sum and carry</h3><div class="dsa-state"><div class="dsa-cell">xor gives bit sums</div><div class="dsa-cell">AND then shift gives carries</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Repeat until carry0</h3><div class="dsa-state"><div class="dsa-cell">result2</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>XOR adds without carries; shifted AND holds precisely the pending carries.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Bit Manipulation (Optimal). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O(1)</code></td><td><code>O(1)</code></td></tr><tr><td><a href="#approach-2">2. Bit Manipulation</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(1)</code></td><td><code>O(1)</code></td></tr><tr><td><a href="#approach-3">3. Bit Manipulation (Optimal)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(1)</code></td><td><code>O(1)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>The goal is to compute the <strong>sum of two integers</strong>.</p>
+<p>In the brute force approach, we rely directly on the language’s built-in arithmetic addition operator. This is the most straightforward and intuitive solution because:</p>
+<ul><li>Addition is a fundamental operation supported natively by all programming languages</li><li>The language runtime already handles all edge cases such as:
+<ul><li>negative numbers</li><li>carry propagation</li><li>integer representation</li></ul></li></ul>
+<p>This approach focuses purely on <strong>correctness and simplicity</strong>, without worrying about implementation details.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Take the two input integers <code>a</code> and <code>b</code>.</li><li>Use the built-in addition operation to compute <code>a + b</code>.</li><li>Return the result.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/sum-of-two-integers/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int getSum(int a, int b) {
+        return a + b;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/sum-of-two-integers/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int GetSum(int a, int b) {
+        return a + b;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(1)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Bit Manipulation</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>The problem asks us to compute the <strong>sum of two integers without using the <code>+</code> or <code>-</code> operators</strong>.</p>
+<p>At the bit level, addition works using two simple ideas:</p>
+<ul><li><strong>XOR (<code>^</code>)</strong> gives the sum of two bits <em>without considering <code>carry</code></em></li><li><strong>AND (<code>&amp;</code>) + left shift</strong> determines where a <code>carry</code> is generated</li></ul>
+<p>For example (single bit):</p>
+<ul><li><code>0 + 0 → sum = 0, carry = 0</code></li><li><code>1 + 0 → sum = 1, carry = 0</code></li><li><code>1 + 1 → sum = 0, carry = 1</code></li></ul>
+<p>By repeating this logic for all bit positions, we can simulate normal addition exactly as it happens in hardware.</p>
+<p>Because integers are stored in <strong>fixed-width (32-bit) two's complement form</strong>, we also need to:</p>
+<ul><li>limit results to 32 bits</li><li>correctly convert the result back if it represents a negative number</li></ul>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize:
+<ul><li><code>result</code> to store the final sum</li><li><code>carry = 0</code></li><li>a <code>mask</code> to keep numbers within 32 bits</li></ul></li><li>For each bit position from <code>0</code> to <code>31</code>:
+<ul><li>Extract the <code>i</code>-th bit from both numbers</li><li>Compute the current sum bit using XOR:
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">sum_bit = a_bit XOR b_bit XOR carry</code></pre></div></li><li>Update the <code>carry</code>:
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">carry = (a_bit + b_bit + carry) ≥ 2</code></pre></div></li><li>Set the <code>i</code>-th bit in the <code>result</code> if <code>sum_bit</code> is <code>1</code></li></ul></li><li>After processing all bits:
+<ul><li>If the <code>result</code> represents a negative number in 32-bit two's complement:
+<ul><li>Convert it back to a signed integer</li></ul></li></ul></li><li>Return the <code>result</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/sum-of-two-integers/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Bit Manipulation · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int getSum(int a, int b) {
+        int carry = 0, res = 0, mask = 0xFFFFFFFF;
+
+        for (int i = 0; i &lt; 32; i++) {
+            int a_bit = (a &gt;&gt; i) &amp; 1;
+            int b_bit = (b &gt;&gt; i) &amp; 1;
+            int cur_bit = a_bit ^ b_bit ^ carry;
+            carry = (a_bit + b_bit + carry) &gt;= 2 ? 1 : 0;
+            if (cur_bit != 0) {
+                res |= (1 &lt;&lt; i);
+            }
+        }
+
+        if (res &gt; 0x7FFFFFFF) {
+            res = ~(res ^ mask);
+        }
+
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/sum-of-two-integers/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Bit Manipulation · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int GetSum(int a, int b) {
+        int carry = 0, res = 0, mask = unchecked((int)0xFFFFFFFF);
+
+        for (int i = 0; i &lt; 32; i++) {
+            int a_bit = (a &gt;&gt; i) &amp; 1;
+            int b_bit = (b &gt;&gt; i) &amp; 1;
+            int cur_bit = a_bit ^ b_bit ^ carry;
+            carry = (a_bit + b_bit + carry) &gt;= 2 ? 1 : 0;
+            if (cur_bit != 0) {
+                res |= (1 &lt;&lt; i);
+            }
+        }
+
+        if (res &gt; Int32.MaxValue) {
+            res = ~(res ^ mask);
+        }
+
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(1)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution" open><summary><span class="qa-num">3</span><span>Bit Manipulation (Optimal) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We need to add two integers <strong>without using <code>+</code> or <code>-</code></strong>.
+Binary addition can be built from two operations:</p>
+<ol><li><strong>Sum without <code>carry</code></strong>
+<ul><li><code>a XOR b</code> gives the bit-by-bit sum ignoring <code>carry</code>
+(because <code>1 XOR 1 = 0</code>, which matches sum without <code>carry</code>)</li></ul></li><li><strong><code>Carry</code> information</strong>
+<ul><li><code>a AND b</code> tells us where both bits are <code>1</code>, which creates a <code>carry</code></li><li>shifting left by 1 (<code>&lt;&lt; 1</code>) moves that <code>carry</code> to the next higher bit</li></ul></li></ol>
+<p>So we can repeatedly:</p>
+<ul><li>compute the <code>carry</code></li><li>update the partial sum using XOR</li><li>add the <code>carry</code> again (by setting <code>b = carry</code>)</li></ul>
+<p>We keep doing this until there is <strong>no <code>carry</code> left</strong> (<code>b == 0</code>).</p>
+<p>Because many languages use <strong>fixed-width integers</strong> (like 32-bit signed integers), we use a <code>mask</code> to keep only the lower 32 bits at each step. Finally, if the result represents a negative number in 32-bit two's complement form, we convert it back to a signed integer.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Define constants for 32-bit handling:
+<ul><li><code>mask</code> to keep only 32 bits</li><li><code>max_int</code> as the largest 32-bit signed integer</li></ul></li><li>While <code>b</code> is not zero:
+<ul><li>Compute <code>carry</code>:
+<ul><li><code>carry = (a AND b) &lt;&lt; 1</code></li></ul></li><li>Compute sum without <code>carry</code>:
+<ul><li><code>a = (a XOR b)</code>, then apply the 32-bit <code>mask</code></li></ul></li><li>Move <code>carry</code> into <code>b</code> (also masked to 32 bits)</li></ul></li><li>After the loop, <code>a</code> holds the 32-bit <code>result</code>.</li><li>If <code>a</code> is within signed range, return it directly.</li><li>Otherwise, convert from unsigned 32-bit to a negative signed value and return it.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/sum-of-two-integers/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Bit Manipulation (Optimal) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int getSum(int a, int b) {
+        while (b != 0) {
+            int carry = (a &amp; b) &lt;&lt; 1;
+            a ^= b;
+            b = carry;
+        }
+        return a;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/sum-of-two-integers/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Bit Manipulation (Optimal) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int GetSum(int a, int b) {
+        while (b != 0) {
+            int carry = (a &amp; b) &lt;&lt; 1;
+            a ^= b;
+            b = carry;
+        }
+        return a;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(1)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>XOR adds without carries; shifted AND holds precisely the pending carries.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Language integer width and overflow behavior matter; Python requires masking while Java and C# here use 32-bit values.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Bit Manipulation (Optimal). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/sum-of-two-integers.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-missing-number.html"><small>← Previous</small><span>Missing Number</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-reverse-integer.html"><small>Next →</small><span>Reverse Integer</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

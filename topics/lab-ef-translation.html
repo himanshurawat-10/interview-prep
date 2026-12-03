@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verify server filtering against premature materialization · Knowledge Hub</title>
+<meta name="description" content="Return paid order IDs with total&gt;=100. Compare a server-side projection with loading all orders and filtering locally. Record fetched rows and verify equal answers.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/queries.css">
+</head>
+<body data-root="../" data-page="lab-ef-translation">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../query-practice.html">SQL + LINQ + EF practice</a><span>›</span>EF Core and PostgreSQL</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-query">Execution lab</span><span class="muted">EF Core and PostgreSQL</span></div><h1>Verify server filtering against premature materialization</h1><p class="lesson-intro">Return paid order IDs with total&gt;=100. Compare a server-side projection with loading all orders and filtering locally. Record fetched rows and verify equal answers.</p><label class="query-practice"><input type="checkbox" data-query-practiced="lab-ef-translation"> I can reproduce and explain this outcome</label></header>
+<nav class="jump"><a href="#problem">Problem</a><a href="#solutions">SQL + C#</a><a href="#answer">Expected outcome</a><a href="#visual">Visual walkthrough</a><a href="#evidence">Executed evidence</a><a href="#interview">Follow-ups</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Problem statement and setup</h2></div><p>Return paid order IDs with total&gt;=100. Compare a server-side projection with loading all orders and filtering locally. Record fetched rows and verify equal answers.</p><p>Use a fresh disposable PostgreSQL database and the supplied .NET10/Npgsql EF10.0.0 project. The fixture contains five customers, eight orders, ten notes, versioned accounts, two worker jobs, two on-call doctors and private generated plan tables. Local LINQ behavior labs declare their tiny inputs in the method.</p><p><a href="../assets/queries/sql-linq-ef-labs.zip" download>Download the runnable lab project and fixtures</a> · <a href="../assets/queries/live/README.txt">Setup and execution instructions</a></p></section>
+<section class="hub-section " id="solutions"><div class="sec-head"><h2>Solutions and explanation</h2></div><div class="query-language" role="group" aria-label="Choose solution language"><button class="btn-sm" data-query-language="both" aria-pressed="true">SQL + C#</button><button class="btn-sm" data-query-language="sql" aria-pressed="false">SQL</button><button class="btn-sm" data-query-language="linq" aria-pressed="false">C# / LINQ / EF</button></div><div class="query-solution-grid"><div class="query-solution" data-query-code="sql"><h3>Working SQL reference</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><span class="code-title">Verify server filtering against premature materialization</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT id FROM query_lab.orders WHERE status=&#x27;paid&#x27; AND total&gt;=100 ORDER BY id;</code></pre></div><a href="../assets/queries/live/lab-ef-translation.sql" download>Download SQL reference</a></div><div class="query-solution" data-query-code="linq"><h3>Executed C# lab method</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Verify server filtering against premature materialization</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">static async Task&lt;object&gt; Translation() {
+    await using var db=Db();
+    var server=await db.Orders.Where(o=&gt;o.Status==&quot;paid&quot;&amp;&amp;o.Total&gt;=100m).OrderBy(o=&gt;o.Id).Select(o=&gt;o.Id).ToArrayAsync();
+    var fetched=await db.Orders.AsNoTracking().ToArrayAsync();
+    var client=fetched.Where(o=&gt;o.Status==&quot;paid&quot;&amp;&amp;o.Total&gt;=100m).OrderBy(o=&gt;o.Id).Select(o=&gt;o.Id).ToArray();
+    return new { ids=server,client_fetched=fetched.Length,same=server.SequenceEqual(client) };
+}</code></pre></div><p class="small">This method uses shared helpers/models in the complete runnable project. PostgreSQL-specific operations use SQL/Npgsql explicitly where standard LINQ has no corresponding operator.</p><a href="../assets/queries/live/Program.cs" download>Download complete C# source</a></div></div><div class="query-explanation"><h3>Explanation</h3><ol><li>IQueryable composes the predicate and ID projection before the database executes.</li><li>ToArray before filtering fetches all eight fixture orders even though four qualify.</li><li>Both answers match here; their data transfer and application allocation differ. Actual generated SQL is included below.</li></ol></div></section>
+<section class="hub-section " id="answer"><div class="sec-head"><h2>Expected outcome</h2></div><div class="table-wrap query-table"><table><caption>Independent expected outcome · matched by the executed C# lab</caption><thead><tr><th scope="col">metric</th><th scope="col">expected value</th></tr></thead><tbody><tr><td>ids</td><td>[101, 103, 105, 106]</td></tr><tr><td>client_fetched</td><td>8</td></tr><tr><td>same</td><td>true</td></tr></tbody></table></div><p class="small muted">Exception flags and command counts are part of the contract for the tested shape. Plan observations are specific to the generated fixture; victim identity and production timings are not fixed.</p></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Visual walkthrough</h2></div><div class="query-trace"><div class="query-trace-controls" hidden><button class="btn-sm" data-query-prev>← Previous</button><output data-query-position aria-live="polite"></output><button class="btn-sm" data-query-next>Next →</button><button class="btn-sm" data-query-reset>Reset</button></div><div class="query-frame" data-query-frame="0"><p class="query-step-label">Step 1 of3</p><h3>Server predicate</h3><div class="grid-2"><div class="mini-card a"><p>paid AND total&gt;=100</p></div><div class="mini-card p"><p>4 matching rows</p></div></div></div><div class="query-frame" data-query-frame="1"><p class="query-step-label">Step 2 of3</p><h3>Early materialization</h3><div class="grid-2"><div class="mini-card a"><p>fetch8 full orders</p></div><div class="mini-card p"><p>filter locally</p></div></div></div><div class="query-frame" data-query-frame="2"><p class="query-step-label">Step 3 of3</p><h3>Compare</h3><div class="grid-2"><div class="mini-card a"><p>IDs101,103,105,106</p></div><div class="mini-card p"><p>same answer / different work</p></div></div><div class="table-wrap query-table"><table><caption>Verified observed result</caption><thead><tr><th scope="col">metric</th><th scope="col">observed value</th></tr></thead><tbody><tr><td>ids</td><td>[101, 103, 105, 106]</td></tr><tr><td>client_fetched</td><td>8</td></tr><tr><td>same</td><td>true</td></tr></tbody></table></div></div></div><div class="mini-card p"><h3>Common mistake</h3><p>AsEnumerable changes subsequent binding to local operators; it is not a database optimization.</p></div></section>
+<section class="hub-section " id="evidence"><div class="sec-head"><h2>Execution evidence and practical limits</h2></div><p>All31 execution labs were checked against independent expected metrics using .NET10 and native PostgreSQL18.7. Twenty-seven single-session SQL reference scripts also ran independently; four multi-session schedules were reproduced through separate Npgsql connections. No PostgreSQL service was installed, and the private test instance was stopped afterwards.</p><details class="query-input"><summary>Actual captured SQL from this lab</summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><span class="code-title">Captured command templates</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT o.id
+FROM query_lab.orders AS o
+WHERE o.status = &#x27;paid&#x27; AND o.total &gt;= 100.0
+ORDER BY o.id
+
+SELECT o.id, o.customer_id, o.ordered_on, o.status, o.total
+FROM query_lab.orders AS o</code></pre></div><p>EF parameter placeholders are bound by the driver. Use the runnable C# project to bind them; these captured templates are evidence, not standalone psql scripts.</p></details><p><a href="../assets/queries/live-verification.json">Verification report</a> · <a href="https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying" target="_blank" rel="noopener noreferrer">EF querying reference</a> · <a href="https://www.postgresql.org/docs/18/transaction-iso.html" target="_blank" rel="noopener noreferrer">PostgreSQL isolation reference</a></p></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Interview follow-ups</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>What outcome should you predict before running the lab?</span></summary><div class="qa-body"><p>IQueryable composes the predicate and ID projection before the database executes.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>What implementation boundary matters?</span></summary><div class="qa-body"><p>Both answers match here; their data transfer and application allocation differ. Actual generated SQL is included below.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Which mistake would you watch for in a real project?</span></summary><div class="qa-body"><p>AsEnumerable changes subsequent binding to local operators; it is not a database optimization.</p></div></details></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/lab-quantifiers-empty.html"><small>← Previous</small><span>Distinguish Any, All and existence requirements</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/lab-ef-nplusone.html"><small>Next →</small><span>Count round trips and remove N+1</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/queries.js"></script>
+</body>
+</html>

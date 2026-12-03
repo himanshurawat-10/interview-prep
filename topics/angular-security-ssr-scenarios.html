@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Angular Routing, Sanitization &amp; Hydration · Knowledge Hub</title>
+<meta name="description" content="Angular Routing, Sanitization &amp; Hydration through real-project constraints, exact code and checked expected outcomes. Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="angular-security-ssr-scenarios">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧪 Interview Lab: Angular</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧪 Interview Lab: Angular</span></div><h1>Angular Routing, Sanitization &amp; Hydration</h1><div class="tags"><a class="tag" href="../index.html?tag=angular">#angular</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=scenario">#scenario</a><a class="tag" href="../index.html?tag=verified">#verified</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">A guarded route still needs API authorization</a><a href="#lesson-2">Server rendering crashes on localStorage</a><a href="#lesson-3">Untrusted HTML contains executable attributes</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Angular Routing, Sanitization &amp; Hydration through real-project constraints, exact code and checked expected outcomes.</li><li>Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. A guarded route still needs API authorization</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Scenario angular-router · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="a-guarded-route-still-needs-api-authorization">A guarded route still needs API authorization<a class="anchor" href="#a-guarded-route-still-needs-api-authorization" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> A private route should redirect a signed-out user before loading its component. Does a functional route guard make the associated API secure?</p>
+<p><strong>Interview answer.</strong> Use a guard returning a UrlTree for navigation policy and keep authorization on the server. Client route configuration and downloaded JavaScript are under the user’s control.</p>
+<p><strong>Why this works.</strong> RouterTestingHarness proves the denied navigation calls the component loader zero times, then a signed-in navigation calls it once and creates one private component. The fixture uses an async loader returning a class already in the test module; it proves guard/loader behavior, not bundler chunk splitting. A real lazy route uses a dynamic import and still protects every resource endpoint. Guard results may be asynchronous; avoid returning a truthy Observable object instead of the correct guard return type.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/angular/cases.ts">angular/cases.ts</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">@Injectable({providedIn:&#x27;root&#x27;})
+export class FixtureAuth {readonly signedIn=signal(false);}
+export const allowSignedIn:CanMatchFn=()=&gt;inject(FixtureAuth).signedIn()?true:inject(Router).parseUrl(&#x27;/login&#x27;);
+@Component({selector:&#x27;kh-login&#x27;,standalone:true,template:&#x27;&lt;p&gt;Login required&lt;/p&gt;&#x27;})export class LoginPage{}
+@Component({selector:&#x27;kh-private&#x27;,standalone:true,template:&#x27;&lt;p&gt;Private fixture page&lt;/p&gt;&#x27;})export class PrivatePage {static created=0;constructor(){PrivatePage.created++;}}
+export function fixtureRoutes(loaded:()=&gt;void){return [
+ {path:&#x27;private&#x27;,canMatch:[allowSignedIn],loadComponent:async()=&gt;{loaded();return PrivatePage;}},
+ {path:&#x27;login&#x27;,component:LoginPage}
+];}</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;denied_loader_calls&quot;: 0,
+  &quot;allowed_loader_calls&quot;: 1,
+  &quot;private_instances&quot;: 1
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Actual browser Angular router harness; no code-splitting or server authorization claim. <a href="../coverage-audit.html#angular">See the six-track audit and evidence</a>.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz" data-case="angular-router"><h3>A guarded route still needs API authorization</h3><div class="grid-3"><div class="mini-card a"><h4>1. Signed out</h4><p>guard returns /login UrlTree<br>loader calls = 0</p></div><div class="mini-card p"><h4>2. Signed in</h4><p>guard allows match<br>loader calls = 1</p></div><div class="mini-card g"><h4>3. Direct API request</h4><p>browser guard bypassable<br>server authorizes resource</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">A private route should redirect a signed-out user before loading its component. Does a functional route guard make the associated API secure?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Use a guard returning a UrlTree for navigation policy and keep authorization on the server. Client route configuration and downloaded JavaScript are under the user’s control.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>RouterTestingHarness proves the denied navigation calls the component loader zero times, then a signed-in navigation calls it once and creates one private component. The fixture uses an async loader returning a class already in the test module; it proves guard/loader behavior, not bundler chunk splitting. A real lazy route uses a dynamic import and still protects every resource endpoint. Guard results may be asynchronous; avoid returning a truthy Observable object instead of the correct guard return type.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>Why return a UrlTree instead of calling navigate and returning false? How do CanMatch and CanActivate differ? What happens when a session expires mid-request?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Server rendering crashes on localStorage</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Scenario angular-hydration · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="server-rendering-crashes-on-localstorage">Server rendering crashes on localStorage<a class="anchor" href="#server-rendering-crashes-on-localstorage" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> An SSR page accesses localStorage during construction. After adding a browser guard, how do you verify hydration reuses the server DOM rather than recreating it?</p>
+<p><strong>Interview answer.</strong> Guard browser-only APIs using platform-aware execution and preserve compatible server/client markup. Enable client hydration and test the actual server-rendered document in a browser.</p>
+<p><strong>Why this works.</strong> The fixture renders in Node without localStorage, captures the server button reference before bootstrapping, hydrates it in Chrome and verifies that the same button node remains. A click updates Count 0 to Count 1. The platform-specific storage value is not rendered into differing markup. Real apps need per-request server state isolation, authenticated cache/TransferState rules, consistent locale/time output and avoidance of early direct DOM mutation. Browser guards alone do not fix a server/client content mismatch.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/angular/cases.ts">angular/cases.ts</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">@Component({selector:&#x27;kh-hydration&#x27;,standalone:true,template:`&lt;button id=&quot;hydrate-counter&quot; (click)=&quot;increment()&quot;&gt;Count {{count()}}&lt;/button&gt;`})
+export class HydrationCase {
+ readonly count=signal(0);
+ readonly storageValue=isPlatformBrowser(inject(PLATFORM_ID))?globalThis.localStorage.getItem(&#x27;fixture&#x27;):null;
+ increment(){this.count.update(n=&gt;n+1);}
+}</code></pre></div>
+<p><strong>Companion setup: angular/ssr.ts.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import &#x27;zone.js/node&#x27;;
+import &#x27;@angular/compiler&#x27;;
+import {bootstrapApplication,provideClientHydration} from &#x27;@angular/platform-browser&#x27;;
+import {provideServerRendering,renderApplication} from &#x27;@angular/platform-server&#x27;;
+import {HydrationCase} from &#x27;./cases&#x27;;
+
+export async function render(){
+ return renderApplication(context=&gt;bootstrapApplication(HydrationCase,{providers:[provideServerRendering(),provideClientHydration()]},context),{
+  document:&#x27;&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;title&gt;Hydration fixture&lt;/title&gt;&lt;/head&gt;&lt;body&gt;&lt;kh-hydration&gt;&lt;/kh-hydration&gt;&lt;/body&gt;&lt;/html&gt;&#x27;,url:&#x27;http://localhost/&#x27;
+ });
+}</code></pre></div>
+<p><strong>Companion setup: angular/hydrate.ts.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import &#x27;zone.js&#x27;;
+import &#x27;@angular/compiler&#x27;;
+import {bootstrapApplication,provideClientHydration} from &#x27;@angular/platform-browser&#x27;;
+import {HydrationCase} from &#x27;./cases&#x27;;
+declare global{interface Window{KH_HYDRATED?:boolean;KH_REUSED?:boolean;KH_HYDRATION_ERROR?:string;KH_SERVER_BUTTON?:Element|null;}}
+bootstrapApplication(HydrationCase,{providers:[provideClientHydration()]}).then(async app=&gt;{
+ await app.whenStable();window.KH_REUSED=document.getElementById(&#x27;hydrate-counter&#x27;)===window.KH_SERVER_BUTTON;window.KH_HYDRATED=true;
+}).catch(error=&gt;window.KH_HYDRATION_ERROR=String(error?.stack||error));</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;server_rendered&quot;: true,
+  &quot;node_reused&quot;: true,
+  &quot;click_count&quot;: 1,
+  &quot;browser_global_guard&quot;: true
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Actual Node SSR plus browser hydration and DOM-reuse assertion on Angular 19.2.15. <a href="../coverage-audit.html#angular">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="angular-hydration"><h3>Server rendering crashes on localStorage</h3><div class="grid-3"><div class="mini-card a"><h4>1. Node render</h4><p>no browser storage access<br>server Count 0</p></div><div class="mini-card p"><h4>2. Browser bootstrap</h4><p>provideClientHydration<br>same button node reused</p></div><div class="mini-card g"><h4>3. Interaction</h4><p>click once<br>Count 1</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">An SSR page accesses localStorage during construction. After adding a browser guard, how do you verify hydration reuses the server DOM rather than recreating it?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Guard browser-only APIs using platform-aware execution and preserve compatible server/client markup. Enable client hydration and test the actual server-rendered document in a browser.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>The fixture renders in Node without localStorage, captures the server button reference before bootstrapping, hydrates it in Chrome and verifies that the same button node remains. A click updates Count 0 to Count 1. The platform-specific storage value is not rendered into differing markup. Real apps need per-request server state isolation, authenticated cache/TransferState rules, consistent locale/time output and avoidance of early direct DOM mutation. Browser guards alone do not fix a server/client content mismatch.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>How can Date.now or random IDs break hydration? Which responses are safe to transfer/cache? What if a third-party script changes the DOM before bootstrap?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Untrusted HTML contains executable attributes</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Scenario angular-sanitization · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="untrusted-html-contains-executable-attributes">Untrusted HTML contains executable attributes<a class="anchor" href="#untrusted-html-contains-executable-attributes" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> A rich-text response includes safe formatting, a script and an inline event handler. How do you render allowed content without bypassing the framework’s security boundary?</p>
+<p><strong>Interview answer.</strong> Use Angular template binding and its context-aware sanitization. Prefer plain text where possible. Do not use bypassSecurityTrustHtml merely to suppress a warning for untrusted input.</p>
+<p><strong>Why this works.</strong> The browser preserves strong formatting, strips the script and onerror attribute, and observes no fixture attack execution. Sanitization depends on context; arbitrary URL/resource/script contexts need separate contracts. Enforce server validation, content security policy and Trusted Types where suitable, and audit third-party/direct DOM APIs that bypass Angular bindings. Sanitizing HTML does not authorize the data or make all external URLs safe.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/angular/cases.ts">angular/cases.ts</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">@Component({selector:&#x27;kh-safe-html&#x27;,standalone:true,template:`&lt;div id=&quot;content&quot; [innerHTML]=&quot;untrusted&quot;&gt;&lt;/div&gt;`})
+export class SafeHtmlCase {
+ readonly untrusted=&#x27;&lt;strong&gt;OK&lt;/strong&gt;&lt;img src=&quot;data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==&quot; onerror=&quot;window.__attack=1&quot;&gt;&lt;script&gt;window.__attack=1&lt;/script&gt;&#x27;;
+}</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;safe_markup&quot;: true,
+  &quot;script_removed&quot;: true,
+  &quot;handler_removed&quot;: true,
+  &quot;executed&quot;: false
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Real browser sanitizer fixture; not an exhaustive XSS audit. <a href="../coverage-audit.html#angular">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="angular-sanitization"><h3>Untrusted HTML contains executable attributes</h3><div class="grid-3"><div class="mini-card a"><h4>1. Incoming</h4><p>strong + script + onerror<br>treat as untrusted</p></div><div class="mini-card p"><h4>2. Angular binding</h4><p>context-aware sanitizer<br>script/handler removed</p></div><div class="mini-card g"><h4>3. Rendered</h4><p>safe markup retained<br>attack flag remains false</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">A rich-text response includes safe formatting, a script and an inline event handler. How do you render allowed content without bypassing the framework’s security boundary?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Use Angular template binding and its context-aware sanitization. Prefer plain text where possible. Do not use bypassSecurityTrustHtml merely to suppress a warning for untrusted input.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>The browser preserves strong formatting, strips the script and onerror attribute, and observes no fixture attack execution. Sanitization depends on context; arbitrary URL/resource/script contexts need separate contracts. Enforce server validation, content security policy and Trusted Types where suitable, and audit third-party/direct DOM APIs that bypass Angular bindings. Sanitizing HTML does not authorize the data or make all external URLs safe.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>How do HTML and resource-URL contexts differ? When can a trust bypass be justified? Why is server-side validation still needed?</p></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://v19.angular.dev/reference/versions" target="_blank" rel="noopener noreferrer">Angular 19 compatibility baseline</a></li><li><a href="https://v19.angular.dev/guide/hydration" target="_blank" rel="noopener noreferrer">Angular hydration</a></li><li><a href="https://v19.angular.dev/best-practices/security" target="_blank" rel="noopener noreferrer">Angular security</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/angular-state-scenarios.html"><small>← Previous</small><span>Angular Search, State Identity &amp; Forms</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/devops-artifact-scenarios.html"><small>Next →</small><span>CI Identity, Container Artifacts &amp; Safe Draining</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

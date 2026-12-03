@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Non Overlapping Intervals · Knowledge Hub</title>
+<meta name="description" content="Remove the fewest intervals to make the remainder nonoverlapping.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-non-overlapping-intervals">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Intervals</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Intervals</span></div><h1>Non Overlapping Intervals</h1><p class="lesson-intro">Remove the fewest intervals to make the remainder nonoverlapping.</p><p class="muted">6 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-non-overlapping-intervals"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-6">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Remove the fewest intervals to make the remainder nonoverlapping. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/non-overlapping-intervals/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[[1, 2], [2, 3], [1, 3]]]
+Expected: 1</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Here touching endpoints are compatible, unlike closed-interval merging.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Intervals [1,2],[2,3],[1,3]</h3><div class="dsa-state"><div class="dsa-cell">sort by end</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Keep[1,2]</h3><div class="dsa-state"><div class="dsa-cell">next compatible [2,3] can follow</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Reject[1,3]</h3><div class="dsa-state"><div class="dsa-cell">one removal</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Keeping the earliest finishing compatible interval leaves maximum room for later intervals.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Greedy (Sort By End). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Recursion</a><small class="dsa-role">Baseline</small></td><td><code>O(2 ^ n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-2">2. Dynamic Programming (Top-Down)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n ^ 2)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-3">3. Dynamic Programming (Bottom-Up)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n ^ 2)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-4">4. Dynamic Programming (Binary Search)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n log n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-5">5. Greedy (Sort By Start)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n log n)</code></td><td><code>O(1)</code> or <code>O(n)</code> depending on the sorting algorithm.</td></tr><tr><td><a href="#approach-6">6. Greedy (Sort By End)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n log n)</code></td><td><code>O(1)</code> or <code>O(n)</code> depending on the sorting algorithm.</td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Recursion</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>We want to remove the minimum number of intervals so that the remaining intervals <strong>do not overlap</strong>.</p>
+<p>A helpful way to think about this is:</p>
+<ul><li>instead of directly counting removals, we can try to keep as many non-overlapping intervals as possible</li><li>if we know the maximum number of intervals we can keep without overlap, then:
+<ul><li><code>minimum removals = total intervals - maximum kept</code></li></ul></li></ul>
+<p>To make decisions, we sort the intervals by start time and use recursion to explore two choices at each interval:</p>
+<ol><li><strong>Skip</strong> the current interval</li><li><strong>Take</strong> the current interval (only if it does not overlap with the previously taken interval)</li></ol>
+<p>The recursive function represents:
+<strong>"What is the maximum number of non-overlapping intervals we can keep starting from index <code>i</code>, given that the last chosen interval is <code>prev</code>?"</strong></p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Sort the intervals by their start time.</li><li>Define a recursive function <code>dfs(i, prev)</code>:
+<ul><li><code>i</code> is the current interval index</li><li><code>prev</code> is the index of the last chosen interval (<code>-1</code> if none chosen yet)</li></ul></li><li>Base case:
+<ul><li>If <code>i</code> reaches the end of the list, return <code>0</code> (no more intervals to take)</li></ul></li><li>Option 1: Skip the current interval:
+<ul><li><code>res = dfs(i + 1, prev)</code></li></ul></li><li>Option 2: Take the current interval (only if it doesn't overlap):
+<ul><li>If <code>prev == -1</code> or <code>intervals[prev][1] &lt;= intervals[i][0]</code>:
+<ul><li><code>res = max(res, 1 + dfs(i + 1, i))</code></li></ul></li></ul></li><li>Return <code>res</code>, the maximum number of intervals we can keep from this state.</li><li>Compute <code>kept = dfs(0, -1)</code></li><li>Return <code>len(intervals) - kept</code> as the minimum number of intervals to remove.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/non-overlapping-intervals/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Recursion · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int eraseOverlapIntervals(int[][] intervals) {
+        Arrays.sort(intervals, (a, b) -&gt; Integer.compare(a[0], b[0]));
+        return intervals.length - dfs(intervals, 0, -1);
+    }
+
+    private int dfs(int[][] intervals, int i, int prev) {
+        if (i == intervals.length) return 0;
+        int res = dfs(intervals, i + 1, prev);
+        if (prev == -1 || intervals[prev][1] &lt;= intervals[i][0]) {
+            res = Math.max(res, 1 + dfs(intervals, i + 1, i));
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/non-overlapping-intervals/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Recursion · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int EraseOverlapIntervals(int[][] intervals) {
+        Array.Sort(intervals, (a, b) =&gt; a[0].CompareTo(b[0]));
+        return intervals.Length - Dfs(intervals, 0, -1);
+    }
+
+    private int Dfs(int[][] intervals, int i, int prev) {
+        if (i == intervals.Length) return 0;
+        int res = Dfs(intervals, i + 1, prev);
+        if (prev == -1 || intervals[prev][1] &lt;= intervals[i][0]) {
+            res = Math.Max(res, 1 + Dfs(intervals, i + 1, i));
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(2 ^ n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Dynamic Programming (Top-Down)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>We want to remove the minimum number of intervals so that the remaining intervals <strong>do not overlap</strong>.</p>
+<p>A common trick is to flip the problem:</p>
+<ul><li>instead of counting removals directly, find the <strong>maximum number of non-overlapping intervals</strong> we can keep</li><li>then:
+<ul><li><code>minimum removals = total intervals - maximum kept</code></li></ul></li></ul>
+<p>This solution sorts intervals by <strong>end time</strong>. After that, for any interval <code>i</code>, the next interval we choose must start <strong>at or after</strong> <code>intervals[i][1]</code>.</p>
+<p>We define a DP state that answers:
+<strong>"If we choose interval <code>i</code> as part of our set, what is the maximum number of non-overlapping intervals we can take starting from <code>i</code>?"</strong></p>
+<p>The result for an index depends on future indices, and many states repeat, so we use memoization.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Sort the intervals by their end time.</li><li>Let <code>n</code> be the number of intervals.</li><li>Use a memo map <code>memo</code> to store results for each index <code>i</code>.</li><li>Define a recursive function <code>dfs(i)</code>:
+<ul><li>returns the maximum number of non-overlapping intervals we can take
+starting with interval <code>i</code> included</li></ul></li><li>If <code>i</code> is already in <code>memo</code>, return the stored value.</li><li>Initialize <code>res = 1</code> because we are taking interval <code>i</code>.</li><li>Try to extend the chain by choosing a next interval <code>j</code> where <code>j &gt; i</code>:
+<ul><li>only valid if <code>intervals[i][1] &lt;= intervals[j][0]</code></li><li>if valid, update:
+<ul><li><code>res = max(res, 1 + dfs(j))</code></li></ul></li></ul></li><li>Store <code>res</code> in <code>memo[i]</code> and return it.</li><li>The maximum kept intervals is computed as <code>dfs(0)</code>.</li><li>Return <code>n - dfs(0)</code> as the minimum number of intervals to remove.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/non-overlapping-intervals/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Top-Down) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    private int[] memo;
+
+    public int eraseOverlapIntervals(int[][] intervals) {
+        Arrays.sort(intervals, (a, b) -&gt; Integer.compare(a[1], b[1]));
+        int n = intervals.length;
+        memo = new int[n];
+        Arrays.fill(memo, -1);
+
+        int maxNonOverlapping = dfs(intervals, 0);
+        return n - maxNonOverlapping;
+    }
+
+    private int dfs(int[][] intervals, int i) {
+        if (i &gt;= intervals.length) return 0;
+        if (memo[i] != -1) return memo[i];
+
+        int res = 1;
+        for (int j = i + 1; j &lt; intervals.length; j++) {
+            if (intervals[i][1] &lt;= intervals[j][0]) {
+                res = Math.max(res, 1 + dfs(intervals, j));
+            }
+        }
+        memo[i] = res;
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/non-overlapping-intervals/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Top-Down) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private int[] memo;
+
+    public int EraseOverlapIntervals(int[][] intervals) {
+        Array.Sort(intervals, (a, b) =&gt; a[1].CompareTo(b[1]));
+        int n = intervals.Length;
+        memo = new int[n];
+        Array.Fill(memo, -1);
+
+        int maxNonOverlapping = Dfs(intervals, 0);
+        return n - maxNonOverlapping;
+    }
+
+    private int Dfs(int[][] intervals, int i) {
+        if (i &gt;= intervals.Length) return 0;
+        if (memo[i] != -1) return memo[i];
+
+        int res = 1;
+        for (int j = i + 1; j &lt; intervals.Length; j++) {
+            if (intervals[i][1] &lt;= intervals[j][0]) {
+                res = Math.Max(res, 1 + Dfs(intervals, j));
+            }
+        }
+        memo[i] = res;
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Dynamic Programming (Bottom-Up)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We want to remove the minimum number of intervals so that the remaining intervals <strong>do not overlap</strong>.</p>
+<p>A useful trick is to instead find the <strong>maximum number of non-overlapping intervals</strong> we can keep.
+Once we know that:</p>
+<ul><li><code>minimum removals = total intervals - maximum kept</code></li></ul>
+<p>After sorting intervals by <strong>end time</strong>, we can build a DP array where:</p>
+<ul><li><code>dp[i]</code> = the maximum number of non-overlapping intervals we can keep <strong>ending at interval <code>i</code></strong> (meaning interval <code>i</code> is included)</li></ul>
+<p>To compute <code>dp[i]</code>, we look at all earlier intervals <code>j &lt; i</code>:</p>
+<ul><li>if interval <code>j</code> ends before interval <code>i</code> starts, they can both be kept</li><li>so we can extend the chain: <code>1 + dp[j]</code></li></ul>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Sort the intervals by their end time.</li><li>Let <code>n</code> be the number of intervals.</li><li>Create an array <code>dp</code> of size <code>n</code>.</li><li>For each interval index <code>i</code> from <code>0</code> to <code>n - 1</code>:
+<ul><li>Start with <code>dp[i] = 1</code> (we can always keep interval <code>i</code> alone)</li><li>For every earlier interval <code>j</code> from <code>0</code> to <code>i - 1</code>:
+<ul><li>If <code>intervals[j][1] &lt;= intervals[i][0]</code>:
+<ul><li>update <code>dp[i] = max(dp[i], 1 + dp[j])</code></li></ul></li></ul></li></ul></li><li>After filling <code>dp</code>, the maximum number of non-overlapping intervals we can keep is:
+<ul><li><code>max_non_overlapping = max(dp)</code></li></ul></li><li>Return the minimum removals:
+<ul><li><code>n - max_non_overlapping</code></li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/non-overlapping-intervals/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Bottom-Up) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int eraseOverlapIntervals(int[][] intervals) {
+        Arrays.sort(intervals, (a, b) -&gt; Integer.compare(a[1], b[1]));
+        int n = intervals.length;
+        int[] dp = new int[n];
+
+        for (int i = 0; i &lt; n; i++) {
+            dp[i] = 1;
+            for (int j = 0; j &lt; i; j++) {
+                if (intervals[j][1] &lt;= intervals[i][0]) {
+                    dp[i] = Math.max(dp[i], 1 + dp[j]);
+                }
+            }
+        }
+
+        int maxNonOverlapping = Arrays.stream(dp).max().getAsInt();
+        return n - maxNonOverlapping;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/non-overlapping-intervals/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Bottom-Up) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int EraseOverlapIntervals(int[][] intervals) {
+        Array.Sort(intervals, (a, b) =&gt; a[1].CompareTo(b[1]));
+        int n = intervals.Length;
+        int[] dp = new int[n];
+
+        for (int i = 0; i &lt; n; i++) {
+            dp[i] = 1;
+            for (int j = 0; j &lt; i; j++) {
+                if (intervals[j][1] &lt;= intervals[i][0]) {
+                    dp[i] = Math.Max(dp[i], 1 + dp[j]);
+                }
+            }
+        }
+
+        int maxNonOverlapping = 0;
+        foreach (var count in dp) {
+            maxNonOverlapping = Math.Max(maxNonOverlapping, count);
+        }
+        return n - maxNonOverlapping;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution"><summary><span class="qa-num">4</span><span>Dynamic Programming (Binary Search)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>We want to remove the minimum number of intervals so that the remaining intervals <strong>do not overlap</strong>.</p>
+<p>A common trick is to flip the goal:</p>
+<ul><li>instead of counting removals directly, find the <strong>maximum number of non-overlapping intervals</strong> we can keep</li><li>then:
+<ul><li><code>minimum removals = total intervals - maximum kept</code></li></ul></li></ul>
+<p>After sorting intervals by <strong>end time</strong>, consider interval <code>i</code>:</p>
+<ul><li>we have two choices:
+<ol><li><strong>skip</strong> interval <code>i</code> → keep the best answer up to <code>i - 1</code></li><li><strong>take</strong> interval <code>i</code> → then we must take it after the last interval that ends
+before <code>intervals[i][0]</code></li></ol></li></ul>
+<p>The slow part is finding that "previous compatible interval".
+Because the intervals are sorted by end time, we can find it using <strong>binary search</strong>.</p>
+<p>We maintain:</p>
+<ul><li><code>dp[i]</code> = maximum number of non-overlapping intervals we can keep using intervals <code>0..i</code></li></ul>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Sort the intervals by their end time.</li><li>Create a DP array <code>dp</code> of size <code>n</code>:
+<ul><li><code>dp[i]</code> stores the maximum number of non-overlapping intervals we can keep
+among the first <code>i + 1</code> intervals</li></ul></li><li>Set <code>dp[0] = 1</code> since we can always keep the first interval.</li><li>For each interval <code>i</code> from <code>1</code> to <code>n - 1</code>:</li><li>Use binary search to find <code>idx</code>:
+<ul><li>the first position in <code>[0, i)</code> where <code>intervals[pos][1] &gt; intervals[i][0]</code></li><li>so <code>idx - 1</code> is the last interval that <strong>does not overlap</strong> with interval <code>i</code></li></ul></li><li>Update <code>dp[i]</code>:
+<ul><li>If no compatible interval exists (<code>idx == 0</code>):
+<ul><li>we can only take interval <code>i</code> alone, so compare with skipping:
+<ul><li><code>dp[i] = dp[i - 1]</code></li></ul></li></ul></li><li>Otherwise:
+<ul><li>Option 1: skip interval <code>i</code> → <code>dp[i - 1]</code></li><li>Option 2: take interval <code>i</code> → <code>1 + dp[idx - 1]</code></li><li><code>dp[i] = max(dp[i - 1], 1 + dp[idx - 1])</code></li></ul></li></ul></li><li>After filling DP, the maximum kept is <code>dp[n - 1]</code>.</li><li>Return <code>n - dp[n - 1]</code> as the minimum number of intervals to remove.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/non-overlapping-intervals/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Binary Search) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int eraseOverlapIntervals(int[][] intervals) {
+        Arrays.sort(intervals, (a, b) -&gt; Integer.compare(a[1], b[1]));
+        int n = intervals.length;
+        int[] dp = new int[n];
+        dp[0] = 1;
+
+        for (int i = 1; i &lt; n; i++) {
+            int idx = bs(i, intervals[i][0], intervals);
+            if (idx == 0) {
+                dp[i] = dp[i - 1];
+            } else {
+                dp[i] = Math.max(dp[i - 1], 1 + dp[idx - 1]);
+            }
+        }
+        return n - dp[n - 1];
+    }
+
+    private int bs(int r, int target, int[][] intervals) {
+        int l = 0;
+        while (l &lt; r) {
+            int m = (l + r) &gt;&gt; 1;
+            if (intervals[m][1] &lt;= target) {
+                l = m + 1;
+            } else {
+                r = m;
+            }
+        }
+        return l;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/non-overlapping-intervals/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Binary Search) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int EraseOverlapIntervals(int[][] intervals) {
+        Array.Sort(intervals, (a, b) =&gt; a[1].CompareTo(b[1]));
+        int n = intervals.Length;
+        int[] dp = new int[n];
+        dp[0] = 1;
+
+        for (int i = 1; i &lt; n; i++) {
+            int idx = Bs(i, intervals[i][0], intervals);
+            if (idx == 0) {
+                dp[i] = dp[i - 1];
+            } else {
+                dp[i] = Math.Max(dp[i - 1], 1 + dp[idx - 1]);
+            }
+        }
+        return n - dp[n - 1];
+    }
+
+    private int Bs(int r, int target, int[][] intervals) {
+        int l = 0;
+        while (l &lt; r) {
+            int m = (l + r) &gt;&gt; 1;
+            if (intervals[m][1] &lt;= target) {
+                l = m + 1;
+            } else {
+                r = m;
+            }
+        }
+        return l;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n log n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-5"><details class="dsa-solution"><summary><span class="qa-num">5</span><span>Greedy (Sort By Start)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a4-intuition">Intuition<a class="anchor" href="#a4-intuition" aria-label="Link">#</a></h3>
+<p>We want to remove the <strong>minimum number of intervals</strong> so that the remaining intervals <strong>do not overlap</strong>.</p>
+<p>A greedy strategy works well here. After sorting intervals by their <strong>start time</strong>, we process them from left to right and always keep the interval that ends <strong>earlier</strong> when an overlap occurs.</p>
+<p>Why this works:</p>
+<ul><li>When two intervals overlap, keeping the one with the <strong>smaller end time</strong> leaves more room for future intervals</li><li>Removing the interval with the larger end is always the better choice, because keeping it would block more upcoming intervals</li></ul>
+<p>So instead of choosing which interval to keep globally, we make a <strong>local greedy decision</strong> whenever an overlap happens.</p>
+<h3 id="a4-algorithm">Algorithm<a class="anchor" href="#a4-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Sort the intervals by their start time.</li><li>Initialize:
+<ul><li><code>prevEnd</code> as the end of the first interval</li><li><code>res = 0</code> to count how many intervals we remove</li></ul></li><li>Iterate through the remaining intervals one by one:</li><li>For each interval <code>(start, end)</code>:
+<ul><li>If <code>start &gt;= prevEnd</code>:
+<ul><li>There is no overlap</li><li>Update <code>prevEnd = end</code></li></ul></li><li>Else (overlap exists):
+<ul><li>We must remove one interval</li><li>Increment <code>res</code></li><li>Keep the interval with the <strong>smaller end</strong>:
+<ul><li><code>prevEnd = min(end, prevEnd)</code></li></ul></li></ul></li></ul></li><li>After processing all intervals, return <code>res</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/non-overlapping-intervals/4/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Greedy (Sort By Start) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int eraseOverlapIntervals(int[][] intervals) {
+        Arrays.sort(intervals, (a, b) -&gt; Integer.compare(a[0], b[0]));
+        int res = 0;
+        int prevEnd = intervals[0][1];
+
+        for (int i = 1; i &lt; intervals.length; i++) {
+            int start = intervals[i][0];
+            int end = intervals[i][1];
+            if (start &gt;= prevEnd) {
+                prevEnd = end;
+            } else {
+                res++;
+                prevEnd = Math.min(end, prevEnd);
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/non-overlapping-intervals/4/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Greedy (Sort By Start) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int EraseOverlapIntervals(int[][] intervals) {
+        Array.Sort(intervals, (a, b) =&gt; a[0].CompareTo(b[0]));
+        int res = 0;
+        int prevEnd = intervals[0][1];
+
+        for (int i = 1; i &lt; intervals.Length; i++) {
+            int start = intervals[i][0];
+            int end = intervals[i][1];
+            if (start &gt;= prevEnd) {
+                prevEnd = end;
+            } else {
+                res++;
+                prevEnd = Math.Min(end, prevEnd);
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n log n)</code></li><li>Space complexity: <code>O(1)</code> or <code>O(n)</code> depending on the sorting algorithm.</li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-6"><details class="dsa-solution" open><summary><span class="qa-num">6</span><span>Greedy (Sort By End) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a5-intuition">Intuition<a class="anchor" href="#a5-intuition" aria-label="Link">#</a></h3>
+<p>We want to remove the <strong>minimum number of intervals</strong> so that the remaining intervals <strong>do not overlap</strong>.</p>
+<p>A very clean greedy idea is to always <strong>keep the interval that ends earliest</strong>.
+Why? Because an interval that ends earlier leaves more room for future intervals, reducing the chance of overlap later.</p>
+<p>So instead of deciding which intervals to remove directly, we:</p>
+<ul><li>sort all intervals by their <strong>end time</strong></li><li>walk through them from left to right</li><li>keep track of the end of the last interval we decided to keep</li></ul>
+<p>Whenever we see an overlap:</p>
+<ul><li>we <strong>remove the current interval</strong></li><li>because it ends later than the one we already kept (due to sorting)</li></ul>
+<p>This greedy choice is optimal and ensures the maximum number of intervals are kept.</p>
+<h3 id="a5-algorithm">Algorithm<a class="anchor" href="#a5-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Sort all intervals by their end time.</li><li>Initialize:
+<ul><li><code>prevEnd</code> as the end of the first interval</li><li><code>res = 0</code> to count how many intervals we remove</li></ul></li><li>Iterate through the intervals starting from the second one:</li><li>For each interval <code>(start, end)</code>:
+<ul><li>If <code>start &lt; prevEnd</code>:
+<ul><li>The interval overlaps with the previous one</li><li>Remove this interval → increment <code>res</code></li></ul></li><li>Else:
+<ul><li>No overlap</li><li>Update <code>prevEnd = end</code></li></ul></li></ul></li><li>After processing all intervals, return <code>res</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/non-overlapping-intervals/5/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Greedy (Sort By End) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int eraseOverlapIntervals(int[][] intervals) {
+        Arrays.sort(intervals, (a, b) -&gt; Integer.compare(a[1], b[1]));
+        int res = 0;
+        int prevEnd = intervals[0][1];
+
+        for (int i = 1; i &lt; intervals.length; i++) {
+            int start = intervals[i][0];
+            int end = intervals[i][1];
+            if (start &lt; prevEnd) {
+                res++;
+            } else {
+                prevEnd = end;
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/non-overlapping-intervals/5/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Greedy (Sort By End) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int EraseOverlapIntervals(int[][] intervals) {
+        Array.Sort(intervals, (a, b) =&gt; a[1].CompareTo(b[1]));
+        int res = 0;
+        int prevEnd = intervals[0][1];
+
+        for (int i = 1; i &lt; intervals.Length; i++) {
+            int start = intervals[i][0];
+            int end = intervals[i][1];
+            if (start &lt; prevEnd) {
+                res++;
+            } else {
+                prevEnd = end;
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n log n)</code></li><li>Space complexity: <code>O(1)</code> or <code>O(n)</code> depending on the sorting algorithm.</li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Keeping the earliest finishing compatible interval leaves maximum room for later intervals.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Here touching endpoints are compatible, unlike closed-interval merging.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Greedy (Sort By End). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/non-overlapping-intervals.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-merge-intervals.html"><small>← Previous</small><span>Merge Intervals</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-meeting-rooms.html"><small>Next →</small><span>Meeting Rooms</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

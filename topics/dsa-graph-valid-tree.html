@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graph Valid Tree · Knowledge Hub</title>
+<meta name="description" content="Check whether an undirected graph is connected and has no cycle.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-graph-valid-tree">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Graphs</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Graphs</span></div><h1>Graph Valid Tree</h1><p class="lesson-intro">Check whether an undirected graph is connected and has no cycle.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-graph-valid-tree"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-3">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Check whether an undirected graph is connected and has no cycle. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/graph-valid-tree/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [4, [[0, 1], [1, 2], [1, 3]]]
+Expected: true</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Acyclic alone allows a forest; edge count alone allows a cycle plus an isolated component.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>n=4, edges(0,1),(1,2),(1,3)</h3><div class="dsa-state"><div class="dsa-cell">edge count3 = n-1</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Union each edge</h3><div class="dsa-state"><div class="dsa-cell">all joins connect distinct components</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>All vertices connected</h3><div class="dsa-state"><div class="dsa-cell">one component → tree</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>An undirected graph is a tree exactly when it is connected and acyclic.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Disjoint Set Union. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Cycle Detection (DFS)</a><small class="dsa-role">Baseline</small></td><td><code>O(V + E)</code></td><td><code>O(V + E)</code></td></tr><tr><td><a href="#approach-2">2. Breadth First Search</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(V + E)</code></td><td><code>O(V + E)</code></td></tr><tr><td><a href="#approach-3">3. Disjoint Set Union</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(V + (E * α(V)))</code></td><td><code>O(V)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Cycle Detection (DFS)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>A graph is a <strong>valid tree</strong> if:</p>
+<ol><li>It has <strong>no cycles</strong></li><li>It is <strong>fully connected</strong></li></ol>
+<p>Using <strong>DFS</strong>, we can detect cycles by checking if we visit a node again <strong>from a path other than its parent</strong>.
+Also, a tree with <code>n</code> nodes must have <strong>exactly <code>n - 1</code> edges</strong> — otherwise it’s invalid.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>If number of edges &gt; <code>n - 1</code>, return <code>false</code>.</li><li>Build an adjacency list for the undirected graph.</li><li>Run <code>dfs</code> from node <code>0</code>, passing the parent to avoid false cycle detection.</li><li>If <code>dfs</code> finds a visited node (not the parent), a cycle exists → return <code>false</code>.</li><li>After <code>dfs</code>, check if all nodes were visited (graph is connected).</li><li>Return <code>true</code> only if <strong>no cycle</strong> and <strong>all nodes are visited</strong>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/graph-valid-tree/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Cycle Detection (DFS) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean validTree(int n, int[][] edges) {
+        if (edges.length &gt; n - 1) {
+            return false;
+        }
+
+        List&lt;List&lt;Integer&gt;&gt; adj = new ArrayList&lt;&gt;();
+        for (int i = 0; i &lt; n; i++) {
+            adj.add(new ArrayList&lt;&gt;());
+        }
+
+        for (int[] edge : edges) {
+            adj.get(edge[0]).add(edge[1]);
+            adj.get(edge[1]).add(edge[0]);
+        }
+
+        Set&lt;Integer&gt; visit = new HashSet&lt;&gt;();
+        if (!dfs(0, -1, visit, adj)) {
+            return false;
+        }
+
+        return visit.size() == n;
+    }
+
+    private boolean dfs(int node, int parent, Set&lt;Integer&gt; visit,
+                        List&lt;List&lt;Integer&gt;&gt; adj) {
+        if (visit.contains(node)) {
+            return false;
+        }
+
+        visit.add(node);
+        for (int nei : adj.get(node)) {
+            if (nei == parent) {
+                continue;
+            }
+            if (!dfs(nei, node, visit, adj)) {
+                return false;
+            }
+        }
+        return true;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/graph-valid-tree/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Cycle Detection (DFS) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool ValidTree(int n, int[][] edges) {
+        if (edges.Length &gt; n - 1) {
+            return false;
+        }
+
+        List&lt;List&lt;int&gt;&gt; adj = new List&lt;List&lt;int&gt;&gt;();
+        for (int i = 0; i &lt; n; i++) {
+            adj.Add(new List&lt;int&gt;());
+        }
+
+        foreach (var edge in edges) {
+            adj[edge[0]].Add(edge[1]);
+            adj[edge[1]].Add(edge[0]);
+        }
+
+        HashSet&lt;int&gt; visit = new HashSet&lt;int&gt;();
+        if (!Dfs(0, -1, visit, adj)) {
+            return false;
+        }
+
+        return visit.Count == n;
+    }
+
+    private bool Dfs(int node, int parent, HashSet&lt;int&gt; visit,
+                     List&lt;List&lt;int&gt;&gt; adj) {
+        if (visit.Contains(node)) {
+            return false;
+        }
+
+        visit.Add(node);
+        foreach (var nei in adj[node]) {
+            if (nei == parent) {
+                continue;
+            }
+            if (!Dfs(nei, node, visit, adj)) {
+                return false;
+            }
+        }
+        return true;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(V + E)</code></li><li>Space complexity: <code>O(V + E)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>V</code> is the number vertices and <code>E</code> is the number of edges in the graph.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Breadth First Search</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>A graph is a <strong>valid tree</strong> if:</p>
+<ol><li>It has <strong>no cycles</strong></li><li>It is <strong>fully connected</strong></li></ol>
+<p>Using <strong>BFS</strong>, we traverse the graph level by level.</p>
+<ul><li>If we ever reach a node that was <strong>already visited (and is not the parent)</strong> → a <strong>cycle</strong> exists.</li><li>After BFS, if <strong>all nodes are visited</strong>, the graph is connected.</li></ul>
+<p>Also, a tree with <code>n</code> nodes can have <strong>at most <code>n - 1</code> edges</strong>.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>If number of edges &gt; <code>n - 1</code>, return <code>false</code>.</li><li>Build an adjacency list for the undirected graph.</li><li>Start <code>bfs</code> from node <code>0</code>, store <code>(node, parent)</code> in the queue.</li><li>For each neighbor:
+<ul><li>Ignore the parent.</li><li>If already visited → cycle found → return <code>false</code>.</li><li>Otherwise, mark visited and add to queue.</li></ul></li><li>After <code>bfs</code>, check if visited node count equals <code>n</code>.</li><li>Return <code>true</code> only if <strong>no cycle</strong> and <strong>all nodes are visited</strong>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/graph-valid-tree/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Breadth First Search · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean validTree(int n, int[][] edges) {
+        if (edges.length &gt; n - 1) {
+            return false;
+        }
+
+        List&lt;List&lt;Integer&gt;&gt; adj = new ArrayList&lt;&gt;();
+        for (int i = 0; i &lt; n; i++) {
+            adj.add(new ArrayList&lt;&gt;());
+        }
+
+        for (int[] edge : edges) {
+            adj.get(edge[0]).add(edge[1]);
+            adj.get(edge[1]).add(edge[0]);
+        }
+
+        Set&lt;Integer&gt; visit = new HashSet&lt;&gt;();
+        Queue&lt;int[]&gt; q = new LinkedList&lt;&gt;();
+        q.offer(new int[]{0, -1});  // {current node, parent node}
+        visit.add(0);
+
+        while (!q.isEmpty()) {
+            int[] pair = q.poll();
+            int node = pair[0], parent = pair[1];
+            for (int nei : adj.get(node)) {
+                if (nei == parent) {
+                    continue;
+                }
+                if (visit.contains(nei)) {
+                    return false;
+                }
+                visit.add(nei);
+                q.offer(new int[]{nei, node});
+            }
+        }
+
+        return visit.size() == n;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/graph-valid-tree/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Breadth First Search · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool ValidTree(int n, int[][] edges) {
+        if (edges.Length &gt; n - 1) {
+            return false;
+        }
+
+        List&lt;List&lt;int&gt;&gt; adj = new List&lt;List&lt;int&gt;&gt;();
+        for (int i = 0; i &lt; n; i++) {
+            adj.Add(new List&lt;int&gt;());
+        }
+
+        foreach (var edge in edges) {
+            adj[edge[0]].Add(edge[1]);
+            adj[edge[1]].Add(edge[0]);
+        }
+
+        HashSet&lt;int&gt; visit = new HashSet&lt;int&gt;();
+        Queue&lt;(int, int)&gt; q = new Queue&lt;(int, int)&gt;();
+        q.Enqueue((0, -1));  // (current node, parent node)
+        visit.Add(0);
+
+        while (q.Count &gt; 0) {
+            var (node, parent) = q.Dequeue();
+            foreach (var nei in adj[node]) {
+                if (nei == parent) {
+                    continue;
+                }
+                if (visit.Contains(nei)) {
+                    return false;
+                }
+                visit.Add(nei);
+                q.Enqueue((nei, node));
+            }
+        }
+
+        return visit.Count == n;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(V + E)</code></li><li>Space complexity: <code>O(V + E)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>V</code> is the number vertices and <code>E</code> is the number of edges in the graph.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution" open><summary><span class="qa-num">3</span><span>Disjoint Set Union · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>A graph is a <strong>valid tree</strong> if:</p>
+<ol><li>It has <strong>no cycles</strong></li><li>It is <strong>fully connected</strong></li></ol>
+<p>Using <strong>Disjoint Set Union (Union-Find)</strong>:</p>
+<ul><li>Each node starts in its <strong>own component</strong></li><li>When we connect two nodes:
+<ul><li>If they are already in the <strong>same component</strong>, adding this edge creates a <strong>cycle</strong></li><li>Otherwise, we <strong>merge</strong> their components</li></ul></li><li>In the end, a valid tree must have <strong>exactly one connected component</strong></li></ul>
+<p>Also, a tree with <code>n</code> nodes can have <strong>at most <code>n - 1</code> edges</strong>.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>If number of edges &gt; <code>n - 1</code>, return <code>false</code>.</li><li>Initialize DSU with <code>n</code> components.</li><li>For each edge <code>(u, v)</code>:
+<ul><li>If <code>union(u, v)</code> fails → cycle detected → return <code>false</code>.</li></ul></li><li>After processing all edges:
+<ul><li>Check if number of components is <code>1</code>.</li></ul></li><li>Return <code>true</code> if only one component exists, else <code>false</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/graph-valid-tree/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Disjoint Set Union · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">class DSU {
+    int[] Parent, Size;
+    int comps;
+
+    public DSU(int n) {
+        comps = n;
+        Parent = new int[n + 1];
+        Size = new int[n + 1];
+        for (int i = 0; i &lt;= n; i++) {
+            Parent[i] = i;
+            Size[i] = 1;
+        }
+    }
+
+    public int find(int node) {
+        if (Parent[node] != node) {
+            Parent[node] = find(Parent[node]);
+        }
+        return Parent[node];
+    }
+
+    public boolean union(int u, int v) {
+        int pu = find(u), pv = find(v);
+        if (pu == pv) return false;
+        if (Size[pu] &lt; Size[pv]) {
+            int temp = pu;
+            pu = pv;
+            pv = temp;
+        }
+        comps--;
+        Size[pu] += Size[pv];
+        Parent[pv] = pu;
+        return true;
+    }
+
+    public int components() {
+        return comps;
+    }
+}
+
+public class Solution {
+    public boolean validTree(int n, int[][] edges) {
+        if (edges.length &gt; n - 1) {
+            return false;
+        }
+
+        DSU dsu = new DSU(n);
+        for (int[] edge : edges) {
+            if (!dsu.union(edge[0], edge[1])) {
+                return false;
+            }
+        }
+        return dsu.components() == 1;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/graph-valid-tree/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Disjoint Set Union · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class DSU {
+    private int[] Parent, Size;
+    private int comps;
+
+    public DSU(int n) {
+        comps = n;
+        Parent = new int[n + 1];
+        Size = new int[n + 1];
+        for (int i = 0; i &lt;= n; i++) {
+            Parent[i] = i;
+            Size[i] = 1;
+        }
+    }
+
+    public int Find(int node) {
+        if (Parent[node] != node) {
+            Parent[node] = Find(Parent[node]);
+        }
+        return Parent[node];
+    }
+
+    public bool Union(int u, int v) {
+        int pu = Find(u), pv = Find(v);
+        if (pu == pv) return false;
+        if (Size[pu] &lt; Size[pv]) {
+            int temp = pu;
+            pu = pv;
+            pv = temp;
+        }
+        comps--;
+        Size[pu] += Size[pv];
+        Parent[pv] = pu;
+        return true;
+    }
+
+    public int Components() {
+        return comps;
+    }
+}
+
+public class Solution {
+    public bool ValidTree(int n, int[][] edges) {
+        if (edges.Length &gt; n - 1) {
+            return false;
+        }
+
+        DSU dsu = new DSU(n);
+        foreach (var edge in edges) {
+            if (!dsu.Union(edge[0], edge[1])) {
+                return false;
+            }
+        }
+        return dsu.Components() == 1;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(V + (E * α(V)))</code></li><li>Space complexity: <code>O(V)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>V</code> is the number of vertices and <code>E</code> is the number of edges in the graph. <code>α()</code> is used for amortized complexity.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>An undirected graph is a tree exactly when it is connected and acyclic.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Acyclic alone allows a forest; edge count alone allows a cycle plus an isolated component.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Disjoint Set Union. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/valid-tree.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-number-of-connected-components-in-an-undirected-graph.html"><small>← Previous</small><span>Number of Connected Components In An Undirected Graph</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-word-ladder.html"><small>Next →</small><span>Word Ladder</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

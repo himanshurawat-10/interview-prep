@@ -1,0 +1,1 @@
+BEGIN;CREATE TEMP TABLE balance_demo(id int PRIMARY KEY,balance numeric,version int);INSERT INTO balance_demo VALUES(1,100,1);UPDATE balance_demo SET balance=balance+10,version=version+1 WHERE id=1 AND version=1 RETURNING balance,version;UPDATE balance_demo SET balance=balance+5 WHERE id=1 AND version=2 RETURNING balance;ROLLBACK;

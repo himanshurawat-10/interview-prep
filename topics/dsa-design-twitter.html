@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design Twitter · Knowledge Hub</title>
+<meta name="description" content="Design posting, following and a feed containing up to ten recent tweets.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-design-twitter">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Heap / Priority Queue</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Heap / Priority Queue</span></div><h1>Design Twitter</h1><p class="lesson-intro">Design posting, following and a feed containing up to ten recent tweets.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-design-twitter"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-3">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Design posting, following and a feed containing up to ten recent tweets. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/design-twitter/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">constructor: []
+postTweet(1, 11) → null
+getNewsFeed(1) → [11]
+follow(1, 2) → null
+postTweet(2, 22) → null
+getNewsFeed(1) → [22, 11]
+unfollow(1, 2) → null
+getNewsFeed(1) → [11]</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Unfollowing must not hide the user&#x27;s own posts; recency needs a globally comparable timestamp.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>User1 posts11</h3><div class="dsa-state"><div class="dsa-cell">feed1 [11]</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Follow2 / user2 posts22</h3><div class="dsa-state"><div class="dsa-cell">merge timelines → [22,11]</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Unfollow2</h3><div class="dsa-state"><div class="dsa-cell">feed1 returns [11]</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>A feed merges each followed timeline in descending global posting order, including the user&#x27;s own.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Heap (Optimal). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Sorting</a><small class="dsa-role">Baseline</small></td><td><code>O(n * m + tlog t)</code> for each <code>getNewsFeed()</code> call and <code>O(1)</code> for remaining methods.</td><td><code>O(N * m + N * M)</code></td></tr><tr><td><a href="#approach-2">2. Heap</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n log n)</code> for each <code>getNewsFeed()</code> call and <code>O(1)</code> for remaining methods.</td><td><code>O(N * m + N * M + n)</code></td></tr><tr><td><a href="#approach-3">3. Heap (Optimal)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n)</code> for each <code>getNewsFeed()</code> call and <code>O(1)</code> for remaining methods.</td><td><code>O(N * m + N * M + n)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Sorting</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>Each user has their own tweets, and they also see tweets from all the people they follow.
+To build the news feed:</p>
+<ol><li>Collect all tweets from the user.</li><li>Collect all tweets from every followee.</li><li>Combine these tweets into one list.</li><li>Sort them by timestamp (most recent first).</li><li>Return the first <code>10</code> tweet IDs.</li></ol>
+<p>This works because sorting guarantees we always pick the latest <code>10</code> tweets, regardless of who posted them.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Maintain:
+<ul><li><code>tweetMap[user]</code> -&gt; list of <code>(time, tweetId)</code></li><li><code>followMap[user]</code> -&gt; set of users they follow</li><li><code>time</code> -&gt; increases every time someone posts a tweet</li></ul></li><li><strong>postTweet(user, tweetId)</strong>
+<ul><li>Store <code>(current_time, tweetId)</code> in that user's list</li><li>Increment global <code>time</code></li></ul></li><li><strong>getNewsFeed(user)</strong>
+<ul><li>Start with the user's tweets</li><li>Add tweets from all followees</li><li>Sort the combined list by time descending</li><li>Return first <code>10</code> tweet IDs</li></ul></li><li><strong>follow(follower, followee)</strong>
+<ul><li>Add followee to follower's follow-set (ignore if same user)</li></ul></li><li><strong>unfollow(follower, followee)</strong>
+<ul><li>Remove followee from follow-set if present</li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/design-twitter/0/Twitter.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Sorting · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Twitter {
+    private int time;
+    private Map&lt;Integer, Set&lt;Integer&gt;&gt; followMap;
+    private Map&lt;Integer, List&lt;int[]&gt;&gt; tweetMap;
+
+    public Twitter() {
+        time = 0;
+        followMap = new HashMap&lt;&gt;();
+        tweetMap = new HashMap&lt;&gt;();
+    }
+
+    public void postTweet(int userId, int tweetId) {
+        tweetMap.putIfAbsent(userId, new ArrayList&lt;&gt;());
+        tweetMap.get(userId).add(new int[]{time++, tweetId});
+    }
+
+    public List&lt;Integer&gt; getNewsFeed(int userId) {
+        List&lt;int[]&gt; feed = new ArrayList&lt;&gt;(tweetMap.getOrDefault(userId, new ArrayList&lt;&gt;()));
+        for (int followeeId : followMap.getOrDefault(userId, new HashSet&lt;&gt;())) {
+            feed.addAll(tweetMap.getOrDefault(followeeId, new ArrayList&lt;&gt;()));
+        }
+        feed.sort((a, b) -&gt; b[0] - a[0]);
+        List&lt;Integer&gt; res = new ArrayList&lt;&gt;();
+        for (int i = 0; i &lt; Math.min(10, feed.size()); i++) {
+            res.add(feed.get(i)[1]);
+        }
+        return res;
+    }
+
+    public void follow(int followerId, int followeeId) {
+        if (followerId != followeeId) {
+            followMap.putIfAbsent(followerId, new HashSet&lt;&gt;());
+            followMap.get(followerId).add(followeeId);
+        }
+    }
+
+    public void unfollow(int followerId, int followeeId) {
+        followMap.getOrDefault(followerId, new HashSet&lt;&gt;()).remove(followeeId);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/design-twitter/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Sorting · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">class Twitter {
+    private int time;
+    private Dictionary&lt;int, HashSet&lt;int&gt;&gt; followMap;
+    private Dictionary&lt;int, List&lt;(int, int)&gt;&gt; tweetMap;
+
+    public Twitter() {
+        time = 0;
+        followMap = new Dictionary&lt;int, HashSet&lt;int&gt;&gt;();
+        tweetMap = new Dictionary&lt;int, List&lt;(int, int)&gt;&gt;();
+    }
+
+    public void PostTweet(int userId, int tweetId) {
+        if (!tweetMap.ContainsKey(userId)) {
+            tweetMap[userId] = new List&lt;(int, int)&gt;();
+        }
+        tweetMap[userId].Add((time++, tweetId));
+    }
+
+    public List&lt;int&gt; GetNewsFeed(int userId) {
+        var feed = new List&lt;(int, int)&gt;(tweetMap.GetValueOrDefault(userId, new List&lt;(int, int)&gt;()));
+        foreach (var followeeId in followMap.GetValueOrDefault(userId, new HashSet&lt;int&gt;())) {
+            feed.AddRange(tweetMap.GetValueOrDefault(followeeId, new List&lt;(int, int)&gt;()));
+        }
+        feed.Sort((a, b) =&gt; b.Item1 - a.Item1);
+        var res = new List&lt;int&gt;();
+        for (int i = 0; i &lt; Math.Min(10, feed.Count); i++) {
+            res.Add(feed[i].Item2);
+        }
+        return res;
+    }
+
+    public void Follow(int followerId, int followeeId) {
+        if (followerId != followeeId) {
+            if (!followMap.ContainsKey(followerId)) {
+                followMap[followerId] = new HashSet&lt;int&gt;();
+            }
+            followMap[followerId].Add(followeeId);
+        }
+    }
+
+    public void Unfollow(int followerId, int followeeId) {
+        if (followMap.ContainsKey(followerId)) {
+            followMap[followerId].Remove(followeeId);
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n * m + tlog t)</code> for each <code>getNewsFeed()</code> call and <code>O(1)</code> for remaining methods.</li><li>Space complexity: <code>O(N * m + N * M)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the total number of <code>followeeIds</code> associated with the <code>userId</code>, <code>m</code> is the maximum number of tweets by any user, <code>t</code> is the total number of tweets associated with the <code>userId</code> and its <code>followeeIds</code>, <code>N</code> is the total number of <code>userIds</code> and <code>M</code> is the maximum number of followees for any user.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Heap</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>Each user can follow many people, and each of those people may have many tweets.
+Instead of combining <strong>all</strong> tweets and sorting them (which is slow), we only need the <strong><code>10</code> most recent tweets</strong>.</p>
+<p>We use a <strong>min-heap</strong> (priority queue) because:</p>
+<ul><li>We start by pushing the latest tweet from each followee.</li><li>Smaller <code>count</code> means the tweet is more recent.</li><li>When we pop a tweet, we push the next older tweet from that same user.</li><li>We repeat this until we collect <code>10</code> tweets.</li><li>One user can still contribute many tweets if they are the most recent.</li></ul>
+<p>This ensures:</p>
+<ul><li>We never sort huge lists.</li><li>The heap always contains at most “number of followees” entries.</li><li>We only perform work proportional to the <code>10</code> tweets we need.</li></ul>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Maintain:
+<ul><li><code>tweetMap[user]</code> -&gt; list of <code>(time, tweetId)</code>, sorted by recency</li><li><code>followMap[user]</code> -&gt; set of followees</li><li><code>count</code> -&gt; a decreasing timestamp for ordering tweets</li></ul></li><li><strong>postTweet(user, tweetId)</strong>
+<ul><li>Store <code>(count, tweetId)</code> in the user's list</li><li>Decrease <code>count</code> (more negative = more recent)</li></ul></li><li><strong>getNewsFeed(user)</strong>
+<ul><li>Make sure user follows themselves</li><li>For each followee:
+<ul><li>Push their most recent tweet into a min-heap:
+<code>[time, tweetId, followeeId, nextIndex]</code></li><li>This is only the starting state of the merge, not the final candidate set.</li></ul></li><li>While heap is not empty and result has &lt; <code>10</code> tweets:
+<ul><li>Pop the most recent tweet</li><li>Add tweetId to the result</li><li>If the followee has older tweets, push the next one into the heap</li></ul></li><li>Return the collected tweets</li></ul></li><li><strong>follow(follower, followee)</strong>
+<ul><li>Add followee to the follower's follow-set</li></ul></li><li><strong>unfollow(follower, followee)</strong>
+<ul><li>Remove followee if present</li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/design-twitter/1/Twitter.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Heap · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Twitter {
+
+    private int count;
+    private Map&lt;Integer, List&lt;int[]&gt;&gt; tweetMap;
+    private Map&lt;Integer, Set&lt;Integer&gt;&gt; followMap;
+
+    public Twitter() {
+        count = 0;
+        tweetMap = new HashMap&lt;&gt;();
+        followMap = new HashMap&lt;&gt;();
+    }
+
+    public void postTweet(int userId, int tweetId) {
+        tweetMap.computeIfAbsent(userId, k -&gt; new ArrayList&lt;&gt;()).add(new int[]{count--, tweetId});
+    }
+
+    public List&lt;Integer&gt; getNewsFeed(int userId) {
+        List&lt;Integer&gt; res = new ArrayList&lt;&gt;();
+        PriorityQueue&lt;int[]&gt; minHeap = new PriorityQueue&lt;&gt;(Comparator.comparingInt(a -&gt; a[0]));
+
+        followMap.computeIfAbsent(userId, k -&gt; new HashSet&lt;&gt;()).add(userId);
+        for (int followeeId : followMap.get(userId)) {
+            if (tweetMap.containsKey(followeeId)) {
+                List&lt;int[]&gt; tweets = tweetMap.get(followeeId);
+                int index = tweets.size() - 1;
+                int[] tweet = tweets.get(index);
+                minHeap.offer(new int[]{tweet[0], tweet[1], followeeId, index});
+            }
+        }
+
+        while (!minHeap.isEmpty() &amp;&amp; res.size() &lt; 10) {
+            int[] curr = minHeap.poll();
+            res.add(curr[1]);
+            int index = curr[3];
+            if (index &gt; 0) {
+                int[] tweet = tweetMap.get(curr[2]).get(index - 1);
+                minHeap.offer(new int[]{tweet[0], tweet[1], curr[2], index - 1});
+            }
+        }
+        return res;
+    }
+
+    public void follow(int followerId, int followeeId) {
+        followMap.computeIfAbsent(followerId, k -&gt; new HashSet&lt;&gt;()).add(followeeId);
+    }
+
+    public void unfollow(int followerId, int followeeId) {
+        followMap.computeIfPresent(followerId, (k, v) -&gt; {
+            v.remove(followeeId);
+            return v;
+        });
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/design-twitter/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Heap · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">class Twitter {
+    private int count;
+    private Dictionary&lt;int, List&lt;int[]&gt;&gt; tweetMap;
+    private Dictionary&lt;int, HashSet&lt;int&gt;&gt; followMap;
+
+    public Twitter() {
+        count = 0;
+        tweetMap = new Dictionary&lt;int, List&lt;int[]&gt;&gt;();
+        followMap = new Dictionary&lt;int, HashSet&lt;int&gt;&gt;();
+    }
+
+    public void PostTweet(int userId, int tweetId) {
+        if (!tweetMap.ContainsKey(userId)) {
+            tweetMap[userId] = new List&lt;int[]&gt;();
+        }
+        tweetMap[userId].Add(new int[] { count++, tweetId });
+    }
+
+    public List&lt;int&gt; GetNewsFeed(int userId) {
+        List&lt;int&gt; res = new List&lt;int&gt;();
+        PriorityQueue&lt;int[], int&gt; minHeap = new PriorityQueue&lt;int[], int&gt;();
+
+        if (!followMap.ContainsKey(userId)) {
+            followMap[userId] = new HashSet&lt;int&gt;();
+        }
+        followMap[userId].Add(userId);
+
+        foreach (int followeeId in followMap[userId]) {
+            if (tweetMap.ContainsKey(followeeId) &amp;&amp; tweetMap[followeeId].Count &gt; 0) {
+                List&lt;int[]&gt; tweets = tweetMap[followeeId];
+                int index = tweets.Count - 1;
+                int[] latestTweet = tweets[index];
+                minHeap.Enqueue(new int[] { latestTweet[0], latestTweet[1], followeeId, index }, -latestTweet[0]);
+            }
+        }
+
+        while (minHeap.Count &gt; 0 &amp;&amp; res.Count &lt; 10) {
+            int[] curr = minHeap.Dequeue();
+            res.Add(curr[1]);
+            int index = curr[3];
+            if (index &gt; 0) {
+                int[] tweet = tweetMap[curr[2]][index - 1];
+                minHeap.Enqueue(new int[] { tweet[0], tweet[1], curr[2], index - 1 }, -tweet[0]);
+            }
+        }
+
+        return res;
+    }
+
+    public void Follow(int followerId, int followeeId) {
+        if (!followMap.ContainsKey(followerId)) {
+            followMap[followerId] = new HashSet&lt;int&gt;();
+        }
+        followMap[followerId].Add(followeeId);
+    }
+
+    public void Unfollow(int followerId, int followeeId) {
+        if (followMap.ContainsKey(followerId)) {
+            followMap[followerId].Remove(followeeId);
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n log n)</code> for each <code>getNewsFeed()</code> call and <code>O(1)</code> for remaining methods.</li><li>Space complexity: <code>O(N * m + N * M + n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the total number of <code>followeeIds</code> associated with the <code>userId</code>, <code>m</code> is the maximum number of tweets by any user, <code>N</code> is the total number of <code>userIds</code> and <code>M</code> is the maximum number of followees for any user.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution" open><summary><span class="qa-num">3</span><span>Heap (Optimal) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>The basic heap solution looks at <strong>all tweets of all followees</strong>, which is fast enough but can be improved.</p>
+<p>Key observation:</p>
+<ul><li>Each user only cares about the <strong>latest <code>10</code> tweets</strong>, because the news feed returns at most <code>10</code> items.</li><li>So for each user, instead of storing <em>all</em> tweets, store only their <strong><code>10</code> most recent</strong> tweets.</li><li>This reduces:
+<ul><li>Memory usage</li><li>Heap operations</li><li>Time per query</li></ul></li></ul>
+<p>The trick:</p>
+<ul><li>When a user posts a tweet, append it with a decreasing timestamp (<code>count</code>) and keep only the last <code>10</code> tweets.</li><li>When getting the news feed:
+<ul><li>If the user follows many people (&gt;= <code>10</code>), keep only the <code>10</code> followees with the newest latest tweet by using a max-heap of size <code>10</code>.</li><li>This is safe: if a followee's newest tweet is already too old, none of their older tweets can make the final <code>10</code>.</li><li>Otherwise, push the latest tweet from each followee into a min-heap and keep expanding from the same user after each pop.</li></ul></li><li>In both cases, we never process more than <strong><code>10</code> tweets per followee</strong>, and never extract more than <strong><code>10</code> results</strong>.</li></ul>
+<p>This makes the method very fast even when users post a lot of tweets.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li><strong>postTweet(user, tweetId)</strong>
+<ul><li>Insert <code>(timestamp, tweetId)</code> at the end of that user's list.</li><li>If the list grows beyond <code>10</code>, remove the oldest tweet.</li><li>Decrease global timestamp so newer tweets have smaller values.</li></ul></li><li><strong>getNewsFeed(user)</strong>
+Steps:
+<ul><li>Ensure user follows themselves.</li><li>If followees &gt;= <code>10</code>:
+<ul><li>Build a <strong>max-heap</strong> that keeps only the <code>10</code> newest latest tweets from followees.</li><li>Move them into a <strong>min-heap</strong> for final processing.</li><li>After popping a tweet, push the next older tweet from that same followee.</li></ul></li><li>Else:
+<ul><li>Push the newest tweet from each followee into a min-heap.</li></ul></li><li>Repeatedly pop from the heap:
+<ul><li>Add the tweet to the result</li><li>Push the next tweet from the same followee (if exists)</li><li>Stop after <code>10</code> tweets</li></ul></li><li>Return the collected tweets.</li></ul></li><li><strong>follow(follower, followee)</strong>
+<ul><li>Add followee to follower's follow-set</li></ul></li><li><strong>unfollow(follower, followee)</strong>
+<ul><li>Remove the followee if present</li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/design-twitter/2/Twitter.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Heap (Optimal) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Twitter {
+
+    private int count;
+    private Map&lt;Integer, List&lt;int[]&gt;&gt; tweetMap;
+    private Map&lt;Integer, Set&lt;Integer&gt;&gt; followMap;
+
+    public Twitter() {
+        this.count = 0;
+        this.tweetMap = new HashMap&lt;&gt;();
+        this.followMap = new HashMap&lt;&gt;();
+    }
+
+    public void postTweet(int userId, int tweetId) {
+        tweetMap.computeIfAbsent(userId, k -&gt; new ArrayList&lt;&gt;())
+                .add(new int[]{count, tweetId});
+        if (tweetMap.get(userId).size() &gt; 10) {
+            tweetMap.get(userId).remove(0);
+        }
+        count--;
+    }
+
+    public List&lt;Integer&gt; getNewsFeed(int userId) {
+        List&lt;Integer&gt; res = new ArrayList&lt;&gt;();
+        PriorityQueue&lt;int[]&gt; minHeap = new PriorityQueue&lt;&gt;(
+            (a, b) -&gt; Integer.compare(a[0], b[0])
+        );
+        followMap.computeIfAbsent(userId, k -&gt; new HashSet&lt;&gt;()).add(userId);
+        if (followMap.get(userId).size() &gt;= 10) {
+            PriorityQueue&lt;int[]&gt; maxHeap = new PriorityQueue&lt;&gt;(
+                (a, b) -&gt; Integer.compare(a[0], b[0])
+            );
+            for (int followeeId : followMap.get(userId)) {
+                if (!tweetMap.containsKey(followeeId)) continue;
+                List&lt;int[]&gt; tweets = tweetMap.get(followeeId);
+                int index = tweets.size() - 1;
+                int[] tweet = tweets.get(index);
+                maxHeap.offer(new int[]{-tweet[0], tweet[1], followeeId, index - 1});
+                if (maxHeap.size() &gt; 10) {
+                    maxHeap.poll();
+                }
+            }
+            while (!maxHeap.isEmpty()) {
+                int[] top = maxHeap.poll();
+                minHeap.offer(new int[]{-top[0], top[1], top[2], top[3]});
+            }
+        } else {
+            for (int followeeId : followMap.get(userId)) {
+                if (!tweetMap.containsKey(followeeId)) continue;
+                List&lt;int[]&gt; tweets = tweetMap.get(followeeId);
+                int index = tweets.size() - 1;
+                int[] tweet = tweets.get(index);
+                minHeap.offer(new int[]{tweet[0], tweet[1], followeeId, index - 1});
+            }
+        }
+
+        while (!minHeap.isEmpty() &amp;&amp; res.size() &lt; 10) {
+            int[] top = minHeap.poll();
+            res.add(top[1]);
+            int nextIndex = top[3];
+            if (nextIndex &gt;= 0) {
+                List&lt;int[]&gt; tweets = tweetMap.get(top[2]);
+                int[] nextTweet = tweets.get(nextIndex);
+                minHeap.offer(new int[]{nextTweet[0], nextTweet[1], top[2], nextIndex - 1});
+            }
+        }
+        return res;
+    }
+
+    public void follow(int followerId, int followeeId) {
+        followMap.computeIfAbsent(followerId, k -&gt; new HashSet&lt;&gt;()).add(followeeId);
+    }
+
+    public void unfollow(int followerId, int followeeId) {
+        if (followMap.containsKey(followerId)) {
+            followMap.get(followerId).remove(followeeId);
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/design-twitter/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Heap (Optimal) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Twitter
+{
+    private int count;
+    private Dictionary&lt;int, List&lt;(int, int)&gt;&gt; tweetMap; // userId -&gt; list of (count, tweetId)
+    private Dictionary&lt;int, HashSet&lt;int&gt;&gt; followMap;    // userId -&gt; set of followeeId
+
+    public Twitter()
+    {
+        count = 0;
+        tweetMap = new Dictionary&lt;int, List&lt;(int, int)&gt;&gt;();
+        followMap = new Dictionary&lt;int, HashSet&lt;int&gt;&gt;();
+    }
+
+    public void PostTweet(int userId, int tweetId)
+    {
+        if (!tweetMap.ContainsKey(userId))
+        {
+            tweetMap[userId] = new List&lt;(int, int)&gt;();
+        }
+        tweetMap[userId].Add((count, tweetId));
+        if (tweetMap[userId].Count &gt; 10)
+        {
+            tweetMap[userId].RemoveAt(0);
+        }
+        count--;
+    }
+
+    public List&lt;int&gt; GetNewsFeed(int userId)
+    {
+        var res = new List&lt;int&gt;();
+        if (!followMap.ContainsKey(userId))
+        {
+            followMap[userId] = new HashSet&lt;int&gt;();
+        }
+        followMap[userId].Add(userId);
+        var minHeap = new PriorityQueue&lt;(int, int, int, int), int&gt;();
+        if (followMap[userId].Count &gt;= 10)
+        {
+            var maxHeap = new PriorityQueue&lt;(int, int, int, int), int&gt;();
+            foreach (var fId in followMap[userId])
+            {
+                if (tweetMap.ContainsKey(fId))
+                {
+                    var tweets = tweetMap[fId];
+                    int idx = tweets.Count - 1;
+                    var (c, tId) = tweets[idx];
+                    maxHeap.Enqueue(
+                        ( -c, tId, fId, idx - 1 ),
+                        -c
+                    );
+                    if (maxHeap.Count &gt; 10)
+                    {
+                        maxHeap.Dequeue();
+                    }
+                }
+            }
+
+            while (maxHeap.Count &gt; 0)
+            {
+                var item = maxHeap.Dequeue();
+                var negCount = item.Item1;
+                var tId = item.Item2;
+                var fId = item.Item3;
+                var idx = item.Item4;
+
+                int originalCount = -negCount;
+                minHeap.Enqueue(
+                    ( originalCount, tId, fId, idx ),
+                    originalCount
+                );
+            }
+        }
+        else
+        {
+            foreach (var fId in followMap[userId])
+            {
+                if (tweetMap.ContainsKey(fId))
+                {
+                    var tweets = tweetMap[fId];
+                    int idx = tweets.Count - 1;
+                    var (c, tId) = tweets[idx];
+                    minHeap.Enqueue(
+                        ( c, tId, fId, idx - 1 ),
+                        c
+                    );
+                }
+            }
+        }
+
+        while (minHeap.Count &gt; 0 &amp;&amp; res.Count &lt; 10)
+        {
+            var (c, tId, fId, idx) = minHeap.Dequeue();
+            res.Add(tId);
+            if (idx &gt;= 0)
+            {
+                var (olderCount, olderTid) = tweetMap[fId][idx];
+                minHeap.Enqueue(
+                    ( olderCount, olderTid, fId, idx - 1 ),
+                    olderCount
+                );
+            }
+        }
+
+        return res;
+    }
+
+    public void Follow(int followerId, int followeeId)
+    {
+        if (!followMap.ContainsKey(followerId))
+        {
+            followMap[followerId] = new HashSet&lt;int&gt;();
+        }
+        followMap[followerId].Add(followeeId);
+    }
+
+    public void Unfollow(int followerId, int followeeId)
+    {
+        if (followMap.ContainsKey(followerId))
+        {
+            followMap[followerId].Remove(followeeId);
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code> for each <code>getNewsFeed()</code> call and <code>O(1)</code> for remaining methods.</li><li>Space complexity: <code>O(N * m + N * M + n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the total number of <code>followeeIds</code> associated with the <code>userId</code>, <code>m</code> is the maximum number of tweets by any user (<code>m</code> can be at most <code>10</code>), <code>N</code> is the total number of <code>userIds</code> and <code>M</code> is the maximum number of followees for any user.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>A feed merges each followed timeline in descending global posting order, including the user&#x27;s own.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Unfollowing must not hide the user&#x27;s own posts; recency needs a globally comparable timestamp.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Heap (Optimal). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/design-twitter-feed.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-task-scheduler.html"><small>← Previous</small><span>Task Scheduler</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-find-median-from-data-stream.html"><small>Next →</small><span>Find Median From Data Stream</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

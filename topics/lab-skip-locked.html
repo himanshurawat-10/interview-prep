@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claim different queue jobs with two workers · Knowledge Hub</title>
+<meta name="description" content="Two sessions claim the earliest ready job while the first worker still holds its row lock. Use FOR UPDATE SKIP LOCKED and persist claim status before commit. Verify workers receive different jobs.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/queries.css">
+</head>
+<body data-root="../" data-page="lab-skip-locked">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../query-practice.html">SQL + LINQ + EF practice</a><span>›</span>Transactions and concurrency</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-query">Execution lab</span><span class="muted">Transactions and concurrency</span></div><h1>Claim different queue jobs with two workers</h1><p class="lesson-intro">Two sessions claim the earliest ready job while the first worker still holds its row lock. Use FOR UPDATE SKIP LOCKED and persist claim status before commit. Verify workers receive different jobs.</p><label class="query-practice"><input type="checkbox" data-query-practiced="lab-skip-locked"> I can reproduce and explain this outcome</label></header>
+<nav class="jump"><a href="#problem">Problem</a><a href="#solutions">SQL + C#</a><a href="#answer">Expected outcome</a><a href="#visual">Visual walkthrough</a><a href="#evidence">Executed evidence</a><a href="#interview">Follow-ups</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Problem statement and setup</h2></div><p>Two sessions claim the earliest ready job while the first worker still holds its row lock. Use FOR UPDATE SKIP LOCKED and persist claim status before commit. Verify workers receive different jobs.</p><p>Use a fresh disposable PostgreSQL database and the supplied .NET10/Npgsql EF10.0.0 project. The fixture contains five customers, eight orders, ten notes, versioned accounts, two worker jobs, two on-call doctors and private generated plan tables. Local LINQ behavior labs declare their tiny inputs in the method.</p><p><a href="../assets/queries/sql-linq-ef-labs.zip" download>Download the runnable lab project and fixtures</a> · <a href="../assets/queries/live/README.txt">Setup and execution instructions</a></p><div class="mini-card p"><h3>Two-session schedule</h3><p>The SQL reference needs separate sessions following its comments. The C# runner coordinates the schedule automatically. Do not paste both sessions into one command and expect concurrency.</p></div></section>
+<section class="hub-section " id="solutions"><div class="sec-head"><h2>Solutions and explanation</h2></div><div class="query-language" role="group" aria-label="Choose solution language"><button class="btn-sm" data-query-language="both" aria-pressed="true">SQL + C#</button><button class="btn-sm" data-query-language="sql" aria-pressed="false">SQL</button><button class="btn-sm" data-query-language="linq" aria-pressed="false">C# / LINQ / EF</button></div><div class="query-solution-grid"><div class="query-solution" data-query-code="sql"><h3>Working SQL reference</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><span class="code-title">Claim different queue jobs with two workers</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- Run in two sessions, keeping A open while B claims.
+-- A: BEGIN;
+SELECT id FROM query_lab.jobs WHERE status=&#x27;ready&#x27; ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1;
+-- A: UPDATE query_lab.jobs SET status=&#x27;claimed&#x27; WHERE id=&lt;returned id&gt;;
+-- B: BEGIN; run the same SELECT and UPDATE; COMMIT;
+-- A: COMMIT;</code></pre></div><a href="../assets/queries/live/lab-skip-locked.sql" download>Download SQL reference</a></div><div class="query-solution" data-query-code="linq"><h3>Executed C# lab method</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Claim different queue jobs with two workers</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">static async Task&lt;object&gt; SkipLocked() {
+    await using var a=await Open();await using var b=await Open();await using var ta=await a.BeginTransactionAsync();await using var tb=await b.BeginTransactionAsync();
+    const string claim=&quot;SELECT id FROM query_lab.jobs WHERE status=&#x27;ready&#x27; ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1&quot;;
+    int first=Convert.ToInt32(await Scalar(a,claim,ta));int second=Convert.ToInt32(await Scalar(b,claim,tb));
+    await Sql(a,$&quot;UPDATE query_lab.jobs SET status=&#x27;claimed&#x27; WHERE id={first}&quot;,ta);await Sql(b,$&quot;UPDATE query_lab.jobs SET status=&#x27;claimed&#x27; WHERE id={second}&quot;,tb);
+    await ta.CommitAsync();await tb.CommitAsync();return new { first,second,distinct=first!=second };
+}</code></pre></div><p class="small">This method uses shared helpers/models in the complete runnable project. PostgreSQL-specific operations use SQL/Npgsql explicitly where standard LINQ has no corresponding operator.</p><a href="../assets/queries/live/Program.cs" download>Download complete C# source</a></div></div><div class="query-explanation"><h3>Explanation</h3><ol><li>The first session locks job1 until its transaction ends.</li><li>The second skips that locked row and claims job2 instead of waiting or duplicating the claim.</li><li>A production queue needs leases, retry ownership, attempts and recovery for a worker that crashes after claiming.</li></ol></div></section>
+<section class="hub-section " id="answer"><div class="sec-head"><h2>Expected outcome</h2></div><div class="table-wrap query-table"><table><caption>Independent expected outcome · matched by the executed C# lab</caption><thead><tr><th scope="col">metric</th><th scope="col">expected value</th></tr></thead><tbody><tr><td>first</td><td>1</td></tr><tr><td>second</td><td>2</td></tr><tr><td>distinct</td><td>true</td></tr></tbody></table></div><p class="small muted">Exception flags and command counts are part of the contract for the tested shape. Plan observations are specific to the generated fixture; victim identity and production timings are not fixed.</p></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Visual walkthrough</h2></div><div class="query-trace"><div class="query-trace-controls" hidden><button class="btn-sm" data-query-prev>← Previous</button><output data-query-position aria-live="polite"></output><button class="btn-sm" data-query-next>Next →</button><button class="btn-sm" data-query-reset>Reset</button></div><div class="query-frame" data-query-frame="0"><p class="query-step-label">Step 1 of3</p><h3>WorkerA</h3><div class="grid-2"><div class="mini-card a"><p>lock job1</p></div><div class="mini-card p"><p>transaction remains open</p></div></div></div><div class="query-frame" data-query-frame="1"><p class="query-step-label">Step 2 of3</p><h3>WorkerB</h3><div class="grid-2"><div class="mini-card a"><p>skip locked1</p></div><div class="mini-card p"><p>lock job2</p></div></div></div><div class="query-frame" data-query-frame="2"><p class="query-step-label">Step 3 of3</p><h3>Commit claims</h3><div class="grid-2"><div class="mini-card a"><p>IDs1 and2</p></div><div class="mini-card p"><p>no duplicate claim</p></div></div><div class="table-wrap query-table"><table><caption>Verified observed result</caption><thead><tr><th scope="col">metric</th><th scope="col">observed value</th></tr></thead><tbody><tr><td>first</td><td>1</td></tr><tr><td>second</td><td>2</td></tr><tr><td>distinct</td><td>true</td></tr></tbody></table></div></div></div><div class="mini-card p"><h3>Common mistake</h3><p>SKIP LOCKED gives a queue-oriented inconsistent view; it is not a general-purpose reporting isolation policy.</p></div></section>
+<section class="hub-section " id="evidence"><div class="sec-head"><h2>Execution evidence and practical limits</h2></div><p>All31 execution labs were checked against independent expected metrics using .NET10 and native PostgreSQL18.7. Twenty-seven single-session SQL reference scripts also ran independently; four multi-session schedules were reproduced through separate Npgsql connections. No PostgreSQL service was installed, and the private test instance was stopped afterwards.</p><details class="query-input"><summary>Actual captured SQL from this lab</summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><span class="code-title">Captured command templates</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT id FROM query_lab.jobs WHERE status=&#x27;ready&#x27; ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1
+
+SELECT id FROM query_lab.jobs WHERE status=&#x27;ready&#x27; ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1
+
+UPDATE query_lab.jobs SET status=&#x27;claimed&#x27; WHERE id=1
+
+UPDATE query_lab.jobs SET status=&#x27;claimed&#x27; WHERE id=2</code></pre></div><p>EF parameter placeholders are bound by the driver. Use the runnable C# project to bind them; these captured templates are evidence, not standalone psql scripts.</p></details><p><a href="../assets/queries/live-verification.json">Verification report</a> · <a href="https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying" target="_blank" rel="noopener noreferrer">EF querying reference</a> · <a href="https://www.postgresql.org/docs/18/transaction-iso.html" target="_blank" rel="noopener noreferrer">PostgreSQL isolation reference</a></p></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Interview follow-ups</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>What outcome should you predict before running the lab?</span></summary><div class="qa-body"><p>The first session locks job1 until its transaction ends.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>What implementation boundary matters?</span></summary><div class="qa-body"><p>A production queue needs leases, retry ownership, attempts and recovery for a worker that crashes after claiming.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Which mistake would you watch for in a real project?</span></summary><div class="qa-body"><p>SKIP LOCKED gives a queue-oriented inconsistent view; it is not a general-purpose reporting isolation policy.</p></div></details></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/lab-transaction-rollback.html"><small>← Previous</small><span>Rollback a multi-row money transfer</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/lab-lost-update.html"><small>Next →</small><span>Demonstrate a lost update and atomic arithmetic</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/queries.js"></script>
+</body>
+</html>

@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time Based Key Value Store · Knowledge Hub</title>
+<meta name="description" content="Store timestamped values and retrieve the latest value at or before a query time.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-time-based-key-value-store">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Binary Search</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Binary Search</span></div><h1>Time Based Key Value Store</h1><p class="lesson-intro">Store timestamped values and retrieve the latest value at or before a query time.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-time-based-key-value-store"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-3">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Store timestamped values and retrieve the latest value at or before a query time. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/time-based-key-value-store/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">constructor: []
+set(&quot;x&quot;, &quot;v1&quot;, 1) → null
+set(&quot;x&quot;, &quot;v2&quot;, 3) → null
+get(&quot;x&quot;, 2) → &quot;v1&quot;
+get(&quot;missing&quot;, 2) → &quot;&quot;</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>A query earlier than the first write returns empty; the append method assumes ordered timestamps per key.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Set x at times1 and3</h3><div class="dsa-state"><div class="dsa-cell">[(1,v1),(3,v2)]</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Query x at2</h3><div class="dsa-state"><div class="dsa-cell">time1 qualifies</div><div class="dsa-cell">time3 is too new</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Choose rightmost qualifying time</h3><div class="dsa-state"><div class="dsa-cell">v1</div><div class="dsa-cell">missing key returns empty string</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Binary search finds the last timestamp ≤ the query in each key&#x27;s ordered history.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Binary Search (Array). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O(1)</code> for <code>set()</code> and <code>O(n)</code> for <code>get()</code>.</td><td><code>O(m * n)</code></td></tr><tr><td><a href="#approach-2">2. Binary Search (Sorted Map)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code> or <code>O(log n)</code> for <code>set()</code> depending on the language and <code>O(log n)</code> for <code>get()</code>.</td><td><code>O(m * n)</code></td></tr><tr><td><a href="#approach-3">3. Binary Search (Array)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(1)</code> for <code>set()</code> and <code>O(log n)</code> for <code>get()</code>.</td><td><code>O(m * n)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>We want to store values for a key along with timestamps, and when someone asks for a value at a given time, we must return the <strong>latest value set at or before that timestamp</strong>.</p>
+<p>The brute-force idea is:
+store everything as-is, and while retrieving, <strong>look through all timestamps</strong> for that key and pick the best match.
+It's easy to implement, but slow because we scan all timestamps every time we call <code>get()</code>.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Use a dictionary to map each key to another dictionary of timestamps → list of values.</li><li>When setting a value:
+<ul><li>Insert the value under the corresponding timestamp.</li></ul></li><li>When getting a value:
+<ul><li>If the key does not exist, return an empty string.</li><li>Otherwise, loop through all timestamps for that key.</li><li>Track the <strong>largest timestamp ≤ given timestamp</strong>.</li><li>Return the value stored at that timestamp.</li></ul></li><li>If no such timestamp exists, return an empty string.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/time-based-key-value-store/0/TimeMap.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class TimeMap {
+    private Map&lt;String, Map&lt;Integer, List&lt;String&gt;&gt;&gt; keyStore;
+
+    public TimeMap() {
+        keyStore = new HashMap&lt;&gt;();
+    }
+
+    public void set(String key, String value, int timestamp) {
+        if (!keyStore.containsKey(key)) {
+            keyStore.put(key, new HashMap&lt;&gt;());
+        }
+        if (!keyStore.get(key).containsKey(timestamp)) {
+            keyStore.get(key).put(timestamp, new ArrayList&lt;&gt;());
+        }
+        keyStore.get(key).get(timestamp).add(value);
+    }
+
+    public String get(String key, int timestamp) {
+        if (!keyStore.containsKey(key)) {
+            return &quot;&quot;;
+        }
+        int seen = -1;
+
+        for (int time : keyStore.get(key).keySet()) {
+            if (time &lt;= timestamp) {
+                seen = Math.max(seen, time);
+            }
+        }
+        if (seen == -1) return &quot;&quot;;
+        int back = keyStore.get(key).get(seen).size() - 1;
+        return keyStore.get(key).get(seen).get(back);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/time-based-key-value-store/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class TimeMap {
+    private Dictionary&lt;string, Dictionary&lt;int, List&lt;string&gt;&gt;&gt; keyStore;
+
+    public TimeMap() {
+        keyStore = new Dictionary&lt;string, Dictionary&lt;int, List&lt;string&gt;&gt;&gt;();
+    }
+
+    public void Set(string key, string value, int timestamp) {
+        if (!keyStore.ContainsKey(key)) {
+            keyStore[key] = new Dictionary&lt;int, List&lt;string&gt;&gt;();
+        }
+        if (!keyStore[key].ContainsKey(timestamp)) {
+            keyStore[key][timestamp] = new List&lt;string&gt;();
+        }
+        keyStore[key][timestamp].Add(value);
+    }
+
+    public string Get(string key, int timestamp) {
+        if (!keyStore.ContainsKey(key)) {
+            return &quot;&quot;;
+        }
+        var timestamps = keyStore[key];
+        int seen = -1;
+
+        foreach (var time in timestamps.Keys) {
+            if (time &lt;= timestamp) {
+                seen = Math.Max(seen, time);
+            }
+        }
+        return seen == -1 ? &quot;&quot; : timestamps[seen][^1];
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(1)</code> for <code>set()</code> and <code>O(n)</code> for <code>get()</code>.</li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the total number of unique timestamps associated with a key and <code>m</code> is the total number of keys.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Binary Search (Sorted Map)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>For each key, we store all its <code>(timestamp, value)</code> pairs in <strong>sorted order by timestamp</strong>.</p>
+<p>When we call <code>get(key, timestamp)</code>, we don’t want to scan everything.
+Instead, we want to quickly find the <strong>largest timestamp ≤ given timestamp</strong> for that key.</p>
+<p>Because the timestamps are sorted, we can use <strong>binary search</strong> to find this position in <code>O(log n)</code> time:</p>
+<ul><li>If we find an exact match, return its value.</li><li>Otherwise, return the value at the closest smaller timestamp.</li><li>If there is no smaller or equal timestamp, return <code>&quot;&quot;</code>.</li></ul>
+<p>So the idea is:</p>
+<ul><li>Per key → keep timestamps sorted.</li><li>On get → binary search over those timestamps.</li></ul>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Maintain a map:
+<code>key -&gt; sorted list of (timestamp, value)</code> (or two parallel arrays: one for timestamps, one for values).</li><li><code>set(key, value, timestamp)</code>:
+<ul><li>Insert <code>(timestamp, value)</code> into the list for that key, keeping timestamps in sorted order.</li><li>(If timestamps are always added in increasing order, you can just append.)</li></ul></li><li><code>get(key, timestamp)</code>:
+<ul><li>If <code>key</code> does not exist, return <code>&quot;&quot;</code>.</li><li>Let <code>times</code> be the sorted list of timestamps for this key.</li><li>Use <strong>binary search</strong> on <code>times</code> to find the <strong>rightmost index</strong> <code>i</code> such that <code>times[i] ≤ timestamp</code>.</li><li>If such an index exists:
+<ul><li>Return the value associated with <code>times[i]</code>.</li></ul></li><li>Otherwise:
+<ul><li>Return <code>&quot;&quot;</code> (no value was set at or before that time).</li></ul></li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/time-based-key-value-store/1/TimeMap.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Binary Search (Sorted Map) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class TimeMap {
+    private Map&lt;String, TreeMap&lt;Integer, String&gt;&gt; m;
+
+    public TimeMap() {
+        m = new HashMap&lt;&gt;();
+    }
+
+    public void set(String key, String value, int timestamp) {
+        m.computeIfAbsent(key, k -&gt; new TreeMap&lt;&gt;()).put(timestamp, value);
+    }
+
+    public String get(String key, int timestamp) {
+        if (!m.containsKey(key)) return &quot;&quot;;
+        TreeMap&lt;Integer, String&gt; timestamps = m.get(key);
+        Map.Entry&lt;Integer, String&gt; entry = timestamps.floorEntry(timestamp);
+        return entry == null ? &quot;&quot; : entry.getValue();
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/time-based-key-value-store/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Binary Search (Sorted Map) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class TimeMap {
+    private Dictionary&lt;string, SortedList&lt;int, string&gt;&gt; m;
+
+    public TimeMap() {
+        m = new Dictionary&lt;string, SortedList&lt;int, string&gt;&gt;();
+    }
+
+    public void Set(string key, string value, int timestamp) {
+        if (!m.ContainsKey(key)) {
+            m[key] = new SortedList&lt;int, string&gt;();
+        }
+        m[key][timestamp] = value;
+    }
+
+    public string Get(string key, int timestamp) {
+        if (!m.ContainsKey(key)) return &quot;&quot;;
+        var timestamps = m[key];
+        int left = 0;
+        int right = timestamps.Count - 1;
+
+        while (left &lt;= right) {
+            int mid = left + (right - left) / 2;
+            if (timestamps.Keys[mid] == timestamp) {
+                return timestamps.Values[mid];
+            } else if (timestamps.Keys[mid] &lt; timestamp) {
+                left = mid + 1;
+            } else {
+                right = mid - 1;
+            }
+        }
+
+        if (right &gt;= 0) {
+            return timestamps.Values[right];
+        }
+        return &quot;&quot;;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code> or <code>O(log n)</code> for <code>set()</code> depending on the language and <code>O(log n)</code> for <code>get()</code>.</li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the total number of values associated with a key and <code>m</code> is the total number of keys.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution" open><summary><span class="qa-num">3</span><span>Binary Search (Array) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>Each key stores its values in the order they were inserted, and timestamps are <strong>guaranteed to be increasing</strong> for each key.
+This means we can keep a simple list of <code>(value, timestamp)</code> pairs for every key.</p>
+<p>To answer a <code>get(key, timestamp)</code> query, we only need to find the <strong>latest timestamp that is ≤ the given timestamp</strong>.
+Because timestamps are sorted, we can use <strong>binary search</strong> to quickly find this position instead of scanning everything.</p>
+<p>This gives an efficient and clean approach:
+store values in arrays, then binary-search timestamps when retrieving.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Use a dictionary:
+<ul><li><code>key → list of [value, timestamp]</code></li><li>Timestamps for each key are stored in sorted order (because they arrive in increasing order).</li></ul></li><li><code>set(key, value, timestamp)</code>:
+<ul><li>Append <code>[value, timestamp]</code> to the key’s list.</li></ul></li><li><code>get(key, timestamp)</code>:
+<ul><li>If the key does not exist, return <code>&quot;&quot;</code>.</li><li>Let <code>arr</code> be the list of <code>[value, timestamp]</code> pairs.</li><li>Perform binary search on timestamps to find the <strong>rightmost</strong> timestamp <code>t ≤ timestamp</code>.</li><li>If found, return the corresponding value.</li><li>If not found, return <code>&quot;&quot;</code>.</li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/time-based-key-value-store/2/TimeMap.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Binary Search (Array) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class TimeMap {
+
+    private Map&lt;String, List&lt;Pair&lt;Integer, String&gt;&gt;&gt; keyStore;
+
+    public TimeMap() {
+        keyStore = new HashMap&lt;&gt;();
+    }
+
+    public void set(String key, String value, int timestamp) {
+        keyStore.computeIfAbsent(key, k -&gt; new ArrayList&lt;&gt;()).add(new Pair&lt;&gt;(timestamp, value));
+    }
+
+    public String get(String key, int timestamp) {
+        List&lt;Pair&lt;Integer, String&gt;&gt; values = keyStore.getOrDefault(key, new ArrayList&lt;&gt;());
+        int left = 0, right = values.size() - 1;
+        String result = &quot;&quot;;
+
+        while (left &lt;= right) {
+            int mid = left + (right - left) / 2;
+            if (values.get(mid).getKey() &lt;= timestamp) {
+                result = values.get(mid).getValue();
+                left = mid + 1;
+            } else {
+                right = mid - 1;
+            }
+        }
+
+        return result;
+    }
+
+    private static class Pair&lt;K, V&gt; {
+        private final K key;
+        private final V value;
+
+        public Pair(K key, V value) {
+            this.key = key;
+            this.value = value;
+        }
+
+        public K getKey() {
+            return key;
+        }
+
+        public V getValue() {
+            return value;
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/time-based-key-value-store/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Binary Search (Array) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class TimeMap {
+
+    private Dictionary&lt;string, List&lt;Tuple&lt;int, string&gt;&gt;&gt; keyStore;
+
+    public TimeMap() {
+        keyStore = new Dictionary&lt;string, List&lt;Tuple&lt;int, string&gt;&gt;&gt;();
+    }
+
+    public void Set(string key, string value, int timestamp) {
+        if (!keyStore.ContainsKey(key)) {
+            keyStore[key] = new List&lt;Tuple&lt;int, string&gt;&gt;();
+        }
+        keyStore[key].Add(Tuple.Create(timestamp, value));
+    }
+
+    public string Get(string key, int timestamp) {
+        if (!keyStore.ContainsKey(key)) {
+            return &quot;&quot;;
+        }
+
+        var values = keyStore[key];
+        int left = 0, right = values.Count - 1;
+        string result = &quot;&quot;;
+
+        while (left &lt;= right) {
+            int mid = left + (right - left) / 2;
+            if (values[mid].Item1 &lt;= timestamp) {
+                result = values[mid].Item2;
+                left = mid + 1;
+            } else {
+                right = mid - 1;
+            }
+        }
+
+        return result;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(1)</code> for <code>set()</code> and <code>O(log n)</code> for <code>get()</code>.</li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the total number of values associated with a key and <code>m</code> is the total number of keys.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Binary search finds the last timestamp ≤ the query in each key&#x27;s ordered history.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>A query earlier than the first write returns empty; the append method assumes ordered timestamps per key.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Binary Search (Array). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/time-based-key-value-store.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-search-in-rotated-sorted-array.html"><small>← Previous</small><span>Search In Rotated Sorted Array</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-median-of-two-sorted-arrays.html"><small>Next →</small><span>Median of Two Sorted Arrays</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Angular Search, State Identity &amp; Forms · Knowledge Hub</title>
+<meta name="description" content="Angular Search, State Identity &amp; Forms through real-project constraints, exact code and checked expected outcomes. Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="angular-state-scenarios">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧪 Interview Lab: Angular</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧪 Interview Lab: Angular</span></div><h1>Angular Search, State Identity &amp; Forms</h1><div class="tags"><a class="tag" href="../index.html?tag=angular">#angular</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=scenario">#scenario</a><a class="tag" href="../index.html?tag=verified">#verified</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">An older search response replaces the latest result</a><a href="#lesson-2">A signal changes internally but the total stays stale</a><a href="#lesson-3">Save becomes available while uniqueness is still pending</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Angular Search, State Identity &amp; Forms through real-project constraints, exact code and checked expected outcomes.</li><li>Three integrated lessons: problem, answer, explanation, working code, visual and interview follow-ups.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. An older search response replaces the latest result</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Scenario angular-search · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="an-older-search-response-replaces-the-latest-result">An older search response replaces the latest result<a class="anchor" href="#an-older-search-response-replaces-the-latest-result" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> A user types two search terms quickly. The first request is slower and returns last. How do you prevent stale results and avoid a dead search stream after an error?</p>
+<p><strong>Interview answer.</strong> Use switchMap for a latest-result-wins read workflow, catch each inner HTTP failure so later terms still work, and tie the subscription to the component lifetime. Add debounce when product requirements call for it.</p>
+<p><strong>Why this works.</strong> The browser test starts two requests and verifies the old subscription is cancelled, makes the active request fail, then sends another term and successfully renders its result. Destroying the component cancels the final in-flight subscription through toSignal cleanup. Cancellation of a client HTTP subscription does not undo server work or a committed write. Do not use switchMap casually for purchases where discarding a response hides an outcome; use an explicit write/idempotency contract.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/angular/cases.ts">angular/cases.ts</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">@Component({selector:&#x27;kh-search&#x27;,standalone:true,template:`@for (item of results(); track item.id) {&lt;p&gt;{{item.name}}&lt;/p&gt;}`})
+export class SearchCase {
+ readonly http=inject(HttpClient);
+ readonly terms=new Subject&lt;string&gt;();
+ readonly results=toSignal(this.terms.pipe(distinctUntilChanged(),switchMap(term=&gt;
+   this.http.get&lt;{id:number,name:string}[]&gt;(&#x27;/search?q=&#x27;+encodeURIComponent(term))
+     .pipe(catchError(()=&gt;of([]))))),{initialValue:[]});
+}</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;old_cancelled&quot;: true,
+  &quot;recovered&quot;: true,
+  &quot;destroy_cancelled&quot;: true
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Strict Angular 19.2.15 AOT and browser HttpTestingController tests; API backend is mocked. <a href="../coverage-audit.html#angular">See the six-track audit and evidence</a>.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz" data-case="angular-search"><h3>An older search response replaces the latest result</h3><div class="grid-3"><div class="mini-card a"><h4>1. Term A</h4><p>request in flight<br>new term arrives</p></div><div class="mini-card p"><h4>2. Term B</h4><p>switchMap unsubscribes A<br>inner error becomes []</p></div><div class="mini-card g"><h4>3. Term C / destroy</h4><p>stream recovers<br>destroy cancels active request</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">A user types two search terms quickly. The first request is slower and returns last. How do you prevent stale results and avoid a dead search stream after an error?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Use switchMap for a latest-result-wins read workflow, catch each inner HTTP failure so later terms still work, and tie the subscription to the component lifetime. Add debounce when product requirements call for it.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>The browser test starts two requests and verifies the old subscription is cancelled, makes the active request fail, then sends another term and successfully renders its result. Destroying the component cancels the final in-flight subscription through toSignal cleanup. Cancellation of a client HTTP subscription does not undo server work or a committed write. Do not use switchMap casually for purchases where discarding a response hides an outcome; use an explicit write/idempotency contract.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>Where would debounceTime go? When do concatMap or exhaustMap fit better? Does shareReplay change subscription lifetime?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. A signal changes internally but the total stays stale</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Scenario angular-identity · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="a-signal-changes-internally-but-the-total-stays-stale">A signal changes internally but the total stays stale<a class="anchor" href="#a-signal-changes-internally-but-the-total-stays-stale" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> An OnPush component mutates an array item and sets the same array reference back into its signal. The computed total does not update. Why?</p>
+<p><strong>Interview answer.</strong> Signals use equality to decide whether a new value was published. Update state immutably and preserve stable entity IDs for repeated DOM nodes. Treat data ownership and DOM tracking as separate concerns.</p>
+<p><strong>Why this works.</strong> The deliberate wrong mutation changes an item to 9 but retains a computed total of 3. The immutable update changes the first count to 4 and recomputes total 6. Reversing the list with track item.id reuses the tested input node. Node identity is verified; universal focus preservation across every browser/DOM move is not promised. Avoid array-index keys for reordered entities and avoid duplicating derived state in several writable signals.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/angular/cases.ts">angular/cases.ts</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">@Component({selector:&#x27;kh-identity&#x27;,standalone:true,changeDetection:ChangeDetectionStrategy.OnPush,
+ template:`&lt;p id=&quot;total&quot;&gt;{{total()}}&lt;/p&gt;@for(item of items();track item.id){&lt;input [attr.data-row]=&quot;item.id&quot; [value]=&quot;item.count&quot;&gt;}`})
+export class IdentityCase {
+ readonly items=signal([{id:1,count:1},{id:2,count:2}]);
+ readonly total=computed(()=&gt;this.items().reduce((sum,item)=&gt;sum+item.count,0));
+ mutateWrong(){const same=this.items();same[0].count=9;this.items.set(same);}
+ updateCorrect(){this.items.update(items=&gt;items.map(item=&gt;item.id===1?{...item,count:4}:item));}
+ reorder(){this.items.update(items=&gt;[...items].reverse());}
+}</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;same_reference_total&quot;: 3,
+  &quot;immutable_total&quot;: 6,
+  &quot;node_reused&quot;: true
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Real browser OnPush/signal and DOM identity fixture, not a rendering performance benchmark. <a href="../coverage-audit.html#angular">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="angular-identity"><h3>A signal changes internally but the total stays stale</h3><div class="grid-3"><div class="mini-card a"><h4>1. Wrong update</h4><p>same array reference<br>computed total still 3</p></div><div class="mini-card p"><h4>2. Immutable update</h4><p>new array/item reference<br>computed total becomes 6</p></div><div class="mini-card g"><h4>3. Reorder with ID</h4><p>stable entity identity<br>tested DOM node reused</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">An OnPush component mutates an array item and sets the same array reference back into its signal. The computed total does not update. Why?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Signals use equality to decide whether a new value was published. Update state immutably and preserve stable entity IDs for repeated DOM nodes. Treat data ownership and DOM tracking as separate concerns.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>The deliberate wrong mutation changes an item to 9 but retains a computed total of 3. The immutable update changes the first count to 4 and recomputes total 6. Reversing the list with track item.id reuses the tested input node. Node identity is verified; universal focus preservation across every browser/DOM move is not promised. Avoid array-index keys for reordered entities and avoid duplicating derived state in several writable signals.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>When does deep equality help or hurt? How do server-generated IDs affect optimistic rows? Should a computed value perform HTTP requests?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Save becomes available while uniqueness is still pending</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Scenario angular-forms · predict the outcome, inspect the code, then explain the trade-off aloud.</p>
+<div class="lesson-explanation prose"><h3 id="save-becomes-available-while-uniqueness-is-still-pending">Save becomes available while uniqueness is still pending<a class="anchor" href="#save-becomes-available-while-uniqueness-is-still-pending" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> A typed form has a cross-field date rule and a remote username validator. A pending or failed request accidentally enables Save. How do you handle the states?</p>
+<p><strong>Interview answer.</strong> Use typed controls, synchronous cross-field validation and an async validator returning a finite result. Disable submission while invalid or pending and decide explicitly how validation-service failure affects the form.</p>
+<p><strong>Why this works.</strong> Tests reject the reversed date range, observe PENDING, reject a taken username, fail closed on the availability service error and then recover. Disabled internalNote is absent from form.value but present in getRawValue(); disabled client fields are not a server authorization boundary. The date comparison assumes validated fixed-width ISO date-only strings; production must reject malformed/empty dates and define time-zone rules. The server must recheck uniqueness atomically because another user can claim the name after validation.</p>
+<p><strong>Working example.</strong> This is the exact checked component/function/method from the complete lab. Imports and helper types are included in the <a href="../assets/fullstack/fullstack-interview-labs.zip">runnable bundle</a>. Source: <a href="../assets/fullstack/code/angular/cases.ts">angular/cases.ts</a>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">@Component({selector:&#x27;kh-forms&#x27;,standalone:true,imports:[ReactiveFormsModule],template:`
+ &lt;form [formGroup]=&quot;form&quot;&gt;&lt;label&gt;User &lt;input formControlName=&quot;username&quot;&gt;&lt;/label&gt;
+ &lt;label&gt;Start &lt;input formControlName=&quot;start&quot;&gt;&lt;/label&gt;&lt;label&gt;End &lt;input formControlName=&quot;end&quot;&gt;&lt;/label&gt;
+ &lt;button [disabled]=&quot;form.invalid || form.pending&quot;&gt;Save&lt;/button&gt;&lt;/form&gt;`})
+export class FormsCase {
+ readonly http=inject(HttpClient);
+ readonly username=new FormControl(&#x27;&#x27;,{nonNullable:true,validators:[Validators.required],asyncValidators:[control=&gt;
+   this.http.get&lt;{taken:boolean}&gt;(&#x27;/available?name=&#x27;+encodeURIComponent(control.value))
+     .pipe(map(r=&gt;r.taken?{taken:true}:null),catchError(()=&gt;of({unavailable:true})))]});
+ readonly form=new FormGroup({username:this.username,start:new FormControl(&#x27;2026-02-02&#x27;,{nonNullable:true}),
+   end:new FormControl(&#x27;2026-02-01&#x27;,{nonNullable:true}),internalNote:new FormControl({value:&#x27;server-owned&#x27;,disabled:true},{nonNullable:true})},
+   {validators:[(control:AbstractControl):ValidationErrors|null=&gt;control.get(&#x27;start&#x27;)!.value&gt;control.get(&#x27;end&#x27;)!.value?{range:true}:null]});
+}</code></pre></div>
+<p><strong>Expected answer: independently checked outcome.</strong></p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;range_rejected&quot;: true,
+  &quot;pending&quot;: true,
+  &quot;taken_rejected&quot;: true,
+  &quot;network_failed_closed&quot;: true,
+  &quot;recovered&quot;: true,
+  &quot;disabled_omitted&quot;: true,
+  &quot;raw_includes_disabled&quot;: true
+}</code></pre></div>
+<p><strong>Verification and limits.</strong> Real browser typed reactive form with controlled HTTP validator responses. <a href="../coverage-audit.html#angular">See the six-track audit and evidence</a>.</p></div>
+<div class="lesson-visual"><div class="viz" data-case="angular-forms"><h3>Save becomes available while uniqueness is still pending</h3><div class="grid-3"><div class="mini-card a"><h4>1. Sync rule</h4><p>start &gt; end<br>range rejected</p></div><div class="mini-card p"><h4>2. Async rule</h4><p>PENDING / taken / unavailable<br>Save stays disabled</p></div><div class="mini-card g"><h4>3. Recover</h4><p>available username<br>value excludes disabled; raw includes</p></div></div><p class="muted">Read left to right: input or failure → decision → observable result.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">A typed form has a cross-field date rule and a remote username validator. A pending or failed request accidentally enables Save. How do you handle the states?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Use typed controls, synchronous cross-field validation and an async validator returning a finite result. Disable submission while invalid or pending and decide explicitly how validation-service failure affects the form.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Tests reject the reversed date range, observe PENDING, reject a taken username, fail closed on the availability service error and then recover. Disabled internalNote is absent from form.value but present in getRawValue(); disabled client fields are not a server authorization boundary. The date comparison assumes validated fixed-width ISO date-only strings; production must reject malformed/empty dates and define time-zone rules. The server must recheck uniqueness atomically because another user can claim the name after validation.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>What should the UI show during a network failure? When would updateOn blur help? Why must a unique constraint still exist server-side?</p></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://v19.angular.dev/reference/versions" target="_blank" rel="noopener noreferrer">Angular 19 compatibility baseline</a></li><li><a href="https://v19.angular.dev/guide/hydration" target="_blank" rel="noopener noreferrer">Angular hydration</a></li><li><a href="https://v19.angular.dev/best-practices/security" target="_blank" rel="noopener noreferrer">Angular security</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/incident-integration-scenarios.html"><small>← Previous</small><span>Webhooks, Reconnects &amp; Network Incidents</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/angular-security-ssr-scenarios.html"><small>Next →</small><span>Angular Routing, Sanitization &amp; Hydration</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

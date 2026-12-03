@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Git, CI/CD &amp; Safe Application Delivery · Knowledge Hub</title>
+<meta name="description" content="Keep reviewed source, tested artifacts and deployed versions traceable to the same change. Separate untrusted pull-request validation from privileged deployment; use scoped short-lived AWS credentials. Deploy compatible changes with health checks, observability and an explicit rollback limit.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="devops-delivery">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🏗️ Architecture &amp; Delivery</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🏗️ Architecture &amp; Delivery</span></div><h1>Git, CI/CD &amp; Safe Application Delivery</h1><div class="tags"><a class="tag" href="../index.html?tag=devops">#devops</a><a class="tag" href="../index.html?tag=git">#git</a><a class="tag" href="../index.html?tag=cicd">#cicd</a><a class="tag" href="../index.html?tag=aws">#aws</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Git history, review and reproducible changes</a><a href="#lesson-2">Continuous integration and artifact promotion</a><a href="#lesson-3">AWS identity, rollout and recovery gates</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Keep reviewed source, tested artifacts and deployed versions traceable to the same change.</li><li>Separate untrusted pull-request validation from privileged deployment; use scoped short-lived AWS credentials.</li><li>Deploy compatible changes with health checks, observability and an explicit rollback limit.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Git history, review and reproducible changes</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Make a change small enough to review and preserve enough history to identify the code and artifact that reached an environment.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="git-history-review-and-reproducible-changes">Git history, review and reproducible changes<a class="anchor" href="#git-history-review-and-reproducible-changes" aria-label="Link">#</a></h3>
+<p>Understand the working tree, index and commit before using shortcuts. A branch names a line of work; a commit records a snapshot and parent relationship. Review the staged patch and tests, not just the final screen. A useful pull request explains the behavior change, validation and material trade-offs.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-bash">Bash</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-bash">git switch -c feature/reservation-validation
+git status
+git diff
+git add path/to/changed-file.cs
+git diff --cached
+git diff --check
+git commit -m &quot;Validate reservation quantity&quot;</code></pre></div>
+<p>The paths and branch are study examples. In a real repository, follow its review and branch policy. A merge preserves the relationship between histories; rebasing reapplies commits onto another base; squashing creates a consolidated commit. Choose according to collaboration and audit requirements. Avoid rewriting history that other people depend on without an agreed workflow.</p>
+<p>For a production regression, compare the deployed revision, configuration and dependencies. <code>git revert</code> records a reversing change; resetting a local branch moves its pointer and has different collaboration implications. A code revert does not undo a database migration, a sent message or changed external data.</p>
+<blockquote class="note-quote callout-gotcha"><p>Resolving conflict markers does not prove a merge is behaviorally correct. Run the relevant tests on the resolved result and review both sides' intent.</p></blockquote>
+<p>Version configuration schemas and migration scripts alongside application changes. Keep secrets out of the repository and artifacts. Use lockfiles and a declared SDK/runtime policy so restore and build inputs are understandable. Explain whether a rolling-forward SDK setting is acceptable for the team's reproducibility needs.</p>
+<p><strong>Interview drill:</strong> two branches change the same validation rule differently. Explain your conflict resolution, its tests and how you would identify whether the resulting commit actually reached production.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>Trace a change into production</h3><div class="flow"><div class="node a"><b>Reviewed change</b><small>Intent, patch and tests</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Built artifact</b><small>Versioned inputs and immutable identity</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Deployment record</b><small>Environment, configuration and revision</small></div></div><p class="viz-cap">Source review and artifact identity connect a defect to a reproducible release.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">How do merge, rebase, squash and revert affect a team delivery workflow?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>They preserve, replay, consolidate or reverse changes in different ways. Choose a history strategy that supports review, collaboration and traceability. Reverting source does not automatically reverse external effects, so application and data compatibility still govern recovery.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>State the collaboration scenario, explain the history effect, then show how the deployed artifact remains traceable.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does git add commit a change?</strong> It stages content for a later commit.</li><li><strong>Does fixing a textual conflict finish verification?</strong> No; verify the combined behavior.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Continuous integration and artifact promotion</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Make CI detect behavior and integration failures early, then promote the artifact that passed the relevant checks.</p>
+<div class="lesson-explanation prose"><h3 id="continuous-integration-and-artifact-promotion">Continuous integration and artifact promotion<a class="anchor" href="#continuous-integration-and-artifact-promotion" aria-label="Link">#</a></h3>
+<p>Keep fast formatting, unit and component checks close to every change. Add isolated PostgreSQL integration tests and a small browser suite where they reveal meaningful boundary defects. Cache dependencies rather than trusting cached test outcomes. A failed check should block promotion under the repository policy.</p>
+<p>This illustrative workflow assumes an API solution at the repository root, committed NuGet lockfiles and a valid global.json. Adapt paths, runner requirements and action pinning to the real repository:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-yaml">YAML</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-yaml">name: validate
+on: [pull_request, push]
+permissions:
+  contents: read
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet restore --locked-mode
+      - run: dotnet build --configuration Release --no-restore
+      - run: dotnet test --configuration Release --no-build --logger trx</code></pre></div>
+<p>The documented major tags show the action choice; production policy should pin reviewed immutable revisions and update them deliberately. Use SDK versions compatible with the target application, and verify current support rather than treating the older notes' framework baseline as a deployment recommendation.</p>
+<p>For the supplied Angular 19 style, an equivalent frontend job runs a pinned compatible Node toolchain, npm ci, a production build and the configured Karma/Jasmine tests in a suitable headless browser. A newer test runner needs its own command; do not copy a Karma flag blindly into it. Build the container or static artifact once, record its digest/version and promote that tested result rather than rebuilding different bits for each environment.</p>
+<blockquote class="note-quote callout-gotcha"><p>Tests against an in-memory database do not replace provider-specific integration checks, and a CI success does not establish deployment health.</p></blockquote>
+<p><strong>Exercise:</strong> sketch a dependency graph for API tests, PostgreSQL fixture, Angular tests and a smoke flow. Identify which jobs can run independently and which artifact and reports each promotion decision consumes.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Validation before promotion</h3><div class="flow"><div class="node a"><b>Source checks</b><small>Build, tests and dependency review</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Package once</b><small>Record artifact identity and reports</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Promote</b><small>Use the tested artifact in the next environment</small></div></div><p class="viz-cap">Each gate should consume the exact change or artifact it is intended to validate.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">Why build once and promote an immutable artifact?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>It connects tested inputs to deployed bits and avoids differences from rebuilding at each environment. Record the revision, digest and configuration contract, then run environment-specific checks before promotion. Dependency caching and mutable tags alone do not provide this traceability.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Source identity → validation → artifact digest → promotion evidence. Explain which configuration may vary without rebuilding the code.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does --locked-mode work without a lockfile strategy?</strong> Configure and commit the required lockfiles first.</li><li><strong>Does a production build prove a browser workflow works?</strong> It does not execute that workflow by itself.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. AWS identity, rollout and recovery gates</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Give deployment a narrow identity and scope, then define what makes the new version safe to keep or necessary to roll back.</p>
+<div class="lesson-explanation prose"><h3 id="aws-identity-rollout-and-recovery-gates">AWS identity, rollout and recovery gates<a class="anchor" href="#aws-identity-rollout-and-recovery-gates" aria-label="Link">#</a></h3>
+<p>Use separate trust and permission decisions. An AWS role trust policy decides which OIDC identity may assume the role; its permissions decide what the assumed role may change. A protected GitHub environment and a bounded repository/subject condition help keep deployment separate from untrusted pull-request execution.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-yaml">YAML</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-yaml"># Deployment-job excerpt, not a complete release workflow.
+deploy:
+  if: github.event_name == &#x27;push&#x27; &amp;&amp; github.ref == &#x27;refs/heads/main&#x27;
+  environment: production
+  permissions:
+    contents: read
+    id-token: write</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-json">JSON</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-json">{
+  &quot;StringEquals&quot;: {
+    &quot;token.actions.githubusercontent.com:aud&quot;: &quot;sts.amazonaws.com&quot;,
+    &quot;token.actions.githubusercontent.com:sub&quot;: &quot;&lt;reviewed exact production subject&gt;&quot;
+  }
+}</code></pre></div>
+<p>The JSON is only the Condition fragment of an IAM trust policy, with a deliberate placeholder. Verify the actual subject format for the repository and environment; newer repository subject formats can include immutable IDs. Do not copy a broad wildcard trust condition or expose long-lived credentials to arbitrary pull-request code. The job condition alone does not establish the AWS trust boundary.</p>
+<p>Choose a rollout strategy from capacity and risk: rolling updates, blue/green or a controlled canary. Require readiness and a representative smoke operation, observe errors, latency and key business outcomes, and compare the candidate to the known baseline. Make schema changes compatible before switching traffic. State who can approve promotion and which actions are safely automated.</p>
+<blockquote class="note-quote callout-gotcha"><p>A healthy container and a successful deploy command do not prove an order can be saved or the previous version remains schema-compatible.</p></blockquote>
+<p><strong>Scenario:</strong> the canary passes health checks but reservation conflicts surge. Stop promotion, inspect request/database evidence, and choose rollback or roll-forward based on the data contract. Preserve the deployment record and do not call a destructive migration reversible without a recovery plan.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>A privileged release has multiple gates</h3><div class="flow"><div class="node a"><b>Identity gate</b><small>Exact allowed repository/environment identity</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Deployment scope</b><small>Least-privilege role and reviewed artifact</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Health decision</b><small>Smoke test, business signals and rollback limit</small></div></div><p class="viz-cap">Trust, permissions and release health are distinct controls.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">How would you secure a GitHub Actions deployment to AWS?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Use a scoped OIDC trust policy and least-privilege deployment permissions, separate untrusted validation from privileged release, and use protected environment controls. Pin reviewed actions and artifact identity. Verify health and compatibility before promotion and record a practical recovery path.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Who can obtain credentials → what they can change → what may be deployed → how success is verified. Explain why each is a separate decision.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does id-token: write grant every AWS permission?</strong> No; AWS trust and role policies determine the effective access.</li><li><strong>Can app rollback reverse a data migration automatically?</strong> No; compatibility and recovery must be planned.</li></ul></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://git-scm.com/docs" target="_blank" rel="noopener noreferrer">Git reference</a></li><li><a href="https://github.com/actions/setup-dotnet" target="_blank" rel="noopener noreferrer">GitHub setup-dotnet action</a></li><li><a href="https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws" target="_blank" rel="noopener noreferrer">GitHub OIDC for AWS</a></li><li><a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/framework.html" target="_blank" rel="noopener noreferrer">AWS Well-Architected Framework</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/observability-debugging.html"><small>← Previous</small><span>Production Observability &amp; .NET Debugging</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/aws-infrastructure.html"><small>Next →</small><span>AWS Architecture, IAM, Networking &amp; IaC</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

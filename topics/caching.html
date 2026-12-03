@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caching · Knowledge Hub</title>
+<meta name="description" content="A cache is a disposable copy with a freshness contract; define keys, expiry, invalidation, and outage behavior before choosing a provider. `IMemoryCache.GetOrCreateAsync` does not guarantee one factory execution; protect expensive fills and plan for multiple instances. Cache public output deliberate">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="caching">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧱 Backend Principles</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧱 Backend Principles</span></div><h1>Caching</h1><div class="tags"><a class="tag" href="../index.html?tag=backend">#backend</a><a class="tag" href="../index.html?tag=caching">#caching</a><a class="tag" href="../index.html?tag=redis">#redis</a><a class="tag" href="../index.html?tag=performance">#performance</a><a class="tag" href="../index.html?tag=aspnet-core">#aspnet-core</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Backend Principles/caching.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Choose a cache and coordinate fills</a><a href="#lesson-2">Invalidation, stale refills and outages</a><a href="#lesson-3">HTTP response and output caching</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>A cache is a disposable copy with a freshness contract; define keys, expiry, invalidation, and outage behavior before choosing a provider.</li><li><code>IMemoryCache.GetOrCreateAsync</code> does not guarantee one factory execution; protect expensive fills and plan for multiple instances.</li><li>Cache public output deliberately; authorization, tenant isolation, and database correctness remain separate responsibilities.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Choose a cache and coordinate fills</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Define acceptable staleness before selecting memory or Redis. Follow cache-aside and the shared-fill example to see which work is avoided and which coordination is only local.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="start-with-the-freshness-contract">Start with the freshness contract<a class="anchor" href="#start-with-the-freshness-contract" aria-label="Link">#</a></h3>
+<p>A cache trades work and latency for the possibility of serving an older copy. Ask what can be stale, for how long, and what happens when the copy is unavailable. Product descriptions may tolerate a minute of staleness; the final inventory decrement cannot rely on cached availability. Keep the database or other authoritative system responsible for business correctness.</p>
+<p>There are three independent choices: <strong>what</strong> to cache (data or complete HTTP output), <strong>where</strong> (inside one process or shared storage), and <strong>how</strong> it stays fresh (expiry, invalidation, refresh). Redis answers the storage question; it does not automatically solve stale reads, duplicate factories, or cross-tenant cache keys. Measure saved source work as well as hit ratio: a high hit rate on cheap operations can be less valuable than caching one expensive aggregation.</p></div>
+<div class="lesson-note note-body" data-source="Backend Principles/caching.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="caching-in-aspnet-core">Caching in ASP.NET Core<a class="anchor" href="#caching-in-aspnet-core" aria-label="Link">#</a></h3>
+<blockquote class="note-quote"><p>Senior-level guide covering caching strategies, in-memory &amp; distributed caching, response/output caching, invalidation, and Redis patterns — with C# examples, diagrams, and interview Q&amp;A.</p></blockquote>
+<hr></details><h3 id="concept-map">📌 Concept Map</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Caching
+├── Strategies
+│   ├── Cache-Aside (Lazy Loading)
+│   ├── Read-Through
+│   ├── Write-Through
+│   └── Write-Behind (Write-Back)
+├── In-Process
+│   └── IMemoryCache (MemoryCacheEntryOptions)
+├── Distributed
+│   ├── IDistributedCache
+│   └── Redis (StackExchange.Redis)
+├── HTTP-level
+│   ├── Response Caching (ResponseCacheAttribute)
+│   └── Output Caching (.NET 7+)
+├── Invalidation
+│   ├── TTL / Expiry
+│   ├── Cache Tags
+│   └── Pub/Sub
+└── Pitfalls
+    ├── Cache Stampede
+    └── Thundering Herd</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/caching.md"><h3 id="1-caching-strategies">1. Caching Strategies</h3><h5 id="overview">Overview<a class="anchor" href="#overview" aria-label="Link">#</a></h5>
+<p>Caching strategies define <strong>when</strong> data is read from or written to the cache relative to the backing store (database, API, etc.). Choosing the right strategy balances consistency, performance, and complexity.</p>
+<h5 id="11-cache-aside-lazy-loading">1.1 Cache-Aside (Lazy Loading)<a class="anchor" href="#11-cache-aside-lazy-loading" aria-label="Link">#</a></h5>
+<p><strong>What:</strong> The application is responsible for loading data into cache. On a miss, it fetches from the DB and populates the cache.</p>
+<p><strong>When to use:</strong> Read-heavy workloads, irregular access patterns, when you want full control.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">┌──────────┐   1. Read    ┌───────┐   2. Miss   ┌──────────┐
+│  Client  │ ──────────► │ Cache │ ──────────► │    DB    │
+│          │             │       │             │          │
+│          │  4. Return  │       │  3. Store   │          │
+│          │ ◄────────── │       │ ◄────────── │          │
+└──────────┘             └───────┘             └──────────┘</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Cache-Aside with IMemoryCache
+public async Task&lt;Product?&gt; GetProductAsync(int id)
+{
+    string cacheKey = $&quot;product:{id}&quot;;
+
+    if (_cache.TryGetValue(cacheKey, out Product? cached))
+        return cached;
+
+    // Cache miss — fetch from DB
+    var product = await _db.Products.FindAsync(id);
+    if (product is null) return null;
+
+    var options = new MemoryCacheEntryOptions
+    {
+        AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10),
+        SlidingExpiration = TimeSpan.FromMinutes(2),
+        Priority = CacheItemPriority.Normal,
+        Size = 1
+    };
+
+    _cache.Set(cacheKey, product, options);
+    return product;
+}</code></pre></div>
+<p><strong>Pros:</strong> Simple, cache only what's needed, resilient (cache failure ≠ app failure)
+<strong>Cons:</strong> First request always slow (cold start), potential stale data, cache stampede risk</p>
+<hr>
+<h5 id="12-read-through">1.2 Read-Through<a class="anchor" href="#12-read-through" aria-label="Link">#</a></h5>
+<p><strong>What:</strong> The cache sits in front of the DB. The cache itself fetches from the DB on a miss (transparent to the application).</p>
+<p><strong>When to use:</strong> When using a cache provider that supports this natively (e.g., NCache, Memcached with plugins).</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">┌──────────┐   1. Read    ┌───────────────────┐   2. Miss   ┌──────────┐
+│  Client  │ ──────────► │  Cache (library)  │ ──────────► │    DB    │
+│          │             │  auto-fetches      │             │          │
+│          │  3. Return  │  &amp; populates self  │             │          │
+│          │ ◄────────── │                   │             │          │
+└──────────┘             └───────────────────┘             └──────────┘</code></pre></div>
+<p><strong>Pros:</strong> Cleaner application code, consistent loading logic
+<strong>Cons:</strong> Requires cache provider support, first-hit latency still exists</p>
+<hr>
+<h5 id="13-write-through">1.3 Write-Through<a class="anchor" href="#13-write-through" aria-label="Link">#</a></h5>
+<p><strong>What:</strong> Every write goes to cache AND DB simultaneously. Cache is always consistent with DB.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">┌──────────┐   Write    ┌───────┐   Sync write   ┌──────────┐
+│  Client  │ ─────────► │ Cache │ ─────────────► │    DB    │
+│          │            │       │                │          │
+│          │ ◄───────── │       │ ◄────────────  │          │
+└──────────┘  ACK after └───────┘  both confirm  └──────────┘</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Write-Through pattern
+public async Task UpdateProductAsync(Product product)
+{
+    // Write to DB first
+    _db.Products.Update(product);
+    await _db.SaveChangesAsync();
+
+    // Immediately update cache
+    string cacheKey = $&quot;product:{product.Id}&quot;;
+    _cache.Set(cacheKey, product, TimeSpan.FromMinutes(10));
+}</code></pre></div>
+<p><strong>Pros:</strong> Cache always fresh, no stale reads after writes
+<strong>Cons:</strong> Write latency doubles (both cache + DB), unused data cached on write-heavy/read-light paths</p>
+<hr>
+<h5 id="14-write-behind-write-back">1.4 Write-Behind (Write-Back)<a class="anchor" href="#14-write-behind-write-back" aria-label="Link">#</a></h5>
+<p><strong>What:</strong> Writes go to cache immediately; cache asynchronously flushes to DB. Application gets low write latency.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">┌──────────┐  Write   ┌───────┐  Async batch  ┌──────────┐
+│  Client  │ ───────► │ Cache │ ─────────────► │    DB    │
+│          │ ACK fast │       │  (delayed)     │          │
+└──────────┘          └───────┘                └──────────┘
+                         ▲ Risk: data loss if cache crashes before flush</code></pre></div>
+<p><strong>Pros:</strong> Very low write latency, good for write-heavy workloads
+<strong>Cons:</strong> Risk of data loss, complex recovery logic, eventual consistency</p>
+<h5 id="comparison-matrix">Comparison Matrix<a class="anchor" href="#comparison-matrix" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Strategy</th><th>Read Latency</th><th>Write Latency</th><th>Consistency</th><th>Complexity</th></tr></thead><tbody><tr><td>Cache-Aside</td><td>Low (after warm-up)</td><td>Normal</td><td>Eventual</td><td>Low</td></tr><tr><td>Read-Through</td><td>Low (after warm-up)</td><td>Normal</td><td>Eventual</td><td>Medium</td></tr><tr><td>Write-Through</td><td>Low</td><td>High (2x)</td><td>Strong</td><td>Medium</td></tr><tr><td>Write-Behind</td><td>Low</td><td>Very Low</td><td>Eventual</td><td>High</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/caching.md"><h3 id="2-in-memory-caching-imemorycache">2. In-Memory Caching (IMemoryCache)</h3><h5 id="overview-2">Overview<a class="anchor" href="#overview-2" aria-label="Link">#</a></h5>
+<p><code>IMemoryCache</code> stores data in the process's memory. It is fast (no network I/O) but not shared across instances, making it unsuitable for horizontally scaled applications without sticky sessions.</p>
+<h5 id="fundamentals">Fundamentals<a class="anchor" href="#fundamentals" aria-label="Link">#</a></h5>
+<p><strong>What:</strong> Key-value store in process heap memory.
+<strong>Why:</strong> Fastest possible cache — nanosecond access, no serialization overhead.
+<strong>When:</strong> Single-instance apps, non-critical shared state (e.g., lookup tables), session-level caching.
+<strong>Pros:</strong> Zero network overhead, no serialization, very fast.
+<strong>Cons:</strong> Not shared across pods/instances, lost on restart, pressure on GC.</p>
+<h5 id="registration">Registration<a class="anchor" href="#registration" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Program.cs (.NET 8)
+builder.Services.AddMemoryCache(options =&gt;
+{
+    options.SizeLimit = 1024;         // Max 1024 size units
+    options.CompactionPercentage = 0.25; // Remove 25% when full
+    options.ExpirationScanFrequency = TimeSpan.FromMinutes(1);
+});</code></pre></div>
+<h5 id="memorycacheentryoptions-deep-dive">MemoryCacheEntryOptions Deep Dive<a class="anchor" href="#memorycacheentryoptions-deep-dive" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">var options = new MemoryCacheEntryOptions()
+    // Absolute: expires at a fixed point in time
+    .SetAbsoluteExpiration(DateTimeOffset.UtcNow.AddHours(1))
+
+    // OR relative to now
+    .SetAbsoluteExpiration(TimeSpan.FromMinutes(30))
+
+    // Sliding: resets timer on each access (resets within absolute limit)
+    .SetSlidingExpiration(TimeSpan.FromMinutes(5))
+
+    // Priority affects eviction order under memory pressure
+    // NeverRemove &gt; High &gt; Normal (default) &gt; Low
+    .SetPriority(CacheItemPriority.High)
+
+    // Size contributes to SizeLimit; required when SizeLimit is set
+    .SetSize(1)
+
+    // Callbacks
+    .RegisterPostEvictionCallback((key, value, reason, state) =&gt;
+    {
+        var logger = (ILogger)state!;
+        logger.LogInformation(&quot;Cache evicted {Key} due to {Reason}&quot;, key, reason);
+    }, _logger);
+
+// Set with options
+_cache.Set(&quot;myKey&quot;, myValue, options);</code></pre></div>
+<h5 id="eviction-policies">Eviction Policies<a class="anchor" href="#eviction-policies" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">EvictionReason values:
+├── None            — Not evicted
+├── Removed         — Explicitly removed via Remove()
+├── Replaced        — Key was re-set with a new value
+├── Expired         — TTL elapsed
+├── TokenExpired    — CancellationChangeToken fired
+└── Capacity        — Memory pressure / SizeLimit exceeded</code></pre></div>
+<h5 id="cancellationchangetoken-for-manual-invalidation">CancellationChangeToken for Manual Invalidation<a class="anchor" href="#cancellationchangetoken-for-manual-invalidation" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Pattern: shared token per &quot;tag&quot; for group invalidation
+public class CacheInvalidator
+{
+    private CancellationTokenSource _cts = new();
+
+    public IChangeToken GetToken() =&gt;
+        new CancellationChangeToken(_cts.Token);
+
+    public void Invalidate()
+    {
+        var old = Interlocked.Exchange(ref _cts, new CancellationTokenSource());
+        old.Cancel();
+        old.Dispose();
+    }
+}
+
+// Usage
+var entry = _cache.CreateEntry(&quot;products:all&quot;);
+entry.Value = products;
+entry.AddExpirationToken(_invalidator.GetToken());
+entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+entry.Dispose(); // Commits the entry</code></pre></div>
+<h5 id="internal-working">Internal Working<a class="anchor" href="#internal-working" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">IMemoryCache internals (simplified):
+┌────────────────────────────────────────────┐
+│  ConcurrentDictionary&lt;object, CacheEntry&gt;  │
+│                                            │
+│  CacheEntry {                              │
+│    Key, Value, Size                        │
+│    AbsoluteExpiry, SlidingExpiry           │
+│    IChangeToken[] ExpirationTokens         │
+│    PostEvictionCallbacks[]                 │
+│    LastAccessed (for sliding)              │
+│  }                                         │
+│                                            │
+│  Background scan (timer) checks expiry     │
+│  Eviction on Set() when over SizeLimit     │
+└────────────────────────────────────────────┘</code></pre></div>
+<h5 id="pitfalls">⚠️ Pitfalls<a class="anchor" href="#pitfalls" aria-label="Link">#</a></h5>
+<ul><li><strong>No SizeLimit set + unbounded caching</strong> → OOM in long-running services</li><li><strong>SlidingExpiration without AbsoluteExpiration</strong> → entries never expire if frequently accessed</li><li><strong>Caching mutable reference types</strong> → modifications affect cached object directly (cache poisoning)</li><li><strong>Not thread-safe for read-modify-write</strong> → use <code>GetOrCreate</code> with a factory to avoid duplicate work</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ✅ Thread-safe GetOrCreate
+var result = await _cache.GetOrCreateAsync(&quot;key&quot;, async entry =&gt;
+{
+    entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5);
+    return await _db.GetDataAsync();
+});
+
+// ❌ Race condition: TryGetValue + Set is NOT atomic
+if (!_cache.TryGetValue(&quot;key&quot;, out var val))
+{
+    val = await _db.GetDataAsync(); // Multiple threads can reach here
+    _cache.Set(&quot;key&quot;, val);
+}</code></pre></div>
+<h5 id="interview-qa">Interview Q&amp;A<a class="anchor" href="#interview-qa" aria-label="Link">#</a></h5>
+<p><strong>Q: What is the difference between AbsoluteExpiration and SlidingExpiration?</strong>
+A: Absolute sets a fixed death date; sliding resets on each access but if both are set, absolute acts as the hard ceiling. E.g., sliding=5min, absolute=30min: the entry dies after 30 min max, but also dies after 5 min of inactivity.</p>
+<p><strong>Q: Why must you set Size on each entry when SizeLimit is configured?</strong>
+A: <code>IMemoryCache</code> tracks total cache size in abstract units. If <code>SizeLimit</code> is set but an entry has no <code>Size</code>, it throws at runtime. Each entry's <code>Size</code> contributes to the total and determines eviction priority.</p>
+<p><strong>Q: Is IMemoryCache thread-safe?</strong>
+A: The cache itself is thread-safe for individual operations, but read-modify-write sequences (TryGetValue → Set) are NOT atomic. Use <code>GetOrCreate</code>/<code>GetOrCreateAsync</code> to ensure only one factory call runs per key.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/caching.md"><h3 id="3-distributed-caching-idistributedcache--redis">3. Distributed Caching (IDistributedCache / Redis)</h3><h5 id="overview-3">Overview<a class="anchor" href="#overview-3" aria-label="Link">#</a></h5>
+<p><code>IDistributedCache</code> is an abstraction for shared, out-of-process caches. It allows multiple app instances to share state and survives individual instance restarts.</p>
+<h5 id="fundamentals-2">Fundamentals<a class="anchor" href="#fundamentals-2" aria-label="Link">#</a></h5>
+<p><strong>What:</strong> An interface with <code>Get/Set/Remove</code> (and async variants) backed by Redis, SQL Server, or NCache.
+<strong>Why:</strong> Needed for horizontally scaled applications, microservices, and any stateful data that must survive pod restarts.
+<strong>When:</strong> Multi-instance deployments, session state, JWT revocation lists, rate-limiting counters.</p>
+<h5 id="idistributedcache-api">IDistributedCache API<a class="anchor" href="#idistributedcache-api" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public interface IDistributedCache
+{
+    byte[]? Get(string key);
+    Task&lt;byte[]?&gt; GetAsync(string key, CancellationToken token = default);
+    void Set(string key, byte[] value, DistributedCacheEntryOptions options);
+    Task SetAsync(string key, byte[] value, DistributedCacheEntryOptions options, CancellationToken token = default);
+    void Refresh(string key);           // Reset sliding expiry
+    Task RefreshAsync(string key, CancellationToken token = default);
+    void Remove(string key);
+    Task RemoveAsync(string key, CancellationToken token = default);
+}</code></pre></div>
+<h5 id="redis-setup-with-stackexchangeredis">Redis Setup with StackExchange.Redis<a class="anchor" href="#redis-setup-with-stackexchangeredis" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Program.cs
+builder.Services.AddStackExchangeRedisCache(options =&gt;
+{
+    options.Configuration = builder.Configuration.GetConnectionString(&quot;Redis&quot;);
+    options.InstanceName = &quot;MyApp:&quot;; // Prefix all keys
+});
+
+// appsettings.json
+// &quot;Redis&quot;: &quot;localhost:6379,abortConnect=false,connectTimeout=5000,syncTimeout=5000&quot;</code></pre></div>
+<h5 id="serialization-patterns">Serialization Patterns<a class="anchor" href="#serialization-patterns" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Extension methods for typed access
+public static class DistributedCacheExtensions
+{
+    public static async Task&lt;T?&gt; GetObjectAsync&lt;T&gt;(
+        this IDistributedCache cache,
+        string key,
+        CancellationToken ct = default)
+    {
+        var bytes = await cache.GetAsync(key, ct);
+        return bytes is null ? default : JsonSerializer.Deserialize&lt;T&gt;(bytes);
+    }
+
+    public static async Task SetObjectAsync&lt;T&gt;(
+        this IDistributedCache cache,
+        string key,
+        T value,
+        DistributedCacheEntryOptions? options = null,
+        CancellationToken ct = default)
+    {
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(value);
+        await cache.SetAsync(key, bytes, options ?? new(), ct);
+    }
+}
+
+// Usage
+var product = await _cache.GetObjectAsync&lt;Product&gt;($&quot;product:{id}&quot;, ct);
+if (product is null)
+{
+    product = await _db.Products.FindAsync(id, ct);
+    await _cache.SetObjectAsync($&quot;product:{id}&quot;, product, new()
+    {
+        AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10),
+        SlidingExpiration = TimeSpan.FromMinutes(2)
+    }, ct);
+}</code></pre></div>
+<h5 id="direct-stackexchangeredis-beyond-idistributedcache">Direct StackExchange.Redis (Beyond IDistributedCache)<a class="anchor" href="#direct-stackexchangeredis-beyond-idistributedcache" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Program.cs — register ConnectionMultiplexer as singleton
+builder.Services.AddSingleton&lt;IConnectionMultiplexer&gt;(sp =&gt;
+    ConnectionMultiplexer.Connect(
+        builder.Configuration.GetConnectionString(&quot;Redis&quot;)!));
+
+// Service usage
+public class ProductRepository(IConnectionMultiplexer redis, AppDbContext db)
+{
+    private IDatabase Db =&gt; redis.GetDatabase();
+
+    public async Task&lt;Product?&gt; GetAsync(int id)
+    {
+        var key = $&quot;product:{id}&quot;;
+        var json = await Db.StringGetAsync(key);
+        if (json.HasValue)
+            return JsonSerializer.Deserialize&lt;Product&gt;(json!);
+
+        var product = await db.Products.FindAsync(id);
+        if (product is null) return null;
+
+        await Db.StringSetAsync(
+            key,
+            JsonSerializer.Serialize(product),
+            TimeSpan.FromMinutes(10));
+
+        return product;
+    }
+
+    // Redis Hash for partial updates
+    public async Task IncrementViewCountAsync(int productId)
+    {
+        await Db.HashIncrementAsync($&quot;product:stats:{productId}&quot;, &quot;views&quot;, 1);
+    }
+}</code></pre></div>
+<h5 id="internal-working-2">Internal Working<a class="anchor" href="#internal-working-2" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">App Instance 1 ─┐
+                 │   TCP/TLS    ┌─────────────────────────────┐
+App Instance 2 ─┼─────────────►│  Redis Server               │
+                 │              │  ┌────────────────────────┐ │
+App Instance 3 ─┘              │  │ In-memory keyspace     │ │
+                                │  │ (RDB + AOF persistence)│ │
+                                │  └────────────────────────┘ │
+                                └─────────────────────────────┘
+
+StackExchange.Redis connection:
+- ConnectionMultiplexer: manages pool of connections (SINGLETON!)
+- IDatabase: logical view, operations are pipelined
+- Commands are async, pipelined over single connection</code></pre></div>
+<h5 id="pitfalls-2">⚠️ Pitfalls<a class="anchor" href="#pitfalls-2" aria-label="Link">#</a></h5>
+<ul><li><strong>Creating a new ConnectionMultiplexer per request</strong> → connection exhaustion; it MUST be a singleton</li><li><strong>Serializing complex object graphs with circular refs</strong> → use <code>ReferenceHandler.Preserve</code> or flatten DTOs</li><li><strong>Not handling Redis unavailability</strong> → wrap in try/catch, use circuit breaker, degrade gracefully</li><li><strong>Using IDistributedCache.Get synchronously on async context</strong> → use async variants always</li></ul>
+<h5 id="interview-qa-2">Interview Q&amp;A<a class="anchor" href="#interview-qa-2" aria-label="Link">#</a></h5>
+<p><strong>Q: Why is ConnectionMultiplexer registered as a singleton?</strong>
+A: It internally manages a pool of TCP connections to Redis. Creating it per request would exhaust ports and connections. One multiplexer shared across all requests is the correct pattern.</p>
+<p><strong>Q: What is the difference between IDistributedCache and direct StackExchange.Redis?</strong>
+A: <code>IDistributedCache</code> is a low-level byte-array abstraction good for portability across providers. Direct StackExchange.Redis gives access to Redis-specific data structures (Hashes, Sorted Sets, Lists, Pub/Sub, Lua scripts, transactions) which are unavailable through the abstraction.</p>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-1-one-shared-fill-for-a-hot-reference-data-key">Example 1: one shared fill for a hot reference-data key<a class="anchor" href="#example-1-one-shared-fill-for-a-hot-reference-data-key" aria-label="Link">#</a></h3>
+<p>Suppose a checkout estimates delivery using a small immutable snapshot of shipping rates. The cache below deliberately owns only one key, so one semaphore is appropriate. Register this class as a singleton and call <code>AddMemoryCache()</code>. A scoped caller supplies and awaits its database-loading delegate; the cache does not retain it or run it in the background.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using Microsoft.Extensions.Caching.Memory;
+
+public sealed record ShippingRates(decimal Standard, decimal Express);
+
+public sealed class ShippingRateCache(IMemoryCache cache)
+{
+    private const string Key = &quot;shipping-rates:v1&quot;;
+    private readonly SemaphoreSlim fillGate = new(1, 1);
+
+    public async Task&lt;ShippingRates&gt; GetAsync(
+        Func&lt;CancellationToken, Task&lt;ShippingRates&gt;&gt; load,
+        CancellationToken ct)
+    {
+        if (cache.TryGetValue(Key, out ShippingRates? hit) &amp;&amp; hit is not null)
+            return hit;
+
+        await fillGate.WaitAsync(ct);
+        try
+        {
+            // A previous waiter may have populated the entry.
+            if (cache.TryGetValue(Key, out hit) &amp;&amp; hit is not null)
+                return hit;
+
+            var rates = await load(ct);
+            cache.Set(Key, rates, new MemoryCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5),
+                SlidingExpiration = TimeSpan.FromMinutes(1),
+                Size = 1
+            });
+            return rates;
+        }
+        finally
+        {
+            fillGate.Release();
+        }
+    }
+}</code></pre></div>
+<p>The absolute limit prevents a frequently accessed value from living forever; sliding expiry releases idle entries sooner. A cancelled waiter does not acquire the gate. If the loader fails or its caller cancels, the finally block releases the gate and nothing is cached. This policy allows a later request to retry, so the underlying loader also needs a timeout and appropriate resilience behavior.</p>
+<p>This coalesces fills only within one process. Three application instances can still perform three fills. For many independent keys, use a bounded keyed coordination mechanism rather than serializing every database query through one global gate. A dictionary of semaphores without cleanup can itself become an unbounded cache.</p>
+<blockquote class="note-quote callout-gotcha"><p><strong>Correction:</strong> <code>GetOrCreate</code> and <code>GetOrCreateAsync</code> are convenient lookup/factory helpers, not atomic single-flight operations. Several concurrent misses can execute several factories. The original notes' claim that these helpers prevent duplicate work is incorrect.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p>Cached references are shared references. Returning an EF-tracked entity or mutable list can expose changes to unrelated requests and outlive its intended context. Prefer immutable snapshots and projections; a thread-safe cache does not make the cached object's methods thread-safe.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>Cache-aside: two paths, one authority</h3>
+  <p class="viz-sub">A hit returns a copy. A miss loads from the authoritative source before filling the cache.</p>
+  <div class="flow"><div class="node a"><b>Read request</b><small>Build a complete key</small></div><div class="arrow">→</div><div class="node p"><b>Cache lookup</b><small>Value may be absent</small></div><div class="arrow">→</div><div class="node g"><b>Hit</b><small>Return cached DTO</small></div></div>
+  <div class="flow" style="margin-top:12px"><div class="node y"><b>Miss</b><small>Coordinate hot-key fill</small></div><div class="arrow">→</div><div class="node a"><b>Database</b><small>Load authoritative data</small></div><div class="arrow">→</div><div class="node p"><b>Store + expiry</b><small>Return immutable DTO</small></div></div>
+</div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Stampede protection has a scope</h3>
+  <p class="viz-sub">A local semaphore reduces duplicate work on one replica; it is not a distributed lock.</p>
+  <div class="grid-3"><div class="mini-card a"><h4>No coordination</h4>100 simultaneous misses can cause 100 source loads.</div><div class="mini-card g"><h4>One process</h4>100 callers share one successful fill for the example's hot key.</div><div class="mini-card y"><h4>Three processes</h4>One local fill each can still mean three source loads.</div></div>
+  <p class="viz-cap">Random TTL jitter spreads many-key expiry. It does not by itself serialize requests for one hot key.</p>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">Does IMemoryCache.GetOrCreateAsync prevent a cache stampede?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>No. Individual cache operations are thread-safe, but lookup plus asynchronous factory execution is not one atomic operation. Concurrent misses can all run the factory. Use appropriately scoped fill coordination, bounded waits, and a second lookup after acquiring the gate. Process-local coordination does not synchronize other replicas.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Guarantee → counterexample → fix → scope.</em> "Thread-safe storage is different from single-flight population. I protect expensive hot-key fills, double-check after waiting, and evaluate the number of replicas." Explain why one global semaphore is unsuitable for unrelated keys.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does jitter fix one hot key?</strong> No; it mainly spreads expiry across different keys.</li><li><strong>What if the loader throws?</strong> Release coordination and do not cache the exception as normal data.</li><li><strong>What about a gate dictionary?</strong> Bound its growth and handle removal races carefully.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">When would you choose local memory, distributed data caching, or output caching?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Local memory suits small disposable data when each process may keep its own copy. A distributed data cache shares serialized values across replicas at the cost of network latency and operations. Output caching reuses complete endpoint responses under explicit server policy. These choices can coexist, but each layer adds invalidation and key-design responsibilities.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>What is cached → who shares it → freshness → failure.</em> "I distinguish caching a DTO from caching an entire response. Then I decide whether separate processes may keep separate values and how updates reach each layer." Use the catalogue and shipping-rate examples.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does IDistributedCache prove the store is shared?</strong> No; verify the configured implementation.</li><li><strong>Can local cache work without sticky sessions?</strong> Yes, for data whose semantics allow independent copies.</li><li><strong>Can I increment a distributed counter through Get/Set safely?</strong> No; use provider-supported atomic operations.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Invalidation, stale refills and outages</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">A cache is a second copy of data. Use the stale-refill race to reason about update ordering, stampedes and the behavior you want when Redis is unavailable.</p>
+<div class="lesson-note note-body" data-source="Backend Principles/caching.md"><h3 id="6-cache-invalidation-strategies">6. Cache Invalidation Strategies</h3><h5 id="ttl-time-to-live">TTL (Time-To-Live)<a class="anchor" href="#ttl-time-to-live" aria-label="Link">#</a></h5>
+<p>Simplest strategy: data expires after a fixed duration. Good for data that changes infrequently.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Short TTL for rapidly changing data
+options.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(30);
+
+// Long TTL for static reference data
+options.AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(24);</code></pre></div>
+<p><strong>Trade-off:</strong> Short TTL = more DB hits; Long TTL = stale data risk.</p>
+<h5 id="cache-tags-logical-groups">Cache Tags (Logical Groups)<a class="anchor" href="#cache-tags-logical-groups" aria-label="Link">#</a></h5>
+<p>Group related cache entries under a tag and invalidate all at once:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Output Cache tag-based invalidation (shown above)
+await store.EvictByTagAsync(&quot;products&quot;, ct);
+
+// In-memory: simulate with shared CancellationTokenSource
+public class TaggedCacheInvalidator
+{
+    private readonly ConcurrentDictionary&lt;string, CancellationTokenSource&gt; _tags = new();
+
+    public IChangeToken GetTagToken(string tag)
+    {
+        var cts = _tags.GetOrAdd(tag, _ =&gt; new CancellationTokenSource());
+        return new CancellationChangeToken(cts.Token);
+    }
+
+    public void InvalidateTag(string tag)
+    {
+        if (_tags.TryRemove(tag, out var cts))
+        {
+            cts.Cancel();
+            cts.Dispose();
+        }
+    }
+}</code></pre></div>
+<h5 id="pubsub-invalidation-with-redis">Pub/Sub Invalidation with Redis<a class="anchor" href="#pubsub-invalidation-with-redis" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Publisher (on data change)
+var subscriber = redis.GetSubscriber();
+await subscriber.PublishAsync(&quot;cache:invalidate:products&quot;, productId.ToString());
+
+// Subscriber (in background service)
+public class CacheInvalidationSubscriber(
+    IConnectionMultiplexer redis,
+    IMemoryCache cache) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken ct)
+    {
+        var sub = redis.GetSubscriber();
+        await sub.SubscribeAsync(&quot;cache:invalidate:products&quot;, (channel, message) =&gt;
+        {
+            cache.Remove($&quot;product:{message}&quot;);
+        });
+        await Task.Delay(Timeout.Infinite, ct);
+    }
+}</code></pre></div>
+<h5 id="event-driven-invalidation">Event-Driven Invalidation<a class="anchor" href="#event-driven-invalidation" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Data changes → Publish event (MassTransit/RabbitMQ/Kafka)
+                     │
+                     ▼
+            Cache Invalidation Consumer
+                     │
+              Remove/Refresh cache entries</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/caching.md"><h3 id="7-cache-stampede--thundering-herd-problem">7. Cache Stampede / Thundering Herd Problem</h3><h5 id="what-is-it">What Is It?<a class="anchor" href="#what-is-it" aria-label="Link">#</a></h5>
+<p>When a popular cache entry expires, many concurrent requests simultaneously find a cache miss and all attempt to regenerate the data from the DB — overwhelming the backing store.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">t=0: Cache expires
+t=1: 1000 concurrent requests → all see miss → 1000 DB queries 💥</code></pre></div>
+<h5 id="solution-1-probabilistic-early-expiration-xfetch">Solution 1: Probabilistic Early Expiration (XFetch)<a class="anchor" href="#solution-1-probabilistic-early-expiration-xfetch" aria-label="Link">#</a></h5>
+<p>Re-fetch slightly before actual expiry using randomness:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public async Task&lt;T?&gt; GetWithEarlyExpirationAsync&lt;T&gt;(string key, Func&lt;Task&lt;T&gt;&gt; factory, TimeSpan ttl)
+{
+    if (_cache.TryGetValue&lt;(T value, DateTimeOffset expiry)&gt;(key, out var entry))
+    {
+        // XFetch: randomly re-fetch when close to expiry
+        var remainingSeconds = (entry.expiry - DateTimeOffset.UtcNow).TotalSeconds;
+        var beta = 1.0; // Tunable: higher = more aggressive early recompute
+        var delta = ttl.TotalSeconds * beta * (-Math.Log(Random.Shared.NextDouble()));
+        if (delta &lt; remainingSeconds)
+            return entry.value; // Still good
+        // Fall through to recompute
+    }
+
+    var value = await factory();
+    _cache.Set(key, (value, DateTimeOffset.UtcNow.Add(ttl)), ttl);
+    return value;
+}</code></pre></div>
+<h5 id="solution-2-mutex--semaphore-lock-on-cache-miss">Solution 2: Mutex / Semaphore (Lock on Cache Miss)<a class="anchor" href="#solution-2-mutex--semaphore-lock-on-cache-miss" aria-label="Link">#</a></h5>
+<p>Only one thread regenerates the cache; others wait:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class StampedeProtectedCache(IMemoryCache cache)
+{
+    private readonly SemaphoreSlim _lock = new(1, 1);
+
+    public async Task&lt;T?&gt; GetOrCreateProtectedAsync&lt;T&gt;(
+        string key,
+        Func&lt;Task&lt;T&gt;&gt; factory,
+        TimeSpan ttl)
+    {
+        if (cache.TryGetValue(key, out T? cached))
+            return cached;
+
+        await _lock.WaitAsync();
+        try
+        {
+            // Double-check after acquiring lock
+            if (cache.TryGetValue(key, out cached))
+                return cached;
+
+            var value = await factory();
+            cache.Set(key, value, ttl);
+            return value;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+}</code></pre></div>
+<h5 id="solution-3-background-refresh">Solution 3: Background Refresh<a class="anchor" href="#solution-3-background-refresh" aria-label="Link">#</a></h5>
+<p>Keep serving stale data while refreshing in background:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Use CacheItemPriority.NeverRemove + background refresh timer
+// Or: stale-while-revalidate pattern
+public async Task&lt;T?&gt; GetStaleWhileRevalidateAsync&lt;T&gt;(
+    string key,
+    Func&lt;Task&lt;T&gt;&gt; factory,
+    TimeSpan freshTtl,
+    TimeSpan staleTtl)
+{
+    if (cache.TryGetValue&lt;(T value, DateTimeOffset freshUntil)&gt;(key, out var entry))
+    {
+        if (DateTimeOffset.UtcNow &lt; entry.freshUntil)
+            return entry.value; // Fresh
+
+        // Stale but within stale window — serve stale, refresh in background
+        if (DateTimeOffset.UtcNow &lt; entry.freshUntil.Add(staleTtl))
+        {
+            _ = Task.Run(async () =&gt;
+            {
+                var fresh = await factory();
+                cache.Set(key, (fresh, DateTimeOffset.UtcNow.Add(freshTtl)));
+            });
+            return entry.value; // Return stale immediately
+        }
+    }
+
+    var value = await factory();
+    cache.Set(key, (value, DateTimeOffset.UtcNow.Add(freshTtl)), freshTtl.Add(staleTtl));
+    return value;
+}</code></pre></div>
+<h5 id="solution-4-redis-set-nx-distributed-lock">Solution 4: Redis SET NX (Distributed Lock)<a class="anchor" href="#solution-4-redis-set-nx-distributed-lock" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public async Task&lt;T?&gt; GetWithDistributedLockAsync&lt;T&gt;(
+    IDatabase redis, string key, Func&lt;Task&lt;T&gt;&gt; factory, TimeSpan ttl)
+{
+    var cached = await redis.StringGetAsync(key);
+    if (cached.HasValue) return JsonSerializer.Deserialize&lt;T&gt;(cached!);
+
+    var lockKey = $&quot;{key}:lock&quot;;
+    var lockValue = Guid.NewGuid().ToString();
+
+    // Only one process gets the lock
+    bool acquired = await redis.StringSetAsync(lockKey, lockValue,
+        TimeSpan.FromSeconds(30), When.NotExists);
+
+    if (!acquired)
+    {
+        // Wait and retry
+        await Task.Delay(50);
+        return await GetWithDistributedLockAsync(redis, key, factory, ttl);
+    }
+
+    try
+    {
+        var value = await factory();
+        var json = JsonSerializer.Serialize(value);
+        await redis.StringSetAsync(key, json, ttl);
+        return value;
+    }
+    finally
+    {
+        // Release lock using Lua script (atomic check-and-delete)
+        var script = @&quot;if redis.call(&#x27;GET&#x27;, KEYS[1]) == ARGV[1] then
+                          return redis.call(&#x27;DEL&#x27;, KEYS[1])
+                       else return 0 end&quot;;
+        await redis.ScriptEvaluateAsync(script,
+            new RedisKey[] { lockKey },
+            new RedisValue[] { lockValue });
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/caching.md"><h3 id="8-redis-data-structures-for-caching">8. Redis Data Structures for Caching</h3><h5 id="string--general-purpose-cache">String — General-Purpose Cache<a class="anchor" href="#string--general-purpose-cache" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Simple key-value (product JSON, session token, counter)
+await db.StringSetAsync(&quot;product:42&quot;, json, TimeSpan.FromMinutes(10));
+await db.StringIncrByAsync(&quot;rate:user:123&quot;, 1); // Atomic counter
+await db.StringGetSetAsync(&quot;job:lock&quot;, &quot;worker-1&quot;); // Swap and get old value</code></pre></div>
+<h5 id="hash--object-fields">Hash — Object Fields<a class="anchor" href="#hash--object-fields" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Store product as hash (partial updates without full serialize/deserialize)
+var key = &quot;product:42&quot;;
+await db.HashSetAsync(key, new HashEntry[]
+{
+    new(&quot;name&quot;, &quot;Widget&quot;),
+    new(&quot;price&quot;, &quot;9.99&quot;),
+    new(&quot;stock&quot;, &quot;100&quot;)
+});
+
+// Partial update — only update stock
+await db.HashSetAsync(key, &quot;stock&quot;, &quot;95&quot;);
+
+// Read single field (no deserialization of whole object)
+var stock = await db.HashGetAsync(key, &quot;stock&quot;);</code></pre></div>
+<p><strong>Use case:</strong> User sessions, product attributes where fields update independently.</p>
+<h5 id="sorted-set--leaderboards-rate-limiting-expiring-queues">Sorted Set — Leaderboards, Rate Limiting, Expiring Queues<a class="anchor" href="#sorted-set--leaderboards-rate-limiting-expiring-queues" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Leaderboard: score = points, member = userId
+await db.SortedSetAddAsync(&quot;leaderboard&quot;, &quot;user:42&quot;, 1500);
+var topTen = await db.SortedSetRangeByRankWithScoresAsync(&quot;leaderboard&quot;, 0, 9, Order.Descending);
+
+// Sliding window rate limiting: score = timestamp
+var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+var windowStart = now - 60_000; // 60-second window
+
+await db.SortedSetAddAsync($&quot;ratelimit:user:123&quot;, now, now);
+await db.SortedSetRemoveRangeByScoreAsync($&quot;ratelimit:user:123&quot;, 0, windowStart);
+var requestCount = await db.SortedSetLengthAsync($&quot;ratelimit:user:123&quot;);
+
+if (requestCount &gt; 100) // Over limit
+    throw new RateLimitExceededException();</code></pre></div>
+<h5 id="list--queues-recent-activity">List — Queues, Recent Activity<a class="anchor" href="#list--queues-recent-activity" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Recent items (LPUSH + LTRIM keeps last N)
+await db.ListLeftPushAsync($&quot;recent:user:42&quot;, productId.ToString());
+await db.ListTrimAsync($&quot;recent:user:42&quot;, 0, 9); // Keep last 10
+
+var recent = await db.ListRangeAsync($&quot;recent:user:42&quot;, 0, -1);</code></pre></div>
+<h5 id="set--unique-members-tags">Set — Unique Members, Tags<a class="anchor" href="#set--unique-members-tags" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Track which users have seen a notification
+await db.SetAddAsync(&quot;notification:42:seen&quot;, userId.ToString());
+var hasSeen = await db.SetContainsAsync(&quot;notification:42:seen&quot;, userId.ToString());
+
+// Cache tags for invalidation: set of keys per tag
+await db.SetAddAsync(&quot;tag:products&quot;, &quot;product:1&quot;, &quot;product:2&quot;, &quot;product:3&quot;);
+var keys = await db.SetMembersAsync(&quot;tag:products&quot;);
+await db.KeyDeleteAsync(keys.Select(k =&gt; (RedisKey)(string)k).ToArray());</code></pre></div>
+<h5 id="redis-data-structure-comparison">Redis Data Structure Comparison<a class="anchor" href="#redis-data-structure-comparison" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Structure</th><th>Best For</th><th>Time Complexity</th></tr></thead><tbody><tr><td>String</td><td>Single values, counters, locks</td><td>O(1) get/set</td></tr><tr><td>Hash</td><td>Object with fields, partial updates</td><td>O(1) per field</td></tr><tr><td>List</td><td>Queues, recent activity, timelines</td><td>O(1) push/pop</td></tr><tr><td>Set</td><td>Unique members, tagging, membership</td><td>O(1) add/check</td></tr><tr><td>Sorted Set</td><td>Leaderboards, rate limits, time queues</td><td>O(log N) add</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="fix-the-consistency-and-availability-assumptions">Fix the consistency and availability assumptions<a class="anchor" href="#fix-the-consistency-and-availability-assumptions" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> Database commit followed by a cache update is a dual write, not a guarantee of strong consistency. A failure between them leaves old cache data. Write latency also does not necessarily double: it depends on the actual operations and coordination.</li><li><strong>Correction:</strong> A cache-aside reader can load an old row, overlap a writer's commit and invalidation, then repopulate the old value afterward. Commit-then-delete improves the common path but does not eliminate this race. Use version-aware writes or stronger coordination when the freshness contract requires it.</li><li><strong>Correction:</strong> <code>IMemoryCache</code> can be useful on many instances for disposable reference data. Sticky sessions do not synchronize those caches. Decide whether divergent local copies are acceptable and how invalidation or bounded staleness works.</li><li><strong>Correction:</strong> Cache size units are application-defined; size does not determine eviction priority. Use a dedicated cache instance if imposing a size limit that other framework consumers cannot satisfy. The runtime does not automatically impose a cache size cap based on system memory pressure, and expiration is not a precise per-entry timer.</li><li><strong>Correction:</strong> Output caching skips authenticated responses and responses setting cookies by default. Being after authorization does not automatically create a per-user cache. Never move bearer tokens to query strings or bypass authorization merely to make a response cacheable, as suggested in the source notes.</li><li><strong>Correction:</strong> An <code>IDistributedCache</code> implementation can still be process-local, such as <code>AddDistributedMemoryCache</code>. The interface does not promise persistence, atomic counters, or distributed locks. StackExchange.Redis uses <code>StringIncrementAsync</code>, not the source example's <code>StringIncrByAsync</code>; compound rate-limit operations need atomic coordination.</li></ul></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>The stale-refill race</h3>
+  <p class="viz-sub">Deleting a key after commit does not stop a reader that already fetched the old version.</p>
+  <div class="table-wrap"><table><thead><tr><th>Time</th><th>Reader</th><th>Writer</th><th>Cache</th></tr></thead><tbody><tr><td>t0</td><td>Miss; reads version 1</td><td>—</td><td>Empty</td></tr><tr><td>t1</td><td>Preparing value</td><td class="hl-g">Commits version 2</td><td>Empty</td></tr><tr><td>t2</td><td>Still preparing</td><td>Invalidates key</td><td>Empty</td></tr><tr><td>t3</td><td class="hl-r">Stores version 1</td><td>Finished</td><td class="hl-r">Old copy reappears</td></tr></tbody></table></div>
+  <p class="viz-cap">Accept bounded staleness explicitly, or coordinate fills/writes with version-aware rules.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">How do you keep a cache consistent after database writes?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Choose a freshness requirement first. Commit the authoritative change before invalidating or updating cache entries, then handle failures with retries or a reliable invalidation event. Cache-aside can still suffer stale-refill races, so strict freshness may need version checks or stronger coordination. TTL limits ordinary stale-copy lifetime but does not create transactional consistency.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Requirement → write path → race → recovery.</em> "For a catalogue I may accept a short stale window and publish invalidation after commit. For a stock reservation I execute against the authoritative database rather than trusting cached availability." Draw the overlapping reader/writer case.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can an outbox help?</strong> Yes; it reliably records an event with the database commit, but delivery is still asynchronous.</li><li><strong>Are invalidation consumers idempotent?</strong> They should tolerate duplicate and out-of-order events.</li><li><strong>Does Redis alone solve consistency?</strong> No; it is a storage system, not automatic coordination with the database.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">What should happen when Redis is unavailable?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>The answer depends on what Redis represents. For optional catalogue caching, use timeouts and bounded database fallback, with circuit breaking or load shedding to avoid overwhelming the source. A session, revocation, or rate-limit dependency may need a stricter failure policy. Observe error rates, fallback volume, and recovery behavior instead of treating every outage as an ordinary miss.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Role → failure budget → bounded fallback → observability.</em> "I design the cache outage path before deployment. A cache that protects the database cannot send unlimited traffic to that database when it fails." Describe a cold-cache load test and recovery ramp.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Should every exception become a miss?</strong> No; preserve cancellation and distinguish provider failures from programming errors.</li><li><strong>Can stale values be served?</strong> Only within the operation's explicit stale-data contract.</li><li><strong>Does persistence make Redis the source of truth?</strong> Only if the application's durability and consistency design explicitly makes it so.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. HTTP response and output caching</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Response caching and output caching act on complete representations. Work through the public-catalogue example and decide which variations and permissions must affect cache reuse.</p>
+<div class="lesson-visual"><div class="viz"><h3>A cached response needs a reuse policy</h3><div class="flow"><div class="node a"><b>Request</b><small>Method, path, query and identity</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Cache policy</b><small>Eligibility, variation and freshness</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Hit or endpoint</b><small>Reuse an allowed response or generate one</small></div></div><p class="viz-cap">Only reuse a response when its key, freshness and access policy match the new request.</p></div></div>
+<div class="lesson-note note-body" data-source="Backend Principles/caching.md"><h3 id="4-response-caching-in-aspnet-core">4. Response Caching in ASP.NET Core</h3><h5 id="overview-4">Overview<a class="anchor" href="#overview-4" aria-label="Link">#</a></h5>
+<p>Response caching caches HTTP responses at the HTTP layer using standard Cache-Control headers. It respects HTTP semantics: caches are keyed by URL + Vary headers.</p>
+<h5 id="responsecacheattribute">ResponseCacheAttribute<a class="anchor" href="#responsecacheattribute" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Controller action
+[HttpGet(&quot;{id}&quot;)]
+[ResponseCache(Duration = 60, Location = ResponseCacheLocation.Any, VaryByQueryKeys = new[] { &quot;page&quot;, &quot;size&quot; })]
+public async Task&lt;IActionResult&gt; GetProducts([FromQuery] int page, [FromQuery] int size)
+{
+    // Cache-Control: public, max-age=60
+    var products = await _service.GetPagedAsync(page, size);
+    return Ok(products);
+}
+
+// No-cache for sensitive endpoints
+[HttpGet(&quot;profile&quot;)]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public IActionResult GetProfile() { ... }</code></pre></div>
+<h5 id="middleware-setup">Middleware Setup<a class="anchor" href="#middleware-setup" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Program.cs
+builder.Services.AddResponseCaching(options =&gt;
+{
+    options.MaximumBodySize = 64 * 1024;      // 64 KB max body to cache
+    options.SizeLimit = 100 * 1024 * 1024;    // 100 MB total cache
+    options.UseCaseSensitivePaths = false;
+});
+
+var app = builder.Build();
+
+app.UseResponseCaching(); // Must be before routing
+app.UseRouting();
+
+// IMPORTANT: ResponseCaching will not cache if:
+// - Request has Authorization header
+// - Response has Set-Cookie header
+// - Response status != 200
+// - Request method is not GET or HEAD</code></pre></div>
+<h5 id="varybyheader--varybyquerykeys">VaryByHeader / VaryByQueryKeys<a class="anchor" href="#varybyheader--varybyquerykeys" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">[ResponseCache(Duration = 300, VaryByHeader = &quot;Accept-Language&quot;)]
+// Caches separate copies per Accept-Language value
+
+[ResponseCache(Duration = 60, VaryByQueryKeys = new[] { &quot;*&quot; })]
+// Caches separate copies per unique query string combination</code></pre></div>
+<h5 id="pitfalls-3">⚠️ Pitfalls<a class="anchor" href="#pitfalls-3" aria-label="Link">#</a></h5>
+<ul><li>Response caching <strong>only caches if Cache-Control: public</strong> is present — don't set NoStore for public APIs</li><li><strong>Authorization header</strong> automatically prevents caching (RFC 7234 compliance) — use API keys or query tokens for cacheable authenticated endpoints</li><li>Response caching is <strong>in-memory only by default</strong> (same instance) — not distributed</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/caching.md"><h3 id="5-output-caching-net-7">5. Output Caching (.NET 7+)</h3><h5 id="overview-5">Overview<a class="anchor" href="#overview-5" aria-label="Link">#</a></h5>
+<p>Output caching is ASP.NET Core's evolution of response caching. It is server-side only (not dependent on HTTP headers), supports tagging for group invalidation, and can use a distributed store.</p>
+<h5 id="setup">Setup<a class="anchor" href="#setup" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Program.cs
+builder.Services.AddOutputCache(options =&gt;
+{
+    // Named policies
+    options.AddPolicy(&quot;Products&quot;, builder =&gt;
+        builder
+            .Expire(TimeSpan.FromMinutes(5))
+            .Tag(&quot;products&quot;)
+            .SetVaryByQuery(&quot;page&quot;, &quot;size&quot;)
+            .SetVaryByHeader(&quot;Accept-Language&quot;));
+
+    options.AddPolicy(&quot;NoCache&quot;, builder =&gt; builder.NoCache());
+});
+
+var app = builder.Build();
+app.UseOutputCache(); // After UseRouting, before UseEndpoints/MapControllers</code></pre></div>
+<h5 id="usage">Usage<a class="anchor" href="#usage" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">[HttpGet]
+[OutputCache(PolicyName = &quot;Products&quot;)]
+public async Task&lt;IActionResult&gt; GetProducts() { ... }
+
+// Or inline
+[HttpGet(&quot;{id}&quot;)]
+[OutputCache(Duration = 300, Tags = new[] { &quot;products&quot; })]
+public async Task&lt;IActionResult&gt; GetProduct(int id) { ... }
+
+// Programmatic invalidation by tag
+[HttpPost]
+public async Task&lt;IActionResult&gt; CreateProduct(
+    [FromBody] CreateProductDto dto,
+    IOutputCacheStore store,
+    CancellationToken ct)
+{
+    var product = await _service.CreateAsync(dto);
+    await store.EvictByTagAsync(&quot;products&quot;, ct); // Invalidate all tagged entries
+    return CreatedAtAction(nameof(GetProduct), new { id = product.Id }, product);
+}</code></pre></div>
+<h5 id="comparison-response-caching-vs-output-caching">Comparison: Response Caching vs Output Caching<a class="anchor" href="#comparison-response-caching-vs-output-caching" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Feature</th><th>Response Caching</th><th>Output Caching (.NET 7+)</th></tr></thead><tbody><tr><td>HTTP semantics</td><td>Follows Cache-Control</td><td>Server-side, ignores headers</td></tr><tr><td>Tag-based invalidation</td><td>❌</td><td>✅</td></tr><tr><td>Distributed store</td><td>❌ (in-memory only)</td><td>✅ (via IOutputCacheStore)</td></tr><tr><td>Works with Authorization</td><td>❌</td><td>✅ (configurable)</td></tr><tr><td>Query key vary</td><td>Limited</td><td>✅ Rich API</td></tr><tr><td>Minimal APIs support</td><td>Limited</td><td>✅ Full</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-2-cache-a-public-catalogue-response">Example 2: cache a public catalogue response<a class="anchor" href="#example-2-cache-a-public-catalogue-response" aria-label="Link">#</a></h3>
+<p>This ASP.NET Core 8 setup opts a public catalogue endpoint into output caching. <code>ICatalogReader</code> is an application-defined scoped service whose <code>ReadPageAsync</code> returns public DTOs and accepts a cancellation token. Authentication/authorization, when configured in the app, belong before output caching. CORS, when used, also runs before it.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">builder.Services.AddOutputCache(options =&gt; options.AddPolicy(
+    &quot;PublicCatalog&quot;, policy =&gt; policy
+        .Expire(TimeSpan.FromSeconds(30))
+        .SetVaryByQuery(&quot;page&quot;)
+        .Tag(&quot;public-catalog&quot;)));
+
+var app = builder.Build();
+app.UseRouting();
+app.UseOutputCache();
+
+app.MapGet(&quot;/catalog&quot;, async (
+    int? page, ICatalogReader reader, CancellationToken ct) =&gt;
+{
+    var number = page ?? 1;
+    if (number &lt; 1 || number &gt; 1000) return Results.BadRequest();
+    return Results.Ok(await reader.ReadPageAsync(number, ct));
+}).CacheOutput(&quot;PublicCatalog&quot;);</code></pre></div>
+<p>After a successful catalogue update commits, invalidate the tag using <code>IOutputCacheStore.EvictByTagAsync(&quot;public-catalog&quot;, ct)</code>. That API operates on output-cache entries, not arbitrary <code>IDistributedCache</code> keys. With multiple instances, a local output store has local invalidation scope; use a suitable shared output store or a reliable invalidation mechanism. Bound permitted query values so callers cannot create endless expensive variants.</p>
+<p>The example assumes the representation depends only on the route and selected query input. If language, tenant, or another input changes the result, the cache key must represent that distinction. Do not casually enable shared response caching for personalized endpoints.</p></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">What are the security risks of response caching?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A cache key that omits a representation input can return another user's or tenant's data. Keep authorization before any applicable shared-cache lookup, and avoid enabling personalized output caching without a complete isolation design. Default output-cache policy does not cache authenticated responses or responses setting cookies. HTTP caching and server output caching have different policy controls.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Leak scenario → key completeness → safe default.</em> "If the same URL can return different customer data, sharing that response is dangerous. I cache public catalogue responses first and review all request inputs that affect the representation." Explain why moving credentials into a query string is unacceptable.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does a tag isolate users?</strong> No; tags group entries for invalidation.</li><li><strong>Does no-cache prohibit storage?</strong> No; it requires revalidation before reuse.</li><li><strong>Does no-store prohibit storage?</strong> It instructs compliant HTTP caches not to store the response.</li></ul></div></div></details></div>
+<div class="lesson-explanation prose"><h3 id="choose-a-strategy-by-its-failure-mode">Choose a strategy by its failure mode<a class="anchor" href="#choose-a-strategy-by-its-failure-mode" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Useful approach</th><th>Constraint</th></tr></thead><tbody><tr><td>Small stable lookup data</td><td>Local immutable snapshots</td><td>Per-process staleness and memory budget</td></tr><tr><td>Shared disposable data across replicas</td><td>Distributed cache-aside</td><td>Network cost, serialization, invalidation</td></tr><tr><td>Public expensive GET response</td><td>Output caching</td><td>Complete representation key and policy</td></tr><tr><td>Browser/proxy reuse</td><td>HTTP Cache-Control and validators</td><td>HTTP semantics; <code>no-cache</code> permits storage with revalidation</td></tr><tr><td>Financial balance or stock reservation</td><td>Authoritative transactional operation</td><td>Cache only a display estimate</td></tr></tbody></table></div>
+<p>For Redis outages, decide whether the cache is an optimization or a security/control dependency. A catalogue cache may fall back to the database with bounded concurrency and a circuit breaker. A revocation store or rate limiter may require a different failure policy. Unlimited fallback can turn a cache outage into a database outage. Record hit/miss rate, fill duration, evictions, key cardinality, source load, and errors; test cold starts and concurrent expiry as well as warm steady state.</p>
+<blockquote class="note-quote callout-gotcha"><p>Do not launch an untracked <code>Task.Run</code> for every stale read. It can duplicate refresh work and use disposed request services. Schedule one bounded refresh through a hosted worker with its own service scope, time limit, error reporting, and maximum stale window.</p></blockquote></div>
+<div class="lesson-note note-body" data-source="Backend Principles/caching.md"><h3 id="interview-qa--advanced">Interview Q&amp;A — Advanced</h3><p><strong>Q: How do you handle cache invalidation in a microservices architecture?</strong>
+A: Use event-driven invalidation. When a service updates data, it publishes a domain event (via RabbitMQ/Kafka). A cache invalidation consumer in each service subscribes and removes/refreshes relevant cache entries. This decouples services while ensuring eventual consistency. For critical data, combine with short TTLs as a safety net.</p>
+<p><strong>Q: What is the thundering herd problem and how do you solve it in distributed systems?</strong>
+A: When a cache entry expires, many concurrent requests simultaneously miss the cache and hit the database. Solutions: (1) Distributed lock with Redis SET NX — only one worker recomputes while others wait or serve stale; (2) Probabilistic early expiration (XFetch) — stochastically refresh before expiry; (3) Stale-while-revalidate — serve stale data immediately while refreshing asynchronously in the background.</p>
+<p><strong>Q: When would you choose IMemoryCache over Redis?</strong>
+A: <code>IMemoryCache</code> when: single instance, sub-millisecond access required (no serialization/network), non-shareable data (user-specific in single-server scenario). Redis when: multi-instance/Kubernetes deployment, data must survive restarts, need atomic operations across instances (rate limiting, distributed locks), need advanced data structures.</p>
+<p><strong>Q: How does StackExchange.Redis handle connection failures?</strong>
+A: <code>ConnectionMultiplexer</code> has built-in reconnection logic. Configure <code>abortConnect=false</code> to allow retries on startup. Use <code>ReconnectRetryPolicy</code>, handle <code>RedisConnectionException</code>, and consider a circuit breaker (Polly) to stop hammering a failed Redis. Always code defensively — cache miss on Redis failure, not application error.</p>
+<p><strong>Q: What is cache penetration vs cache breakdown vs cache avalanche?</strong>
+A: <strong>Penetration</strong> — queries for non-existent keys bypass cache every time; solution: cache null results with short TTL, or use Bloom filter. <strong>Breakdown</strong> — a single hot key expires, causing massive DB traffic; solution: mutex/distributed lock, never-expire for ultra-hot data. <strong>Avalanche</strong> — many keys expire simultaneously; solution: randomize TTLs (e.g., base + random jitter).</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Backend Principles/caching.md"><h3 id="2-minute-revision-sheet">🔁 2-Minute Revision Sheet</h3><div class="table-wrap"><table><thead><tr><th>Topic</th><th>Key Fact</th></tr></thead><tbody><tr><td>Cache-Aside</td><td>App manages cache; miss → fetch DB → cache; most common pattern</td></tr><tr><td>Write-Through</td><td>Every write hits cache AND DB; strong consistency, higher write latency</td></tr><tr><td>IMemoryCache</td><td>In-process; fastest; not shared across instances; set SizeLimit</td></tr><tr><td>SlidingExpiration</td><td>Resets on access; use with AbsoluteExpiration as hard ceiling</td></tr><tr><td>IDistributedCache</td><td>Byte-array abstraction; Redis/SQL Server/NCache backends</td></tr><tr><td>ConnectionMultiplexer</td><td>MUST be singleton; manages connection pool to Redis</td></tr><tr><td>ResponseCaching</td><td>HTTP-semantics based; won't cache with Authorization header</td></tr><tr><td>OutputCaching</td><td>Server-side; supports tags, distributed store, works with auth</td></tr><tr><td>Cache Stampede</td><td>Many concurrent misses on expired key → DB overload</td></tr><tr><td>Thundering Herd Fix</td><td>Distributed lock (SET NX) + double-check, or stale-while-revalidate</td></tr><tr><td>Redis String</td><td>GET/SET/INCR; counters, locks, simple values</td></tr><tr><td>Redis Hash</td><td>HGET/HSET; object fields, partial updates</td></tr><tr><td>Redis Sorted Set</td><td>ZADD/ZRANGE; leaderboards, sliding-window rate limits</td></tr><tr><td>Cache Penetration</td><td>Non-existent key always misses → cache null with short TTL or Bloom filter</td></tr><tr><td>Cache Avalanche</td><td>Mass expiry at same time → randomize TTL jitter</td></tr></tbody></table></div>
+<p>🚀 <strong>Key Points:</strong></p>
+<ul><li>Cache-Aside is the default choice; add Write-Through only when consistency is critical</li><li>Always set <code>SizeLimit</code> on <code>IMemoryCache</code> in production</li><li><code>ConnectionMultiplexer</code> = singleton; <code>IDatabase</code> = transient</li><li>Output Caching &gt; Response Caching for server-controlled scenarios</li><li>Solve stampede with either a distributed lock or stale-while-revalidate</li></ul></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/authentication-authorization.html"><small>← Previous</small><span>Authentication &amp; Authorization</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/middleware.html"><small>Next →</small><span>Middleware</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

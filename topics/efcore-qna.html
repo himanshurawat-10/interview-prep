@@ -1,0 +1,1046 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EF Core Interview Q&amp;A · Knowledge Hub</title>
+<meta name="description" content="DbContext is a short-lived, non-thread-safe unit of work; sharing it does not make an entire HTTP request one transaction. Optimize query shape, indexes, cardinality, and round trips before pooling or compiled-query micro-optimizations. Carry the caller&#x27;s concurrency token into writes, handle zero-r">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="efcore-qna">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🎯 Interview Prep QnA</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🎯 Interview Prep QnA</span></div><h1>EF Core Interview Q&amp;A</h1><div class="tags"><a class="tag" href="../index.html?tag=dotnet">#dotnet</a><a class="tag" href="../index.html?tag=efcore">#efcore</a><a class="tag" href="../index.html?tag=database">#database</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=performance">#performance</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Interview Prep QnA/efcore.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Context ownership and efficient query shapes</a><a href="#lesson-2">Concurrent writes, migrations and database tests</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>DbContext is a short-lived, non-thread-safe unit of work; sharing it does not make an entire HTTP request one transaction.</li><li>Optimize query shape, indexes, cardinality, and round trips before pooling or compiled-query micro-optimizations.</li><li>Carry the caller's concurrency token into writes, handle zero-row/conflict outcomes, and deploy reviewed schema changes through a controlled process.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Context ownership and efficient query shapes</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Budget context lifetime, generated SQL and the amount of data materialized separately. Follow tracking and loading choices through the tenant-scoped keyset query.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="reason-about-the-operation-not-just-the-orm-api">Reason about the operation, not just the ORM API<a class="anchor" href="#reason-about-the-operation-not-just-the-orm-api" aria-label="Link">#</a></h3>
+<p>EF Core coordinates a model, query provider, identity map, and change tracker. The database still controls constraints, execution plans, locks, and durable transactions. A senior answer connects the generated SQL to an explicit workload: how many rows, which columns, which tenant, what ordering, and what happens under concurrent edits. Choosing AsNoTracking alone cannot rescue an unbounded query or missing index.</p>
+<p>Keep a context tied to one logical unit of work and avoid concurrent operations on it. A request-scoped registration is useful for many APIs, while jobs, parallel independent operations, and long-lived interactive scopes may need a factory. Await the operation before disposal. Pooling contexts is separate from pooling database connections; returned instances need careful treatment of application-specific state.</p></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/efcore.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="entity-framework-core-ef-core-senior-interview-handbook">Entity Framework Core (EF Core) Senior Interview Handbook<a class="anchor" href="#entity-framework-core-ef-core-senior-interview-handbook" aria-label="Link">#</a></h3>
+<blockquote class="note-quote"><p><strong>Authoritative Technical Interview &amp; Architecture Guide for Senior ASP.NET Core Backend Developers (3-5+ Years Experience)</strong>
+<em>Authored from the perspective of a Principal Software Engineer &amp; .NET Architect</em></p></blockquote>
+<hr></details><h3 id="table-of-contents">Table of Contents</h3><ol><li><a href="#topic-1-ef-core-architecture-dbcontext-lifetime--dbcontext-pooling">Topic 1: EF Core Architecture, DbContext Lifetime &amp; DbContext Pooling</a></li><li><a href="#topic-2-entity-change-tracking--state-machine">Topic 2: Entity Change Tracking &amp; State Machine</a></li><li><a href="#topic-3-loading-strategies--the-n1-query-problem">Topic 3: Loading Strategies &amp; The N+1 Query Problem</a></li><li><a href="#topic-4-querying-tracking-modes--linq-materialization">Topic 4: Querying, Tracking Modes &amp; LINQ Materialization</a></li><li><a href="#topic-5-model-relationships-fluent-api--modern-mapping">Topic 5: Model Relationships, Fluent API &amp; Modern Mapping</a></li><li><a href="#topic-6-ef-core-migrations--production-deployment">Topic 6: EF Core Migrations &amp; Production Deployment</a></li><li><a href="#topic-7-performance-optimization--bulk-execution">Topic 7: Performance Optimization &amp; Bulk Execution</a></li><li><a href="#topic-8-concurrency-control--database-transactions">Topic 8: Concurrency Control &amp; Database Transactions</a></li><li><a href="#topic-9-database-testing-strategies--architectural-patterns">Topic 9: Database Testing Strategies &amp; Architectural Patterns</a></li><li><a href="#topic-10-high-frequency-linq-query-interview-problems">Topic 10: High-Frequency LINQ Query Interview Problems</a></li></ol>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/efcore.md"><h3 id="topic-1-ef-core-architecture-dbcontext-lifetime--dbcontext-pooling">Topic 1: EF Core Architecture, DbContext Lifetime &amp; DbContext Pooling</h3><h5 id="1-overview">1. Overview<a class="anchor" href="#1-overview" aria-label="Link">#</a></h5>
+<p>In ASP.NET Core backend engineering, <code>DbContext</code> is the central gateway for database operations. It combines the <strong>Unit of Work</strong> and <strong>Repository</strong> patterns into a single C# class. How you manage its lifetime in Dependency Injection directly determines your application's memory footprint, thread safety, and throughput under heavy concurrent load.</p>
+<hr>
+<h5 id="2-fundamentals">2. Fundamentals<a class="anchor" href="#2-fundamentals" aria-label="Link">#</a></h5>
+<h6 id="what-it-is">What it is<a class="anchor" href="#what-it-is" aria-label="Link">#</a></h6>
+<p><code>DbContext</code> represents a logical database session. It wraps an underlying ADO.NET <code>DbConnection</code>, manages a <code>ChangeTracker</code> for entity state transitions, and maps LINQ queries into SQL via <code>DbSet&lt;T&gt;</code> properties.</p>
+<h6 id="why-we-use-it">Why we use it<a class="anchor" href="#why-we-use-it" aria-label="Link">#</a></h6>
+<p>Instead of writing boilerplate ADO.NET code (<code>SqlCommand</code>, <code>SqlDataReader</code>), <code>DbContext</code> allows developers to query and manipulate relational data using strongly-typed C# objects (POCOs) with automatic SQL generation, relationship management, and change tracking.</p>
+<h6 id="when-to-use-it">When to use it<a class="anchor" href="#when-to-use-it" aria-label="Link">#</a></h6>
+<p>In all enterprise applications where domain entities are stored in relational (SQL Server, PostgreSQL, MySQL) or document-like (Cosmos DB) databases supported by EF Core providers.</p>
+<h6 id="advantages">Advantages<a class="anchor" href="#advantages" aria-label="Link">#</a></h6>
+<ul><li><strong>Type Safety</strong>: Compile-time check on queries via LINQ.</li><li><strong>Productivity</strong>: Automates SQL translation, change tracking, and entity joins.</li><li><strong>Maintainability</strong>: Centralized model configuration using Fluent API (<code>OnModelCreating</code>).</li></ul>
+<h6 id="disadvantages--trade-offs">Disadvantages &amp; Trade-offs<a class="anchor" href="#disadvantages--trade-offs" aria-label="Link">#</a></h6>
+<ul><li><strong>Non-Thread-Safe</strong>: A single <code>DbContext</code> instance cannot handle concurrent async tasks.</li><li><strong>Memory Overhead</strong>: <code>ChangeTracker</code> creates snapshot copies of all tracked entities, increasing RAM usage if abused.</li></ul>
+<hr>
+<h5 id="3-internal-working">3. Internal Working<a class="anchor" href="#3-internal-working" aria-label="Link">#</a></h5>
+<p>When an HTTP request enters an ASP.NET Core application, the Dependency Injection container resolves a <code>DbContext</code> instance scoped to that specific request.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  [ HTTP Request Starts ]
+             │
+             ▼
+  [ DI Container Creates Scoped DbContext ]
+             │
+             ├─► Opens ADO.NET DbConnection (Pooled from Connection Pool)
+             ├─► Initializes empty Change Tracker &amp; Identity Map
+             │
+             ▼
+  [ Business Logic / Services execute LINQ Queries ]
+             │
+             ├─► LINQ translated to SQL T-SQL via Provider
+             ├─► ADO.NET executes SQL ──► SQL Server Returns Data Rows
+             ├─► EF Core Materializes Rows into C# Objects
+             └─► Change Tracker takes initial Snapshot of Objects
+             │
+             ▼
+  [ SaveChangesAsync() Invoked ]
+             │
+             ├─► DetectChanges() compares current objects vs Snapshots
+             ├─► Batches INSERT/UPDATE/DELETE commands into single DB call
+             └─► Commits Database Transaction
+             │
+             ▼
+  [ HTTP Request Completes ]
+             │
+             ▼
+  [ DI Container Disposes DbContext &amp; Returns Connection to Pool ]</code></pre></div>
+<hr>
+<h5 id="4-simple-code-examples">4. Simple Code Examples<a class="anchor" href="#4-simple-code-examples" aria-label="Link">#</a></h5>
+<h6 id="legacy-approach-net-6--standard-registration">Legacy Approach (.NET 6 / Standard Registration)<a class="anchor" href="#legacy-approach-net-6--standard-registration" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Program.cs (.NET 6)
+builder.Services.AddDbContext&lt;AppDbContext&gt;(options =&gt;
+    options.UseSqlServer(builder.Configuration.GetConnectionString(&quot;DefaultConnection&quot;)));</code></pre></div>
+<blockquote class="note-quote"><p>⚠️ <strong>Explanation</strong>: Instantiates a brand-new <code>AppDbContext</code> instance for every HTTP request. While completely safe, it incurs allocation overhead for high-throughput APIs (10,000+ req/sec).</p></blockquote>
+<h6 id="modern-recommended-approach-net-8-dbcontext-pooling">Modern Recommended Approach (.NET 8+ DbContext Pooling)<a class="anchor" href="#modern-recommended-approach-net-8-dbcontext-pooling" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Program.cs (.NET 8+)
+builder.Services.AddDbContextPool&lt;AppDbContext&gt;(options =&gt;
+    options.UseSqlServer(builder.Configuration.GetConnectionString(&quot;DefaultConnection&quot;)));</code></pre></div>
+<blockquote class="note-quote"><p>🚀 <strong>Why Use Today</strong>: Instead of creating and disposing <code>DbContext</code> instances per HTTP request, EF Core maintains a pool of pre-allocated instances. When a request completes, the <code>DbContext</code> state is reset and returned to the pool, yielding a <strong>15–20% throughput boost</strong>.</p></blockquote>
+<hr>
+<h5 id="5-real-project-usage">5. Real Project Usage<a class="anchor" href="#5-real-project-usage" aria-label="Link">#</a></h5>
+<h6 id="scenario-high-throughput-e-commerce-order-endpoint">Scenario: High-Throughput E-Commerce Order Endpoint<a class="anchor" href="#scenario-high-throughput-e-commerce-order-endpoint" aria-label="Link">#</a></h6>
+<p>In a high-scale retail API processing 20,000 requests/minute, registering <code>DbContext</code> as a standard Scoped service generated high Garbage Collection (GC) Gen 0 pressure due to repeated allocation of internal service providers within <code>DbContext</code>. Switching to <code>AddDbContextPool&lt;AppDbContext&gt;(poolSize: 1024)</code> stabilized memory allocations and reduced API latency by 18%.</p>
+<hr>
+<h5 id="6-frequently-asked-interview-questions">6. Frequently Asked Interview Questions<a class="anchor" href="#6-frequently-asked-interview-questions" aria-label="Link">#</a></h5>
+<h6 id="q1-why-is-dbcontext-registered-as-scoped-by-default-in-aspnet-core">Q1: Why is <code>DbContext</code> registered as Scoped by default in ASP.NET Core? ⭐⭐⭐⭐⭐<a class="anchor" href="#q1-why-is-dbcontext-registered-as-scoped-by-default-in-aspnet-core" aria-label="Link">#</a></h6>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"We register <code>DbContext</code> as <strong>Scoped</strong> so that a single instance is shared across the entire duration of a single HTTP request, but isolated from all other concurrent HTTP requests. This guarantees that all repository calls within one API request share the same <strong>Unit of Work</strong> transaction, while avoiding cross-request data pollution and thread-safety violations."</p></blockquote>
+<h6 id="q2-what-happens-if-you-register-dbcontext-as-a-singleton">Q2: What happens if you register <code>DbContext</code> as a Singleton? ⭐⭐⭐⭐⭐<a class="anchor" href="#q2-what-happens-if-you-register-dbcontext-as-a-singleton" aria-label="Link">#</a></h6>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"Registering <code>DbContext</code> as a Singleton is a dangerous anti-pattern. First, <strong><code>DbContext</code> is not thread-safe</strong>, so concurrent HTTP requests accessing it simultaneously will throw <code>InvalidOperationException</code> or corrupt internal state. Second, its <code>ChangeTracker</code> will grow indefinitely as entities are queried, leading to <strong>massive memory leaks</strong> and returning stale cached data across different users."</p></blockquote>
+<hr>
+<h5 id="7-follow-up-questions-interviewers-commonly-ask">7. Follow-up Questions Interviewers Commonly Ask<a class="anchor" href="#7-follow-up-questions-interviewers-commonly-ask" aria-label="Link">#</a></h5>
+<h6 id="q1-how-do-you-access-a-dbcontext-safely-inside-a-singleton-service-like-a-background-worker-or-hostedservice">Q1: How do you access a <code>DbContext</code> safely inside a Singleton service (like a Background Worker or HostedService)? ⭐⭐⭐⭐<a class="anchor" href="#q1-how-do-you-access-a-dbcontext-safely-inside-a-singleton-service-like-a-background-worker-or-hostedservice" aria-label="Link">#</a></h6>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"You must inject <code>IServiceScopeFactory</code> or <code>IDbContextFactory&lt;AppDbContext&gt;</code>. Inside the worker loop, create a custom scope using <code>using var scope = _scopeFactory.CreateScope()</code>, resolve <code>AppDbContext</code> from <code>scope.ServiceProvider</code>, execute the operation, and allow the scope to dispose the context cleanly when done."</p></blockquote>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Correct Worker Service Implementation
+public class OrderProcessingWorker : BackgroundService
+{
+    private readonly IServiceScopeFactory _scopeFactory;
+
+    public OrderProcessingWorker(IServiceScopeFactory scopeFactory)
+    {
+        _scopeFactory = scopeFactory;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService&lt;AppDbContext&gt;();
+
+            var pendingOrders = await dbContext.Orders.Where(o =&gt; o.Status == &quot;Pending&quot;).ToListAsync(stoppingToken);
+            // Process orders...
+
+            await Task.Delay(5000, stoppingToken);
+        }
+    }
+}</code></pre></div>
+<hr>
+<h5 id="8-advanced-concepts">8. Advanced Concepts<a class="anchor" href="#8-advanced-concepts" aria-label="Link">#</a></h5>
+<h6 id="dbcontextpool-mechanics--reset-strategy"><code>DbContextPool</code> Mechanics &amp; Reset Strategy<a class="anchor" href="#dbcontextpool-mechanics--reset-strategy" aria-label="Link">#</a></h6>
+<p>When <code>AddDbContextPool</code> is used, EF Core resets the internal state of the context prior to returning it to the pool. It clears:</p>
+<ul><li>Change Tracker entries (<code>Entries()</code>)</li><li>Change tracking event listeners</li><li>Entity state notifications</li></ul>
+<blockquote class="note-quote"><p>⚠️ <strong>Limitation</strong>: State stored in custom instance fields within your custom <code>DbContext</code> class will <strong>not</strong> be automatically reset by EF Core. Keep your <code>DbContext</code> class stateless!</p></blockquote>
+<hr>
+<h5 id="9-tricky--situational-questions">9. Tricky / Situational Questions<a class="anchor" href="#9-tricky--situational-questions" aria-label="Link">#</a></h5>
+<h6 id="scenario-question">Scenario Question:<a class="anchor" href="#scenario-question" aria-label="Link">#</a></h6>
+<p><em>"Your team runs <code>Task.WhenAll()</code> to execute 3 LINQ queries in parallel using the injected <code>DbContext</code> inside a single controller action. What happens?"</em></p>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"It will throw an <code>InvalidOperationException</code> with the message: <em>'A second operation was started on this context instance before a previous operation completed'</em>. Because <code>DbContext</code> does not support concurrent thread operations. To run queries in parallel, you must instantiate separate <code>DbContext</code> scopes using <code>IDbContextFactory</code> or execute the queries sequentially using <code>await</code>."</p></blockquote>
+<hr>
+<h5 id="10-best-practices">10. Best Practices<a class="anchor" href="#10-best-practices" aria-label="Link">#</a></h5>
+<ol><li><strong>Always Use Scoped Lifetime</strong>: Keep <code>DbContext</code> scoped to the HTTP request lifecycle.</li><li><strong>Use <code>AddDbContextPool</code> for High Load</strong>: Enable pooling for read/write microservices handling high traffic.</li><li><strong>Stateless DbContext</strong>: Do not store per-user state (like User ID) in private instance fields inside your <code>DbContext</code>.</li></ol>
+<hr>
+<h5 id="11-common-mistakes--production-tips">11. Common Mistakes &amp; Production Tips<a class="anchor" href="#11-common-mistakes--production-tips" aria-label="Link">#</a></h5>
+<ul><li>❌ <strong>Injecting Scoped DbContext into a Singleton Service</strong>: Causes captive dependencies and thread-safety bugs.</li><li>❌ <strong>Forgetting to await Async Calls</strong>: Missing <code>await</code> on <code>ToListAsync()</code> causes the HTTP context to dispose <code>DbContext</code> while the DB query is still executing.</li><li>💡 <strong>Production Tip</strong>: Configure <code>EnableDetailedErrors()</code> and <code>LogTo(Console.WriteLine)</code> only in <code>Development</code> environments. Never enable sensitive data logging in Production to prevent PII leaks.</li></ul>
+<hr>
+<h5 id="12-2-minute-revision-sheet">12. 2-Minute Revision Sheet<a class="anchor" href="#12-2-minute-revision-sheet" aria-label="Link">#</a></h5>
+<ul><li><strong>Lifetime</strong>: Default is <strong>Scoped</strong> (1 instance per HTTP request).</li><li><strong>Thread Safety</strong>: <code>DbContext</code> is <strong>NOT thread-safe</strong>. Never share across threads or run parallel tasks on 1 instance.</li><li><strong>DbContext Pool</strong>: Reuses instances, boosting throughput by ~20%.</li><li><strong>Background Jobs</strong>: Use <code>IDbContextFactory&lt;T&gt;</code> or <code>IServiceScopeFactory</code> to create explicit short-lived scopes.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/efcore.md"><h3 id="topic-2-entity-change-tracking--state-machine">Topic 2: Entity Change Tracking &amp; State Machine</h3><h5 id="1-overview-2">1. Overview<a class="anchor" href="#1-overview-2" aria-label="Link">#</a></h5>
+<p>The <code>ChangeTracker</code> is the heart of EF Core's update mechanism. It tracks every entity loaded into memory, monitors property modifications, and determines which SQL <code>INSERT</code>, <code>UPDATE</code>, or <code>DELETE</code> statements must be sent to the database when <code>SaveChangesAsync()</code> is called.</p>
+<hr>
+<h5 id="2-fundamentals-2">2. Fundamentals<a class="anchor" href="#2-fundamentals-2" aria-label="Link">#</a></h5>
+<h6 id="what-it-is-2">What it is<a class="anchor" href="#what-it-is-2" aria-label="Link">#</a></h6>
+<p>An internal EF Core engine that maintains an Identity Map and tracks state transitions of entities.</p>
+<h6 id="the-5-entity-states-entitystate-enum">The 5 Entity States (<code>EntityState</code> Enum)<a class="anchor" href="#the-5-entity-states-entitystate-enum" aria-label="Link">#</a></h6>
+<ol><li><strong><code>Detached</code></strong>: Not tracked by <code>DbContext</code>. (e.g., <code>new Student()</code>).</li><li><strong><code>Unchanged</code></strong>: Tracked, matches database values. No changes detected.</li><li><strong><code>Added</code></strong>: Tracked, does not exist in DB yet. Will generate SQL <code>INSERT</code>.</li><li><strong><code>Modified</code></strong>: Tracked, one or more properties changed. Will generate SQL <code>UPDATE</code>.</li><li><strong><code>Deleted</code></strong>: Tracked, marked for removal. Will generate SQL <code>DELETE</code>.</li></ol>
+<hr>
+<h5 id="3-internal-working-snapshot-tracking-vs-notification">3. Internal Working: Snapshot Tracking vs Notification<a class="anchor" href="#3-internal-working-snapshot-tracking-vs-notification" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text"> ┌────────────────┐       Queries Entity       ┌────────────────────────┐
+ │ Database Table │ ─────────────────────────&gt; │ Materialized in Memory  │
+ └────────────────┘                            └───────────┬────────────┘
+                                                           │
+                                                           ▼
+                                               ┌────────────────────────┐
+                                               │ EF Core Takes Hidden   │
+                                               │ Property Snapshot Copy │
+                                               └───────────┬────────────┘
+                                                           │
+                                              User Modifies Property
+                                                           │
+                                                           ▼
+                                               ┌────────────────────────┐
+                                               │ Property: Name = &quot;Bob&quot; │
+                                               └───────────┬────────────┘
+                                                           │
+                                                Calling SaveChanges()
+                                                           │
+                                                           ▼
+                                               ┌────────────────────────┐
+                                               │ DetectChanges() Scans  │
+                                               │ Current vs Snapshot    │
+                                               └───────────┬────────────┘
+                                                           │
+                                               Delta Found! State = Modified
+                                                           │
+                                                           ▼
+                                               ┌────────────────────────┐
+                                               │ Executes SQL UPDATE    │
+                                               └────────────────────────┘</code></pre></div>
+<hr>
+<h5 id="4-simple-code-examples-2">4. Simple Code Examples<a class="anchor" href="#4-simple-code-examples-2" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using var context = new AppDbContext();
+
+// 1. Unchanged State
+var student = await context.Students.FirstAsync(s =&gt; s.Id == 1);
+Console.WriteLine(context.Entry(student).State); // Output: Unchanged
+
+// 2. Modified State
+student.Name = &quot;Updated Name&quot;;
+Console.WriteLine(context.Entry(student).State); // Output: Modified
+
+// 3. Added State
+var newStudent = new Student { Name = &quot;Alice&quot; };
+context.Students.Add(newStudent);
+Console.WriteLine(context.Entry(newStudent).State); // Output: Added
+
+// 4. Deleted State
+context.Students.Remove(student);
+Console.WriteLine(context.Entry(student).State); // Output: Deleted
+
+// Save changes executes all state deltas in a single SQL Transaction
+await context.SaveChangesAsync();</code></pre></div>
+<hr>
+<h5 id="5-real-project-usage-2">5. Real Project Usage<a class="anchor" href="#5-real-project-usage-2" aria-label="Link">#</a></h5>
+<h6 id="scenario-detached-entity-updates-in-disconnected-architecture">Scenario: Detached Entity Updates in Disconnected Architecture<a class="anchor" href="#scenario-detached-entity-updates-in-disconnected-architecture" aria-label="Link">#</a></h6>
+<p>In a Web API, an HTTP <code>PUT</code> request sends a JSON payload representing an updated <code>ProductDto</code>. Because Web APIs are stateless, the <code>DbContext</code> that originally fetched the product is already disposed.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Disconnected Update in Web API Controller
+[HttpPut(&quot;{id}&quot;)]
+public async Task&lt;IActionResult&gt; UpdateProduct(int id, ProductDto dto)
+{
+    var product = new Product { Id = id, Name = dto.Name, Price = dto.Price };
+    
+    // Attaches entity and marks ALL properties as Modified
+    context.Products.Update(product); 
+    await context.SaveChangesAsync();
+    
+    return NoContent();
+}</code></pre></div>
+<hr>
+<h5 id="6-frequently-asked-interview-questions-2">6. Frequently Asked Interview Questions<a class="anchor" href="#6-frequently-asked-interview-questions-2" aria-label="Link">#</a></h5>
+<h6 id="q1-how-does-ef-core-detect-changes-in-tracked-entities">Q1: How does EF Core detect changes in tracked entities? ⭐⭐⭐⭐⭐<a class="anchor" href="#q1-how-does-ef-core-detect-changes-in-tracked-entities" aria-label="Link">#</a></h6>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"By default, EF Core uses <strong>Snapshot Change Tracking</strong>. When an entity is queried, EF Core saves a hidden copy of its property values. When <code>SaveChangesAsync()</code> is called, EF Core automatically triggers <code>DetectChanges()</code>, which compares the current property values against the initial snapshot. If differences are detected, the entity's state changes to <code>Modified</code>."</p></blockquote>
+<h6 id="q2-what-is-the-performance-cost-of-detectchanges">Q2: What is the performance cost of <code>DetectChanges()</code>? ⭐⭐⭐⭐<a class="anchor" href="#q2-what-is-the-performance-cost-of-detectchanges" aria-label="Link">#</a></h6>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"Scanning hundreds of tracked entities during <code>DetectChanges()</code> takes $O(N)$ CPU and memory overhead. If you track 5,000 entities in memory, <code>SaveChangesAsync()</code> will freeze while scanning 5,000 snapshot comparisons. This is why we use <code>.AsNoTracking()</code> for read operations."</p></blockquote>
+<hr>
+<h5 id="7-follow-up-questions-interviewers-commonly-ask-2">7. Follow-up Questions Interviewers Commonly Ask<a class="anchor" href="#7-follow-up-questions-interviewers-commonly-ask-2" aria-label="Link">#</a></h5>
+<h6 id="q1-how-can-you-update-only-specific-modified-properties-instead-of-updating-the-entire-row-in-sql">Q1: How can you update only specific modified properties instead of updating the entire row in SQL? ⭐⭐⭐⭐<a class="anchor" href="#q1-how-can-you-update-only-specific-modified-properties-instead-of-updating-the-entire-row-in-sql" aria-label="Link">#</a></h6>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"Instead of calling <code>context.Update(entity)</code> (which marks all columns modified), we attach the entity and explicitly mark only the changed properties as modified using <code>context.Entry(entity).Property(p =&gt; p.Price).IsModified = true</code>. Alternatively, in EF Core 7+, we use <code>ExecuteUpdateAsync</code>."</p></blockquote>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Updating Only 1 Column Without Extra Database Fetch
+var product = new Product { Id = 10 };
+context.Products.Attach(product);
+
+product.Price = 199.99m; // Modify property
+context.Entry(product).Property(p =&gt; p.Price).IsModified = true; // Mark single column
+
+await context.SaveChangesAsync(); 
+// SQL: UPDATE Products SET Price = 199.99 WHERE Id = 10;</code></pre></div>
+<hr>
+<h5 id="8-advanced-concepts-2">8. Advanced Concepts<a class="anchor" href="#8-advanced-concepts-2" aria-label="Link">#</a></h5>
+<h6 id="shadow-properties">Shadow Properties<a class="anchor" href="#shadow-properties" aria-label="Link">#</a></h6>
+<p>Shadow properties are properties that exist in the EF Core conceptual model and database table, but <strong>do not exist in the C# POCO class</strong>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Configuration in OnModelCreating
+modelBuilder.Entity&lt;Order&gt;().Property&lt;DateTime&gt;(&quot;LastUpdated&quot;);
+
+// Setting value in code
+context.Entry(order).Property(&quot;LastUpdated&quot;).CurrentValue = DateTime.UtcNow;</code></pre></div>
+<hr>
+<h5 id="9-tricky--situational-questions-2">9. Tricky / Situational Questions<a class="anchor" href="#9-tricky--situational-questions-2" aria-label="Link">#</a></h5>
+<h6 id="scenario-question-2">Scenario Question:<a class="anchor" href="#scenario-question-2" aria-label="Link">#</a></h6>
+<p><em>"You query an entity, update its Name property to 'Alex', and then change it back to its original name 'John' before calling <code>SaveChangesAsync()</code>. What SQL statement is generated?"</em></p>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"No SQL statement will be generated! During <code>DetectChanges()</code>, EF Core compares the current property value ('John') against the initial snapshot value ('John'). Since they are identical, the state remains <code>Unchanged</code> and <code>SaveChangesAsync()</code> returns 0 without calling SQL Server."</p></blockquote>
+<hr>
+<h5 id="10-best-practices-2">10. Best Practices<a class="anchor" href="#10-best-practices-2" aria-label="Link">#</a></h5>
+<ol><li>Use <code>AsNoTracking()</code> for all read-only endpoints.</li><li>Avoid loading large numbers of entities into a single <code>DbContext</code> instance to keep <code>DetectChanges()</code> fast.</li></ol>
+<hr>
+<h5 id="11-common-mistakes--production-tips-2">11. Common Mistakes &amp; Production Tips<a class="anchor" href="#11-common-mistakes--production-tips-2" aria-label="Link">#</a></h5>
+<ul><li>❌ Calling <code>context.Update()</code> when the entity was already queried and tracked by the same <code>DbContext</code> (causes redundant change tracking calls).</li><li>💡 <strong>Production Tip</strong>: Use <code>EF Core 7+ ExecuteUpdateAsync</code> to bypass change tracking completely for bulk updates.</li></ul>
+<hr>
+<h5 id="12-2-minute-revision-sheet-2">12. 2-Minute Revision Sheet<a class="anchor" href="#12-2-minute-revision-sheet-2" aria-label="Link">#</a></h5>
+<ul><li><strong>5 States</strong>: <code>Detached</code>, <code>Unchanged</code>, <code>Added</code>, <code>Modified</code>, <code>Deleted</code>.</li><li><strong>Snapshot Engine</strong>: Compares current object vs stored snapshot during <code>DetectChanges()</code>.</li><li><strong>Selective Update</strong>: <code>context.Entry(e).Property(p).IsModified = true</code> updates only 1 column.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/efcore.md"><h3 id="topic-3-loading-strategies--the-n1-query-problem">Topic 3: Loading Strategies &amp; The N+1 Query Problem</h3><h5 id="1-overview-3">1. Overview<a class="anchor" href="#1-overview-3" aria-label="Link">#</a></h5>
+<p>Loading related data efficiently is one of the most critical factors in database query performance. EF Core supports three main loading strategies: <strong>Eager Loading</strong>, <strong>Lazy Loading</strong>, and <strong>Explicit Loading</strong>. Selecting the wrong strategy leads directly to the notorious <strong>$N+1$ Query Problem</strong>.</p>
+<hr>
+<h5 id="2-fundamentals-3">2. Fundamentals<a class="anchor" href="#2-fundamentals-3" aria-label="Link">#</a></h5>
+<h6 id="conceptual-elevator-pitches">Conceptual Elevator Pitches<a class="anchor" href="#conceptual-elevator-pitches" aria-label="Link">#</a></h6>
+<ul><li>🚀 <strong>Eager Loading</strong>: Loading parent and child data <strong>all at once</strong> in a single database query using <code>.Include()</code>.</li><li>💤 <strong>Lazy Loading</strong>: Automatically delaying the retrieval of child data until the C# navigation property is accessed in code.</li><li>🎯 <strong>Explicit Loading</strong>: Manually fetching related child data for an entity that is already loaded in memory using <code>Entry().Load()</code>.</li></ul>
+<h6 id="comparison-matrix">Comparison Matrix<a class="anchor" href="#comparison-matrix" aria-label="Link">#</a></h6>
+<div class="table-wrap"><table><thead><tr><th>Feature</th><th>🚀 Eager Loading</th><th>💤 Lazy Loading</th><th>🎯 Explicit Loading</th></tr></thead><tbody><tr><td><strong>Data Fetch Time</strong></td><td>Immediately with main query</td><td>On-demand when property accessed</td><td>Manually when <code>.Load()</code> called</td></tr><tr><td><strong>Syntax</strong></td><td><code>.Include()</code>, <code>.ThenInclude()</code></td><td><code>virtual</code> properties + Proxies</td><td><code>context.Entry().Load()</code></td></tr><tr><td><strong>DB Roundtrips</strong></td><td><strong>1 DB Roundtrip</strong> (SQL JOIN)</td><td><strong>$1 + N$ DB Roundtrips</strong></td><td>Multiple roundtrips</td></tr><tr><td><strong>Best Used For</strong></td><td>Web APIs, REST endpoints</td><td>Simple desktop apps</td><td>Conditional / Filtered child loads</td></tr></tbody></table></div>
+<hr>
+<h5 id="3-internal-working-visualizing-the-n1-bug">3. Internal Working: Visualizing the $N+1$ Bug<a class="anchor" href="#3-internal-working-visualizing-the-n1-bug" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Bad Practice (Lazy Loading inside a loop):
+Query 1  ──► SELECT * FROM Orders; (Fetches 100 Orders)
+             │
+             ├─► Loop Iteration 1 ──► Query 2: SELECT * FROM OrderItems WHERE OrderId = 1
+             ├─► Loop Iteration 2 ──► Query 3: SELECT * FROM OrderItems WHERE OrderId = 2
+             ├─► ...
+             └─► Loop Iteration 100 ──► Query 101: SELECT * FROM OrderItems WHERE OrderId = 100
+
+Total Database Roundtrips = 101 (Catastrophic Latency!)
+
+Good Practice (Eager Loading with Include):
+Query 1  ──► SELECT o.*, i.* FROM Orders o LEFT JOIN OrderItems i ON o.Id = i.OrderId;
+
+Total Database Roundtrips = 1 (Optimal Performance!)</code></pre></div>
+<hr>
+<h5 id="4-simple-code-examples-3">4. Simple Code Examples<a class="anchor" href="#4-simple-code-examples-3" aria-label="Link">#</a></h5>
+<h6 id="1-eager-loading-net-8-recommended">1. Eager Loading (.NET 8+ Recommended)<a class="anchor" href="#1-eager-loading-net-8-recommended" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">var orders = await context.Orders
+    .Include(o =&gt; o.Items.Where(i =&gt; i.Price &gt; 50)) // Filtered Include (EF Core 5+)
+        .ThenInclude(i =&gt; i.Category)
+    .AsNoTracking()
+    .ToListAsync();</code></pre></div>
+<h6 id="2-lazy-loading-configured-via-proxies">2. Lazy Loading (Configured via Proxies)<a class="anchor" href="#2-lazy-loading-configured-via-proxies" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Requires Microsoft.EntityFrameworkCore.Proxies package
+// Model navigation property MUST be virtual
+public class Order 
+{
+    public int Id { get; set; }
+    public virtual ICollection&lt;OrderItem&gt; Items { get; set; } // Virtual navigation
+}
+
+// ⚠️ Triggers N+1 SQL queries behind the scenes!
+var orders = await context.Orders.ToListAsync(); 
+foreach (var order in orders)
+{
+    Console.WriteLine(order.Items.Count); // Accessing .Items fires a SQL query per order!
+}</code></pre></div>
+<h6 id="3-explicit-loading">3. Explicit Loading<a class="anchor" href="#3-explicit-loading" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">var customer = await context.Customers.FirstOrDefaultAsync(c =&gt; c.Id == 1);
+
+// Manually load collection later in business logic
+await context.Entry(customer)
+    .Collection(c =&gt; c.Orders)
+    .Query()
+    .Where(o =&gt; o.IsActive)
+    .LoadAsync();</code></pre></div>
+<hr>
+<h5 id="5-real-project-usage-3">5. Real Project Usage<a class="anchor" href="#5-real-project-usage-3" aria-label="Link">#</a></h5>
+<h6 id="scenario-rest-api-json-serialization-crash">Scenario: REST API JSON Serialization Crash<a class="anchor" href="#scenario-rest-api-json-serialization-crash" aria-label="Link">#</a></h6>
+<p>In an e-commerce Web API, an developer enabled Lazy Loading proxies and returned a list of <code>Order</code> entities directly from a controller. <code>System.Text.Json</code> attempted to serialize <code>Order.Customer</code>, which triggered a query for <code>Customer</code>, which tried to serialize <code>Customer.Orders</code>, causing a <strong><code>StackOverflowException</code></strong> and firing 500+ SQL queries in 2 seconds.</p>
+<p><strong>Solution</strong>: Disable Lazy Loading proxies in Web APIs, use Eager Loading (<code>.Include()</code>), and project entities directly to DTOs via <code>.Select()</code>.</p>
+<hr>
+<h5 id="6-frequently-asked-interview-questions-3">6. Frequently Asked Interview Questions<a class="anchor" href="#6-frequently-asked-interview-questions-3" aria-label="Link">#</a></h5>
+<h6 id="q1-what-is-the-n1-query-problem-and-how-do-you-prevent-it-in-ef-core">Q1: What is the $N+1$ query problem, and how do you prevent it in EF Core? ⭐⭐⭐⭐⭐<a class="anchor" href="#q1-what-is-the-n1-query-problem-and-how-do-you-prevent-it-in-ef-core" aria-label="Link">#</a></h6>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"The $N+1$ query problem occurs when an application executes 1 initial SQL query to fetch $N$ parent records, and then executes $N$ additional separate SQL queries to fetch related child records inside a loop. We prevent it in EF Core by using <strong>Eager Loading</strong> with <code>.Include()</code> or by projecting data directly into DTOs using <code>.Select()</code>, ensuring all data is retrieved in a single SQL <code>JOIN</code> query."</p></blockquote>
+<hr>
+<h5 id="7-follow-up-questions-interviewers-commonly-ask-3">7. Follow-up Questions Interviewers Commonly Ask<a class="anchor" href="#7-follow-up-questions-interviewers-commonly-ask-3" aria-label="Link">#</a></h5>
+<h6 id="q1-when-would-you-choose-split-queries-assplitquery-over-a-single-eager-loading-query">Q1: When would you choose Split Queries (<code>AsSplitQuery</code>) over a single Eager Loading query? ⭐⭐⭐⭐<a class="anchor" href="#q1-when-would-you-choose-split-queries-assplitquery-over-a-single-eager-loading-query" aria-label="Link">#</a></h6>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"When eager loading multiple one-to-many relationships (e.g., <code>Orders.Include(o =&gt; o.Items).Include(o =&gt; o.Logs)</code>), a single SQL <code>JOIN</code> query creates a <strong>Cartesian Explosion</strong>, duplicating parent order data exponentially over the network. Using <code>.AsSplitQuery()</code> instructs EF Core to execute 3 separate SQL queries in a single database roundtrip, preventing network bloat."</p></blockquote>
+<hr>
+<h5 id="8-advanced-concepts-3">8. Advanced Concepts<a class="anchor" href="#8-advanced-concepts-3" aria-label="Link">#</a></h5>
+<ul><li><strong>Filtered Include</strong>: Introduced in EF Core 5.0, allows applying <code>.Where()</code>, <code>.OrderBy()</code>, <code>.Skip()</code>, and <code>.Take()</code> inside <code>.Include()</code>.</li></ul>
+<hr>
+<h5 id="9-tricky--situational-questions-3">9. Tricky / Situational Questions<a class="anchor" href="#9-tricky--situational-questions-3" aria-label="Link">#</a></h5>
+<h6 id="scenario-question-3">Scenario Question:<a class="anchor" href="#scenario-question-3" aria-label="Link">#</a></h6>
+<p><em>"Why does Lazy Loading throw <code>ObjectDisposedException</code> in Web APIs?"</em></p>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"In ASP.NET Core, <code>DbContext</code> is disposed at the end of the HTTP request. If a view or JSON serializer attempts to read an un-fetched <code>virtual</code> navigation property <em>after</em> the controller action finishes, EF Core tries to use the disposed <code>DbContext</code> instance to fetch data from SQL Server, resulting in an <code>ObjectDisposedException</code>."</p></blockquote>
+<hr>
+<h5 id="10-best-practices-3">10. Best Practices<a class="anchor" href="#10-best-practices-3" aria-label="Link">#</a></h5>
+<ol><li><strong>Disable Lazy Loading in Web APIs</strong>: Keep proxies off to avoid performance traps.</li><li><strong>Prefer Projection (<code>.Select()</code>)</strong>: Projecting into DTOs automatically generates optimized <code>SELECT</code> queries without needing manual <code>.Include()</code> calls.</li></ol>
+<hr>
+<h5 id="11-common-mistakes--production-tips-3">11. Common Mistakes &amp; Production Tips<a class="anchor" href="#11-common-mistakes--production-tips-3" aria-label="Link">#</a></h5>
+<ul><li>❌ Using Lazy Loading inside <code>foreach</code> loops.</li><li>💡 <strong>Production Tip</strong>: Use <code>EF.CompileAsyncQuery</code> for critical eager-loaded queries executed thousands of times per minute.</li></ul>
+<hr>
+<h5 id="12-2-minute-revision-sheet-3">12. 2-Minute Revision Sheet<a class="anchor" href="#12-2-minute-revision-sheet-3" aria-label="Link">#</a></h5>
+<ul><li><strong>Eager</strong>: Single query via <code>.Include()</code>. Best for APIs.</li><li><strong>Lazy</strong>: On-demand via <code>virtual</code> properties. Risk of $N+1$ bug.</li><li><strong>Explicit</strong>: Manual load via <code>Entry().Load()</code>.</li><li><strong>Split Query</strong>: <code>.AsSplitQuery()</code> prevents Cartesian explosion when joining multiple collections.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/efcore.md"><h3 id="topic-4-querying-tracking-modes--linq-materialization">Topic 4: Querying, Tracking Modes &amp; LINQ Materialization</h3><h5 id="1-overview-4">1. Overview<a class="anchor" href="#1-overview-4" aria-label="Link">#</a></h5>
+<p>Materializing queries efficiently requires choosing the right change tracking mode (<code>AsNoTracking</code>) and selecting the appropriate LINQ operator (<code>First</code> vs <code>FirstOrDefault</code> vs <code>Single</code> vs <code>SingleOrDefault</code>). Understanding how LINQ translates to T-SQL determines whether queries execute on SQL Server or crash in C# memory.</p>
+<hr>
+<h5 id="2-fundamentals-4">2. Fundamentals<a class="anchor" href="#2-fundamentals-4" aria-label="Link">#</a></h5>
+<h6 id="linq-materialization-operators-comparison">LINQ Materialization Operators Comparison<a class="anchor" href="#linq-materialization-operators-comparison" aria-label="Link">#</a></h6>
+<div class="table-wrap"><table><thead><tr><th>Operator</th><th>0 Matching Items</th><th>1 Matching Item</th><th>&gt; 1 Matching Items</th><th>SQL Generated (EF Core)</th></tr></thead><tbody><tr><td><strong><code>First()</code></strong></td><td>💥 Throws Exception</td><td>✅ Returns Item</td><td>✅ Returns 1st Item</td><td><code>SELECT TOP(1) ...</code></td></tr><tr><td><strong><code>FirstOrDefault()</code></strong></td><td>🛡️ Returns <code>null</code> / <code>0</code></td><td>✅ Returns Item</td><td>✅ Returns 1st Item</td><td><code>SELECT TOP(1) ...</code></td></tr><tr><td><strong><code>Single()</code></strong></td><td>💥 Throws Exception</td><td>✅ Returns Item</td><td>💥 Throws Exception</td><td><code>SELECT TOP(2) ...</code></td></tr><tr><td><strong><code>SingleOrDefault()</code></strong></td><td>🛡️ Returns <code>null</code> / <code>0</code></td><td>✅ Returns Item</td><td>💥 Throws Exception</td><td><code>SELECT TOP(2) ...</code></td></tr></tbody></table></div>
+<blockquote class="note-quote"><p>⚡ <strong>Why <code>Single</code> uses <code>TOP(2)</code> in SQL</strong>: SQL Server must scan past the 1st row to check if a 2nd row exists so it knows whether to throw a duplicate record exception!</p></blockquote>
+<h6 id="tracking-modes-comparison-matrix">Tracking Modes Comparison Matrix<a class="anchor" href="#tracking-modes-comparison-matrix" aria-label="Link">#</a></h6>
+<div class="table-wrap"><table><thead><tr><th>Mode</th><th style="text-align:center">Memory Snapshot</th><th style="text-align:center">Change Tracker Managed</th><th>Best Used For</th></tr></thead><tbody><tr><td><strong><code>AsTracking()</code></strong> (Default)</td><td style="text-align:center">✅ Yes</td><td style="text-align:center">✅ Yes</td><td>Queries where entities will be modified and saved.</td></tr><tr><td><strong><code>AsNoTracking()</code></strong></td><td style="text-align:center">❌ No</td><td style="text-align:center">❌ No</td><td>Read-only GET APIs, DTO responses, reporting.</td></tr><tr><td><strong><code>AsNoTrackingWithIdentityResolution()</code></strong></td><td style="text-align:center">❌ No</td><td style="text-align:center">🛡️ Identity Map Only</td><td>Read-only queries with repeating relationships.</td></tr></tbody></table></div>
+<hr>
+<h5 id="3-internal-working-asnotracking-vs-identityresolution">3. Internal Working: <code>AsNoTracking</code> vs <code>IdentityResolution</code><a class="anchor" href="#3-internal-working-asnotracking-vs-identityresolution" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Query: Fetch 100 Products that belong to 3 Categories
+
+Standard AsNoTracking():
+EF Core reads 100 rows from SQL Server ──► Materializes 100 Product Objects
+                                       ──► Materializes 100 Duplicate Category Objects in RAM!
+
+AsNoTrackingWithIdentityResolution():
+EF Core reads 100 rows from SQL Server ──► Maintains temporary Identity Dictionary
+                                       ──► Materializes 100 Product Objects
+                                       ──► Reuses exact same 3 Category Object instances!</code></pre></div>
+<hr>
+<h5 id="4-simple-code-examples-4">4. Simple Code Examples<a class="anchor" href="#4-simple-code-examples-4" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// 1. AsNoTracking for Read-Only APIs
+var products = await context.Products
+    .AsNoTracking()
+    .Where(p =&gt; p.Price &gt; 100)
+    .ToListAsync();
+
+// 2. FirstOrDefault vs SingleOrDefault
+// Fast lookup by ID
+var user = await context.Users.FirstOrDefaultAsync(u =&gt; u.Id == 10);
+
+// Enforces Unique constraint business rule
+var account = await context.Accounts.SingleOrDefaultAsync(a =&gt; a.AccountNumber == &quot;ACC-1234&quot;);
+
+// 3. DbSet.Find() - Memory Cache First Lookup
+var student = await context.Students.FindAsync(5); 
+// If Student #5 is already in ChangeTracker RAM, 0 SQL queries are fired!</code></pre></div>
+<hr>
+<h5 id="5-real-project-usage-4">5. Real Project Usage<a class="anchor" href="#5-real-project-usage-4" aria-label="Link">#</a></h5>
+<h6 id="scenario-server-vs-client-evaluation-breaking-change">Scenario: Server vs Client Evaluation Breaking Change<a class="anchor" href="#scenario-server-vs-client-evaluation-breaking-change" aria-label="Link">#</a></h6>
+<p>In EF6, developers wrote custom C# methods inside LINQ queries, which silently fetched entire database tables into RAM for client-side filtering. In EF Core 3.0+, <strong>strict server evaluation</strong> was introduced. Calling un-translatable C# methods throws a runtime exception, protecting production DBs from silent memory crashes.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ Throws InvalidOperationException in EF Core (Custom C# method cannot translate to SQL)
+var users = await context.Users
+    .Where(u =&gt; CustomCryptoHelper.Decrypt(u.EncryptedEmail) == &quot;user@test.com&quot;)
+    .ToListAsync();
+
+// ✅ Correct Fix: Materialize filtered dataset first, then execute C# logic in memory
+var users = (await context.Users.Where(u =&gt; u.IsActive).ToListAsync())
+    .Where(u =&gt; CustomCryptoHelper.Decrypt(u.EncryptedEmail) == &quot;user@test.com&quot;);</code></pre></div>
+<hr>
+<h5 id="6-frequently-asked-interview-questions-4">6. Frequently Asked Interview Questions<a class="anchor" href="#6-frequently-asked-interview-questions-4" aria-label="Link">#</a></h5>
+<h6 id="q1-what-is-the-difference-between-firstordefault-and-singleordefault">Q1: What is the difference between <code>FirstOrDefault()</code> and <code>SingleOrDefault()</code>? ⭐⭐⭐⭐⭐<a class="anchor" href="#q1-what-is-the-difference-between-firstordefault-and-singleordefault" aria-label="Link">#</a></h6>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"<code>FirstOrDefault()</code> returns the first matching record or default (<code>null</code>) if none is found, generating SQL <code>TOP(1)</code>. <code>SingleOrDefault()</code> expects <strong>at most one</strong> matching record; if multiple records match, it throws an exception. Under the hood, <code>SingleOrDefault()</code> generates SQL <code>TOP(2)</code> to verify no duplicate exists."</p></blockquote>
+<h6 id="q2-how-does-dbsetfind-differ-from-firstordefault">Q2: How does <code>DbSet.Find()</code> differ from <code>FirstOrDefault()</code>? ⭐⭐⭐⭐<a class="anchor" href="#q2-how-does-dbsetfind-differ-from-firstordefault" aria-label="Link">#</a></h6>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"<code>DbSet.Find(id)</code> checks the <code>ChangeTracker</code>'s local in-memory cache first. If the entity with that Primary Key is already loaded in memory, it returns immediately <strong>without executing a SQL database query</strong>. <code>FirstOrDefault()</code> always executes a SQL query against the database."</p></blockquote>
+<hr>
+<h5 id="7-follow-up-questions-interviewers-commonly-ask-4">7. Follow-up Questions Interviewers Commonly Ask<a class="anchor" href="#7-follow-up-questions-interviewers-commonly-ask-4" aria-label="Link">#</a></h5>
+<h6 id="q1-when-should-you-use-asnotrackingwithidentityresolution-over-standard-asnotracking">Q1: When should you use <code>AsNoTrackingWithIdentityResolution()</code> over standard <code>AsNoTracking()</code>? ⭐⭐⭐⭐<a class="anchor" href="#q1-when-should-you-use-asnotrackingwithidentityresolution-over-standard-asnotracking" aria-label="Link">#</a></h6>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"Use <code>AsNoTrackingWithIdentityResolution()</code> when executing read-only queries with <code>Include()</code> navigation properties where child entities repeat (e.g. 100 products sharing 3 categories). Standard <code>AsNoTracking()</code> creates 100 duplicate Category objects in memory, whereas Identity Resolution deduplicates references without full change tracking snapshot overhead."</p></blockquote>
+<hr>
+<h5 id="8-advanced-concepts-4">8. Advanced Concepts<a class="anchor" href="#8-advanced-concepts-4" aria-label="Link">#</a></h5>
+<ul><li><strong>Global No-Tracking</strong>: You can set <code>context.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;</code> at the DbContext level for read-only microservices.</li></ul>
+<hr>
+<h5 id="9-tricky--situational-questions-4">9. Tricky / Situational Questions<a class="anchor" href="#9-tricky--situational-questions-4" aria-label="Link">#</a></h5>
+<h6 id="scenario-question-4">Scenario Question:<a class="anchor" href="#scenario-question-4" aria-label="Link">#</a></h6>
+<p><em>"You call <code>AsNoTracking()</code> on an entity, modify its price property, and call <code>SaveChangesAsync()</code>. What happens?"</em></p>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"Nothing happens, and <code>SaveChangesAsync()</code> returns 0. Because the entity was queried with <code>AsNoTracking()</code>, it was never registered in the <code>ChangeTracker</code>. EF Core does not know any property changed, so no SQL <code>UPDATE</code> statement is generated."</p></blockquote>
+<hr>
+<h5 id="10-best-practices-4">10. Best Practices<a class="anchor" href="#10-best-practices-4" aria-label="Link">#</a></h5>
+<ol><li>Default to <code>AsNoTracking()</code> for all GET endpoints in ASP.NET Core APIs.</li><li>Use <code>SingleOrDefault()</code> when querying unique business keys (e.g., Email, SSN) to detect data integrity corruption.</li></ol>
+<hr>
+<h5 id="11-common-mistakes--production-tips-4">11. Common Mistakes &amp; Production Tips<a class="anchor" href="#11-common-mistakes--production-tips-4" aria-label="Link">#</a></h5>
+<ul><li>❌ Using <code>SingleOrDefault()</code> when you only care about the top record (forces SQL Server to scan an extra row).</li><li>💡 <strong>Production Tip</strong>: Always pass a <code>CancellationToken</code> from controller actions to async LINQ queries (<code>ToListAsync(cancellationToken)</code>).</li></ul>
+<hr>
+<h5 id="12-2-minute-revision-sheet-4">12. 2-Minute Revision Sheet<a class="anchor" href="#12-2-minute-revision-sheet-4" aria-label="Link">#</a></h5>
+<ul><li><strong><code>AsNoTracking()</code></strong>: 30% faster, 0 snapshot memory cost.</li><li><strong><code>FirstOrDefault</code></strong>: <code>TOP(1)</code> in SQL. Fast.</li><li><strong><code>SingleOrDefault</code></strong>: <code>TOP(2)</code> in SQL. Throws if duplicates exist.</li><li><strong><code>Find(id)</code></strong>: Memory cache lookup first; avoids DB call if entity tracked.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/efcore.md"><h3 id="topic-5-model-relationships-fluent-api--modern-mapping">Topic 5: Model Relationships, Fluent API &amp; Modern Mapping</h3><h5 id="1-overview-5">1. Overview<a class="anchor" href="#1-overview-5" aria-label="Link">#</a></h5>
+<p>EF Core provides Data Annotations and Fluent API (<code>OnModelCreating</code>) to map C# domain models to relational database schemas. EF Core 8+ introduced modern mapping primitives such as <strong>Complex Types</strong> (<code>[ComplexType]</code>) alongside traditional <strong>Owned Entity Types</strong> and Value Converters.</p>
+<hr>
+<h5 id="2-fundamentals-5">2. Fundamentals<a class="anchor" href="#2-fundamentals-5" aria-label="Link">#</a></h5>
+<h6 id="fluent-api-relationship-configurations">Fluent API Relationship Configurations<a class="anchor" href="#fluent-api-relationship-configurations" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">protected override void OnModelCreating(ModelBuilder modelBuilder)
+{
+    // 1. One-to-Many (Author -&gt; Books)
+    modelBuilder.Entity&lt;Author&gt;()
+        .HasMany(a =&gt; a.Books)
+        .WithOne(b =&gt; b.Author)
+        .HasForeignKey(b =&gt; b.AuthorId)
+        .OnDelete(DeleteBehavior.Cascade);
+
+    // 2. One-to-One (User -&gt; UserProfile)
+    modelBuilder.Entity&lt;User&gt;()
+        .HasOne(u =&gt; u.Profile)
+        .WithOne(p =&gt; p.User)
+        .HasForeignKey&lt;UserProfile&gt;(p =&gt; p.UserId);
+
+    // 3. Many-to-Many (EF Core 5+ Skip Navigations without explicit join class)
+    modelBuilder.Entity&lt;Student&gt;()
+        .HasMany(s =&gt; s.Courses)
+        .WithMany(c =&gt; c.Students)
+        .UsingEntity(j =&gt; j.ToTable(&quot;CourseStudent&quot;));
+}</code></pre></div>
+<h6 id="ef-core-8-complex-types-vs-owned-entity-types">EF Core 8+ Complex Types vs Owned Entity Types<a class="anchor" href="#ef-core-8-complex-types-vs-owned-entity-types" aria-label="Link">#</a></h6>
+<div class="table-wrap"><table><thead><tr><th>Feature</th><th>Owned Entity Types (<code>[Owned]</code>)</th><th>Complex Types (<code>[ComplexType]</code>) - EF Core 8+</th></tr></thead><tbody><tr><td><strong>Primary Key</strong></td><td>Requires synthetic hidden PK</td><td><strong>No Identity or Primary Key</strong></td></tr><tr><td><strong>Semantics</strong></td><td>Entity semantics</td><td><strong>Value Object semantics</strong> (Immutable / Records)</td></tr><tr><td><strong>DB Storage</strong></td><td>Same table (flattened) or separate table</td><td>Flattened columns in parent table</td></tr><tr><td><strong>Reusability</strong></td><td>Cannot share instance across entities</td><td>Shareable value-like objects</td></tr></tbody></table></div>
+<hr>
+<h5 id="3-internal-working-value-converters">3. Internal Working: Value Converters<a class="anchor" href="#3-internal-working-value-converters" aria-label="Link">#</a></h5>
+<p>Value Converters map C# types to database column types during reads and writes:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Fluent API Converter
+modelBuilder.Entity&lt;Order&gt;()
+    .Property(o =&gt; o.Status)
+    .HasConversion&lt;string&gt;(); // Stores Enum as String (&#x27;Pending&#x27;, &#x27;Completed&#x27;) in SQL</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">C# Property: OrderStatus.Completed (Enum)
+        │
+        ├─► Write to DB ──► ValueConverter ──► SQL Column: &#x27;Completed&#x27; (nvarchar)
+        │
+        └─► Read from DB ──► ValueConverter ──► C# Property: OrderStatus.Completed</code></pre></div>
+<hr>
+<h5 id="4-simple-code-examples-5">4. Simple Code Examples<a class="anchor" href="#4-simple-code-examples-5" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// EF Core 8+ Complex Type Definition
+[ComplexType]
+public record Address(string Street, string City, string ZipCode);
+
+public class Customer
+{
+    public int Id { get; set; }
+    public string Name { get; set; }
+    public Address ShippingAddress { get; set; } // Embedded directly into Customers table columns
+}</code></pre></div>
+<hr>
+<h5 id="5-real-project-usage-5">5. Real Project Usage<a class="anchor" href="#5-real-project-usage-5" aria-label="Link">#</a></h5>
+<h6 id="scenario-storing-json-payloads-in-sql-server-columns">Scenario: Storing JSON Payloads in SQL Server Columns<a class="anchor" href="#scenario-storing-json-payloads-in-sql-server-columns" aria-label="Link">#</a></h6>
+<p>In a multi-tenant application, tenant configuration flags vary wildly. Instead of creating 50 nullable columns, EF Core 8+ allows mapping a C# object directly to a SQL Server <code>json</code> column type using Owned Entities or Value Converters (<code>ToJson()</code>):</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">modelBuilder.Entity&lt;Tenant&gt;().OwnsOne(t =&gt; t.Settings, builder =&gt; {
+    builder.ToJson(); // Maps Settings object into a native SQL JSON column
+});</code></pre></div>
+<hr>
+<h5 id="6-frequently-asked-interview-questions-5">6. Frequently Asked Interview Questions<a class="anchor" href="#6-frequently-asked-interview-questions-5" aria-label="Link">#</a></h5>
+<h6 id="q1-what-is-the-difference-between-data-annotations-and-fluent-api">Q1: What is the difference between Data Annotations and Fluent API? ⭐⭐⭐⭐<a class="anchor" href="#q1-what-is-the-difference-between-data-annotations-and-fluent-api" aria-label="Link">#</a></h6>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"Data Annotations use C# attributes directly on entity properties (e.g. <code>[Required]</code>, <code>[MaxLength]</code>). Fluent API configures models inside <code>OnModelCreating</code>. Fluent API is preferred in enterprise architecture because it keeps domain entities clean of persistence attributes and supports complex configurations that annotations cannot express."</p></blockquote>
+<hr>
+<h5 id="7-follow-up-questions-interviewers-commonly-ask-5">7. Follow-up Questions Interviewers Commonly Ask<a class="anchor" href="#7-follow-up-questions-interviewers-commonly-ask-5" aria-label="Link">#</a></h5>
+<h6 id="q1-what-are-ef-core-8-complex-types-and-how-do-they-differ-from-owned-types">Q1: What are EF Core 8+ Complex Types, and how do they differ from Owned Types? ⭐⭐⭐⭐<a class="anchor" href="#q1-what-are-ef-core-8-complex-types-and-how-do-they-differ-from-owned-types" aria-label="Link">#</a></h6>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"Complex Types (<code>[ComplexType]</code>) represent true Value Objects in Domain-Driven Design. Unlike Owned Types, Complex Types do not require a hidden primary key, cannot exist as separate tables, and offer value-like semantics flattened into the host entity's table."</p></blockquote>
+<hr>
+<h5 id="8-advanced-concepts-5">8. Advanced Concepts<a class="anchor" href="#8-advanced-concepts-5" aria-label="Link">#</a></h5>
+<ul><li><strong>Delete Behaviors</strong>: <code>Cascade</code> (deletes children), <code>Restrict</code> (throws error if children exist), <code>SetNull</code> (sets FK to null).</li></ul>
+<hr>
+<h5 id="9-tricky--situational-questions-5">9. Tricky / Situational Questions<a class="anchor" href="#9-tricky--situational-questions-5" aria-label="Link">#</a></h5>
+<h6 id="scenario-question-5">Scenario Question:<a class="anchor" href="#scenario-question-5" aria-label="Link">#</a></h6>
+<p><em>"What happens to SQL Index Seeks if you apply a custom C# ValueConverter to convert a string property to uppercase before saving?"</em></p>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"If a ValueConverter applies non-standard transformations, SQL Server may be unable to perform <strong>Index Seeks</strong> on that column, resulting in full table scans. Keep Value Converters deterministic and index-friendly."</p></blockquote>
+<hr>
+<h5 id="10-best-practices-5">10. Best Practices<a class="anchor" href="#10-best-practices-5" aria-label="Link">#</a></h5>
+<ol><li>Prefer Fluent API over Data Annotations for domain models.</li><li>Use EF Core 8+ <code>Complex Types</code> or <code>ToJson()</code> for DDD Value Objects.</li></ol>
+<hr>
+<h5 id="11-common-mistakes--production-tips-5">11. Common Mistakes &amp; Production Tips<a class="anchor" href="#11-common-mistakes--production-tips-5" aria-label="Link">#</a></h5>
+<ul><li>❌ Forgetting to specify <code>OnDelete(DeleteBehavior.Restrict)</code> on foreign keys in multi-relationship models, leading to SQL Server cascade path cycle errors during migrations.</li></ul>
+<hr>
+<h5 id="12-2-minute-revision-sheet-5">12. 2-Minute Revision Sheet<a class="anchor" href="#12-2-minute-revision-sheet-5" aria-label="Link">#</a></h5>
+<ul><li><strong>Fluent API</strong>: Centralized model building in <code>OnModelCreating</code>.</li><li><strong>Complex Types (EF8)</strong>: Value objects, no primary key, flattened columns.</li><li><strong>Value Converters</strong>: Maps C# types (enums, encrypted strings) to SQL types.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/efcore.md"><h3 id="topic-7-performance-optimization--bulk-execution">Topic 7: Performance Optimization &amp; Bulk Execution</h3><h5 id="1-overview-6">1. Overview<a class="anchor" href="#1-overview-6" aria-label="Link">#</a></h5>
+<p>EF Core performance optimization requires a combination of query-level techniques, change tracking management, and modern features like EF Core 7+ <strong>Bulk Operations</strong>.</p>
+<hr>
+<h5 id="2-fundamentals-6">2. Fundamentals<a class="anchor" href="#2-fundamentals-6" aria-label="Link">#</a></h5>
+<h6 id="top-10-optimization-techniques-summary">Top 10 Optimization Techniques Summary<a class="anchor" href="#top-10-optimization-techniques-summary" aria-label="Link">#</a></h6>
+<p>| # | Technique | Mechanism / Benefit | Impact Level |
+| :-: | :--- | :--- | :--- |
+| <strong>1</strong> | <strong><code>AsNoTracking()</code></strong> | Disables Change Tracker &amp; snapshot creation for read-only queries | 🚀 30% Faster |
+| <strong>2</strong> | <strong>Projection (<code>.Select()</code>)</strong> | Fetches only required columns into DTOs instead of <code>SELECT *</code> | 🚀 High Network/RAM |
+| <strong>3</strong> | <strong>Avoid $N+1$ &amp; Use <code>.AsSplitQuery()</code></strong> | Uses <code>.Include()</code> or <code>.AsSplitQuery()</code> to prevent Cartesian explosion | 🚀 High DB Load |
+| <strong>4</strong> | <strong>Bulk Execution (<code>ExecuteUpdate</code>/<code>Delete</code>)</strong> | EF Core 7+ direct SQL updates bypassing memory tracking | 🚀 100x Faster |
+| <strong>5</strong> | <strong><code>DbContextPool</code></strong> | Reuses <code>DbContext</code> instances to reduce memory allocations | ⚡ 20% Throughput |
+| <strong>6</strong> | <strong>Pagination (<code>Skip</code>/<code>Take</code>)</strong> | Applies <code>OFFSET-FETCH</code> at database level | 🚀 High |
+| <strong>7</strong> | <strong><code>DbSet.Find()</code> for PK Lookups</strong> | Checks local <code>ChangeTracker</code> cache first before hitting SQL Server | ⚡ Medium |
+| <strong>8</strong> | <strong>Compiled Queries (<code>EF.CompileAsyncQuery</code>)</strong> | Pre-compiles LINQ expression trees for hot-path queries | ⚡ Medium |
+| <strong>9</strong> | <strong>Asynchronous Execution</strong> | Uses <code>ToListAsync()</code> to free web worker threads | ⚡ High Scalability |
+| <strong>10</strong> | <strong>Database Indexing &amp; Raw SQL</strong> | Ensure SQL Server index coverage; fallback to <code>FromSqlInterpolated</code> | 🚀 High |</p>
+<hr>
+<h5 id="3-internal-working-bulk-operations-ef-core-7">3. Internal Working: Bulk Operations (EF Core 7+)<a class="anchor" href="#3-internal-working-bulk-operations-ef-core-7" aria-label="Link">#</a></h5>
+<p>Prior to EF Core 7, updating 10,000 rows required loading 10,000 entities into C# memory, snapshotting them, and executing 10,000 SQL UPDATE statements.</p>
+<p>EF Core 7+ <code>ExecuteUpdateAsync</code> executes <strong>1 single direct SQL statement on SQL Server</strong>:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">C# Code: context.Products.Where(p =&gt; p.CategoryId == 5).ExecuteUpdateAsync(...)
+                             │
+                             ▼
+Direct T-SQL Emitted: UPDATE [Products] SET [Price] = [Price] * 1.10 WHERE [CategoryId] = 5;
+(Bypasses C# RAM, Materialization, and Change Tracker completely!)</code></pre></div>
+<hr>
+<h5 id="4-simple-code-examples-6">4. Simple Code Examples<a class="anchor" href="#4-simple-code-examples-6" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// 1. Bulk Update (EF Core 7+)
+await context.Products
+    .Where(p =&gt; p.CategoryId == 5)
+    .ExecuteUpdateAsync(s =&gt; s.SetProperty(p =&gt; p.Price, p =&gt; p.Price * 1.10m));
+
+// 2. Bulk Delete (EF Core 7+)
+await context.Orders
+    .Where(o =&gt; o.CreatedDate &lt; DateTime.UtcNow.AddYears(-5))
+    .ExecuteDeleteAsync();
+
+// 3. Server-Side Pagination
+var pagedProducts = await context.Products
+    .AsNoTracking()
+    .OrderBy(p =&gt; p.Id)
+    .Skip(20)
+    .Take(10)
+    .ToListAsync();
+// SQL: SELECT ... OFFSET 20 ROWS FETCH NEXT 10 ROWS ONLY;</code></pre></div>
+<hr>
+<h5 id="5-real-project-usage-6">5. Real Project Usage<a class="anchor" href="#5-real-project-usage-6" aria-label="Link">#</a></h5>
+<h6 id="scenario-nightly-batch-processing-optimization">Scenario: Nightly Batch Processing Optimization<a class="anchor" href="#scenario-nightly-batch-processing-optimization" aria-label="Link">#</a></h6>
+<p>A daily batch job updated order statuses for 50,000 completed shipments. The old implementation took <strong>14 minutes</strong> and caused severe high memory consumption. Rewriting the update logic to use <code>ExecuteUpdateAsync</code> reduced execution time to <strong>1.2 seconds</strong> with zero memory allocations.</p>
+<hr>
+<h5 id="6-frequently-asked-interview-questions-6">6. Frequently Asked Interview Questions<a class="anchor" href="#6-frequently-asked-interview-questions-6" aria-label="Link">#</a></h5>
+<h6 id="q1-how-do-executeupdate-and-executedelete-differ-from-savechangesasync">Q1: How do <code>ExecuteUpdate</code> and <code>ExecuteDelete</code> differ from <code>SaveChangesAsync()</code>? ⭐⭐⭐⭐⭐<a class="anchor" href="#q1-how-do-executeupdate-and-executedelete-differ-from-savechangesasync" aria-label="Link">#</a></h6>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"<code>SaveChangesAsync()</code> requires loading entities into C# memory, tracking their state in the <code>ChangeTracker</code>, and executing batched SQL statements. <code>ExecuteUpdate</code> and <code>ExecuteDelete</code> (introduced in EF Core 7) execute bulk SQL statements <strong>directly against the database in a single SQL execution</strong>, completely bypassing entity materialization and the <code>ChangeTracker</code>."</p></blockquote>
+<hr>
+<h5 id="7-follow-up-questions-interviewers-commonly-ask-6">7. Follow-up Questions Interviewers Commonly Ask<a class="anchor" href="#7-follow-up-questions-interviewers-commonly-ask-6" aria-label="Link">#</a></h5>
+<h6 id="q1-what-is-a-trade-off-when-using-executeupdateasync">Q1: What is a trade-off when using <code>ExecuteUpdateAsync</code>? ⭐⭐⭐⭐<a class="anchor" href="#q1-what-is-a-trade-off-when-using-executeupdateasync" aria-label="Link">#</a></h6>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"Because <code>ExecuteUpdateAsync</code> bypasses the <code>ChangeTracker</code>, it does not automatically update in-memory entity objects, nor does it trigger EF Core Change Tracker events, interceptors, or optimistic concurrency check tokens (<code>RowVersion</code>)."</p></blockquote>
+<hr>
+<h5 id="8-advanced-concepts-6">8. Advanced Concepts<a class="anchor" href="#8-advanced-concepts-6" aria-label="Link">#</a></h5>
+<ul><li><strong>Compiled Queries (<code>EF.CompileAsyncQuery</code>)</strong>: Pre-compiles LINQ AST expression trees to eliminate translation overhead for high-frequency queries.</li></ul>
+<hr>
+<h5 id="9-tricky--situational-questions-6">9. Tricky / Situational Questions<a class="anchor" href="#9-tricky--situational-questions-6" aria-label="Link">#</a></h5>
+<h6 id="scenario-question-6">Scenario Question:<a class="anchor" href="#scenario-question-6" aria-label="Link">#</a></h6>
+<p><em>"How do you execute raw SQL queries safely without risking SQL Injection?"</em></p>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"Use <code>FromSqlInterpolated($&quot;SELECT * FROM Users WHERE Email = {email}&quot;)</code>. EF Core treats string interpolation parameters in <code>FromSqlInterpolated</code> as parameterized <code>DbParameter</code> objects, rendering it completely immune to SQL Injection."</p></blockquote>
+<hr>
+<h5 id="10-best-practices-6">10. Best Practices<a class="anchor" href="#10-best-practices-6" aria-label="Link">#</a></h5>
+<ol><li>Use <code>AsNoTracking()</code> for all read queries.</li><li>Use <code>ExecuteUpdate</code>/<code>ExecuteDelete</code> for batch data operations.</li></ol>
+<hr>
+<h5 id="11-common-mistakes--production-tips-6">11. Common Mistakes &amp; Production Tips<a class="anchor" href="#11-common-mistakes--production-tips-6" aria-label="Link">#</a></h5>
+<ul><li>❌ Calling <code>.ToList()</code> before <code>.Skip()</code> and <code>.Take()</code> (causes client-side pagination).</li><li>💡 <strong>Production Tip</strong>: Monitor slow queries using SQL Server Extended Events or Application Insights.</li></ul>
+<hr>
+<h5 id="12-2-minute-revision-sheet-6">12. 2-Minute Revision Sheet<a class="anchor" href="#12-2-minute-revision-sheet-6" aria-label="Link">#</a></h5>
+<ul><li><strong>Top Optimizations</strong>: <code>AsNoTracking()</code>, Projection (<code>.Select()</code>), Server Pagination.</li><li><strong>Bulk Execution</strong>: <code>ExecuteUpdateAsync</code> / <code>ExecuteDeleteAsync</code> execute 1 SQL statement directly.</li><li><strong>Raw SQL</strong>: <code>FromSqlInterpolated</code> is parameterized and SQL-injection safe.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/efcore.md"><h3 id="topic-10-high-frequency-linq-query-interview-problems">Topic 10: High-Frequency LINQ Query Interview Problems</h3><h5 id="problem-1-filter-students-with-marks--80">📌 Problem 1: Filter Students with Marks &gt; 80<a class="anchor" href="#problem-1-filter-students-with-marks--80" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">var students = new List&lt;Student&gt;
+{
+    new Student { Id = 1, Name = &quot;Rahul&quot;, Marks = 85, Dept = &quot;IT&quot; },
+    new Student { Id = 2, Name = &quot;Priya&quot;, Marks = 72, Dept = &quot;CS&quot; },
+    new Student { Id = 3, Name = &quot;Amit&quot;,  Marks = 90, Dept = &quot;IT&quot; }
+};
+
+// LINQ Query
+var topStudents = students
+    .Where(s =&gt; s.Marks &gt; 80)
+    .Select(s =&gt; new { s.Name, s.Marks })
+    .ToList();
+
+// Output:
+// Rahul -&gt; 85
+// Amit -&gt; 90</code></pre></div>
+<hr>
+<h5 id="problem-2-find-duplicate-records-eg-duplicate-emails">📌 Problem 2: Find Duplicate Records (e.g. Duplicate Emails)<a class="anchor" href="#problem-2-find-duplicate-records-eg-duplicate-emails" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">var emails = new List&lt;string&gt; 
+{ 
+    &quot;user@test.com&quot;, &quot;admin@test.com&quot;, &quot;user@test.com&quot;, &quot;admin@test.com&quot;, &quot;user@test.com&quot; 
+};
+
+// LINQ Query
+var duplicates = emails
+    .GroupBy(e =&gt; e)
+    .Where(g =&gt; g.Count() &gt; 1)
+    .Select(g =&gt; new { Email = g.Key, Count = g.Count() })
+    .ToList();
+
+// Output:
+// user@test.com appears 3 times
+// admin@test.com appears 2 times</code></pre></div>
+<hr>
+<h5 id="problem-3-department-wise-salary--aggregate-calculations">📌 Problem 3: Department-Wise Salary &amp; Aggregate Calculations<a class="anchor" href="#problem-3-department-wise-salary--aggregate-calculations" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">var employees = new List&lt;Employee&gt;
+{
+    new Employee { Id = 1, Name = &quot;Alice&quot;,   Dept = &quot;IT&quot;,    Salary = 80000 },
+    new Employee { Id = 2, Name = &quot;Bob&quot;,     Dept = &quot;IT&quot;,    Salary = 90000 },
+    new Employee { Id = 3, Name = &quot;Charlie&quot;, Dept = &quot;HR&quot;,    Salary = 60000 }
+};
+
+// LINQ Query
+var deptStats = employees
+    .GroupBy(e =&gt; e.Dept)
+    .Select(g =&gt; new
+    {
+        Department = g.Key,
+        Count = g.Count(),
+        TotalSalary = g.Sum(e =&gt; e.Salary),
+        AvgSalary = g.Average(e =&gt; e.Salary),
+        MaxSalary = g.Max(e =&gt; e.Salary)
+    })
+    .ToList();
+
+// Output:
+// Dept: IT | Count: 2 | Total: ₹170000 | Avg: ₹85000.00 | Max: ₹90000
+// Dept: HR | Count: 1 | Total: ₹60000  | Avg: ₹60000.00 | Max: ₹60000</code></pre></div>
+<hr>
+<h5 id="problem-4-find-highest-paid-employee-in-each-department">📌 Problem 4: Find Highest Paid Employee in Each Department<a class="anchor" href="#problem-4-find-highest-paid-employee-in-each-department" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">var highestPaidPerDept = employees
+    .GroupBy(e =&gt; e.Dept)
+    .Select(g =&gt; g.OrderByDescending(e =&gt; e.Salary).FirstOrDefault())
+    .ToList();
+
+// Output:
+// IT -&gt; Bob (₹90000)
+// HR -&gt; Charlie (₹60000)</code></pre></div>
+<hr>
+<h5 id="problem-5-frequency-count-of-characters-in-a-string">📌 Problem 5: Frequency Count of Characters in a String<a class="anchor" href="#problem-5-frequency-count-of-characters-in-a-string" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">string text = &quot;interview&quot;;
+
+var charFrequency = text
+    .GroupBy(c =&gt; c)
+    .Select(g =&gt; new { Character = g.Key, Count = g.Count() })
+    .OrderByDescending(g =&gt; g.Count);
+
+// Output:
+// &#x27;i&#x27; : 2
+// &#x27;e&#x27; : 2
+// &#x27;n&#x27; : 1
+// ...</code></pre></div>
+<hr>
+<h5 id="problem-6-left-outer-join-students--departments">📌 Problem 6: Left Outer Join (Students &amp; Departments)<a class="anchor" href="#problem-6-left-outer-join-students--departments" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">var leftJoinQuery = from s in students
+                    join d in departments on s.DeptId equals d.Id into deptGroup
+                    from d in deptGroup.DefaultIfEmpty()
+                    select new
+                    {
+                        StudentName = s.Name,
+                        DepartmentName = d != null ? d.Name : &quot;No Department&quot;
+                    };
+
+// Output:
+// Rahul -&gt; IT
+// Karan -&gt; No Department</code></pre></div></div>
+<div class="lesson-explanation prose"><h3 id="example-1-a-bounded-tenant-scoped-keyset-read">Example 1: a bounded tenant-scoped keyset read<a class="anchor" href="#example-1-a-bounded-tenant-scoped-keyset-read" aria-label="Link">#</a></h3>
+<p>Assume Orders has a monotonically ordered long Id, TenantId, CreatedAt, and Total. A page returns only DTO columns, constrains the tenant before pagination, and uses an index suited to the predicate/order.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using Microsoft.EntityFrameworkCore;
+
+public sealed record OrderRow(long Id, DateTimeOffset CreatedAt, decimal Total);
+
+public static async Task&lt;List&lt;OrderRow&gt;&gt; ReadPageAsync(
+    AppDbContext db, Guid tenantId, long afterId, int size, CancellationToken ct)
+{
+    if (size &lt; 1 || size &gt; 100) throw new ArgumentOutOfRangeException(nameof(size));
+    return await db.Orders.AsNoTracking()
+        .Where(order =&gt; order.TenantId == tenantId &amp;&amp; order.Id &gt; afterId)
+        .OrderBy(order =&gt; order.Id)
+        .Select(order =&gt; new OrderRow(order.Id, order.CreatedAt, order.Total))
+        .Take(size)
+        .ToListAsync(ct);
+}</code></pre></div>
+<p>Consider a composite index beginning with TenantId and Id, then inspect the actual plan and required included columns. Keyset pagination avoids repeatedly skipping a growing prefix, but does not provide arbitrary page-number jumps. If ordering by CreatedAt, add Id as a tie-breaker and carry both values in the cursor. A cursor must not let callers escape the authorized tenant. Concurrent inserts/deletes can affect which rows appear; stable ordering is not automatically a point-in-time snapshot.</p>
+<blockquote class="note-quote callout-gotcha"><p>Projection into a DTO containing only scalar values does not materialize tracked entities. AsNoTracking communicates intent here, but its performance effect differs from an entity-heavy Include query. If an anonymous/DTO projection contains actual entity instances, tracking can still occur unless disabled.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>Three separate performance budgets</h3><p class="viz-sub">Improve the expensive layer before selecting an optimization.</p><div class="grid-3"><div class="mini-card a"><h4>Database</h4>Plan, indexes, locks, row counts, consistency.</div><div class="mini-card p"><h4>Transfer</h4>Columns, related-row amplification, round trips.</div><div class="mini-card g"><h4>Application</h4>Materialization, tracking, allocations, context setup.</div></div></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">Why is a scoped DbContext not a request-wide transaction?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Scope controls object lifetime, not the transaction boundary of every operation. A context can execute multiple queries and SaveChanges calls, with separate implicit transactions. Explicit transactions/isolation may be needed for a multi-step invariant. Contexts also cannot perform concurrent operations safely.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Lifetime → atomic boundary → concurrency.</em> "I share a unit-of-work context where appropriate, but identify precisely what must commit together. I do not infer transactional consistency from dependency injection." Give a two-save example.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>How do jobs obtain a context?</strong> Use an owned scope or context factory.</li><li><strong>Is connection pooling the same as context pooling?</strong> No; they reuse different resources.</li><li><strong>Can a retry repeat external sends?</strong> Yes; keep them idempotent or use an outbox.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">How do you diagnose a slow EF Core endpoint?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Inspect generated SQL, actual plans, rows/columns transferred, and the number of database round trips. Apply tenant predicates and bounded ordered pagination before materializing. Prefer a DTO projection when callers do not need entities. Only then measure tracking, pooling, or compiled-query overhead.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Evidence → query shape → plan → measured change.</em> "I look for N+1, a table scan, or joined-row amplification before blaming EF. I compare p95 latency and database work after the targeted change." Avoid universal speedup claims.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does Include always mean one query?</strong> No; split-query settings change execution.</li><li><strong>Does Single enforce database uniqueness?</strong> No; create a constraint/index.</li><li><strong>Does AsNoTracking route to a replica?</strong> No; routing requires configured connections/services.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Concurrent writes, migrations and database tests</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">A write must protect the version the editor actually saw. Connect that check to transaction boundaries, deployment ordering and tests against the database behavior you depend on.</p>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/efcore.md"><h3 id="topic-6-ef-core-migrations--production-deployment">Topic 6: EF Core Migrations &amp; Production Deployment</h3><h5 id="1-overview-7">1. Overview<a class="anchor" href="#1-overview-7" aria-label="Link">#</a></h5>
+<p>Migrations provide version control for database schemas. They keep your C# model classes and SQL database tables synchronized over time. Deploying migrations safely to Production without downtime or data loss is a key responsibility of a Senior Backend Developer.</p>
+<hr>
+<h5 id="2-fundamentals-7">2. Fundamentals<a class="anchor" href="#2-fundamentals-7" aria-label="Link">#</a></h5>
+<h6 id="what-it-is-3">What it is<a class="anchor" href="#what-it-is-3" aria-label="Link">#</a></h6>
+<p>Auto-generated C# code files (<code>Up</code> and <code>Down</code> methods) created by EF Core CLI tools that inspect C# model changes and generate SQL DDL statements.</p>
+<h6 id="why-we-use-it-2">Why we use it<a class="anchor" href="#why-we-use-it-2" aria-label="Link">#</a></h6>
+<p>To evolve database schemas incrementally while preserving existing production data, eliminating manual <code>ALTER TABLE</code> SQL scripts.</p>
+<hr>
+<h5 id="3-internal-working-__efmigrationshistory-table">3. Internal Working: <code>__EFMigrationsHistory</code> Table<a class="anchor" href="#3-internal-working-__efmigrationshistory-table" aria-label="Link">#</a></h5>
+<p>EF Core tracks applied migrations in a system table named <code>__EFMigrationsHistory</code> inside your SQL database:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">  1. Developer runs &#x27;dotnet ef database update&#x27;
+             │
+             ▼
+  2. EF Core queries SQL Table &#x27;__EFMigrationsHistory&#x27;
+             │
+             ▼
+  3. Compares DB applied list vs project C# Migration files
+             │
+             ▼
+  4. Executes ONLY unapplied Migration Up() methods
+             │
+             ▼
+  5. Inserts new MigrationId row into &#x27;__EFMigrationsHistory&#x27;</code></pre></div>
+<hr>
+<h5 id="4-simple-code-examples-7">4. Simple Code Examples<a class="anchor" href="#4-simple-code-examples-7" aria-label="Link">#</a></h5>
+<h6 id="cli-commands-quick-reference">CLI Commands Quick Reference<a class="anchor" href="#cli-commands-quick-reference" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-bash">Bash</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-bash"># Add a new migration
+dotnet ef migrations add AddStudentEmail -o Data/Migrations
+
+# Update local development database
+dotnet ef database update
+
+# Generate Idempotent SQL Script for CI/CD Production Deployment
+dotnet ef migrations script --idempotent -o production_script.sql</code></pre></div>
+<hr>
+<h5 id="5-real-project-usage-7">5. Real Project Usage<a class="anchor" href="#5-real-project-usage-7" aria-label="Link">#</a></h5>
+<h6 id="scenario-why-databasemigrate-on-startup-fails-in-production">Scenario: Why <code>Database.Migrate()</code> on Startup Fails in Production<a class="anchor" href="#scenario-why-databasemigrate-on-startup-fails-in-production" aria-label="Link">#</a></h6>
+<p>In a Kubernetes or Azure App Service deployment with 5 container instances starting simultaneously:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ DANGEROUS IN PRODUCTION!
+var app = builder.Build();
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService&lt;AppDbContext&gt;();
+    db.Database.Migrate(); // Race condition! All 5 pods run DDL concurrently!
+}</code></pre></div>
+<blockquote class="note-quote"><p>💥 <strong>What breaks</strong>: Multiple pods attempt concurrent <code>ALTER TABLE</code> commands, causing database schema deadlocks, table corruption, or application startup crashes.</p>
+<p>✅ <strong>Production Solution</strong>: Execute <strong>Idempotent SQL Scripts</strong> (<code>dotnet ef migrations script --idempotent</code>) inside your CI/CD pipeline (Azure DevOps / GitHub Actions) before rolling out new application code!</p></blockquote>
+<hr>
+<h5 id="6-frequently-asked-interview-questions-7">6. Frequently Asked Interview Questions<a class="anchor" href="#6-frequently-asked-interview-questions-7" aria-label="Link">#</a></h5>
+<h6 id="q1-how-do-you-safely-deploy-ef-core-migrations-to-production">Q1: How do you safely deploy EF Core Migrations to Production? ⭐⭐⭐⭐⭐<a class="anchor" href="#q1-how-do-you-safely-deploy-ef-core-migrations-to-production" aria-label="Link">#</a></h6>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"Never run <code>Database.Migrate()</code> on application startup in multi-instance production environments. Instead, generate <strong>Idempotent SQL Scripts</strong> using <code>dotnet ef migrations script --idempotent</code> in your CI/CD pipeline. These scripts wrap schema modifications in <code>IF NOT EXISTS</code> checks, allowing DBAs to review and execute schema upgrades safely before deploying application code."</p></blockquote>
+<hr>
+<h5 id="7-follow-up-questions-interviewers-commonly-ask-7">7. Follow-up Questions Interviewers Commonly Ask<a class="anchor" href="#7-follow-up-questions-interviewers-commonly-ask-7" aria-label="Link">#</a></h5>
+<h6 id="q1-what-is-an-idempotent-migration-script">Q1: What is an Idempotent Migration Script? ⭐⭐⭐⭐<a class="anchor" href="#q1-what-is-an-idempotent-migration-script" aria-label="Link">#</a></h6>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"An idempotent script is a SQL script that can be executed multiple times on any database environment without throwing errors or causing duplicate changes. EF Core generates them by checking <code>__EFMigrationsHistory</code> inline before executing each migration block."</p></blockquote>
+<hr>
+<h5 id="8-advanced-concepts-7">8. Advanced Concepts<a class="anchor" href="#8-advanced-concepts-7" aria-label="Link">#</a></h5>
+<ul><li><strong>Custom Migration Operations</strong>: You can write raw SQL inside <code>migrationBuilder.Sql(&quot;CREATE INDEX...&quot;)</code> within the migration <code>Up()</code> method.</li></ul>
+<hr>
+<h5 id="9-tricky--situational-questions-7">9. Tricky / Situational Questions<a class="anchor" href="#9-tricky--situational-questions-7" aria-label="Link">#</a></h5>
+<h6 id="scenario-question-7">Scenario Question:<a class="anchor" href="#scenario-question-7" aria-label="Link">#</a></h6>
+<p><em>"You accidentally deleted a migration file from your C# project, but it was already applied to the database. How do you fix it?"</em></p>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"Remove the corresponding row from the <code>__EFMigrationsHistory</code> table in SQL Server, or use <code>dotnet ef database update &lt;PreviousMigrationName&gt;</code> to sync the DB state before modifying migration files."</p></blockquote>
+<hr>
+<h5 id="10-best-practices-7">10. Best Practices<a class="anchor" href="#10-best-practices-7" aria-label="Link">#</a></h5>
+<ol><li>Generate Idempotent SQL scripts for production releases.</li><li>Review generated migration files before running <code>database update</code>.</li></ol>
+<hr>
+<h5 id="11-common-mistakes--production-tips-7">11. Common Mistakes &amp; Production Tips<a class="anchor" href="#11-common-mistakes--production-tips-7" aria-label="Link">#</a></h5>
+<ul><li>❌ Running <code>Database.EnsureCreated()</code> alongside Migrations (disables future migration tracking).</li><li>💡 <strong>Production Tip</strong>: Maintain backward-compatible schema changes (e.g. add new columns as nullable first) for zero-downtime deployments.</li></ul>
+<hr>
+<h5 id="12-2-minute-revision-sheet-7">12. 2-Minute Revision Sheet<a class="anchor" href="#12-2-minute-revision-sheet-7" aria-label="Link">#</a></h5>
+<ul><li><strong>Migrations</strong>: Git-like version control for SQL schemas.</li><li><strong><code>__EFMigrationsHistory</code></strong>: SQL system table tracking applied migrations.</li><li><strong>Production Golden Rule</strong>: Use <code>dotnet ef migrations script --idempotent</code> in CI/CD pipelines.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/efcore.md"><h3 id="topic-8-concurrency-control--database-transactions">Topic 8: Concurrency Control &amp; Database Transactions</h3><h5 id="1-overview-8">1. Overview<a class="anchor" href="#1-overview-8" aria-label="Link">#</a></h5>
+<p>In multi-user web applications, concurrent data updates can cause data corruption. EF Core supports <strong>Optimistic Concurrency Control</strong> (<code>RowVersion</code>) and explicit <strong>Database Transactions</strong> to guarantee data integrity.</p>
+<hr>
+<h5 id="2-fundamentals-8">2. Fundamentals<a class="anchor" href="#2-fundamentals-8" aria-label="Link">#</a></h5>
+<h6 id="optimistic-vs-pessimistic-concurrency">Optimistic vs Pessimistic Concurrency<a class="anchor" href="#optimistic-vs-pessimistic-concurrency" aria-label="Link">#</a></h6>
+<div class="table-wrap"><table><thead><tr><th>Feature</th><th>Optimistic Concurrency</th><th>Pessimistic Concurrency</th></tr></thead><tbody><tr><td><strong>Principle</strong></td><td>Assumes conflicts are rare. Checks version before write.</td><td>Assumes conflicts are frequent. Locks rows on read.</td></tr><tr><td><strong>Mechanism</strong></td><td><code>[Timestamp]</code> (<code>rowversion</code>) column in EF Core</td><td>SQL Locks (<code>UPDLOCK</code>, <code>FOR UPDATE</code>) via raw SQL</td></tr><tr><td><strong>Scalability</strong></td><td><strong>High</strong> (No DB locks held during user editing)</td><td>Low (DB locks hold open transactions)</td></tr><tr><td><strong>Best Used For</strong></td><td>Web APIs, REST endpoints, SaaS apps</td><td>High-contention financial ledger writes</td></tr></tbody></table></div>
+<hr>
+<h5 id="3-internal-working-optimistic-concurrency-with-rowversion">3. Internal Working: Optimistic Concurrency with <code>RowVersion</code><a class="anchor" href="#3-internal-working-optimistic-concurrency-with-rowversion" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">User A &amp; User B fetch Product (RowVersion = 0x0001)
+
+User A saves Price = $100:
+SQL: UPDATE Products SET Price = 100, RowVersion = 0x0002 WHERE Id = 1 AND RowVersion = 0x0001;
+Status: 1 Row Affected (Success!)
+
+User B tries to save Price = $120:
+SQL: UPDATE Products SET Price = 120, RowVersion = 0x0003 WHERE Id = 1 AND RowVersion = 0x0001;
+Status: 0 Rows Affected! (RowVersion already changed to 0x0002!)
+                                   │
+                                   ▼
+          EF Core Throws DbUpdateConcurrencyException!</code></pre></div>
+<hr>
+<h5 id="4-simple-code-examples-8">4. Simple Code Examples<a class="anchor" href="#4-simple-code-examples-8" aria-label="Link">#</a></h5>
+<h6 id="1-entity-definition-with-timestamp">1. Entity Definition with <code>[Timestamp]</code><a class="anchor" href="#1-entity-definition-with-timestamp" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Product
+{
+    public int Id { get; set; }
+    public string Name { get; set; }
+    public decimal Price { get; set; }
+
+    [Timestamp] // SQL Server byte[] rowversion column
+    public byte[] RowVersion { get; set; }
+}</code></pre></div>
+<h6 id="2-handling-dbupdateconcurrencyexception-client-wins-strategy">2. Handling <code>DbUpdateConcurrencyException</code> (Client Wins Strategy)<a class="anchor" href="#2-handling-dbupdateconcurrencyexception-client-wins-strategy" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">try
+{
+    await context.SaveChangesAsync();
+}
+catch (DbUpdateConcurrencyException ex)
+{
+    var entry = ex.Entries.Single();
+    var databaseValues = await entry.GetDatabaseValuesAsync();
+
+    if (databaseValues == null)
+    {
+        throw new Exception(&quot;Entity was deleted by another user.&quot;);
+    }
+
+    // Refresh original values with current DB values and retry save
+    entry.OriginalValues.SetProperties(databaseValues);
+    await context.SaveChangesAsync();
+}</code></pre></div>
+<h6 id="3-explicit-transaction-execution-strategy">3. Explicit Transaction Execution Strategy<a class="anchor" href="#3-explicit-transaction-execution-strategy" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">var strategy = context.Database.CreateExecutionStrategy();
+
+await strategy.ExecuteAsync(async () =&gt;
+{
+    using var transaction = await context.Database.BeginTransactionAsync();
+    try
+    {
+        accountA.Balance -= 100;
+        await context.SaveChangesAsync();
+
+        accountB.Balance += 100;
+        await context.SaveChangesAsync();
+
+        await transaction.CommitAsync();
+    }
+    catch
+    {
+        await transaction.RollbackAsync();
+        throw;
+    }
+});</code></pre></div>
+<hr>
+<h5 id="5-real-project-usage-8">5. Real Project Usage<a class="anchor" href="#5-real-project-usage-8" aria-label="Link">#</a></h5>
+<h6 id="scenario-financial-wallet-transfer-with-connection-resiliency">Scenario: Financial Wallet Transfer with Connection Resiliency<a class="anchor" href="#scenario-financial-wallet-transfer-with-connection-resiliency" aria-label="Link">#</a></h6>
+<p>In a banking microservice configured with SQL Server connection resiliency (<code>EnableRetryOnFailure</code>), attempting to execute <code>context.Database.BeginTransactionAsync()</code> directly throws an exception because EF Core cannot guarantee transaction retry safety without wrapping the block in an <code>ExecutionStrategy</code>. Wrapping explicit transactions inside <code>CreateExecutionStrategy().ExecuteAsync(...)</code> ensures retry safety during transient network failures.</p>
+<hr>
+<h5 id="6-frequently-asked-interview-questions-8">6. Frequently Asked Interview Questions<a class="anchor" href="#6-frequently-asked-interview-questions-8" aria-label="Link">#</a></h5>
+<h6 id="q1-how-does-ef-core-handle-optimistic-concurrency">Q1: How does EF Core handle Optimistic Concurrency? ⭐⭐⭐⭐⭐<a class="anchor" href="#q1-how-does-ef-core-handle-optimistic-concurrency" aria-label="Link">#</a></h6>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"EF Core uses a concurrency token property, typically configured with the <code>[Timestamp]</code> attribute which maps to a SQL Server <code>rowversion</code> column. When updating an entity, EF Core includes the original <code>RowVersion</code> in the SQL <code>WHERE</code> clause (<code>WHERE Id = @id AND RowVersion = @rowVersion</code>). If another user updated the row in the meantime, 0 rows are modified, and EF Core throws a <code>DbUpdateConcurrencyException</code>."</p></blockquote>
+<hr>
+<h5 id="7-follow-up-questions-interviewers-commonly-ask-8">7. Follow-up Questions Interviewers Commonly Ask<a class="anchor" href="#7-follow-up-questions-interviewers-commonly-ask-8" aria-label="Link">#</a></h5>
+<h6 id="q1-how-do-you-execute-explicit-transactions-when-enableretryonfailure-is-enabled">Q1: How do you execute explicit transactions when <code>EnableRetryOnFailure()</code> is enabled? ⭐⭐⭐⭐<a class="anchor" href="#q1-how-do-you-execute-explicit-transactions-when-enableretryonfailure-is-enabled" aria-label="Link">#</a></h6>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"You must wrap the explicit transaction block inside <code>context.Database.CreateExecutionStrategy().ExecuteAsync(async () =&gt; { ... })</code>. This allows EF Core's retry strategy to re-run the entire transaction block if a transient database failure occurs."</p></blockquote>
+<hr>
+<h5 id="8-advanced-concepts-8">8. Advanced Concepts<a class="anchor" href="#8-advanced-concepts-8" aria-label="Link">#</a></h5>
+<ul><li><strong>Savepoints (<code>CreateSavepointAsync</code>)</strong>: Allows partial rollbacks within a transaction without rolling back the entire transaction.</li></ul>
+<hr>
+<h5 id="9-tricky--situational-questions-8">9. Tricky / Situational Questions<a class="anchor" href="#9-tricky--situational-questions-8" aria-label="Link">#</a></h5>
+<h6 id="scenario-question-8">Scenario Question:<a class="anchor" href="#scenario-question-8" aria-label="Link">#</a></h6>
+<p><em>"How can two separate <code>DbContext</code> instances share the exact same database transaction?"</em></p>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"You open the transaction on the first context (<code>var tx = await context1.Database.BeginTransactionAsync()</code>) and then pass the underlying <code>DbTransaction</code> to the second context using <code>await context2.Database.UseTransactionAsync(tx.GetDbTransaction())</code>."</p></blockquote>
+<hr>
+<h5 id="10-best-practices-8">10. Best Practices<a class="anchor" href="#10-best-practices-8" aria-label="Link">#</a></h5>
+<ol><li>Use Optimistic Concurrency (<code>[Timestamp]</code>) for Web APIs.</li><li>Always use <code>CreateExecutionStrategy()</code> when combining explicit transactions with connection resiliency.</li></ol>
+<hr>
+<h5 id="11-common-mistakes--production-tips-8">11. Common Mistakes &amp; Production Tips<a class="anchor" href="#11-common-mistakes--production-tips-8" aria-label="Link">#</a></h5>
+<ul><li>❌ Catching <code>DbUpdateConcurrencyException</code> and silently swallowing it without resolving state.</li><li>💡 <strong>Production Tip</strong>: Use SQL Server Snapshot Isolation to prevent readers from blocking writers.</li></ul>
+<hr>
+<h5 id="12-2-minute-revision-sheet-8">12. 2-Minute Revision Sheet<a class="anchor" href="#12-2-minute-revision-sheet-8" aria-label="Link">#</a></h5>
+<ul><li><strong>Optimistic Concurrency</strong>: Uses <code>[Timestamp]</code> (<code>rowversion</code>). Throws <code>DbUpdateConcurrencyException</code>.</li><li><strong>Transactions</strong>: <code>SaveChangesAsync()</code> is implicitly transactional.</li><li><strong>Resiliency Rule</strong>: Always wrap explicit transactions in <code>CreateExecutionStrategy().ExecuteAsync()</code>.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/efcore.md"><h3 id="topic-9-database-testing-strategies--architectural-patterns">Topic 9: Database Testing Strategies &amp; Architectural Patterns</h3><h5 id="1-overview-9">1. Overview<a class="anchor" href="#1-overview-9" aria-label="Link">#</a></h5>
+<p>Testing data access code requires choosing the right database provider strategy (<code>InMemory</code> vs SQLite vs <code>Testcontainers</code>). Additionally, Senior Engineers must understand the architectural debate surrounding the <strong>Repository Pattern over EF Core</strong>.</p>
+<hr>
+<h5 id="2-fundamentals-9">2. Fundamentals<a class="anchor" href="#2-fundamentals-9" aria-label="Link">#</a></h5>
+<h6 id="database-testing-strategies-matrix">Database Testing Strategies Matrix<a class="anchor" href="#database-testing-strategies-matrix" aria-label="Link">#</a></h6>
+<div class="table-wrap"><table><thead><tr><th>Strategy</th><th>Speed</th><th>Real SQL Server Behavior</th><th>Recommended Use Case</th></tr></thead><tbody><tr><td><strong><code>InMemory</code> Provider</strong></td><td>⚡ Blazing Fast</td><td>❌ <strong>Does NOT behave like SQL</strong> (Ignores FK constraints &amp; transactions)</td><td>❌ Discouraged for integration tests</td></tr><tr><td><strong>SQLite In-Memory</strong></td><td>⚡ Fast</td><td>🛡️ Relational Engine</td><td>Lightweight Unit/Integration tests</td></tr><tr><td><strong>Testcontainers (.NET)</strong></td><td>🐢 Slower (Docker)</td><td>✅ <strong>100% Real SQL Server</strong></td><td>✅ <strong>Gold Standard for Integration Testing</strong></td></tr></tbody></table></div>
+<hr>
+<h5 id="3-internal-working-the-repository-pattern-debate">3. Internal Working: The Repository Pattern Debate<a class="anchor" href="#3-internal-working-the-repository-pattern-debate" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Traditional Repository Pattern (Over-abstraction):
+Controller ──► IRepository&lt;T&gt; ──► DbContext ──► DbSet&lt;T&gt; ──► SQL Database
+
+Modern Query Service / Specification Pattern:
+Controller / Handler ──► Query Service / MediatR ──► DbContext (Direct IQueryable) ──► SQL Database</code></pre></div>
+<h6 id="why-wrapping-ef-core-in-a-generic-irepository-is-often-an-anti-pattern">Why wrapping EF Core in a Generic <code>IRepository&lt;T&gt;</code> is often an Anti-Pattern:<a class="anchor" href="#why-wrapping-ef-core-in-a-generic-irepository-is-often-an-anti-pattern" aria-label="Link">#</a></h6>
+<ol><li><code>DbContext</code> is already a <strong>Unit of Work</strong>.</li><li><code>DbSet&lt;T&gt;</code> is already a <strong>Repository</strong>.</li><li>Generic repositories often obscure LINQ capabilities, forcing developers to return <code>IEnumerable</code> (causing memory bugs) or expose raw <code>IQueryable</code> anyway (invalidating the abstraction).</li></ol>
+<hr>
+<h5 id="4-simple-code-examples-9">4. Simple Code Examples<a class="anchor" href="#4-simple-code-examples-9" aria-label="Link">#</a></h5>
+<h6 id="testcontainers-integration-test-example-net-8">Testcontainers Integration Test Example (.NET 8+)<a class="anchor" href="#testcontainers-integration-test-example-net-8" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class CustomerRepositoryTests : IAsyncLifetime
+{
+    private readonly MsSqlContainer _dbContainer = new MsSqlBuilder().Build();
+
+    public async Task InitializeAsync() =&gt; await _dbContainer.StartAsync();
+    public async Task DisposeAsync() =&gt; await _dbContainer.DisposeAsync();
+
+    [Fact]
+    public async Task Should_Save_Customer_To_Real_SqlServer()
+    {
+        var options = new DbContextOptionsBuilder&lt;AppDbContext&gt;()
+            .UseSqlServer(_dbContainer.GetConnectionString())
+            .Options;
+
+        using var context = new AppDbContext(options);
+        await context.Database.EnsureCreatedAsync();
+
+        context.Customers.Add(new Customer { Name = &quot;John&quot; });
+        await context.SaveChangesAsync();
+
+        Assert.Equal(1, await context.Customers.CountAsync());
+    }
+}</code></pre></div>
+<hr>
+<h5 id="5-real-project-usage-9">5. Real Project Usage<a class="anchor" href="#5-real-project-usage-9" aria-label="Link">#</a></h5>
+<h6 id="scenario-migrating-from-inmemory-to-testcontainers">Scenario: Migrating from <code>InMemory</code> to Testcontainers<a class="anchor" href="#scenario-migrating-from-inmemory-to-testcontainers" aria-label="Link">#</a></h6>
+<p>A team used the <code>InMemory</code> database provider for unit tests. Tests passed locally, but failed in Production because <code>InMemory</code> allowed duplicate keys and ignored foreign key cascades. Switching CI/CD pipelines to run integration tests against real SQL Server instances via <strong>Testcontainers</strong> caught schema bugs early.</p>
+<hr>
+<h5 id="6-frequently-asked-interview-questions-9">6. Frequently Asked Interview Questions<a class="anchor" href="#6-frequently-asked-interview-questions-9" aria-label="Link">#</a></h5>
+<h6 id="q1-is-the-repository-pattern-an-anti-pattern-when-using-ef-core">Q1: Is the Repository Pattern an anti-pattern when using EF Core? ⭐⭐⭐⭐⭐<a class="anchor" href="#q1-is-the-repository-pattern-an-anti-pattern-when-using-ef-core" aria-label="Link">#</a></h6>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"<code>DbContext</code> and <code>DbSet&lt;T&gt;</code> already implement the Unit of Work and Repository patterns natively. Creating a generic <code>IRepository&lt;T&gt;</code> wrapper over EF Core often creates redundant code abstractions and limits LINQ features like <code>.Include()</code>, <code>.AsNoTracking()</code>, and <code>.ExecuteUpdate()</code>. Instead, senior developers use domain-specific Query Services or MediatR handlers that consume <code>DbContext</code> directly."</p></blockquote>
+<hr>
+<h5 id="7-follow-up-questions-interviewers-commonly-ask-9">7. Follow-up Questions Interviewers Commonly Ask<a class="anchor" href="#7-follow-up-questions-interviewers-commonly-ask-9" aria-label="Link">#</a></h5>
+<h6 id="q1-why-is-the-inmemory-ef-core-provider-discouraged-for-integration-testing">Q1: Why is the <code>InMemory</code> EF Core provider discouraged for integration testing? ⭐⭐⭐⭐<a class="anchor" href="#q1-why-is-the-inmemory-ef-core-provider-discouraged-for-integration-testing" aria-label="Link">#</a></h6>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"Because <code>InMemory</code> is not a relational database engine. It does not enforce relational database rules such as Foreign Key constraints, Unique indexes, transaction isolation, or SQL trigger execution. Using <strong>Testcontainers</strong> to run tests against a real Dockerized SQL Server container is the recommended approach."</p></blockquote>
+<hr>
+<h5 id="8-advanced-concepts-9">8. Advanced Concepts<a class="anchor" href="#8-advanced-concepts-9" aria-label="Link">#</a></h5>
+<ul><li><strong>Specification Pattern</strong>: Encapsulates LINQ queries into reusable C# specification objects without masking <code>IQueryable</code>.</li></ul>
+<hr>
+<h5 id="9-tricky--situational-questions-9">9. Tricky / Situational Questions<a class="anchor" href="#9-tricky--situational-questions-9" aria-label="Link">#</a></h5>
+<h6 id="scenario-question-9">Scenario Question:<a class="anchor" href="#scenario-question-9" aria-label="Link">#</a></h6>
+<p><em>"How do you unit test a service that injects <code>AppDbContext</code> without connecting to a real database?"</em></p>
+<p><strong>Spoken Answer</strong>:</p>
+<blockquote class="note-quote"><p>"We configure <code>AppDbContext</code> using <code>SQLite In-Memory</code> mode or mock the service dependency interface instead of trying to mock <code>DbSet</code> using Moq, which is brittle and error-prone."</p></blockquote>
+<hr>
+<h5 id="10-best-practices-9">10. Best Practices<a class="anchor" href="#10-best-practices-9" aria-label="Link">#</a></h5>
+<ol><li>Use <strong>Testcontainers</strong> for integration testing.</li><li>Avoid generic <code>IRepository&lt;T&gt;</code> wrappers over <code>DbContext</code>.</li></ol>
+<hr>
+<h5 id="11-common-mistakes--production-tips-9">11. Common Mistakes &amp; Production Tips<a class="anchor" href="#11-common-mistakes--production-tips-9" aria-label="Link">#</a></h5>
+<ul><li>❌ Trying to mock <code>DbSet&lt;T&gt;</code> with Moq (leads to brittle tests).</li><li>💡 <strong>Production Tip</strong>: Use SQLite In-Memory for fast local developer tests, and Testcontainers in CI/CD pipelines.</li></ul>
+<hr>
+<h5 id="12-2-minute-revision-sheet-9">12. 2-Minute Revision Sheet<a class="anchor" href="#12-2-minute-revision-sheet-9" aria-label="Link">#</a></h5>
+<ul><li><strong>InMemory Provider</strong>: Discouraged (non-relational).</li><li><strong>Testcontainers</strong>: Recommended gold standard for integration testing.</li><li><strong>Repository Pattern</strong>: <code>DbContext</code> is already a Repository + Unit of Work. Avoid redundant <code>IRepository&lt;T&gt;</code> wrappers.</li></ul>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-2-preserve-the-version-seen-by-the-editor">Example 2: preserve the version seen by the editor<a class="anchor" href="#example-2-preserve-the-version-seen-by-the-editor" aria-label="Link">#</a></h3>
+<p>Assume Product has a SQL Server rowversion mapped as <code>byte[] RowVersion</code>, and the authenticated operation already validated the caller's tenant and price. This controller excerpt loads within the tenant, applies only the allowed price, and checks the version the client originally edited.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">var product = await db.Products.SingleOrDefaultAsync(
+    p =&gt; p.Id == id &amp;&amp; p.TenantId == tenantId, ct);
+if (product is null) return NotFound();
+
+product.Price = requestedPrice;
+var entry = db.Entry(product);
+entry.Property(p =&gt; p.Price).IsModified = true;
+entry.Property(p =&gt; p.RowVersion).OriginalValue = expectedVersion;
+try
+{
+    await db.SaveChangesAsync(ct);
+    return Ok(new { product.Id, product.Price, product.RowVersion });
+}
+catch (DbUpdateConcurrencyException)
+{
+    return Conflict(new { message = &quot;Product changed; reload before saving.&quot; });
+}</code></pre></div>
+<p>The request version must be validated/decoded before this fragment. Loading the current row and ignoring the client's token would detect only conflicts after that fresh load, not edits made since the client viewed the old page. Marking Price modified ensures the check also executes when the requested price happens to match current data. A deleted row can also produce a concurrency failure after the initial read. Choose conflict/reload, merge, or deliberate overwrite from business semantics, not an unconditional retry.</p>
+<blockquote class="note-quote callout-gotcha"><p>ExecuteUpdate/ExecuteDelete execute immediately without synchronizing tracked entities or automatically applying tracked concurrency tokens. Add a version predicate and inspect affected rows when using them for guarded writes. Multiple set-based commands and SaveChanges do not automatically form one transaction together.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="corrections-that-materially-change-production-decisions">Corrections that materially change production decisions<a class="anchor" href="#corrections-that-materially-change-production-decisions" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> Sharing one context across repositories does not guarantee a request-wide transaction. Each SaveChanges is ordinarily transactional where the provider supports it; multiple saves and reads need an explicitly chosen boundary/isolation when they must form one operation.</li><li><strong>Correction:</strong> EF Core 8 split collection queries normally add round trips, not three queries in one round trip as the notes claim. They reduce joined-row amplification but can observe concurrent changes across queries. Use fully unique pagination ordering and choose consistency/isolation deliberately.</li><li><strong>Correction:</strong> A context does not necessarily open its connection at construction and hold it for the entire request. EF commonly opens around operations. Pool size and lifetime tuning must respect actual provider behavior, transactions, and concurrency limits.</li><li><strong>Correction:</strong> AddDbContext is not obsolete or a legacy-only .NET 6 choice. Pooling can reduce measured context setup cost, but it does not guarantee 20% throughput. Reinitialize tenant/application state safely and account for state EF does not reset.</li><li><strong>Correction:</strong> Single/SingleOrDefault detect multiple results; they do not create a uniqueness constraint. Enforce unique business keys in the database. First without a suitable order does not define a stable “first.”</li><li><strong>Correction:</strong> SQL Server JSON mapping in the EF Core 8 baseline commonly stores JSON in text columns such as nvarchar; ToJson does not by itself mean a native JSON column type. Provider and server versions matter.</li><li><strong>Correction:</strong> The original advice to repair a deleted applied migration by deleting its history row is unsafe. Restore the migration from version control, inspect actual schema/history, and design a reviewed repair or forward migration. History is not a disposable cache.</li><li><strong>Correction:</strong> SetValues is the PropertyValues API, not the shown SetProperties call. Blindly refreshing original values and retrying implements an overwrite policy; it can discard another user's changes.</li><li><strong>Correction:</strong> Set-based operations bypass SaveChanges hooks and tracked state, but database-command interceptors can still observe their SQL. Parameterized interpolated raw SQL protects values, not arbitrarily concatenated identifiers or prebuilt SQL strings.</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="revision-decisions">Revision decisions<a class="anchor" href="#revision-decisions" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Problem</th><th>First investigation</th><th>Avoid</th></tr></thead><tbody><tr><td>Slow list endpoint</td><td>SQL, plan, indexes, selected rows/columns, round trips</td><td>Unbounded ToList followed by local paging</td></tr><tr><td>Too many related queries</td><td>DTO projection or deliberate loading shape</td><td>Lazy-loading during serialization</td></tr><tr><td>Multiple collection Includes</td><td>Joined row counts versus split query cost</td><td>Assuming split means one round trip</td></tr><tr><td>Contended update</td><td>Caller version and database constraint</td><td>Blind client-wins retry</td></tr><tr><td>Migration rollout</td><td>Reviewed script/bundle, controlled executor, compatibility</td><td>Multiple EF8 replicas racing schema changes</td></tr><tr><td>Test confidence</td><td>Actual provider/schema/migrations and isolated data</td><td>Treating InMemory or SQLite as identical to SQL Server</td></tr></tbody></table></div>
+<p>Do not repeat the notes' fixed speedups or anecdotal numbers as your own measured results. Explain how you would measure latency distributions, allocations, query duration, and database load. Keep external effects outside automatic database retries unless they are idempotent or coordinated through durable state such as an outbox.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>A write checks the editor's original version</h3><p class="viz-sub">The database changes the rowversion; the update predicates on the old value.</p><div class="flow"><div class="node a"><b>Editor sees V1</b><small>Price and version returned</small></div><div class="arrow">→</div><div class="node p"><b>Another writer saves V2</b><small>Database advances version</small></div><div class="arrow">→</div><div class="node r"><b>WHERE version = V1</b><small>Zero matching rows → conflict</small></div></div></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">How do you prevent a stale edit from overwriting newer data?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Include a concurrency token in the response and require it in the update request. Use that original token in the guarded write and handle conflicts or deletion. A newly loaded token alone misses changes since the editor viewed the old page. Choose merge, reload, or explicit overwrite based on business rules.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Two editors → original token → affected rows → user outcome.</em> "Editor B must not silently overwrite A. I preserve B's version, then surface a conflict if the database no longer matches." Explain why blind retry can lose data.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does ExecuteUpdate apply tracked tokens?</strong> No; add the predicate and check affected rows yourself.</li><li><strong>Who sets SQL Server rowversion?</strong> The database.</li><li><strong>Does a version check replace tenant authorization?</strong> No; both predicates matter.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">How should EF8 schema changes and database tests be managed?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Review generated schema changes and use a controlled deployment executor with appropriate privileges and compatibility planning. Restore missing applied migrations from source control rather than editing history to hide drift. Test relevant behavior against the actual provider and migration path. Alternative providers can be useful but do not reproduce all production semantics.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Schema evidence → controlled change → real-provider verification.</em> "I separate an application rollout from concurrent schema mutation, review destructive operations, and exercise the migration on representative data." Describe expand/backfill/contract when needed.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is an idempotent script concurrency control?</strong> No; coordinate its execution.</li><li><strong>Does EnsureCreated test migrations?</strong> No; it follows a different schema-creation path.</li><li><strong>Is InMemory relational?</strong> No; it cannot validate all constraints, SQL, and isolation behavior.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dotnet-qna.html"><small>← Previous</small><span>.NET Interview Q&amp;A</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/sql-qna.html"><small>Next →</small><span>SQL Interview Q&amp;A</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

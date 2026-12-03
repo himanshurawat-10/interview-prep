@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decode Ways · Knowledge Hub</title>
+<meta name="description" content="Count ways to decode digits where 1 through 26 represent letters.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-decode-ways">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>1-D Dynamic Programming</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">1-D Dynamic Programming</span></div><h1>Decode Ways</h1><p class="lesson-intro">Count ways to decode digits where 1 through 26 represent letters.</p><p class="muted">4 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-decode-ways"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-4">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Count ways to decode digits where 1 through 26 represent letters. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/decode-ways/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [&quot;121&quot;]
+Expected: 3</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Zero cannot decode alone; only 10 and20 are valid two-digit codes ending in zero.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Digits121</h3><div class="dsa-state"><div class="dsa-cell">first1 gives one way</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Prefix12</h3><div class="dsa-state"><div class="dsa-cell">[1,2] or[12] → two ways</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Prefix121</h3><div class="dsa-state"><div class="dsa-cell">extend both with1, plus[1,21] → three</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>A valid final one-digit code and valid final two-digit code contribute disjoint possibilities.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Dynamic Programming (Space Optimized). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Recursion</a><small class="dsa-role">Baseline</small></td><td><code>O(2 ^ n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-2">2. Dynamic Programming (Top-Down)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-3">3. Dynamic Programming (Bottom-Up)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-4">4. Dynamic Programming (Space Optimized)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n)</code></td><td><code>O(1)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Recursion</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>Each digit (or pair of digits) in the string can be mapped to a letter:</p>
+<ul><li><code>&quot;1&quot;</code> → <code>&quot;A&quot;</code>, <code>&quot;2&quot;</code> → <code>&quot;B&quot;</code>, …, <code>&quot;26&quot;</code> → <code>&quot;Z&quot;</code></li></ul>
+<p>At any index <code>i</code>, you only have <strong>two possible decoding choices</strong>:</p>
+<ol><li><strong>Take one digit</strong> (<code>s[i]</code>) → valid if it’s not <code>&#x27;0&#x27;</code></li><li><strong>Take two digits</strong> (<code>s[i:i+2]</code>) → valid if it forms a number between <code>10</code> and <code>26</code></li></ol>
+<p>So the problem naturally breaks into <strong>subproblems</strong>:</p>
+<blockquote class="note-quote"><p>“How many ways can I decode the substring starting at index <code>i</code>?”</p></blockquote>
+<p>This leads directly to a recursive structure.</p>
+<p>Key base ideas:</p>
+<ul><li>If you reach the end of the string → <strong>1 valid decoding</strong></li><li>If a substring starts with <code>&#x27;0&#x27;</code> → <strong>0 ways</strong> (invalid)</li><li>Otherwise, sum the ways from:
+<ul><li>decoding one digit</li><li>decoding two digits (if valid)</li></ul></li></ul>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Define a recursive function <code>dfs(i)</code> = number of ways to decode <code>s[i:]</code>.</li><li><strong>Base cases</strong>:
+<ul><li>If <code>i == len(s)</code>, return <code>1</code> (successfully decoded entire string).</li><li>If <code>s[i] == &#x27;0&#x27;</code>, return <code>0</code> (invalid decoding).</li></ul></li><li>Recursively:
+<ul><li>Always try decoding <strong>one digit</strong> → <code>dfs(i + 1)</code></li><li>If two digits form a valid number (<code>10</code>-<code>26</code>), also try → <code>dfs(i + 2)</code></li></ul></li><li>Return the sum of valid choices.</li><li>Start recursion from index <code>0</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/decode-ways/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Recursion · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    private int dfs(int i, String s) {
+        if (i == s.length()) return 1;
+        if (s.charAt(i) == &#x27;0&#x27;) return 0;
+
+        int res = dfs(i + 1, s);
+        if (i &lt; s.length() - 1) {
+            if (s.charAt(i) == &#x27;1&#x27; ||
+               (s.charAt(i) == &#x27;2&#x27; &amp;&amp; s.charAt(i + 1) &lt; &#x27;7&#x27;)) {
+                res += dfs(i + 2, s);
+            }
+        }
+        return res;
+    }
+
+    public int numDecodings(String s) {
+        return dfs(0, s);
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/decode-ways/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Recursion · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int NumDecodings(string s) {
+        int Dfs(int i) {
+            if (i == s.Length) return 1;
+            if (s[i] == &#x27;0&#x27;) return 0;
+
+            int res = Dfs(i + 1);
+            if (i &lt; s.Length - 1) {
+                if (s[i] == &#x27;1&#x27; ||
+                   (s[i] == &#x27;2&#x27; &amp;&amp; s[i + 1] &lt; &#x27;7&#x27;)) {
+                    res += Dfs(i + 2);
+                }
+            }
+            return res;
+        }
+
+        return Dfs(0);
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(2 ^ n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Dynamic Programming (Top-Down)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>This is the same decoding logic as the recursive approach, but with <strong>memoization</strong> to avoid recomputing the same subproblems.</p>
+<p>Observation:</p>
+<ul><li>While decoding, the same index <code>i</code> is reached multiple times.</li><li>The number of ways to decode <code>s[i:]</code> <strong>never changes</strong>, so we can store it once and reuse it.</li></ul>
+<p>So instead of recalculating:</p>
+<blockquote class="note-quote"><p>“How many ways can I decode from index <code>i</code>?”</p></blockquote>
+<p>we <strong>cache the answer</strong> the first time we compute it.</p>
+<p>This converts the exponential recursion into linear time.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Use a dictionary <code>dp</code> where <code>dp[i]</code> = number of ways to decode <code>s[i:]</code>.</li><li>Initialize base case:
+<ul><li><code>dp[len(s)] = 1</code> (empty string has one valid decoding).</li></ul></li><li>Define recursive function <code>dfs(i)</code>:
+<ul><li>If <code>i</code> already in <code>dp</code>, return <code>dp[i]</code>.</li><li>If <code>s[i] == &#x27;0&#x27;</code>, return <code>0</code> (invalid).</li></ul></li><li>Compute:
+<ul><li>Take <strong>one digit</strong> → <code>dfs(i + 1)</code></li><li>Take <strong>two digits</strong> if valid (<code>10</code>-<code>26</code>) → <code>dfs(i + 2)</code></li></ul></li><li>Store result in <code>dp[i]</code> and return it.</li><li>Call <code>dfs(0)</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/decode-ways/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Top-Down) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+
+    public int numDecodings(String s) {
+        Map&lt;Integer, Integer&gt; dp = new HashMap&lt;&gt;();
+        dp.put(s.length(), 1);
+
+        return dfs(s, 0, dp);
+    }
+
+    private int dfs(String s, int i, Map&lt;Integer, Integer&gt; dp) {
+        if (dp.containsKey(i)) {
+            return dp.get(i);
+        }
+        if (s.charAt(i) == &#x27;0&#x27;) {
+            return 0;
+        }
+
+        int res = dfs(s, i + 1, dp);
+        if (i + 1 &lt; s.length() &amp;&amp; (s.charAt(i) == &#x27;1&#x27; ||
+           s.charAt(i) == &#x27;2&#x27; &amp;&amp; s.charAt(i + 1) &lt; &#x27;7&#x27;)) {
+            res += dfs(s, i + 2, dp);
+        }
+        dp.put(i, res);
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/decode-ways/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Top-Down) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+
+    public int NumDecodings(string s) {
+        Dictionary&lt;int, int&gt; dp = new Dictionary&lt;int, int&gt;();
+        dp[s.Length] = 1;
+        return Dfs(s, 0, dp);
+    }
+
+    private int Dfs(string s, int i, Dictionary&lt;int, int&gt; dp) {
+        if (dp.ContainsKey(i)) {
+            return dp[i];
+        }
+        if (s[i] == &#x27;0&#x27;) {
+            return 0;
+        }
+
+        int res = Dfs(s, i + 1, dp);
+        if (i + 1 &lt; s.Length &amp;&amp; (s[i] == &#x27;1&#x27; ||
+            s[i] == &#x27;2&#x27; &amp;&amp; s[i + 1] &lt; &#x27;7&#x27;)) {
+            res += Dfs(s, i + 2, dp);
+        }
+        dp[i] = res;
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Dynamic Programming (Bottom-Up)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>This is the <strong>iterative version</strong> of the decoding logic.</p>
+<p>Instead of asking:</p>
+<blockquote class="note-quote"><p>“How many ways can I decode starting at index <code>i</code>?”</p></blockquote>
+<p>recursively, we <strong>build the answer from the back</strong>.</p>
+<p>Key idea:</p>
+<ul><li>Let <code>dp[i]</code> = number of ways to decode the substring <code>s[i:]</code></li><li>The answer we want is <code>dp[0]</code></li><li>Each position depends only on the next <strong>one</strong> or <strong>two</strong> positions → perfect for bottom-up DP</li></ul>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create a DP table (or map) where:
+<ul><li><code>dp[i]</code> = number of ways to decode <code>s[i:]</code></li></ul></li><li>Base case:
+<ul><li><code>dp[len(s)] = 1</code> (empty string has one valid decoding)</li></ul></li><li>Iterate <code>i</code> from right to left:
+<ul><li>If <code>s[i] == &#x27;0&#x27;</code> → <code>dp[i] = 0</code> (invalid start)</li><li>Else:
+<ul><li>Take <strong>one digit</strong> → <code>dp[i] = dp[i + 1]</code></li><li>Take <strong>two digits</strong> if valid (<code>10</code>-<code>26</code>) → add <code>dp[i + 2]</code></li></ul></li></ul></li><li>Return <code>dp[0]</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/decode-ways/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Bottom-Up) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int numDecodings(String s) {
+        int[] dp = new int[s.length() + 1];
+        dp[s.length()] = 1;
+        for (int i = s.length() - 1; i &gt;= 0; i--) {
+            if (s.charAt(i) == &#x27;0&#x27;) {
+                dp[i] = 0;
+            } else {
+                dp[i] = dp[i + 1];
+                if (i + 1 &lt; s.length() &amp;&amp; (s.charAt(i) == &#x27;1&#x27; ||
+                    s.charAt(i) == &#x27;2&#x27; &amp;&amp; s.charAt(i + 1) &lt; &#x27;7&#x27;)) {
+                    dp[i] += dp[i + 2];
+                }
+            }
+        }
+        return dp[0];
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/decode-ways/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Bottom-Up) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int NumDecodings(string s) {
+        int[] dp = new int[s.Length + 1];
+        dp[s.Length] = 1;
+        for (int i = s.Length - 1; i &gt;= 0; i--) {
+            if (s[i] == &#x27;0&#x27;) {
+                dp[i] = 0;
+            } else {
+                dp[i] = dp[i + 1];
+                if (i + 1 &lt; s.Length &amp;&amp; (s[i] == &#x27;1&#x27; ||
+                    s[i] == &#x27;2&#x27; &amp;&amp; s[i + 1] &lt; &#x27;7&#x27;)) {
+                    dp[i] += dp[i + 2];
+                }
+            }
+        }
+        return dp[0];
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution" open><summary><span class="qa-num">4</span><span>Dynamic Programming (Space Optimized) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>This is the <strong>space-optimized version</strong> of bottom-up DP.</p>
+<p>From the bottom-up approach, we know:</p>
+<ul><li><code>dp[i]</code> depends <strong>only on</strong> <code>dp[i+1]</code> and <code>dp[i+2]</code></li><li>So we don’t need an entire DP array</li></ul>
+<p>We just keep:</p>
+<ul><li><code>dp1</code> → ways to decode from <code>i + 1</code></li><li><code>dp2</code> → ways to decode from <code>i + 2</code></li></ul>
+<p>At each index <code>i</code>, we compute the current answer using these two values, then <strong>shift them forward</strong>.</p>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize:
+<ul><li><code>dp1 = 1</code> → corresponds to <code>dp[len(s)]</code></li><li><code>dp2 = 0</code></li></ul></li><li>Iterate from right to left:
+<ul><li>If <code>s[i] == &#x27;0&#x27;</code> → current ways = <code>0</code></li><li>Else:
+<ul><li>Start with <code>dp1</code> (take one digit)</li><li>If two digits form a valid number (<code>10</code>-<code>26</code>), add <code>dp2</code></li></ul></li></ul></li><li>After computing current:
+<ul><li>Shift values:
+<ul><li><code>dp2 = dp1</code></li><li><code>dp1 = current</code></li></ul></li></ul></li><li>Return <code>dp1</code></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/decode-ways/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dynamic Programming (Space Optimized) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int numDecodings(String s) {
+        int dp = 0, dp2 = 0;
+        int dp1 = 1;
+        for (int i = s.length() - 1; i &gt;= 0; i--) {
+            if (s.charAt(i) == &#x27;0&#x27;) {
+                dp = 0;
+            } else {
+                dp = dp1;
+                if (i + 1 &lt; s.length() &amp;&amp; (s.charAt(i) == &#x27;1&#x27; ||
+                    s.charAt(i) == &#x27;2&#x27; &amp;&amp; s.charAt(i + 1) &lt; &#x27;7&#x27;)) {
+                    dp += dp2;
+                }
+            }
+            dp2 = dp1;
+            dp1 = dp;
+            dp = 0;
+        }
+        return dp1;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/decode-ways/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dynamic Programming (Space Optimized) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int NumDecodings(string s) {
+        int dp = 0, dp1 = 1, dp2 = 0;
+        for (int i = s.Length - 1; i &gt;= 0; i--) {
+            if (s[i] == &#x27;0&#x27;) {
+                dp = 0;
+            } else {
+                dp = dp1;
+                if (i + 1 &lt; s.Length &amp;&amp; (s[i] == &#x27;1&#x27; ||
+                    s[i] == &#x27;2&#x27; &amp;&amp; s[i + 1] &lt; &#x27;7&#x27;)) {
+                    dp += dp2;
+                }
+            }
+            dp2 = dp1;
+            dp1 = dp;
+            dp = 0;
+        }
+        return dp1;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>A valid final one-digit code and valid final two-digit code contribute disjoint possibilities.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Zero cannot decode alone; only 10 and20 are valid two-digit codes ending in zero.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Dynamic Programming (Space Optimized). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/decode-ways.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-palindromic-substrings.html"><small>← Previous</small><span>Palindromic Substrings</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-coin-change.html"><small>Next →</small><span>Coin Change</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

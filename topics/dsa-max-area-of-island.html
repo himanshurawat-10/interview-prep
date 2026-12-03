@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Max Area of Island · Knowledge Hub</title>
+<meta name="description" content="Find the largest four-direction connected land area.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-max-area-of-island">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Graphs</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Graphs</span></div><h1>Max Area of Island</h1><p class="lesson-intro">Find the largest four-direction connected land area.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-max-area-of-island"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-2">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Find the largest four-direction connected land area. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/max-area-of-island/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[[1, 1, 0], [0, 1, 0], [0, 0, 1]]]
+Expected: 3</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Count cells rather than perimeter edges; repeated visits inflate the area.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Grid 110/010/001</h3><div class="dsa-state"><div class="dsa-cell">flood first land</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Visited component</h3><div class="dsa-state"><div class="dsa-cell">(0,0),(0,1),(1,1)</div><div class="dsa-cell">area3</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Second component</h3><div class="dsa-state"><div class="dsa-cell">(2,2)</div><div class="dsa-cell">area1</div><div class="dsa-cell">best3</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Each flood counts one component, and every land cell belongs to one flood.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Breadth First Search. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Depth First Search</a><small class="dsa-role">Baseline</small></td><td><code>O(m * n)</code></td><td><code>O(m * n)</code></td></tr><tr><td><a href="#approach-2">2. Breadth First Search</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(m * n)</code></td><td><code>O(m * n)</code></td></tr><tr><td><a href="#approach-3">3. Disjoint Set Union</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(m * n)</code></td><td><code>O(m * n)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Depth First Search</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>An island is a group of connected <code>1</code>s.
+To find the <strong>maximum area</strong>, we explore each island fully and count how many cells it contains.</p>
+<p>Depth First Search (<code>dfs</code>) helps us:</p>
+<ul><li>Start from a land cell</li><li>Visit all connected land cells (up, down, left, right)</li><li>Count the size of that island</li><li>Keep track of the largest size seen</li></ul>
+<p>We mark cells as visited so we don't count the same cell twice.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize a visited set to track already counted cells.</li><li>For each cell in the grid:
+<ul><li>If it is land (<code>1</code>) and not visited, run <code>dfs</code> from it.</li></ul></li><li><code>dfs</code>:
+<ul><li>Stop if out of bounds, water (<code>0</code>), or already visited.</li><li>Mark the cell as visited.</li><li>Return <code>1 + area from all 4 neighbors</code>.</li></ul></li><li>After each <code>dfs</code> call, update the maximum area.</li><li>Return the maximum area found.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/max-area-of-island/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Depth First Search · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    private static final int[][] directions = {{1, 0}, {-1, 0},
+                                               {0, 1}, {0, -1}};
+
+    public int maxAreaOfIsland(int[][] grid) {
+        int ROWS = grid.length, COLS = grid[0].length;
+        int area = 0;
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (grid[r][c] == 1) {
+                    area = Math.max(area, dfs(grid, r, c));
+                }
+            }
+        }
+
+        return area;
+    }
+
+    private int dfs(int[][] grid, int r, int c) {
+        if (r &lt; 0 || c &lt; 0 || r &gt;= grid.length ||
+            c &gt;= grid[0].length || grid[r][c] == 0) {
+            return 0;
+        }
+
+        grid[r][c] = 0;
+        int res = 1;
+        for (int[] dir : directions) {
+            res += dfs(grid, r + dir[0], c + dir[1]);
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/max-area-of-island/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Depth First Search · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private static readonly int[][] directions = new int[][] {
+        new int[] {1, 0}, new int[] {-1, 0},
+        new int[] {0, 1}, new int[] {0, -1}
+    };
+
+    public int MaxAreaOfIsland(int[][] grid) {
+        int ROWS = grid.Length, COLS = grid[0].Length;
+        int area = 0;
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (grid[r][c] == 1) {
+                    area = Math.Max(area, Dfs(grid, r, c));
+                }
+            }
+        }
+
+        return area;
+    }
+
+    private int Dfs(int[][] grid, int r, int c) {
+        if (r &lt; 0 || c &lt; 0 || r &gt;= grid.Length ||
+            c &gt;= grid[0].Length || grid[r][c] == 0) {
+            return 0;
+        }
+
+        grid[r][c] = 0;
+        int res = 1;
+        foreach (var dir in directions) {
+            res += Dfs(grid, r + dir[0], c + dir[1]);
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows and <code>n</code> is the number of columns in the <code>grid</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution" open><summary><span class="qa-num">2</span><span>Breadth First Search · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>An island is a group of connected <code>1</code>s.
+To find the <strong>maximum area</strong>, we explore each island completely and count how many cells it has.</p>
+<p>Using <strong>Breadth First Search (<code>bfs</code>)</strong>:</p>
+<ul><li>Start from a land cell (<code>1</code>)</li><li>Visit all connected land cells level by level</li><li>Count each visited cell as part of the island</li><li>Mark cells as <code>0</code> to avoid revisiting</li><li>Track the largest island size found</li></ul>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Iterate through every cell in the grid.</li><li>When a land cell (<code>1</code>) is found:
+<ul><li>Start <code>bfs</code> from that cell.</li><li>Mark it as visited by setting it to <code>0</code>.</li><li>Initialize area count to <code>1</code>.</li></ul></li><li>During <code>bfs</code>:
+<ul><li>Pop a cell from the queue.</li><li>Check its 4 neighbors (up, down, left, right).</li><li>If a neighbor is valid land (<code>1</code>), add it to the queue, mark it <code>0</code>, and increase area.</li></ul></li><li>After <code>bfs</code> completes, update the maximum area.</li><li>Continue scanning the grid.</li><li>Return the maximum area found.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/max-area-of-island/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Breadth First Search · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    private static final int[][] directions = {{1, 0}, {-1, 0},
+                                               {0, 1}, {0, -1}};
+
+    public int maxAreaOfIsland(int[][] grid) {
+        int ROWS = grid.length, COLS = grid[0].length;
+        int area = 0;
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (grid[r][c] == 1) {
+                    area = Math.max(area, bfs(grid, r, c));
+                }
+            }
+        }
+
+        return area;
+    }
+
+    private int bfs(int[][] grid, int r, int c) {
+        Queue&lt;int[]&gt; q = new LinkedList&lt;&gt;();
+        grid[r][c] = 0;
+        q.add(new int[]{r, c});
+        int res = 1;
+
+        while (!q.isEmpty()) {
+            int[] node = q.poll();
+            int row = node[0], col = node[1];
+
+            for (int[] dir : directions) {
+                int nr = row + dir[0], nc = col + dir[1];
+                if (nr &gt;= 0 &amp;&amp; nc &gt;= 0 &amp;&amp; nr &lt; grid.length &amp;&amp;
+                    nc &lt; grid[0].length &amp;&amp; grid[nr][nc] == 1) {
+                    q.add(new int[]{nr, nc});
+                    grid[nr][nc] = 0;
+                    res++;
+                }
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/max-area-of-island/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Breadth First Search · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private static readonly int[][] directions = new int[][] {
+        new int[] {1, 0}, new int[] {-1, 0},
+        new int[] {0, 1}, new int[] {0, -1}
+    };
+
+    public int MaxAreaOfIsland(int[][] grid) {
+        int ROWS = grid.Length, COLS = grid[0].Length;
+        int area = 0;
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (grid[r][c] == 1) {
+                    area = Math.Max(area, Bfs(grid, r, c));
+                }
+            }
+        }
+
+        return area;
+    }
+
+    private int Bfs(int[][] grid, int r, int c) {
+        Queue&lt;int[]&gt; q = new Queue&lt;int[]&gt;();
+        grid[r][c] = 0;
+        q.Enqueue(new int[] { r, c });
+        int res = 1;
+
+        while (q.Count &gt; 0) {
+            var node = q.Dequeue();
+            int row = node[0], col = node[1];
+
+            foreach (var dir in directions) {
+                int nr = row + dir[0], nc = col + dir[1];
+                if (nr &gt;= 0 &amp;&amp; nc &gt;= 0 &amp;&amp; nr &lt; grid.Length &amp;&amp;
+                    nc &lt; grid[0].Length &amp;&amp; grid[nr][nc] == 1) {
+                    q.Enqueue(new int[] { nr, nc });
+                    grid[nr][nc] = 0;
+                    res++;
+                }
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows and <code>n</code> is the number of columns in the <code>grid</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Disjoint Set Union</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>Think of each land cell (<code>1</code>) as a node in a graph.
+If two land cells are adjacent (up, down, left, right), they belong to the <strong>same island</strong>.</p>
+<p>Using <strong>Disjoint Set Union (Union-Find)</strong>:</p>
+<ul><li>Each land cell starts as its own component</li><li>When two neighboring land cells are found, we <strong>union</strong> them</li><li>The size of a connected component represents the <strong>area of that island</strong></li><li>Track the maximum component size</li></ul>
+<p>This approach is useful when you want to group connected components efficiently.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Treat each cell as a unique node using <code>index = r * COLS + c</code>.</li><li>Initialize DSU with <code>ROWS * COLS</code> elements.</li><li>Traverse the grid:
+<ul><li>If the current cell is land (<code>1</code>):
+<ul><li>Check its <code>4</code> neighbors.</li><li>If a neighbor is also land, union the two cells.</li></ul></li></ul></li><li>After unions, for each land cell:
+<ul><li>Find the size of its connected component.</li><li>Update the maximum area.</li></ul></li><li>Return the maximum area found.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/max-area-of-island/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Disjoint Set Union · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">class DSU {
+    private int[] Parent, Size;
+
+    public DSU(int n) {
+        Parent = new int[n + 1];
+        Size = new int[n + 1];
+        for (int i = 0; i &lt;= n; i++) {
+            Parent[i] = i;
+            Size[i] = 1;
+        }
+    }
+
+    public int find(int node) {
+        if (node != Parent[node]) {
+            Parent[node] = find(Parent[node]);
+        }
+        return Parent[node];
+    }
+
+    public boolean union(int u, int v) {
+        int pu = find(u);
+        int pv = find(v);
+        if (pu == pv) return false;
+        if (Size[pu] &gt;= Size[pv]) {
+            Size[pu] += Size[pv];
+            Parent[pv] = pu;
+        } else {
+            Size[pv] += Size[pu];
+            Parent[pu] = pv;
+        }
+        return true;
+    }
+
+    public int getSize(int node) {
+        return Size[find(node)];
+    }
+}
+
+public class Solution {
+    public int maxAreaOfIsland(int[][] grid) {
+        int ROWS = grid.length;
+        int COLS = grid[0].length;
+        DSU dsu = new DSU(ROWS * COLS);
+
+        int[][] directions = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        int area = 0;
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (grid[r][c] == 1) {
+                    for (int[] d : directions) {
+                        int nr = r + d[0];
+                        int nc = c + d[1];
+                        if (nr &gt;= 0 &amp;&amp; nc &gt;= 0 &amp;&amp; nr &lt; ROWS &amp;&amp;
+                            nc &lt; COLS &amp;&amp; grid[nr][nc] == 1) {
+                            dsu.union(r * COLS + c, nr * COLS + nc);
+                        }
+                    }
+                    area = Math.max(area, dsu.getSize(r * COLS + c));
+                }
+            }
+        }
+
+        return area;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/max-area-of-island/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Disjoint Set Union · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class DSU {
+    private int[] Parent, Size;
+
+    public DSU(int n) {
+        Parent = new int[n + 1];
+        Size = new int[n + 1];
+        for (int i = 0; i &lt;= n; i++) {
+            Parent[i] = i;
+            Size[i] = 1;
+        }
+    }
+
+    public int Find(int node) {
+        if (node != Parent[node]) {
+            Parent[node] = Find(Parent[node]);
+        }
+        return Parent[node];
+    }
+
+    public bool Union(int u, int v) {
+        int pu = Find(u);
+        int pv = Find(v);
+        if (pu == pv) return false;
+        if (Size[pu] &gt;= Size[pv]) {
+            Size[pu] += Size[pv];
+            Parent[pv] = pu;
+        } else {
+            Size[pv] += Size[pu];
+            Parent[pu] = pv;
+        }
+        return true;
+    }
+
+    public int GetSize(int node) {
+        return Size[Find(node)];
+    }
+}
+
+public class Solution {
+    public int MaxAreaOfIsland(int[][] grid) {
+        int ROWS = grid.Length;
+        int COLS = grid[0].Length;
+        DSU dsu = new DSU(ROWS * COLS);
+
+        int[][] directions = new int[][] {
+            new int[] { 1, 0 }, new int[] { -1, 0 },
+            new int[] { 0, 1 }, new int[] { 0, -1 }
+        };
+        int area = 0;
+
+        for (int r = 0; r &lt; ROWS; r++) {
+            for (int c = 0; c &lt; COLS; c++) {
+                if (grid[r][c] == 1) {
+                    foreach (var d in directions) {
+                        int nr = r + d[0];
+                        int nc = c + d[1];
+                        if (nr &gt;= 0 &amp;&amp; nc &gt;= 0 &amp;&amp; nr &lt; ROWS &amp;&amp;
+                            nc &lt; COLS &amp;&amp; grid[nr][nc] == 1) {
+                            dsu.Union(r * COLS + c, nr * COLS + nc);
+                        }
+                    }
+                    area = Math.Max(area, dsu.GetSize(r * COLS + c));
+                }
+            }
+        }
+
+        return area;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(m * n)</code></li><li>Space complexity: <code>O(m * n)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>m</code> is the number of rows and <code>n</code> is the number of columns in the <code>grid</code>.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Each flood counts one component, and every land cell belongs to one flood.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Count cells rather than perimeter edges; repeated visits inflate the area.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Breadth First Search. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/max-area-of-island.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-clone-graph.html"><small>← Previous</small><span>Clone Graph</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-pacific-atlantic-water-flow.html"><small>Next →</small><span>Pacific Atlantic Water Flow</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

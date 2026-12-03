@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PostgreSQL Query &amp; Performance Labs · Knowledge Hub</title>
+<meta name="description" content="Practice SQL against explicit input rows and expected outputs before tuning execution plans. Define tie, null and missing-row behavior in joins, aggregates and window-function problems. Measure PostgreSQL plans with representative data; an index is an access-path trade-off, not a guarantee.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="postgres-query-labs">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🗄️ PostgreSQL &amp; Databases</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🗄️ PostgreSQL &amp; Databases</span></div><h1>PostgreSQL Query &amp; Performance Labs</h1><div class="tags"><a class="tag" href="../index.html?tag=postgres">#postgres</a><a class="tag" href="../index.html?tag=sql">#sql</a><a class="tag" href="../index.html?tag=performance">#performance</a><a class="tag" href="../index.html?tag=practice">#practice</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Latest row, ranking and deterministic ties</a><a href="#lesson-2">Outer joins, aggregates and missing data</a><a href="#lesson-3">Execution plans, indexes and bounded reads</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Practice SQL against explicit input rows and expected outputs before tuning execution plans.</li><li>Define tie, null and missing-row behavior in joins, aggregates and window-function problems.</li><li>Measure PostgreSQL plans with representative data; an index is an access-path trade-off, not a guarantee.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Latest row, ranking and deterministic ties</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Solve the result-set problem first. Choose exactly one row per group or every tied winner deliberately.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="latest-row-ranking-and-deterministic-ties">Latest row, ranking and deterministic ties<a class="anchor" href="#latest-row-ranking-and-deterministic-ties" aria-label="Link">#</a></h3>
+<p>Run the labs in a disposable PostgreSQL session. This temporary table is shared by the first two exercises and disappears with the session. The data includes a same-day tie and a customer with no orders in the later join.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">CREATE TEMP TABLE lab_orders (
+  id integer PRIMARY KEY, customer_id integer NOT NULL,
+  created_at date NOT NULL, total numeric(12,2) NOT NULL
+);
+INSERT INTO lab_orders VALUES
+ (1,10,&#x27;2026-01-01&#x27;,100), (2,10,&#x27;2026-01-02&#x27;,100),
+ (3,20,&#x27;2026-01-01&#x27;,50),  (4,20,&#x27;2026-01-03&#x27;,200),
+ (5,30,&#x27;2026-01-02&#x27;,80), (6,30,&#x27;2026-01-02&#x27;,90);
+
+WITH ranked AS (
+ SELECT *, row_number() OVER (
+   PARTITION BY customer_id ORDER BY created_at DESC, id DESC
+ ) AS position
+ FROM lab_orders
+)
+SELECT customer_id, id, total
+FROM ranked WHERE position = 1 ORDER BY customer_id;
+-- Expected: (10,2,100), (20,4,200), (30,6,90)</code></pre></div>
+<p><code>id DESC</code> breaks the same-day tie for customer 30. If the requirement instead wants all rows on the latest date, use a rank based on the date alone or compare against the group maximum. Adding id to that rank changes the tie policy. PostgreSQL DISTINCT ON is another option when its ordering is understood.</p>
+<p>Practice top three per department, second distinct salary, running totals, gaps-and-islands, duplicate detection and pagination using the existing SQL guide. Explain the partition and ordering before writing syntax. Window functions preserve row identity; a GROUP BY changes the row-set grain.</p>
+<blockquote class="note-quote callout-gotcha"><p>LIMIT without a stable ordering does not define which rows are returned. An ordering with ties also needs a policy when exactly one deterministic row is required.</p></blockquote>
+<p><strong>Timed drill, 15 minutes:</strong> return the latest two orders per customer, then return all orders tied for the largest total. State expected rows from the fixture and explain why those are different problems. Verify rather than inventing an output from a memorized query.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>Ranking is defined by the question</h3><div class="flow"><div class="node a"><b>Partition</b><small>Group by customer identity</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Order</b><small>Newest date, then deterministic ID</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Select rank</b><small>One winner or all relevant ties</small></div></div><p class="viz-cap">The order and tie policy determine whether one row or several rows win.</p></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">When would ROW_NUMBER, RANK and DENSE_RANK produce different interview answers?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>ROW_NUMBER gives each row a unique sequence within its partition. RANK gives tied rows the same rank and leaves gaps afterward; DENSE_RANK does not leave those gaps. Their ordering must reflect the requested tie behavior. For exactly one latest row, include a deterministic tie-breaker.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Tiny input → requested tie semantics → expected ranks → query. Show a tie before explaining the function names.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can a window function be filtered directly in WHERE at the same query level?</strong> Use a subquery or CTE for the computed value.</li><li><strong>Does a CTE always imply a stored intermediate table?</strong> No; inspect the PostgreSQL version, query and plan.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Outer joins, aggregates and missing data</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Preserve the intended result grain when related rows are absent. Distinguish a missing row from a zero-valued row.</p>
+<div class="lesson-explanation prose"><h3 id="outer-joins-aggregates-and-missing-data">Outer joins, aggregates and missing data<a class="anchor" href="#outer-joins-aggregates-and-missing-data" aria-label="Link">#</a></h3>
+<p>Continue in the session containing lab_orders. The requirement is one result per listed customer, including a customer who has never ordered. Write the expected counts and totals before running the query.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">WITH customers(id) AS (VALUES (10),(20),(30),(40))
+SELECT c.id,
+       count(o.id) AS orders,
+       coalesce(sum(o.total), 0) AS lifetime_total
+FROM customers c
+LEFT JOIN lab_orders o ON o.customer_id = c.id
+GROUP BY c.id ORDER BY c.id;
+-- Expected:
+-- 10 | 2 | 200
+-- 20 | 2 | 250
+-- 30 | 2 | 170
+-- 40 | 0 | 0</code></pre></div>
+<p>COUNT(*) would count the preserved customer row for customer 40. COUNT(o.id) counts matched non-null order IDs. SUM over no matching non-null values is null, so the response contract chooses zero explicitly.</p>
+<p>If the question changes to orders after a particular date while still showing every customer, place the order-date predicate in the ON clause. A WHERE predicate requiring a right-side date can remove the preserved no-match row. Conversely, a requirement to return only customers with qualifying orders may intentionally use an inner join or EXISTS.</p>
+<p>Watch multiplication when joining orders to lines and payments simultaneously. Aggregate each relation at the required grain before combining, or use another design that avoids counting a Cartesian multiplication as revenue. Use EXISTS for existence, NOT EXISTS for absence, and explain the null semantics before choosing NOT IN.</p>
+<blockquote class="note-quote callout-gotcha"><p>DISTINCT can hide a row-multiplication defect without making an aggregate correct. Explain why rows were duplicated first.</p></blockquote>
+<p><strong>Timed drill, 15 minutes:</strong> list customers with no orders, then customers with at least two orders after a date. Add a payment relation with two rows for one order and demonstrate why a naive revenue sum is inflated.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Preserve the required grain</h3><div class="flow"><div class="node a"><b>Customer set</b><small>One required result per customer</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>LEFT JOIN</b><small>Keep customers without matching orders</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Aggregate</b><small>Count matched IDs and define null totals</small></div></div><p class="viz-cap">A correct aggregate depends on both the matched rows and the rows the join preserves.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">Why can filtering the right table in WHERE change a LEFT JOIN result?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>An unmatched row has null right-side columns. A WHERE condition that requires one of those values can reject it, removing the preserved row. Put a match-qualification predicate in ON when all left-side entities must remain, and choose the final filter from the actual requirement.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>No-match row → null extension → predicate result. Demonstrate the output for customer 40 before comparing clauses.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why count a child key rather than COUNT(*)?</strong> To count matched children rather than the preserved parent row.</li><li><strong>Does DISTINCT fix an inflated SUM?</strong> Not generally; correct the relation grain first.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Execution plans, indexes and bounded reads</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Compare measured work for the same query and dataset, including buffer access and estimates rather than runtime alone.</p>
+<div class="lesson-explanation prose"><h3 id="execution-plans-indexes-and-bounded-reads">Execution plans, indexes and bounded reads<a class="anchor" href="#execution-plans-indexes-and-bounded-reads" aria-label="Link">#</a></h3>
+<p>This separate temporary fixture creates enough rows to inspect an access path. Timings and exact plan choices depend on the machine, cache and statistics; the exercise does not promise a fixed speed-up.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">CREATE TEMP TABLE perf_orders AS
+SELECT i AS id, (i % 1000) AS customer_id,
+       timestamp &#x27;2026-01-01&#x27; + i * interval &#x27;1 second&#x27; AS created_at,
+       (i % 500)::numeric AS total
+FROM generate_series(1, 100000) AS i;
+ANALYZE perf_orders;
+
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT id, created_at, total FROM perf_orders
+WHERE customer_id = 42
+ORDER BY created_at DESC, id DESC LIMIT 20;
+
+CREATE INDEX ix_perf_customer_recent
+  ON perf_orders (customer_id, created_at DESC, id DESC) INCLUDE (total);
+ANALYZE perf_orders;
+-- Run the same EXPLAIN again and compare work and estimates.</code></pre></div>
+<p>Read the plan tree from child work into parent operations. Inspect estimated versus actual rows, loops, buffer hits and reads, sorting and spilling. Costs are planner units, not milliseconds. A repeated inner node may dominate work even when its individual execution looks cheap. ANALYZE executes the query, so handle write statements and expensive production operations deliberately.</p>
+<p>Explain why equality on customer_id followed by ordering columns is useful for this access pattern. Indexes add write, space and maintenance costs. A covering index still depends on visibility information for an index-only scan to avoid heap visits. A sequential scan can be appropriate for small tables or a large fraction of rows.</p>
+<blockquote class="note-quote callout-gotcha"><p>Comparing a cold first run with a warm second run can credit the index for cache effects. Repeat comparable runs and discuss the whole plan.</p></blockquote>
+<p><strong>Timed drill, 20 minutes:</strong> replace deep OFFSET pagination with a cursor on <code>(created_at, id)</code>, preserving a fixed customer predicate and a stable order. Explain insert behavior between pages, cursor validation and the absence of a guaranteed transaction-wide snapshot across separate HTTP requests.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Tune from evidence</h3><div class="flow"><div class="node a"><b>Capture plan</b><small>Rows, loops, buffers and sort work</small></div><div class="arrow" aria-hidden="true">→</div><div class="node p"><b>Change one cause</b><small>Query shape, index or statistics</small></div><div class="arrow" aria-hidden="true">→</div><div class="node g"><b>Compare again</b><small>Correct output plus representative cost</small></div></div><p class="viz-cap">The objective is fewer relevant reads and less repeated work under comparable conditions.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">What would you inspect when a PostgreSQL query becomes slow?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Capture its actual plan and representative parameters, then inspect row estimates, repeated work, buffers, sorts, blocking and data growth. Compare the query shape and indexes to the access pattern. Measure a focused change under comparable conditions and verify the result stays correct.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Symptom → plan evidence → hypothesis → controlled comparison. Explain when an index would increase rather than reduce the workload.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does EXPLAIN ANALYZE run the statement?</strong> Yes; account for side effects and cost.</li><li><strong>Must an index always be used?</strong> No; the planner can reasonably prefer another access path.</li></ul></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://www.postgresql.org/docs/current/tutorial-window.html" target="_blank" rel="noopener noreferrer">PostgreSQL window functions</a></li><li><a href="https://www.postgresql.org/docs/current/using-explain.html" target="_blank" rel="noopener noreferrer">Using EXPLAIN</a></li><li><a href="https://www.postgresql.org/docs/current/indexes.html" target="_blank" rel="noopener noreferrer">PostgreSQL indexes</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/postgres-modeling.html"><small>← Previous</small><span>PostgreSQL Schema Design &amp; Data Integrity</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/database-operations.html"><small>Next →</small><span>Database Reliability, Migrations &amp; Recovery</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

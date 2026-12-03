@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Min Stack · Knowledge Hub</title>
+<meta name="description" content="Design a stack that also returns its current minimum in constant time.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-min-stack">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Stack</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Stack</span></div><h1>Min Stack</h1><p class="lesson-intro">Design a stack that also returns its current minimum in constant time.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-min-stack"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-2">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Design a stack that also returns its current minimum in constant time. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/min-stack/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">constructor: []
+push(4) → null
+push(1) → null
+getMin() → 1
+pop() → null
+top() → 4</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Duplicate minima need separate depth information so one pop does not remove both.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Push 4</h3><div class="dsa-state"><div class="dsa-cell">values [4]</div><div class="dsa-cell">minima [4]</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Push 1</h3><div class="dsa-state"><div class="dsa-cell">values [4,1]</div><div class="dsa-cell">minima [4,1]</div><div class="dsa-cell">minimum 1</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Pop then top</h3><div class="dsa-state"><div class="dsa-cell">values [4]</div><div class="dsa-cell">minima [4]</div><div class="dsa-cell">top 4</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>The auxiliary minimum at each depth describes the corresponding value prefix.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Two Stacks. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O(n)</code> for <code>getMin()</code> and <code>O(1)</code> for other operations.</td><td><code>O(n)</code> for <code>getMin()</code> and <code>O(1)</code> for other operations.</td></tr><tr><td><a href="#approach-2">2. Two Stacks</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(1)</code> for all operations.</td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-3">3. One Stack</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(1)</code> for all operations.</td><td><code>O(n)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>To get the minimum value, this approach simply looks through <strong>all elements</strong> in the stack.
+Since a normal stack does not store any extra information about the minimum, the only way to find it is to temporarily remove every element, track the smallest one, and then put everything back.
+It's easy to understand but slow because each <code>getMin</code> call scans the entire stack.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>To <code>push</code> a value, append it to the stack.</li><li>To <code>pop</code>, remove the top element of the stack.</li><li>To <code>top</code>, return the last element.</li><li>To <code>getMin</code>:
+<ul><li>Create a temporary list.</li><li>Pop all elements from the stack while tracking the smallest value.</li><li>Push all elements back from the temporary list to restore the stack.</li><li>Return the smallest value found.</li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/min-stack/0/MinStack.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">class MinStack {
+
+    private Stack&lt;Integer&gt; stack;
+
+    public MinStack() {
+        stack = new Stack&lt;&gt;();
+    }
+
+    public void push(int val) {
+        stack.push(val);
+    }
+
+    public void pop() {
+        stack.pop();
+    }
+
+    public int top() {
+        return stack.peek();
+    }
+
+    public int getMin() {
+        Stack&lt;Integer&gt; tmp = new Stack&lt;&gt;();
+        int mini = stack.peek();
+
+        while (!stack.isEmpty()) {
+            mini = Math.min(mini, stack.peek());
+            tmp.push(stack.pop());
+        }
+
+        while (!tmp.isEmpty()) {
+            stack.push(tmp.pop());
+        }
+
+        return mini;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/min-stack/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class MinStack {
+    private Stack&lt;int&gt; stack;
+
+    public MinStack() {
+        stack = new Stack&lt;int&gt;();
+    }
+
+    public void Push(int val) {
+        stack.Push(val);
+    }
+
+    public void Pop() {
+        stack.Pop();
+    }
+
+    public int Top() {
+        return stack.Peek();
+    }
+
+    public int GetMin() {
+        Stack&lt;int&gt; tmp = new Stack&lt;int&gt;();
+        int mini = stack.Peek();
+
+        while (stack.Count &gt; 0) {
+            mini = System.Math.Min(mini, stack.Peek());
+            tmp.Push(stack.Pop());
+        }
+
+        while (tmp.Count &gt; 0) {
+            stack.Push(tmp.Pop());
+        }
+
+        return mini;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code> for <code>getMin()</code> and <code>O(1)</code> for other operations.</li><li>Space complexity: <code>O(n)</code> for <code>getMin()</code> and <code>O(1)</code> for other operations.</li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution" open><summary><span class="qa-num">2</span><span>Two Stacks · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>Instead of searching the whole stack to find the minimum every time, we can keep a <strong>second stack</strong> that always stores the minimum value <em>up to that point</em>.
+So whenever we push a new value, we compare it with the current minimum and store the smaller one on the <code>minStack</code>.
+This guarantees that the top of <code>minStack</code> is always the minimum of the entire stack — allowing <code>getMin()</code> to work in constant time.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Maintain two stacks:
+<ul><li><code>stack</code> → stores all pushed values.</li><li><code>minStack</code> → stores the minimum so far at each level.</li></ul></li><li>On <code>push(val)</code>:
+<ul><li>Push <code>val</code> onto <code>stack</code>.</li><li>Compute the new minimum (between <code>val</code> and the current minimum on <code>minStack</code>).</li><li>Push this minimum onto <code>minStack</code>.</li></ul></li><li>On <code>pop()</code>:
+<ul><li>Pop from both <code>stack</code> and <code>minStack</code> to keep them aligned.</li></ul></li><li>On <code>top()</code>:
+<ul><li>Return the top of <code>stack</code>.</li></ul></li><li>On <code>getMin()</code>:
+<ul><li>Return the top of <code>minStack</code>, which is the current minimum.</li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/min-stack/1/MinStack.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Two Stacks · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class MinStack {
+    private Stack&lt;Integer&gt; stack;
+    private Stack&lt;Integer&gt; minStack;
+
+    public MinStack() {
+        stack = new Stack&lt;&gt;();
+        minStack = new Stack&lt;&gt;();
+    }
+
+    public void push(int val) {
+        stack.push(val);
+        if (minStack.isEmpty() || val &lt;= minStack.peek()) {
+            minStack.push(val);
+        }
+    }
+
+    public void pop() {
+        if (stack.isEmpty()) return;
+        int top = stack.pop();
+        if (top == minStack.peek()) {
+            minStack.pop();
+        }
+    }
+
+    public int top() {
+        return stack.peek();
+    }
+
+    public int getMin() {
+        return minStack.peek();
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/min-stack/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Two Stacks · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class MinStack {
+
+    private Stack&lt;int&gt; stack;
+    private Stack&lt;int&gt; minStack;
+
+    public MinStack() {
+        stack = new Stack&lt;int&gt;();
+        minStack = new Stack&lt;int&gt;();
+    }
+
+    public void Push(int val) {
+        stack.Push(val);
+        val = Math.Min(val, minStack.Count == 0 ? val : minStack.Peek());
+        minStack.Push(val);
+    }
+
+    public void Pop() {
+        stack.Pop();
+        minStack.Pop();
+    }
+
+    public int Top() {
+        return stack.Peek();
+    }
+
+    public int GetMin() {
+        return minStack.Peek();
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(1)</code> for all operations.</li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>One Stack</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>This approach keeps only <strong>one stack</strong> and stores <strong>encoded values</strong> instead of the actual numbers.
+The trick is to record the <em>difference</em> between the pushed value and the current minimum.
+Whenever a new minimum is pushed, we store a <strong>negative encoded value</strong>, which signals that the minimum has changed.
+Later, when popping such a value, we can decode it to restore the previous minimum.</p>
+<p>This way, the stack internally keeps track of all minimum updates without needing a second stack — giving constant-time operations with minimal space.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Maintain:
+<ul><li><code>stack</code> → stores encoded values (not the actual numbers)</li><li><code>min</code> → stores the current minimum in the stack</li></ul></li><li><strong>Push(val)</strong>:
+<ul><li>If the stack is empty:
+<ul><li>Push <code>0</code> (difference) and set <code>min = val</code>.</li></ul></li><li>Otherwise:
+<ul><li>Push <code>val - min</code>.</li><li>If <code>val</code> is the new minimum, update <code>min</code>.</li></ul></li></ul></li><li><strong>Pop()</strong>:
+<ul><li>Pop the encoded value.</li><li>If this value is <strong>negative</strong>, it means the popped element was the minimum.
+<ul><li>Restore the previous minimum using the encoded difference.</li></ul></li></ul></li><li><strong>Top()</strong>:
+<ul><li>If the encoded value is positive, return <code>encoded + min</code>.</li><li>If it's negative, the top actual value is simply <code>min</code>.</li></ul></li><li><strong>getMin()</strong>:
+<ul><li>Return the current <code>min</code>.</li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/min-stack/2/MinStack.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">One Stack · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class MinStack {
+    long min;
+    Stack&lt;Long&gt; stack;
+
+    public MinStack() {
+        stack = new Stack&lt;&gt;();
+    }
+
+    public void push(int val) {
+        if (stack.isEmpty()) {
+            stack.push(0L);
+            min = val;
+        } else {
+            stack.push(val - min);
+            if (val &lt; min) min = val;
+        }
+    }
+
+    public void pop() {
+        if (stack.isEmpty()) return;
+
+        long pop = stack.pop();
+
+        if (pop &lt; 0) min = min - pop;
+    }
+
+    public int top() {
+        long top = stack.peek();
+        if (top &gt; 0) {
+            return (int) (top + min);
+        } else {
+            return (int) min;
+        }
+    }
+
+    public int getMin() {
+        return (int) min;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/min-stack/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">One Stack · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class MinStack {
+    private long min;
+    private Stack&lt;long&gt; stack;
+
+    public MinStack() {
+        stack = new Stack&lt;long&gt;();
+    }
+
+    public void Push(int val) {
+        if (stack.Count == 0) {
+            stack.Push(0L);
+            min = val;
+        } else {
+            stack.Push(val - min);
+            if (val &lt; min) min = val;
+        }
+    }
+
+    public void Pop() {
+        if (stack.Count == 0) return;
+
+        long pop = stack.Pop();
+
+        if (pop &lt; 0) min -= pop;
+    }
+
+    public int Top() {
+        long top = stack.Peek();
+        return top &gt; 0 ? (int)(top + min) : (int)(min);
+    }
+
+    public int GetMin() {
+        return (int)min;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(1)</code> for all operations.</li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>The auxiliary minimum at each depth describes the corresponding value prefix.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Duplicate minima need separate depth information so one pop does not remove both.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Two Stacks. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/minimum-stack.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-valid-parentheses.html"><small>← Previous</small><span>Valid Parentheses</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-evaluate-reverse-polish-notation.html"><small>Next →</small><span>Evaluate Reverse Polish Notation</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maximum Depth of Binary Tree · Knowledge Hub</title>
+<meta name="description" content="Compute the maximum root-to-leaf depth.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-maximum-depth-of-binary-tree">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Trees</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty easy">Easy</span><span class="muted">Trees</span></div><h1>Maximum Depth of Binary Tree</h1><p class="lesson-intro">Compute the maximum root-to-leaf depth.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-maximum-depth-of-binary-tree"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-1">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Compute the maximum root-to-leaf depth. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/maximum-depth-of-binary-tree/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[1, null, 2, 3]]
+Expected: 3</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>A single node has depth1; an empty tree has depth0.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Tree [1,null,2,3]</h3><div class="dsa-state"><div class="dsa-cell">root depth1</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Follow right2 then left3</h3><div class="dsa-state"><div class="dsa-cell">depth2 then3</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Combine subtree heights</h3><div class="dsa-state"><div class="dsa-cell">1+max(0,2)=3</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>A subtree&#x27;s height is one plus the greater child height, with null height zero.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Recursive DFS. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Recursive DFS</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n)</code></td><td><code>O(h)</code></td></tr><tr><td><a href="#approach-2">2. Iterative DFS (Stack)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-3">3. Breadth First Search</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution" open><summary><span class="qa-num">1</span><span>Recursive DFS · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition"><strong>Intuition</strong><a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>Recursive DFS computes the maximum depth of a binary tree by exploring every node.
+The idea is simple:</p>
+<ul><li>The depth of a tree = <strong>1 + maximum depth of its left and right subtrees</strong>.</li><li>If a node is <code>None</code>, its depth is <code>0</code>.</li></ul>
+<p>So for each node:</p>
+<ol><li>Recursively compute the depth of the left subtree.</li><li>Recursively compute the depth of the right subtree.</li><li>Take the maximum of the two.</li><li>Add <code>1</code> for the current node.</li></ol>
+<hr>
+<h3 id="a0-algorithm"><strong>Algorithm</strong><a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>If <code>root</code> is <code>null</code>, return <code>0</code>.</li><li>Otherwise:
+<ul><li>Recursively compute <code>leftDepth = maxDepth(root.left)</code>.</li><li>Recursively compute <code>rightDepth = maxDepth(root.right)</code>.</li></ul></li><li>Return <code>1 + max(leftDepth, rightDepth)</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/maximum-depth-of-binary-tree/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Recursive DFS · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     int val;
+ *     TreeNode left;
+ *     TreeNode right;
+ *     TreeNode() {}
+ *     TreeNode(int val) { this.val = val; }
+ *     TreeNode(int val, TreeNode left, TreeNode right) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public int maxDepth(TreeNode root) {
+        if (root == null) {
+            return 0;
+        }
+
+        return 1 + Math.max(maxDepth(root.left), maxDepth(root.right));
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/maximum-depth-of-binary-tree/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Recursive DFS · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     public int val;
+ *     public TreeNode left;
+ *     public TreeNode right;
+ *     public TreeNode(int val=0, TreeNode left=null, TreeNode right=null) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public int MaxDepth(TreeNode root) {
+        if (root == null) {
+            return 0;
+        }
+
+        return 1 + Math.Max(MaxDepth(root.left), MaxDepth(root.right));
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(h)</code>
+<ul><li>Best Case (<a href="https://www.geeksforgeeks.org/balanced-binary-tree/" target="_blank" rel="noopener">balanced tree</a>): <code>O(log(n))</code></li><li>Worst Case (<a href="https://www.geeksforgeeks.org/introduction-to-degenerate-binary-tree/" target="_blank" rel="noopener">degenerate tree</a>): <code>O(n)</code></li></ul></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the number of nodes in the tree and <code>h</code> is the height of the tree.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Iterative DFS (Stack)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition"><strong>Intuition</strong><a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>Instead of relying on recursion to explore the tree, we can simulate DFS explicitly using a stack.
+The stack will store pairs of:</p>
+<ul><li>the current node  </li><li>the depth of that node in the tree  </li></ul>
+<p>Every time we pop a node from the stack:</p>
+<ul><li>We update the maximum depth seen so far.</li><li>We push its left and right children onto the stack with depth + 1.</li></ul>
+<p>This approach works like a manual DFS where we keep track of depth ourselves.
+It avoids recursion and is useful when recursion depth may become too large.</p>
+<hr>
+<h3 id="a1-algorithm"><strong>Algorithm</strong><a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>If the <code>root</code> is <code>null</code>, return <code>0</code>.</li><li>Initialize a stack with the pair <code>(root, 1)</code> to represent depth <code>1</code>.</li><li>Initialize <code>maxDepth = 0</code>.</li><li>While the stack is not empty:
+<ul><li>Pop <code>(node, depth)</code>.</li><li>Update <code>maxDepth = max(maxDepth, depth)</code>.</li><li>Push <code>(node.left, depth + 1)</code> onto the stack if left child exists.</li><li>Push <code>(node.right, depth + 1)</code> onto the stack if right child exists.</li></ul></li><li>When the stack becomes empty, return <code>maxDepth</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/maximum-depth-of-binary-tree/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Iterative DFS (Stack) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     int val;
+ *     TreeNode left;
+ *     TreeNode right;
+ *     TreeNode() {}
+ *     TreeNode(int val) { this.val = val; }
+ *     TreeNode(int val, TreeNode left, TreeNode right) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+ public class Solution {
+    public int maxDepth(TreeNode root) {
+        Stack&lt;Pair&lt;TreeNode, Integer&gt;&gt; stack = new Stack&lt;&gt;();
+        stack.push(new Pair&lt;&gt;(root, 1));
+        int res = 0;
+
+        while (!stack.isEmpty()) {
+            Pair&lt;TreeNode, Integer&gt; current = stack.pop();
+            TreeNode node = current.getKey();
+            int depth = current.getValue();
+
+            if (node != null) {
+                res = Math.max(res, depth);
+                stack.push(new Pair&lt;&gt;(node.left, depth + 1));
+                stack.push(new Pair&lt;&gt;(node.right, depth + 1));
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/maximum-depth-of-binary-tree/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Iterative DFS (Stack) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     public int val;
+ *     public TreeNode left;
+ *     public TreeNode right;
+ *     public TreeNode(int val=0, TreeNode left=null, TreeNode right=null) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public int MaxDepth(TreeNode root) {
+        Stack&lt;Tuple&lt;TreeNode, int&gt;&gt; stack = new Stack&lt;Tuple&lt;TreeNode, int&gt;&gt;();
+        stack.Push(new Tuple&lt;TreeNode, int&gt;(root, 1));
+        int res = 0;
+
+        while (stack.Count &gt; 0) {
+            Tuple&lt;TreeNode, int&gt; current = stack.Pop();
+            TreeNode node = current.Item1;
+            int depth = current.Item2;
+
+            if (node != null) {
+                res = Math.Max(res, depth);
+                stack.Push(new Tuple&lt;TreeNode, int&gt;(node.left, depth + 1));
+                stack.Push(new Tuple&lt;TreeNode, int&gt;(node.right, depth + 1));
+            }
+        }
+        return res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Breadth First Search</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition"><strong>Intuition</strong><a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>Breadth-First Search (BFS) processes the tree level by level.
+This makes it a perfect fit for computing the <strong>maximum depth</strong> because:</p>
+<ul><li>Every iteration of BFS processes one entire level of the tree.</li><li>So each completed level corresponds to increasing the depth by 1.</li></ul>
+<p>We simply count <strong>how many levels</strong> we traverse until the queue becomes empty.</p>
+<p>Think of the queue like a moving frontier:</p>
+<ul><li>Start with the root → depth = 1  </li><li>Add its children → depth = 2  </li><li>Add their children → depth = 3  </li><li>Continue until no nodes remain.</li></ul>
+<p>The number of BFS layers processed is exactly the depth of the tree.</p>
+<hr>
+<h3 id="a2-algorithm"><strong>Algorithm</strong><a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>If the tree is empty (<code>root == null</code>), return <code>0</code>.</li><li>Initialize a queue and push the <code>root</code>.</li><li>Initialize <code>level = 0</code>.</li><li>While the queue is not empty:
+<ul><li>Determine the number of nodes at the current level (<code>size = len(queue)</code>).</li><li>Process all <code>size</code> nodes:
+<ul><li>Pop from the queue.</li><li>Push their left and right children if they exist.</li></ul></li><li>After processing the entire level, increment <code>level</code>.</li></ul></li><li>Return <code>level</code> when the queue becomes empty.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/maximum-depth-of-binary-tree/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Breadth First Search · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     int val;
+ *     TreeNode left;
+ *     TreeNode right;
+ *     TreeNode() {}
+ *     TreeNode(int val) { this.val = val; }
+ *     TreeNode(int val, TreeNode left, TreeNode right) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public int maxDepth(TreeNode root) {
+        Queue&lt;TreeNode&gt; q = new LinkedList&lt;&gt;();
+        if (root != null) {
+            q.add(root);
+        }
+
+        int level = 0;
+        while (!q.isEmpty()) {
+            int size = q.size();
+            for (int i = 0; i &lt; size; i++) {
+                TreeNode node = q.poll();
+                if (node.left != null) {
+                    q.add(node.left);
+                }
+                if (node.right != null) {
+                    q.add(node.right);
+                }
+            }
+            level++;
+        }
+        return level;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/maximum-depth-of-binary-tree/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Breadth First Search · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     public int val;
+ *     public TreeNode left;
+ *     public TreeNode right;
+ *     public TreeNode(int val=0, TreeNode left=null, TreeNode right=null) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public int MaxDepth(TreeNode root) {
+        Queue&lt;TreeNode&gt; q = new Queue&lt;TreeNode&gt;();
+        if (root != null) {
+            q.Enqueue(root);
+        }
+
+        int level = 0;
+        while (q.Count &gt; 0) {
+            int size = q.Count;
+            for (int i = 0; i &lt; size; i++) {
+                TreeNode node = q.Dequeue();
+                if (node.left != null) {
+                    q.Enqueue(node.left);
+                }
+                if (node.right != null) {
+                    q.Enqueue(node.right);
+                }
+            }
+            level++;
+        }
+        return level;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>A subtree&#x27;s height is one plus the greater child height, with null height zero.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>A single node has depth1; an empty tree has depth0.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Recursive DFS. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/depth-of-binary-tree.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-invert-binary-tree.html"><small>← Previous</small><span>Invert Binary Tree</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-diameter-of-binary-tree.html"><small>Next →</small><span>Diameter of Binary Tree</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

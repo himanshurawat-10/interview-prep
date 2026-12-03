@@ -1,0 +1,146 @@
+[
+  {
+    "path": "code/angular/browser-tests.ts",
+    "sha256": "4d033a5c036356d4a5935e035c5fe2b65eb66c4a7ca15b3767d3d1d2142a2355"
+  },
+  {
+    "path": "code/angular/build.mjs",
+    "sha256": "d1f6742d59d15c784541cd2c8ec3a82090c9051fda06859a1ddb21b726432bb9"
+  },
+  {
+    "path": "code/angular/cases.ts",
+    "sha256": "5d56a4a08df287c2fb1212bbbde3eee28ad3a3a79fbe21a76a69fd94ff738c62"
+  },
+  {
+    "path": "code/angular/hydrate.ts",
+    "sha256": "0c0ebc0f5b84e7625fa1056048df21e154f04d0fcadf07fe9ca5f60deba93c13"
+  },
+  {
+    "path": "code/angular/package-lock.json",
+    "sha256": "26387848b6efce6d2aa4bf010acb62bc8dfbced5544f1cbdbd582ed10659b2ba"
+  },
+  {
+    "path": "code/angular/package.json",
+    "sha256": "1be4eb8187298180859d11c46d9468900bf1403b95570684f8d28d9821f7737b"
+  },
+  {
+    "path": "code/angular/ssr.ts",
+    "sha256": "84065d995b82750824fd7de296d31e8c69931e5407e17bba4d5b611f9d31fc76"
+  },
+  {
+    "path": "code/angular/tsconfig.json",
+    "sha256": "40602cfdb17053a2ca6bb4d9ef21f33f3d2995c8eaf809ae3970f5d53438df24"
+  },
+  {
+    "path": "code/check_angular.py",
+    "sha256": "72e392846bbb1929c42a8b81473de863a84646c586537ce32ba9f47c209e27af"
+  },
+  {
+    "path": "code/check_devops.py",
+    "sha256": "98986938cf7c587a50f911ef640557cee3fa33059a55b5cbb28d28d307345591"
+  },
+  {
+    "path": "code/devops/.dockerignore",
+    "sha256": "f66216c04debb09becb071bb49cdb78bf4a9692e9298d6a6d2206b5787006800"
+  },
+  {
+    "path": "code/devops/check_policies.py",
+    "sha256": "4fbbdd470609b798176b915241225ef528253f7d0258427ecfb71605163e0095"
+  },
+  {
+    "path": "code/devops/ci.yml",
+    "sha256": "0ae53b892524ccad308b1f22a97a8da66b9d54d13bd6c6b7d99234689b4d0ba2"
+  },
+  {
+    "path": "code/devops/deployment.yaml",
+    "sha256": "af81e3bbb194ba10a743bafb1de2cb0317aaaaecc2dacc7f93bbae1f0ae878b7"
+  },
+  {
+    "path": "code/devops/Dockerfile",
+    "sha256": "d87f9852f007ace10d63670d82f550de7950b21c7010bdc1e81da328231f4e7d"
+  },
+  {
+    "path": "code/devops/main.tf",
+    "sha256": "d25dcfeef8289cfa2642fdef290e329ef46a878daf2c1dcc48ecf48b4ad3cc51"
+  },
+  {
+    "path": "code/devops/policies.py",
+    "sha256": "997f626e0b3cc58c5d550e88ca5f0e65540290299ef1ea9e64db8cbcedfdca20"
+  },
+  {
+    "path": "code/dotnet/CoreCases.cs",
+    "sha256": "8930a4429564a7470ac577375f43761b077d60f19927a8d2de4f2d6a1fc84281"
+  },
+  {
+    "path": "code/dotnet/FullStackLabs.csproj",
+    "sha256": "c62695f02dfed8256c3170478a8098707fd3677fa73558373e97aba83521b5a8"
+  },
+  {
+    "path": "code/dotnet/NuGet.Config",
+    "sha256": "288e7ea6a4e6262902d19228109822b09383dfc751d9b182b4eb67b08089c3fc"
+  },
+  {
+    "path": "code/dotnet/Program.cs",
+    "sha256": "77af0a77c1ea07e440970285b3e41bb58ed6975e9fa8bfe19456e843a3ff1cf6"
+  },
+  {
+    "path": "code/dotnet/WebCases.cs",
+    "sha256": "552cfb8695c7794e77a523c87ff8d5ef600e41089b28f50ce8b9c682dde2a415"
+  },
+  {
+    "path": "code/expected_angular.json",
+    "sha256": "718b0303cee86ff0dbb2b48c129a245e91139d9b8cc913b489877c29940f1816"
+  },
+  {
+    "path": "code/expected_devops.json",
+    "sha256": "fdb07a1afb272056e149f9b7a53b071a0d611a204bfc7c478236d44a0fd29916"
+  },
+  {
+    "path": "code/expected_dotnet.json",
+    "sha256": "58188e8da60139fb81d4fa77d5c5ec686a9ff9cdee1335eb4c802036cfef8577"
+  },
+  {
+    "path": "code/README.md",
+    "sha256": "2f186738e816ec0aee2ac92bbd01de54b315815c65e0ac66bcc9fbb43c3b4c48"
+  },
+  {
+    "path": "code/restore_drill.py",
+    "sha256": "29c8e0aa47a0f346d6ace46f00bf19f40b643df10647a9d2f571436be7f5eead"
+  },
+  {
+    "path": "code/run_dotnet.py",
+    "sha256": "b98646ed0e8f578aecdb817bee754ea0d5e64475dee669505a273647d32c233f"
+  },
+  {
+    "path": "reports/angular-results.json",
+    "sha256": "718b0303cee86ff0dbb2b48c129a245e91139d9b8cc913b489877c29940f1816"
+  },
+  {
+    "path": "reports/angular-verification.json",
+    "sha256": "dbabb72d93b3e840b3958fbe3ef64683a5beca588379075ce310331ac1480df6"
+  },
+  {
+    "path": "reports/devops-results.json",
+    "sha256": "a760415e636a4de6b1d16dcb70edd7876387f6f0cb386b656c20666fec6322f6"
+  },
+  {
+    "path": "reports/devops-verification.json",
+    "sha256": "6f476d250591c986ae3d53dfb6ec56b7b148b0ddd9b52de1c3ca2865c4732d49"
+  },
+  {
+    "path": "reports/dotnet-results.json",
+    "sha256": "132eca72ae7a10dd92437099107fea4f56552d1af13e2bb0c9e3c8b3ef0de8aa"
+  },
+  {
+    "path": "reports/dotnet-verification.json",
+    "sha256": "945e37bc15a5b90add45827941e7ae585aa3334db87e3e77150ac92a4d2cddd6"
+  },
+  {
+    "path": "reports/restore-results.json",
+    "sha256": "07d54f4979f4c37736dd0e4567d52949a5f7c3ba9319d65cb1c139fd2bba4180"
+  },
+  {
+    "path": "reports/restore-verification.json",
+    "sha256": "f4d6118ff9ecd69089e283908660ff2da03366a81842088e27abf3d60d10a94f"
+  }
+]

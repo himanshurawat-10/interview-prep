@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car Fleet · Knowledge Hub</title>
+<meta name="description" content="Count fleets reaching a target when cars cannot pass.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-car-fleet">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Stack</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Stack</span></div><h1>Car Fleet</h1><p class="lesson-intro">Count fleets reaching a target when cars cannot pass.</p><p class="muted">2 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-car-fleet"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-2">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Count fleets reaching a target when cars cannot pass. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/car-fleet/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [10, [8, 6, 0], [1, 2, 1]]
+Expected: 2</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Equal arrival times merge; compare travel times rather than speeds alone.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Target 10</h3><div class="dsa-state"><div class="dsa-cell">positions 8,6,0</div><div class="dsa-cell">arrival times 2,2,10</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Scan from nearest</h3><div class="dsa-state"><div class="dsa-cell">time2 starts a fleet</div><div class="dsa-cell">next time2 joins it</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Visit position0</h3><div class="dsa-state"><div class="dsa-cell">time10 exceeds frontier → second fleet</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>A trailing car joins the fleet ahead when its arrival time is no greater than that fleet&#x27;s time.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Iteration. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Stack</a><small class="dsa-role">Baseline</small></td><td><code>O(n log n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-2">2. Iteration</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n log n)</code></td><td><code>O(n)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Stack</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>Cars that start closer to the target are processed first.
+For each car, we compute the <strong>time</strong> it will take to reach the target.
+If a car behind reaches the target <strong>no faster</strong> than the car in front, it will eventually catch up and join the same fleet.
+So we only keep the car’s time if it forms a <strong>new</strong> fleet; otherwise, it merges with the previous one.
+Using a stack helps us easily compare each car’s time with the fleet ahead of it.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Pair each car's position with its speed.</li><li>Sort the cars in descending order of position (closest to target first).</li><li>For each car:
+<ul><li>Compute the time it takes to reach the target.</li><li>Push this time onto a stack.</li><li>If the new car’s time is <strong>less than or equal</strong> to the time before it,
+it catches up and merges with that fleet → pop it from the stack.</li></ul></li><li>The number of remaining times in the stack equals the number of fleets.</li><li>Return the stack size.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/car-fleet/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Stack · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int carFleet(int target, int[] position, int[] speed) {
+        int[][] pair = new int[position.length][2];
+        for (int i = 0; i &lt; position.length; i++) {
+            pair[i][0] = position[i];
+            pair[i][1] = speed[i];
+        }
+        Arrays.sort(pair, (a, b) -&gt; Integer.compare(b[0], a[0]));
+        Stack&lt;Double&gt; stack = new Stack&lt;&gt;();
+        for (int[] p : pair) {
+            stack.push((double) (target - p[0]) / p[1]);
+            if (stack.size() &gt;= 2 &amp;&amp;
+                stack.peek() &lt;= stack.get(stack.size() - 2))
+            {
+                stack.pop();
+            }
+        }
+        return stack.size();
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/car-fleet/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Stack · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int CarFleet(int target, int[] position, int[] speed) {
+        int[][] pair = new int[position.Length][];
+        for (int i = 0; i &lt; position.Length; i++) {
+            pair[i] = new int[] { position[i], speed[i] };
+        }
+        Array.Sort(pair, (a, b) =&gt; b[0].CompareTo(a[0]));
+        Stack&lt;double&gt; stack = new Stack&lt;double&gt;();
+        foreach (var p in pair) {
+            stack.Push((double)(target - p[0]) / p[1]);
+            if (stack.Count &gt;= 2 &amp;&amp; stack.Peek() &lt;= stack.ElementAt(1)) {
+                stack.Pop();
+            }
+        }
+        return stack.Count;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n log n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution" open><summary><span class="qa-num">2</span><span>Iteration · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>After sorting cars from closest to the target to farthest, we calculate how long each one needs to reach the target.
+A car forms a <strong>new fleet</strong> only if it takes <strong>longer</strong> than the fleet in front of it.
+If it takes the same time or less, it will eventually catch up and merge into that fleet.
+So instead of using a stack, we just keep track of the most recent fleet time.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Pair each car’s position with its speed and sort descending by position.</li><li>Start with the first car forming the first fleet.</li><li>Keep track of the fleet's time (<code>prevTime</code>) - the time of the car closest to the target.</li><li>For each remaining car:
+<ul><li>Compute its time to reach the target.</li><li>If this time is greater than <code>prevTime</code>, it cannot catch up and forms a new fleet.
+<ul><li>Increase fleet count.</li><li>Update <code>prevTime</code> to this new time.</li></ul></li><li>Otherwise, it merges with the existing fleet and do nothing.</li></ul></li><li>Return the number of fleets.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/car-fleet/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Iteration · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int carFleet(int target, int[] position, int[] speed) {
+        int n = position.length;
+        int[][] pair = new int[n][2];
+        for (int i = 0; i &lt; n; i++) {
+            pair[i][0] = position[i];
+            pair[i][1] = speed[i];
+        }
+        Arrays.sort(pair, (a, b) -&gt; Integer.compare(b[0], a[0]));
+
+        int fleets = 1;
+        double prevTime = (double)(target - pair[0][0]) / pair[0][1];
+        for (int i = 1; i &lt; n; i++) {
+            double currTime = (double)(target - pair[i][0]) / pair[i][1];
+            if (currTime &gt; prevTime) {
+                fleets++;
+                prevTime = currTime;
+            }
+        }
+        return fleets;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/car-fleet/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Iteration · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int CarFleet(int target, int[] position, int[] speed) {
+        int n = position.Length;
+        int[][] pair = new int[n][];
+        for (int i = 0; i &lt; n; i++) {
+            pair[i] = new int[] { position[i], speed[i] };
+        }
+        Array.Sort(pair, (a, b) =&gt; b[0].CompareTo(a[0]));
+
+        int fleets = 1;
+        double prevTime = (double)(target - pair[0][0]) / pair[0][1];
+        for (int i = 1; i &lt; n; i++) {
+            double currTime = (double)(target - pair[i][0]) / pair[i][1];
+            if (currTime &gt; prevTime) {
+                fleets++;
+                prevTime = currTime;
+            }
+        }
+        return fleets;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n log n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>A trailing car joins the fleet ahead when its arrival time is no greater than that fleet&#x27;s time.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Equal arrival times merge; compare travel times rather than speeds alone.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Iteration. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/car-fleet.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-daily-temperatures.html"><small>← Previous</small><span>Daily Temperatures</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-largest-rectangle-in-histogram.html"><small>Next →</small><span>Largest Rectangle In Histogram</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

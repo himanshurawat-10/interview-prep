@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Permutation In String · Knowledge Hub</title>
+<meta name="description" content="Decide whether a string contains a contiguous permutation of another string.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-permutation-in-string">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Sliding Window</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Sliding Window</span></div><h1>Permutation In String</h1><p class="lesson-intro">Decide whether a string contains a contiguous permutation of another string.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-permutation-in-string"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-3">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Decide whether a string contains a contiguous permutation of another string. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/permutation-in-string/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [&quot;ab&quot;, &quot;eidbaxy&quot;]
+Expected: true</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>A scattered subsequence is insufficient; the match must be contiguous.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Need ab</h3><div class="dsa-state"><div class="dsa-cell">a:1</div><div class="dsa-cell">b:1</div><div class="dsa-cell">window length 2</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Slide through eidbaxy</h3><div class="dsa-state"><div class="dsa-cell">ei → id → db → ba</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Match ba</h3><div class="dsa-state"><div class="dsa-cell">window counts equal required counts → true</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Compare frequencies only for windows with exactly the pattern&#x27;s length.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Sliding Window. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O(n ^ 3 log n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-2">2. Hash Table</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n * m)</code></td><td><code>O(1)</code> since we have at most <code>26</code> different characters.</td></tr><tr><td><a href="#approach-3">3. Sliding Window</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n)</code></td><td><code>O(1)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>The brute-force approach tries every possible substring of <code>s2</code> and checks whether it is a permutation of <code>s1</code>.
+To do this, we sort <code>s1</code> once, and then for each substring of <code>s2</code>, we sort it and compare.
+If the sorted substring matches the sorted <code>s1</code>, it means the substring contains exactly the same characters.
+This method is simple to understand but very slow because it examines all substrings and sorts each one.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Sort <code>s1</code> so we can compare substrings against it.</li><li>Loop through every starting index <code>i</code> in <code>s2</code>.</li><li>For each <code>i</code>, loop through every ending index <code>j ≥ i</code>:
+<ul><li>Extract the substring <code>s2[i : j + 1]</code>.</li><li>Sort it and compare with sorted <code>s1</code>.</li><li>If they match, return <code>true</code>.</li></ul></li><li>If no matching substring is found, return <code>false</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/permutation-in-string/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean checkInclusion(String s1, String s2) {
+        char[] s1Arr = s1.toCharArray();
+        Arrays.sort(s1Arr);
+        String sortedS1 = new String(s1Arr);
+
+        for (int i = 0; i &lt; s2.length(); i++) {
+            for (int j = i; j &lt; s2.length(); j++) {
+                char[] subStrArr = s2.substring(i, j + 1).toCharArray();
+                Arrays.sort(subStrArr);
+                String sortedSubStr = new String(subStrArr);
+
+                if (sortedSubStr.equals(sortedS1)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/permutation-in-string/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool CheckInclusion(string s1, string s2) {
+        char[] s1Arr = s1.ToCharArray();
+        Array.Sort(s1Arr);
+        string sortedS1 = new string(s1Arr);
+
+        for (int i = 0; i &lt; s2.Length; i++) {
+            for (int j = i; j &lt; s2.Length; j++) {
+                char[] subStrArr = s2.Substring(i, j - i + 1).ToCharArray();
+                Array.Sort(subStrArr);
+                string sortedSubStr = new string(subStrArr);
+
+                if (sortedSubStr == sortedS1) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 3 log n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Hash Table</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>We first count the characters in <code>s1</code>, since any valid substring in <code>s2</code> must match these exact frequencies.
+Then, for every starting point in <code>s2</code>, we build a frequency map as we extend the substring.
+If we ever exceed the needed count for a character, we stop early because the substring can no longer be a valid permutation.
+If all character counts match exactly, we have found a valid permutation.
+This method is much cleaner than brute force but still slow because it restarts counting for each position.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Build a frequency map <code>count1</code> for all characters in <code>s1</code>.</li><li>Let <code>need</code> be the number of unique characters in <code>s1</code> whose counts must match.</li><li>For each starting index <code>i</code> in <code>s2</code>:
+<ul><li>Create an empty map <code>count2</code> and a match counter <code>cur = 0</code>.</li><li>Extend the substring by moving <code>j</code> from <code>i</code> forward:
+<ul><li>Increment the frequency of <code>s2[j]</code> in <code>count2</code>.</li><li>If <code>count2[s2[j]]</code> exceeds what <code>count1</code> requires, break — this substring can't work.</li><li>If the count for this character now matches <code>count1</code>, increase <code>cur</code>.</li><li>If <code>cur == need</code>, return <code>true</code> — we found a valid permutation.</li></ul></li></ul></li><li>If no starting index yields a match, return <code>false</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/permutation-in-string/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Hash Table · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean checkInclusion(String s1, String s2) {
+        Map&lt;Character, Integer&gt; count1 = new HashMap&lt;&gt;();
+        for (char c : s1.toCharArray()) {
+            count1.put(c, count1.getOrDefault(c, 0) + 1);
+        }
+
+        int need = count1.size();
+        for (int i = 0; i &lt; s2.length(); i++) {
+            Map&lt;Character, Integer&gt; count2 = new HashMap&lt;&gt;();
+            int cur = 0;
+            for (int j = i; j &lt; s2.length(); j++) {
+                char c = s2.charAt(j);
+                count2.put(c, count2.getOrDefault(c, 0) + 1);
+
+                if (count1.getOrDefault(c, 0) &lt; count2.get(c)) {
+                    break;
+                }
+
+                if (count1.getOrDefault(c, 0) == count2.get(c)) {
+                    cur++;
+                }
+
+                if (cur == need) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/permutation-in-string/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Hash Table · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool CheckInclusion(string s1, string s2) {
+        Dictionary&lt;char, int&gt; count1 = new Dictionary&lt;char, int&gt;();
+        foreach (char c in s1) {
+            if (count1.ContainsKey(c)) {
+                count1[c]++;
+            } else {
+                count1[c] = 1;
+            }
+        }
+
+        int need = count1.Count;
+        for (int i = 0; i &lt; s2.Length; i++) {
+            Dictionary&lt;char, int&gt; count2 = new Dictionary&lt;char, int&gt;();
+            int cur = 0;
+            for (int j = i; j &lt; s2.Length; j++) {
+                char c = s2[j];
+                if (count2.ContainsKey(c)) {
+                    count2[c]++;
+                } else {
+                    count2[c] = 1;
+                }
+
+                if (!count1.ContainsKey(c) || count1[c] &lt; count2[c]) {
+                    break;
+                }
+
+                if (count1[c] == count2[c]) {
+                    cur++;
+                }
+
+                if (cur == need) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n * m)</code></li><li>Space complexity: <code>O(1)</code> since we have at most <code>26</code> different characters.</li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the length of the string1 and <code>m</code> is the length of string2.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution" open><summary><span class="qa-num">3</span><span>Sliding Window · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>Since a permutation of <code>s1</code> must have the <strong>same character counts</strong>, we can use a fixed-size sliding window over <code>s2</code> whose length is exactly <code>len(s1)</code>.
+We maintain two frequency arrays:</p>
+<ul><li>one for <code>s1</code></li><li>one for the current window in <code>s2</code></li></ul>
+<p>If these two arrays ever match, the window is a valid permutation.
+As we slide the window forward, we update counts by removing the left character and adding the new right character — no need to rebuild the counts each time.
+This makes the solution fast and efficient.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>If <code>s1</code> is longer than <code>s2</code>, return <code>false</code>.</li><li>Build character frequency arrays for:
+<ul><li><code>s1</code></li><li>the first window of <code>s2</code> of size <code>len(s1)</code></li></ul></li><li>Count how many positions match between the two arrays (<code>matches</code>).</li><li>Slide the window from left to right across <code>s2</code>:
+<ul><li>At each step, add the new right character and update counts/matches.</li><li>Remove the left character and update counts/matches.</li><li>If at any time <code>matches == 26</code>, return <code>true</code>.</li></ul></li><li>After finishing the loop, return whether <code>matches == 26</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/permutation-in-string/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Sliding Window · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public boolean checkInclusion(String s1, String s2) {
+        if (s1.length() &gt; s2.length()) {
+            return false;
+        }
+
+        int[] s1Count = new int[26];
+        int[] s2Count = new int[26];
+        for (int i = 0; i &lt; s1.length(); i++) {
+            s1Count[s1.charAt(i) - &#x27;a&#x27;]++;
+            s2Count[s2.charAt(i) - &#x27;a&#x27;]++;
+        }
+
+        int matches = 0;
+        for (int i = 0; i &lt; 26; i++) {
+            if (s1Count[i] == s2Count[i]) {
+                matches++;
+            }
+        }
+
+        int l = 0;
+        for (int r = s1.length(); r &lt; s2.length(); r++) {
+            if (matches == 26) {
+                return true;
+            }
+
+            int index = s2.charAt(r) - &#x27;a&#x27;;
+            s2Count[index]++;
+            if (s1Count[index] == s2Count[index]) {
+                matches++;
+            } else if (s1Count[index] + 1 == s2Count[index]) {
+                matches--;
+            }
+
+            index = s2.charAt(l) - &#x27;a&#x27;;
+            s2Count[index]--;
+            if (s1Count[index] == s2Count[index]) {
+                matches++;
+            } else if (s1Count[index] - 1 == s2Count[index]) {
+                matches--;
+            }
+            l++;
+        }
+        return matches == 26;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/permutation-in-string/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Sliding Window · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public bool CheckInclusion(string s1, string s2) {
+        if (s1.Length &gt; s2.Length) {
+            return false;
+        }
+
+        int[] s1Count = new int[26];
+        int[] s2Count = new int[26];
+        for (int i = 0; i &lt; s1.Length; i++) {
+            s1Count[s1[i] - &#x27;a&#x27;]++;
+            s2Count[s2[i] - &#x27;a&#x27;]++;
+        }
+
+        int matches = 0;
+        for (int i = 0; i &lt; 26; i++) {
+            if (s1Count[i] == s2Count[i]) {
+                matches++;
+            }
+        }
+
+        int l = 0;
+        for (int r = s1.Length; r &lt; s2.Length; r++) {
+            if (matches == 26) {
+                return true;
+            }
+
+            int index = s2[r] - &#x27;a&#x27;;
+            s2Count[index]++;
+            if (s1Count[index] == s2Count[index]) {
+                matches++;
+            } else if (s1Count[index] + 1 == s2Count[index]) {
+                matches--;
+            }
+
+            index = s2[l] - &#x27;a&#x27;;
+            s2Count[index]--;
+            if (s1Count[index] == s2Count[index]) {
+                matches++;
+            } else if (s1Count[index] - 1 == s2Count[index]) {
+                matches--;
+            }
+            l++;
+        }
+
+        return matches == 26;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(1)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Compare frequencies only for windows with exactly the pattern&#x27;s length.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>A scattered subsequence is insufficient; the match must be contiguous.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Sliding Window. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/permutation-string.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-longest-repeating-character-replacement.html"><small>← Previous</small><span>Longest Repeating Character Replacement</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-minimum-window-substring.html"><small>Next →</small><span>Minimum Window Substring</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

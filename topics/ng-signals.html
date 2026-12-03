@@ -1,0 +1,882 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Angular Signals · Knowledge Hub</title>
+<meta name="description" content="A signal is a value + dependency graph: writes **push** a dirty flag, reads **pull** a lazy, memoized `computed()`; templates and `effect()`s re-run only when a dependency really changed. `effect()` is **scheduled**, not synchronous — `a.set(5); b.set(4)` logs **once** (9). Use `computed()` for deri">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="ng-signals">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Code Examples</span><span>›</span><span>🅰️ Angular 19 Examples</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-example">Code Example</span><span class="muted">🅰️ Angular 19 Examples</span></div><h1>Angular Signals</h1><div class="tags"><a class="tag" href="../index.html?tag=angular">#angular</a><a class="tag" href="../index.html?tag=signals">#signals</a><a class="tag" href="../index.html?tag=forms">#forms</a><a class="tag" href="../index.html?tag=rxjs">#rxjs</a><a class="tag" href="../index.html?tag=interview">#interview</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Angualr 19/angular19-features-examples/src/app/signals</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Signal dependencies, effects and rendering</a><a href="#lesson-2">Forms, async workflows and state lifetime</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>A signal is a value + dependency graph: writes <strong>push</strong> a dirty flag, reads <strong>pull</strong> a lazy, memoized <code>computed()</code>; templates and <code>effect()</code>s re-run only when a dependency really changed.</li><li><code>effect()</code> is <strong>scheduled</strong>, not synchronous — <code>a.set(5); b.set(4)</code> logs <strong>once</strong> (9). Use <code>computed()</code> for derived state, effects only for side effects (logging, storage, DOM).</li><li>Bridge RxJS with <code>toSignal()</code> / <code>toObservable()</code>; in Angular 19 <code>linkedSignal()</code> gives writable derived state and <code>resource()</code>/<code>rxResource()</code> model async loads.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Signal dependencies, effects and rendering</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Trace reads and invalidation through the signal graph. Review the original demo beside its corrections so computed values, effects and change detection have distinct roles.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-a-spreadsheet-not-an-event-stream">The mental model: a spreadsheet, not an event stream<a class="anchor" href="#the-mental-model-a-spreadsheet-not-an-event-stream" aria-label="Link">#</a></h3>
+<p>Think of signals as <strong>spreadsheet cells</strong>. <code>signal()</code> is a cell you type into, <code>computed()</code> is a formula cell, and the template / <code>effect()</code> is a chart that reads cells. When you write a cell, Angular does <strong>not</strong> recompute anything immediately — it walks the graph and marks dependants <em>dirty</em> (push). The next time someone <em>reads</em> a formula, it recomputes only if one of its inputs actually changed (pull). That "push-dirty / pull-value" model gives three properties the notes don't spell out:</p>
+<ul><li><strong>Lazy:</strong> a <code>computed()</code> that nobody reads never runs.</li><li><strong>Memoized:</strong> reading <code>cartValue()</code> ten times in a template runs the formula once per change.</li><li><strong>Glitch-free:</strong> a consumer never sees a half-updated state (e.g. <code>a</code> new, <code>b</code> old).</li></ul>
+<p>Dependencies are tracked <strong>dynamically</strong> — whatever signals were read during the last run are the dependencies. A branch that isn't taken doesn't subscribe.</p>
+<div class="table-wrap"><table><thead><tr><th>API</th><th>What it is</th><th>Use it for</th></tr></thead><tbody><tr><td><code>signal(v)</code></td><td>Writable state: <code>set()</code>, <code>update(fn)</code></td><td>Local UI state, form flags, selected item</td></tr><tr><td><code>computed(fn)</code></td><td>Read-only, lazy, memoized derivation</td><td>Totals, filtered lists, error lists, view models</td></tr><tr><td><code>effect(fn)</code></td><td>Scheduled side effect that re-runs when deps change</td><td>Logging, <code>localStorage</code>, imperative DOM/3rd-party libs</td></tr><tr><td><code>toSignal(obs$)</code> / <code>toObservable(sig)</code></td><td>RxJS bridge (<code>@angular/core/rxjs-interop</code>)</td><td>HTTP / form streams → template; signals → <code>debounceTime</code>/<code>switchMap</code></td></tr><tr><td><code>linkedSignal()</code> <em>(19, preview)</em></td><td>Writable signal that <strong>resets</strong> when a source changes</td><td>"Selected item" that resets when the list changes</td></tr><tr><td><code>resource()</code> / <code>rxResource()</code> <em>(19, experimental)</em></td><td>Async value + <code>isLoading()</code> + <code>error()</code> driven by signals</td><td>Loading data whenever a signal parameter changes</td></tr></tbody></table></div></div>
+<div class="lesson-note note-body" data-source="Angualr 19/angular19-features-examples/src/app/signals"><details class="note-sec code-file" id="file-contact-us-reactivecomponentcss" open><summary>📄 contact-us-reactive/contact-us-reactive.component.css<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/signals/contact-us-reactive/contact-us-reactive.component.css</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-css">CSS</span><span class="code-title">contact-us-reactive.component.css</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-css">.contact-us-container {
+    margin-top: 40px;
+    background: #f8f9fa; /* Light background for better contrast */
+    padding: 40px;
+    border-radius: 8px;
+}
+
+.contact-subtitle {
+    font-size: 1.25rem;
+    color: #343a40; /* Dark text for better readability */
+    margin-bottom: 30px;
+}
+
+.contact-form {
+    background-color: #ffffff; /* White background for the form */
+    border-radius: 8px;
+    padding: 30px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+}
+
+.contact-form .form-label {
+    font-weight: bold;
+    color: #495057; /* Darker label color */
+}
+
+.contact-form .form-control {
+    border: 1px solid #ced4da;
+    border-radius: 4px;
+}
+
+.contact-form .form-control:focus {
+    border-color: #007bff;
+    box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+}
+
+.btn-primary {
+    background-color: #007bff;
+    border-color: #007bff;
+    padding: 12px 20px;
+    border-radius: 5px;
+    transition: background-color 0.3s, border-color 0.3s;
+}
+
+.btn-primary:hover {
+    background-color: #0056b3;
+    border-color: #0056b3;
+}
+
+.contact-details {
+    background-color: #ffffff; /* White background for contact details */
+    border-radius: 8px;
+    padding: 30px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+    margin-top: 20px;
+}
+
+.contact-info {
+    margin-bottom: 15px;
+}
+
+.contact-info h4 {
+    font-weight: bold;
+    color: #343a40; /* Dark header color */
+}
+
+.social-media {
+    margin-top: 15px;
+}
+
+.social-icon {
+    margin-right: 15px;
+    font-size: 26px;
+    color: #007bff;
+    transition: color 0.3s;
+}
+
+.social-icon:hover {
+    color: #0056b3;
+}
+
+/* General contact form styles */
+.contact-form {
+    max-width: 500px;
+    margin: 0 auto;
+    padding: 20px;
+    background-color: #f9f9f9;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+  }
+  
+  .contact-form .form-group {
+    margin-bottom: 15px;
+  }
+  
+  .contact-form label {
+    font-weight: bold;
+    display: block;
+    margin-bottom: 5px;
+  }
+  
+  .contact-form .form-control {
+    width: 100%;
+    padding: 10px;
+    font-size: 14px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    box-sizing: border-box;
+  }
+  
+  .contact-form .form-control.is-invalid {
+    border-color: #dc3545;
+    background-color: #f8d7da;
+  }
+  
+  .contact-form textarea.form-control {
+    resize: vertical;
+  }
+  
+  .contact-form .field-error {
+    font-size: 13px;
+    color: #dc3545;
+    margin-top: 5px;
+  }
+  
+  .contact-form .general-error {
+    color: #dc3545;
+    font-weight: bold;
+    margin: 15px 0;
+    text-align: center;
+  }
+  
+  .contact-form .btn {
+    width: 100%;
+    padding: 10px;
+    font-size: 16px;
+    background-color: #007bff;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  
+  .contact-form .btn:hover {
+    background-color: #0056b3;
+  }
+  
+  .contact-form .field-errors {
+    color: #dc3545;
+    margin: 15px 0;
+    font-size: 14px;
+    font-weight: bold;
+  }
+  
+  .contact-form .field-errors ul {
+    list-style-type: none;
+    padding: 0;
+    margin: 0;
+  }
+  
+  .contact-form .field-errors li {
+    margin-bottom: 5px;
+  }</code></pre></div></details>
+<details class="note-sec code-file" id="file-contact-us-reactivecomponenthtml" open><summary>📄 contact-us-reactive/contact-us-reactive.component.html<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/signals/contact-us-reactive/contact-us-reactive.component.html</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-html">HTML</span><span class="code-title">contact-us-reactive.component.html</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-html">&lt;div class=&quot;container contact-us-container&quot;&gt;
+    &lt;h2&gt;Contact Us&lt;/h2&gt;
+    &lt;p class=&quot;contact-subtitle&quot;&gt;We&#x27;d love to hear from you! Reach out to us using the form below or through any of our
+        contact methods.&lt;/p&gt;
+    &lt;div class=&quot;row&quot;&gt;
+        &lt;!-- Contact Form --&gt;
+        &lt;div class=&quot;col-lg-6&quot;&gt;
+            &lt;form [formGroup]=&quot;contactForm&quot; (ngSubmit)=&quot;onSubmit()&quot; class=&quot;contact-form&quot;&gt;
+                &lt;!-- General Error Message --&gt;
+                &lt;div class=&quot;error general-error&quot; *ngIf=&quot;errorMessage()&quot;&gt;
+                    {{ errorMessage() }}
+                &lt;/div&gt;
+                &lt;!-- Collective field errors --&gt;
+                &lt;div class=&quot;error field-errors&quot; *ngIf=&quot;objectValues(fieldErrors()).length &gt; 0&quot;&gt;
+                    &lt;ul&gt;
+                        &lt;li *ngFor=&quot;let error of objectValues(fieldErrors())&quot;&gt;{{ error }}&lt;/li&gt;
+                    &lt;/ul&gt;
+                &lt;/div&gt;
+                &lt;div class=&quot;mb-3&quot;&gt;
+                    &lt;label for=&quot;name&quot; class=&quot;form-label&quot;&gt;Your Name&lt;/label&gt;
+                    &lt;input type=&quot;text&quot; formControlName=&quot;name&quot; class=&quot;form-control&quot; id=&quot;name&quot;
+                        placeholder=&quot;Enter your name&quot;&gt;
+                    &lt;div *ngIf=&quot;contactForm.get(&#x27;name&#x27;)?.invalid &amp;&amp; (contactForm.get(&#x27;name&#x27;)?.touched || contactForm.get(&#x27;name&#x27;)?.dirty)&quot;
+                        class=&quot;text-danger&quot;&gt;
+                        &lt;small *ngIf=&quot;contactForm.get(&#x27;name&#x27;)?.errors?.[&#x27;required&#x27;]&quot;&gt;Name is required.&lt;/small&gt;
+                    &lt;/div&gt;
+
+                &lt;/div&gt;
+
+                &lt;div class=&quot;mb-3&quot;&gt;
+                    &lt;label for=&quot;email&quot; class=&quot;form-label&quot;&gt;Your Email&lt;/label&gt;
+                    &lt;input type=&quot;email&quot; formControlName=&quot;email&quot; class=&quot;form-control&quot; id=&quot;email&quot;
+                        placeholder=&quot;Enter your email&quot;&gt;
+                    &lt;div *ngIf=&quot;contactForm.get(&#x27;email&#x27;)?.invalid &amp;&amp; (contactForm.get(&#x27;email&#x27;)?.touched || contactForm.get(&#x27;email&#x27;)?.dirty)&quot;
+                        class=&quot;text-danger&quot;&gt;
+                        &lt;small *ngIf=&quot;contactForm.get(&#x27;email&#x27;)?.errors?.[&#x27;required&#x27;]&quot;&gt;Email is required.&lt;/small&gt;
+                        &lt;small *ngIf=&quot;contactForm.get(&#x27;email&#x27;)?.errors?.[&#x27;email&#x27;]&quot;&gt;Invalid email format.&lt;/small&gt;
+                    &lt;/div&gt;
+                &lt;/div&gt;
+                &lt;div class=&quot;mb-3&quot;&gt;
+                    &lt;label for=&quot;subject&quot; class=&quot;form-label&quot;&gt;Subject&lt;/label&gt;
+                    &lt;input type=&quot;text&quot; formControlName=&quot;subject&quot; class=&quot;form-control&quot; id=&quot;subject&quot;
+                        placeholder=&quot;Enter subject&quot;&gt;
+                    &lt;div *ngIf=&quot;contactForm.get(&#x27;subject&#x27;)?.invalid &amp;&amp; (contactForm.get(&#x27;subject&#x27;)?.touched || contactForm.get(&#x27;subject&#x27;)?.dirty)&quot;
+                        class=&quot;text-danger&quot;&gt;
+                        &lt;small *ngIf=&quot;contactForm.get(&#x27;subject&#x27;)?.errors?.[&#x27;required&#x27;]&quot;&gt;Subject is required.&lt;/small&gt;
+                    &lt;/div&gt;
+                &lt;/div&gt;
+                &lt;div class=&quot;mb-3&quot;&gt;
+                    &lt;label for=&quot;message&quot; class=&quot;form-label&quot;&gt;Message&lt;/label&gt;
+                    &lt;textarea formControlName=&quot;message&quot; class=&quot;form-control&quot; id=&quot;message&quot; rows=&quot;5&quot;
+                        placeholder=&quot;Enter your message&quot;&gt;&lt;/textarea&gt;
+                    &lt;div *ngIf=&quot;contactForm.get(&#x27;message&#x27;)?.invalid &amp;&amp; (contactForm.get(&#x27;message&#x27;)?.touched || contactForm.get(&#x27;message&#x27;)?.dirty)&quot;
+                        class=&quot;text-danger&quot;&gt;
+                        &lt;small *ngIf=&quot;contactForm.get(&#x27;message&#x27;)?.errors?.[&#x27;required&#x27;]&quot;&gt;Message is required.&lt;/small&gt;
+                    &lt;/div&gt;
+                &lt;/div&gt;
+                &lt;button type=&quot;submit&quot; class=&quot;btn btn-primary&quot; [disabled]=&quot;!formValidity()&quot;&gt;Send Message&lt;/button&gt;
+
+            &lt;/form&gt;
+        &lt;/div&gt;
+
+        &lt;!-- Contact Details --&gt;
+        &lt;div class=&quot;col-lg-6&quot;&gt;
+            &lt;div class=&quot;contact-details&quot;&gt;
+                &lt;div class=&quot;contact-info&quot;&gt;
+                    &lt;h4&gt;Address&lt;/h4&gt;
+                    &lt;p&gt;Contact by email&lt;/p&gt;
+                &lt;/div&gt;
+                &lt;div class=&quot;contact-info&quot;&gt;
+                    &lt;h4&gt;Phone&lt;/h4&gt;
+                    &lt;p&gt;+1 234 567 890 &lt;small&gt;(some random number)&lt;/small&gt;&lt;/p&gt;
+                &lt;/div&gt;
+                &lt;div class=&quot;contact-info&quot;&gt;
+                    &lt;h4&gt;Email&lt;/h4&gt;
+                    &lt;p&gt;learnsmartcoding&amp;#64;gmail.com&lt;/p&gt;
+                &lt;/div&gt;
+                &lt;div class=&quot;social-media&quot;&gt;
+                    &lt;h4&gt;Follow Us&lt;/h4&gt;
+                    &lt;a href=&quot;https://www.youtube.com/@learnsmartcoding&quot; class=&quot;social-icon&quot;&gt;&lt;i
+                            class=&quot;fab fa-youtube&quot;&gt;&lt;/i&gt;&lt;/a&gt;
+                    &lt;a href=&quot;https://x.com/lsc_karthik&quot; class=&quot;social-icon&quot;&gt;&lt;i class=&quot;fab fa-twitter&quot;&gt;&lt;/i&gt;&lt;/a&gt;
+                    &lt;a href=&quot;https://www.linkedin.com/in/learnsmartcoding/&quot; class=&quot;social-icon&quot;&gt;&lt;i
+                            class=&quot;fab fa-linkedin-in&quot;&gt;&lt;/i&gt;&lt;/a&gt;
+                    &lt;a href=&quot;https://www.instagram.com/learnsmartcoding/&quot; class=&quot;social-icon&quot;&gt;&lt;i
+                            class=&quot;fab fa-instagram&quot;&gt;&lt;/i&gt;&lt;/a&gt;
+                    &lt;a href=&quot;https://github.com/learnsmartcoding&quot; class=&quot;social-icon&quot;&gt;&lt;i class=&quot;fab fa-github&quot;&gt;&lt;/i&gt;&lt;/a&gt;
+                &lt;/div&gt;
+
+            &lt;/div&gt;
+        &lt;/div&gt;
+    &lt;/div&gt;
+&lt;/div&gt;</code></pre></div></details>
+<details class="note-sec code-file" id="file-contact-us-reactivecomponentts" open><summary>📄 contact-us-reactive/contact-us-reactive.component.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/signals/contact-us-reactive/contact-us-reactive.component.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">contact-us-reactive.component.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { Component, signal } from &#x27;@angular/core&#x27;;
+import {
+  FormBuilder,
+  FormGroup,
+  FormsModule,
+  ReactiveFormsModule,
+  Validators,
+} from &#x27;@angular/forms&#x27;;
+import { ContactService } from &#x27;../../services/contact.service&#x27;;
+import { CommonModule } from &#x27;@angular/common&#x27;;
+import { HttpErrorResponse } from &#x27;@angular/common/http&#x27;;
+import { SignalsBasicsComponent } from &quot;../signals-basics/signals-basics.component&quot;;
+
+@Component({
+  selector: &#x27;app-contact-us-reactive&#x27;,
+  imports: [ReactiveFormsModule, CommonModule, FormsModule, SignalsBasicsComponent],
+  templateUrl: &#x27;./contact-us-reactive.component.html&#x27;,
+  styleUrl: &#x27;./contact-us-reactive.component.css&#x27;,
+})
+export class ContactUsReactiveComponent {
+  contactForm!: FormGroup;
+  userId = 0;
+  formValidity = signal(false); // Signal for form validity
+  errorMessage = signal(&#x27;&#x27;); // Signal for general error message
+  fieldErrors = signal&lt;Record&lt;string, string&gt;&gt;({}); // Signal for field-specific errors
+  objectValues = Object.values; // Utility to iterate over object values in the template
+
+  constructor(private fb: FormBuilder, private contactService: ContactService) {
+    this.contactForm = this.fb.group({
+      name: [&#x27;&#x27;, Validators.required],
+      email: [&#x27;&#x27;, [Validators.required, Validators.email]],
+      subject: [&#x27;&#x27;, Validators.required],
+      message: [&#x27;&#x27;, Validators.required],
+    });
+
+    // Subscribe to form-level status changes
+    this.contactForm.statusChanges.subscribe((status) =&gt; {
+      this.formValidity.set(this.contactForm.valid);
+    });
+
+    // Subscribe to individual control changes
+    Object.keys(this.contactForm.controls).forEach((field) =&gt; {
+      const control = this.contactForm.get(field);
+      control?.statusChanges.subscribe(() =&gt; this.updateFieldErrors());
+    });
+  }
+
+  // Update field-specific errors dynamically
+  updateFieldErrors() {
+    const errors: Record&lt;string, string&gt; = {};
+    Object.keys(this.contactForm.controls).forEach((field) =&gt; {
+      debugger;
+      const control = this.contactForm.get(field);
+      if (control?.touched || control?.dirty) {
+        // Update specific field errors
+        if (control?.hasError(&#x27;required&#x27;)) {
+          errors[field] = `${field} is required.`;
+        } else if (control?.hasError(&#x27;email&#x27;)) {
+          errors[field] = `Invalid email address.`;
+        }
+      }
+    });
+    this.fieldErrors.set(errors); // Update the signal with the current errors
+  }
+
+  onSubmit() {
+    if (this.contactForm.valid) {
+      this.contactService.sendMessage(this.contactForm.value).subscribe({
+        next: () =&gt; {
+          this.contactForm.reset();
+          this.errorMessage.set(&#x27;&#x27;); // Clear general errors
+          this.fieldErrors.set({}); // Clear field-specific errors
+        },
+        error: (error: HttpErrorResponse) =&gt; {
+          if (error.status === 404) {
+            this.errorMessage.set(&#x27;The requested resource was not found.&#x27;);
+          } else if (error.status === 400) {
+            this.errorMessage.set(&#x27;Bad request. Please check your inputs.&#x27;);
+          } else {
+            this.errorMessage.set(&#x27;An error occurred. Please try again later.&#x27;);
+          }
+        },
+      });
+    } else {
+      this.updateFieldErrors(); // Show errors on form submission if invalid
+    }
+  }
+}</code></pre></div></details>
+<details class="note-sec code-file" id="file-signals-basicscomponentcss" open><summary>📄 signals-basics/signals-basics.component.css<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/signals/signals-basics/signals-basics.component.css</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-css">CSS</span><span class="code-title">signals-basics.component.css</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-css">/* Basic page setup */
+.signals-explanation {
+    font-family: &#x27;Arial&#x27;, sans-serif;
+    margin: 0 auto;
+    max-width: 800px;
+    padding: 20px;
+    background-color: #f9f9f9;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  }
+  
+  /* Heading styles */
+  .signals-explanation h1 {
+    text-align: center;
+    font-size: 2.5rem;
+    color: #4A90E2;
+    margin-bottom: 20px;
+  }
+  
+  .signals-explanation h2 {
+    font-size: 1.8rem;
+    color: #333;
+    border-bottom: 2px solid #4A90E2;
+    padding-bottom: 8px;
+    margin-top: 30px;
+  }
+  
+  .signals-explanation h3 {
+    font-size: 1.6rem;
+    color: #4A90E2;
+    margin-top: 15px;
+  }
+  
+  /* Paragraph and text styles */
+  .signals-explanation p {
+    font-size: 1.1rem;
+    line-height: 1.6;
+    color: #555;
+    margin-bottom: 15px;
+  }
+  
+  /* Code styling */
+  code {
+    background-color: #f4f4f4;
+    padding: 5px 10px;
+    border-radius: 5px;
+    font-size: 1rem;
+    color: #d14a61;
+  }
+  
+  pre code {
+    background-color: #282c34;
+    color: #abb2bf;
+    padding: 20px;
+    border-radius: 8px;
+    display: block;
+    overflow-x: auto;
+    font-size: 1rem;
+  }
+  
+  /* Lists */
+  ul {
+    list-style-type: none;
+    padding-left: 0;
+  }
+  
+  ul li {
+    font-size: 1.1rem;
+    line-height: 1.8;
+    color: #333;
+    margin-bottom: 10px;
+  }
+  
+  /* Error and Information messages */
+  .error.general-error {
+    color: #d14a61;
+    background-color: #f8d7da;
+    padding: 15px;
+    margin-bottom: 20px;
+    border-radius: 5px;
+    font-size: 1.2rem;
+  }
+  
+  .error.field-error {
+    color: #856404;
+    background-color: #fff3cd;
+    padding: 15px;
+    margin-bottom: 20px;
+    border-radius: 5px;
+    font-size: 1.2rem;
+  }
+  
+  /* General layout */
+  .signals-explanation ul li:before {
+    content: &#x27;• &#x27;;
+    color: #4A90E2;
+    margin-right: 10px;
+  }</code></pre></div></details>
+<details class="note-sec code-file" id="file-signals-basicscomponenthtml" open><summary>📄 signals-basics/signals-basics.component.html<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/signals/signals-basics/signals-basics.component.html</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-html">HTML</span><span class="code-title">signals-basics.component.html</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-html">&lt;br&gt;
+&lt;div class=&quot;signals-explanation&quot;&gt;
+    &lt;h1&gt;Understanding Angular Signals&lt;/h1&gt;
+
+    &lt;h2&gt;What are Angular Signals?&lt;/h2&gt;
+    &lt;p&gt;
+        Angular Signals are a new way to manage state inside Angular applications.
+        Think of signals as special variables that can automatically update other parts of your app when their value
+        changes.
+        This makes it easier to keep your app&#x27;s UI in sync with its data.
+    &lt;/p&gt;
+
+    &lt;h2&gt;How are Signals Different from Traditional Ways?&lt;/h2&gt;
+    &lt;p&gt;
+        In traditional Angular apps, developers use &lt;code&gt;Observables&lt;/code&gt; or &lt;code&gt;EventEmitters&lt;/code&gt; to manage
+        state and communicate changes.
+        These tools can be complex and require manual subscription and unsubscription.
+        Signals make this process simpler by automatically keeping track of changes.
+    &lt;/p&gt;
+
+    &lt;h2&gt;Why Use Signals?&lt;/h2&gt;
+    &lt;ul&gt;
+        &lt;li&gt;&lt;strong&gt;Simplicity:&lt;/strong&gt; Signals automatically update your app whenever their value changes, so you
+            don’t need to worry about subscriptions.&lt;/li&gt;
+        &lt;li&gt;&lt;strong&gt;Performance:&lt;/strong&gt; Signals are optimized to update only the parts of the app that need to be
+            changed, making your app faster.&lt;/li&gt;
+        &lt;li&gt;&lt;strong&gt;State Management:&lt;/strong&gt; Signals let you manage and update state directly in your components
+            without worrying about other Angular tools.&lt;/li&gt;
+    &lt;/ul&gt;
+
+    &lt;h2&gt;How Do Signals Work?&lt;/h2&gt;
+    &lt;p&gt;
+        Signals can hold a value, like a number or a string. When this value changes, any part of your app that uses
+        this signal will automatically update.
+    &lt;/p&gt;
+    &lt;p&gt;
+        Here’s a simple analogy: Imagine a signal is like a light switch. When you flip the switch (update the value),
+        all the rooms (parts of your app) that need the light (value) will automatically turn on (update).
+    &lt;/p&gt;
+
+    &lt;h2&gt;How to Use Signals in Angular?&lt;/h2&gt;
+    &lt;p&gt;
+        To use signals in Angular, you import the &lt;code&gt;signal&lt;/code&gt; function and create a signal.
+        After that, you can get its value or update it.
+    &lt;/p&gt;
+
+    &lt;h3&gt;1. Creating a Signal&lt;/h3&gt;
+    &lt;p&gt;Here&#x27;s how you create a simple signal:&lt;/p&gt;
+    &lt;pre&gt;&lt;code&gt;const count = signal(0);&lt;/code&gt;&lt;/pre&gt;
+    &lt;p&gt;This creates a signal named &lt;code&gt;count&lt;/code&gt; with an initial value of &lt;code&gt;0&lt;/code&gt;.&lt;/p&gt;
+
+    &lt;h3&gt;2. Reading the Signal Value&lt;/h3&gt;
+    &lt;p&gt;To get the current value of the signal, just call it like a function:&lt;/p&gt;
+    &lt;pre&gt;&lt;code&gt;console.log(count());&lt;/code&gt;&lt;/pre&gt;
+
+    &lt;h3&gt;3. Updating the Signal Value&lt;/h3&gt;
+    &lt;p&gt;To change the value of the signal, use the &lt;code&gt;set&lt;/code&gt; method:&lt;/p&gt;
+    &lt;pre&gt;&lt;code&gt;count.set(count() + 1);&lt;/code&gt;&lt;/pre&gt;
+    &lt;p&gt;This will increment the value of the &lt;code&gt;count&lt;/code&gt; signal by 1.&lt;/p&gt;
+
+    &lt;h2&gt;Signals in Angular Templates&lt;/h2&gt;
+    &lt;p&gt;
+        Once you have signals in your component, you can easily use them in Angular templates. When the signal value
+        changes,
+        the part of the UI that depends on it will automatically update.
+    &lt;/p&gt;
+
+    &lt;h3&gt;Computed Signals&lt;/h3&gt;
+    &lt;p&gt;
+        Computed signals are signals whose values are derived from other signals. These are similar to derived state or
+        computed properties in other frameworks. They allow you to create values that depend on other signals, and
+        Angular will automatically update them whenever the base signals change.
+    &lt;/p&gt;
+    &lt;p&gt;&lt;strong&gt;Example of a computed signal:&lt;/strong&gt;&lt;/p&gt;
+    &lt;pre&gt;&lt;code class=&quot;html&quot;&gt;
+    const baseSignal = signal(5);
+    const computedSignal = computed(() =&gt; baseSignal() * 2); // Automatically updates when baseSignal changes
+  &lt;/code&gt;&lt;/pre&gt;
+    &lt;p&gt;
+        In this example, the computed signal will always return twice the value of the `baseSignal`. Any time
+        `baseSignal` is updated, `computedSignal` will automatically be recalculated and updated in the UI.
+    &lt;/p&gt;
+
+    &lt;h3&gt;Using Effect with Signals&lt;/h3&gt;
+    &lt;p&gt;Effects allow you to run side-effects when signals change. For example, you might want to log or perform some
+        operations when a signal&#x27;s value updates.&lt;/p&gt;
+    &lt;pre&gt;&lt;code [innerHTML]=&quot;codeSnippet&quot;&gt;&lt;/code&gt;&lt;/pre&gt;
+
+    &lt;h3&gt;Error Handling with Signals&lt;/h3&gt;
+    &lt;p&gt;In certain cases, you might want to handle errors or provide fallback values when a signal contains invalid data.
+    &lt;/p&gt;
+    &lt;pre&gt;&lt;code [innerHTML]=&quot;errorHandlingSnippet&quot;&gt;&lt;/code&gt;&lt;/pre&gt;
+
+    &lt;h3&gt;Managing Multiple Signals&lt;/h3&gt;
+    &lt;p&gt;Signals can also work together to represent more complex states. Here&#x27;s an example of two signals working
+        together to manage a shopping cart.&lt;/p&gt;
+    &lt;pre&gt;&lt;code [innerHTML]=&quot;manageMultipleSignalsSnippet&quot;&gt;&lt;/code&gt;&lt;/pre&gt;
+
+
+    &lt;h3&gt;Combining Effect with Computed Signals&lt;/h3&gt;
+    &lt;p&gt;Sometimes you might want to react to changes in computed signals. You can use `effect` to trigger side-effects
+        based on these computed values.&lt;/p&gt;
+    &lt;pre&gt;&lt;code [innerHTML]=&quot;effectWithComputedSnippet&quot;&gt;&lt;/code&gt;&lt;/pre&gt;
+
+    &lt;h3&gt;Resetting or Clearing Signals&lt;/h3&gt;
+    &lt;p&gt;There may be situations where you need to reset a signal’s value to its initial state.&lt;/p&gt;
+    &lt;pre&gt;&lt;code class=&quot;html&quot;&gt;
+  const counter = signal(10);
+  
+  // Reset counter
+  counter.set(0);
+  console.log(counter()); // Output: 0
+&lt;/code&gt;&lt;/pre&gt;
+
+
+
+    &lt;h3&gt;Example of Using a Signal in Angular&lt;/h3&gt;
+    &lt;p&gt;
+        Here&#x27;s how to use a signal in an Angular component:
+    &lt;/p&gt;
+    &lt;pre&gt;&lt;code class=&quot;html&quot;&gt;
+    counter = signal(0); // Declare a signal
+
+    increment() 
+      this.counter.set(this.counter() + 1); // Update the signal value
+      &lt;/code&gt;&lt;/pre&gt;
+    &lt;h3&gt;Computed Signals in Templates&lt;/h3&gt;
+    &lt;p&gt;
+        You can use computed signals directly in your templates without needing additional logic. The view will
+        automatically reflect the updated values whenever the computed signal changes.
+    &lt;/p&gt;
+
+    &lt;pre&gt;&lt;code class=&quot;html&quot;&gt;
+    &lt;div&gt; computedSignal() &lt;/div&gt;  &lt;!-- Automatically updates when the base signal changes --&gt;
+  &lt;/code&gt;&lt;/pre&gt;
+
+
+    &lt;h2&gt;Key Takeaways&lt;/h2&gt;
+    &lt;ul&gt;
+        &lt;li&gt;Signals are a simple way to manage state in Angular applications.&lt;/li&gt;
+        &lt;li&gt;They automatically update your UI whenever the state changes.&lt;/li&gt;
+        &lt;li&gt;Signals reduce the need for subscriptions and manual state management.&lt;/li&gt;
+        &lt;li&gt;Signals can be used for both simple and complex state management in Angular.&lt;/li&gt;
+    &lt;/ul&gt;
+
+    &lt;h2&gt;Advantages of Using Signals&lt;/h2&gt;
+    &lt;ul&gt;
+        &lt;li&gt;Automatic UI updates: No need for subscriptions and change detection logic.&lt;/li&gt;
+        &lt;li&gt;Easy state management: Signals simplify how you manage data across your application.&lt;/li&gt;
+        &lt;li&gt;Optimized performance: Signals only update the parts of the UI that are affected.&lt;/li&gt;
+    &lt;/ul&gt;
+
+    &lt;h2&gt;Conclusion&lt;/h2&gt;
+    &lt;p&gt;
+        Angular Signals offer a new, simpler, and more efficient way to manage state and keep your application in sync.
+        Whether you&#x27;re managing simple counters or complex data, signals can help make your code more maintainable and
+        performant.
+    &lt;/p&gt;
+&lt;/div&gt;</code></pre></div></details>
+<details class="note-sec code-file" id="file-signals-basicscomponentts" open><summary>📄 signals-basics/signals-basics.component.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/signals/signals-basics/signals-basics.component.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">signals-basics.component.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { CommonModule } from &#x27;@angular/common&#x27;;
+import { Component } from &#x27;@angular/core&#x27;;
+import { FormsModule } from &#x27;@angular/forms&#x27;;
+
+@Component({
+  selector: &#x27;app-signals-basics&#x27;,
+  imports: [CommonModule, FormsModule],
+  templateUrl: &#x27;./signals-basics.component.html&#x27;,
+  styleUrl: &#x27;./signals-basics.component.css&#x27;,
+})
+export class SignalsBasicsComponent {
+  codeSnippet = `
+  const counter = signal(0);
+
+  effect(() =&gt; {
+    console.log(&quot;Counter updated to:&quot;, counter());
+  });
+
+  // Update counter to trigger effect
+  counter.set(1); // This will log: &quot;Counter updated to: 1&quot;
+`;
+
+  errorHandlingSnippet = `
+const user = signal(null); // Initially no user data
+  
+  const username = computed(() =&gt; {
+    if (!user()) {
+      return &quot;Guest&quot;; // Default value if no user is present
+    }
+    return user().name;
+  });
+
+  console.log(username()); // Output: Guest
+`;
+
+  manageMultipleSignalsSnippet = ` const itemCount = signal(0);
+  const totalPrice = signal(0);
+  
+  const cartValue = computed(() =&gt; itemCount() * totalPrice());
+
+  // Update signals
+  itemCount.set(3);
+  totalPrice.set(20);
+
+  console.log(cartValue()); // Output: 60`;
+
+  effectWithComputedSnippet = `
+   const a = signal(2);
+  const b = signal(3);
+  
+  const sum = computed(() =&gt; a() + b());
+
+  effect(() =&gt; {
+    console.log(&quot;Sum has changed:&quot;, sum());
+  });
+
+  a.set(5); // Logs: &quot;Sum has changed: 8&quot;
+  b.set(4); // Logs: &quot;Sum has changed: 9&quot;`;
+}</code></pre></div></details></div>
+<div class="lesson-explanation prose"><h3 id="corrections-to-the-original-demo">Corrections to the original demo<a class="anchor" href="#corrections-to-the-original-demo" aria-label="Link">#</a></h3>
+<p><strong>Correction (effect timing):</strong> the snippets claim <code>counter.set(1); // This will log …</code> and that <code>a.set(5); b.set(4)</code> logs <em>"Sum has changed: 8"</em> then <em>"9"</em>. Effects are <strong>scheduled</strong> (they run as part of the next change-detection pass / microtask), so synchronous writes are batched — you get <strong>one</strong> log, <code>Sum has changed: 9</code>. Also, <code>effect()</code> must be created in an <strong>injection context</strong> (field initializer or constructor) or be given <code>{ injector }</code>, otherwise it throws <code>NG0203</code>.</p>
+<p><strong>Correction (typing):</strong> <code>const user = signal(null)</code> infers <code>WritableSignal&lt;null&gt;</code>, so <code>user().name</code> does not compile under <code>strict</code>. Type it and use optional chaining:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">interface User { id: number; name: string }
+const user = signal&lt;User | null&gt;(null);
+const username = computed(() =&gt; user()?.name ?? &#x27;Guest&#x27;);</code></pre></div>
+<p><strong>Correction (updates):</strong> prefer <code>count.update(c =&gt; c + 1)</code> over <code>count.set(count() + 1)</code> — it reads and writes atomically in one call and reads more clearly.</p>
+<p><strong>Correction (template demo):</strong> the "Computed Signals in Templates" <code>pre</code> block contains a real <code>&lt;div&gt;</code> and no interpolation braces, so the browser renders an empty div instead of showing the code; the <code>increment()</code> sample is also missing its <code>{ }</code> body. Escape the angle brackets as <code>&amp;lt;</code> / <code>&amp;gt;</code> and add <code>ngNonBindable</code> to the <code>code</code> element so <code>{{ computedSignal() }}</code> is displayed literally — or move the sample into a component string like the other snippets.</p>
+<p><strong>Correction (claim "no change detection needed"):</strong> signals still go through change detection. What they change is <em>how much</em> runs: a signal read in an <code>OnPush</code> template marks just that view for refresh, and they are the foundation for zoneless apps (<code>provideExperimentalZonelessChangeDetection()</code> in v19).</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>The signal graph: push "dirty", pull values</h3>
+  <p class="viz-sub">Writes only mark dependants dirty. Values are recomputed lazily when the template/effect reads them — once per batch.</p>
+  <svg viewBox="0 0 860 330" role="img" aria-label="Signals a and b feed computed sum, which feeds an effect and a template. Writes push dirty flags forward; reads pull values back.">
+    <defs>
+      <marker id="ng-signals-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-a"/></marker>
+      <marker id="ng-signals-arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-g"/></marker>
+    </defs>
+    <rect x="30" y="40" width="170" height="64" rx="10" class="s-box-a"/>
+    <text x="115" y="67" text-anchor="middle" class="s-tb">a = signal(2)</text>
+    <text x="115" y="88" text-anchor="middle" class="s-tm s-mono">a.set(5)</text>
+    <rect x="30" y="200" width="170" height="64" rx="10" class="s-box-a"/>
+    <text x="115" y="227" text-anchor="middle" class="s-tb">b = signal(3)</text>
+    <text x="115" y="248" text-anchor="middle" class="s-tm s-mono">b.set(4)</text>
+    <rect x="330" y="118" width="200" height="72" rx="10" class="s-box-p"/>
+    <text x="430" y="146" text-anchor="middle" class="s-tb">sum = computed()</text>
+    <text x="430" y="168" text-anchor="middle" class="s-tm s-mono">a() + b()  · memoized</text>
+    <rect x="650" y="40" width="180" height="64" rx="10" class="s-box-g"/>
+    <text x="740" y="67" text-anchor="middle" class="s-tb">effect()</text>
+    <text x="740" y="88" text-anchor="middle" class="s-tm">logs once → 9</text>
+    <rect x="650" y="200" width="180" height="64" rx="10" class="s-box-g"/>
+    <text x="740" y="227" text-anchor="middle" class="s-tb">Template</text>
+    <text x="740" y="248" text-anchor="middle" class="s-tm s-mono">{{ sum() }}</text>
+    <line x1="205" y1="80" x2="325" y2="140" class="s-line-a" marker-end="url(#ng-signals-arr)"/>
+    <line x1="205" y1="225" x2="325" y2="170" class="s-line-a" marker-end="url(#ng-signals-arr)"/>
+    <line x1="535" y1="140" x2="645" y2="82" class="s-line-a" marker-end="url(#ng-signals-arr)"/>
+    <line x1="535" y1="170" x2="645" y2="222" class="s-line-a" marker-end="url(#ng-signals-arr)"/>
+    <text x="250" y="70" text-anchor="middle" class="s-ta">① mark dirty</text>
+    <text x="572" y="88" text-anchor="middle" class="s-ta">① notify</text>
+    <path d="M 650 300 Q 430 330 210 300" class="s-line-g s-dash" fill="none" marker-end="url(#ng-signals-arr-g)"/>
+    <text x="430" y="306" text-anchor="middle" class="s-tg">② on read: pull — recompute only what is dirty</text>
+  </svg>
+  <p class="viz-cap">Two writes, one recomputation of <code>sum</code>, one effect run. That is why the demo's "logs 8, then 9" comment is wrong.</p>
+</div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Timeline: when does the effect actually run?</h3>
+  <p class="viz-sub">Effects are scheduled; synchronous code always finishes first.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Step</th><th>Code / event</th><th>a</th><th>b</th><th>sum</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>component constructed, <code>effect()</code> registered</td><td>2</td><td>3</td><td class="null">not computed</td><td>scheduled</td></tr>
+      <tr><td>2</td><td>first change detection</td><td>2</td><td>3</td><td>5</td><td class="hl-g">logs 5</td></tr>
+      <tr><td>3</td><td><code>a.set(5)</code></td><td class="hl">5</td><td>3</td><td class="hl-r">dirty</td><td>scheduled</td></tr>
+      <tr><td>4</td><td><code>b.set(4)</code> (same tick)</td><td>5</td><td class="hl">4</td><td class="hl-r">dirty</td><td>already scheduled</td></tr>
+      <tr><td>5</td><td>next change detection / microtask</td><td>5</td><td>4</td><td>9</td><td class="hl-g">logs 9 (once)</td></tr>
+    </tbody>
+  </table></div>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">How does <code>computed()</code> decide when to recompute, and what are its pitfalls?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>During each run, Angular records every signal the function reads; those become its dependencies (dynamic tracking). When any dependency is written, the computed is marked dirty but <strong>not</strong> recomputed; the next read recomputes it and caches the result (lazy + memoized). If the new value is <code>===</code> equal (or equal per a custom <code>equal</code> option) consumers are not notified. Pitfalls: reading a non-signal (like <code>form.valid</code>) won't trigger recomputation, conditional branches only track what was read last time, and computeds must be pure — writing signals inside them throws.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Explain <em>push-dirty / pull-value</em>, then give the "spreadsheet formula" analogy and one concrete pitfall from real code (the reactive-forms <code>form.valid</code> trap). Finish with <code>untracked()</code> for reads you deliberately don't want as dependencies.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>How to avoid recomputing for objects that are structurally equal?</strong> Pass <code>{ equal: (a, b) =&gt; a.id === b.id }</code> or return primitives.</li><li><strong>What is <code>untracked()</code> for?</strong> Reading a signal (e.g. a logger config) without making it a dependency.</li><li><strong>Is <code>computed</code> called if nothing reads it?</strong> No — it is lazy.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">Why did <code>a.set(5); b.set(4)</code> log only once in an effect, and what are the rules for using <code>effect()</code>?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Effects are scheduled, not run synchronously on write: writes mark the effect dirty and Angular runs it during the next change-detection pass (root effects before view refresh, component effects with their view). Both writes happen before that, so the effect sees the final state once (<code>9</code>). Rules: create effects in an injection context, keep them for side effects (logging, storage, imperative APIs), use <code>onCleanup</code> for timers/subscriptions, and don't use them to derive state — that is <code>computed</code>/<code>linkedSignal</code>.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Mechanism (scheduling/batching) → consequence (one run, glitch-free) → usage rules → an anti-pattern example.</em> Mention the Angular 19 change: writing signals inside effects no longer needs <code>allowSignalWrites</code>, which makes the anti-pattern easier to fall into.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>How do you run an effect once / destroy it manually?</strong> <code>const ref = effect(...); ref.destroy();</code></li><li><strong>How do you test an effect?</strong> Use <code>TestBed.flushEffects()</code> (v19) or trigger <code>fixture.detectChanges()</code> so scheduled effects run.</li><li><strong>Can effects cause infinite loops?</strong> Yes, if an effect writes a signal it also reads; Angular guards some cases but the design is wrong.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">How do signals change Angular's change detection story (OnPush, zoneless)?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>With Zone.js, any async event triggers a top-down check of the tree; <code>OnPush</code> prunes it to components whose inputs changed or that were marked dirty. A signal read in a template registers that view as a consumer, so a signal write marks <strong>only that view</strong> (and ancestors for traversal) for refresh — even inside <code>OnPush</code> trees, without <code>markForCheck()</code>. Because signals tell Angular exactly what changed, the framework no longer needs Zone.js to guess; Angular 19 offers <code>provideExperimentalZonelessChangeDetection()</code> (stable as <code>provideZonelessChangeDetection()</code> in v20), where change detection is scheduled by signal writes, <code>markForCheck</code>, <code>AsyncPipe</code> and event listeners.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Contrast <em>"check everything because something async happened"</em> with <em>"refresh the views that read the signal that changed"</em>. Then name the practical steps: <code>OnPush</code> everywhere, signals for view state, <code>async</code> pipe or <code>toSignal</code> for streams, then try zoneless.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>What breaks in zoneless?</strong> Code that mutates plain fields inside <code>setTimeout</code>/3rd-party callbacks without signals or <code>markForCheck()</code> — the view won't update.</li><li><strong>Does <code>OnPush</code> + plain field mutation update the view?</strong> Only if triggered by an input change, a template event, <code>async</code> pipe or <code>markForCheck()</code>.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Forms, async workflows and state lifetime</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Choose signals for state and RxJS for workflows over time, then connect them at an owned boundary. Apply that model to contact forms and search with dependent selections.</p>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1--contact-form-signals--reactive-forms-done-right">Real-world example 1 — Contact form: signals + reactive forms, done right<a class="anchor" href="#real-world-example-1--contact-form-signals--reactive-forms-done-right" aria-label="Link">#</a></h3>
+<p>The original <code>ContactUsReactiveComponent</code> subscribes to <code>statusChanges</code> on the group <strong>and</strong> on every control, copies <code>form.valid</code> into a <code>formValidity</code> signal, rebuilds a <code>fieldErrors</code> record imperatively, and calls <code>objectValues(fieldErrors())</code> from the template. Problems:</p>
+<ul><li><strong>Duplicated state</strong>: <code>formValidity</code> is a second copy of <code>form.valid</code> that can drift.</li><li><strong>Missed updates</strong>: <code>statusChanges</code> does not fire on <em>blur</em>, so tabbing through an empty field marks it touched but the error list doesn't update until the next keystroke.</li><li><strong>Manual subscriptions</strong> with no <code>takeUntilDestroyed()</code> (harmless here because the form dies with the component, but a leak the moment you subscribe to a service stream).</li><li>A leftover <code>debugger;</code> inside the loop, and errors shown twice (summary list + inline messages).</li></ul>
+<p>Angular 18+ exposes a unified <code>control.events</code> stream (value, status, touched, pristine). Turn it into a "tick" signal and derive everything with <code>computed()</code>:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { Component, computed, inject, signal } from &#x27;@angular/core&#x27;;
+import { toSignal, takeUntilDestroyed } from &#x27;@angular/core/rxjs-interop&#x27;;
+import { FormBuilder, ReactiveFormsModule, Validators } from &#x27;@angular/forms&#x27;;
+import { merge } from &#x27;rxjs&#x27;;
+
+@Component({ selector: &#x27;app-contact-us&#x27;, imports: [ReactiveFormsModule], templateUrl: &#x27;./contact-us.html&#x27; })
+export class ContactUsComponent {
+  private contact = inject(ContactService);
+
+  form = inject(FormBuilder).nonNullable.group({
+    name:    [&#x27;&#x27;, Validators.required],
+    email:   [&#x27;&#x27;, [Validators.required, Validators.email]],
+    subject: [&#x27;&#x27;, Validators.required],
+    message: [&#x27;&#x27;, [Validators.required, Validators.maxLength(2000)]],
+  });
+
+  // Re-evaluates whenever ANY control&#x27;s value/status/touched/pristine changes.
+  private tick = toSignal(
+    merge(this.form.events, ...Object.values(this.form.controls).map(c =&gt; c.events)),
+    { initialValue: null });
+
+  canSubmit = computed(() =&gt; { this.tick(); return this.form.valid &amp;&amp; !this.sending(); });
+  fieldErrors = computed(() =&gt; {
+    this.tick();
+    return Object.entries(this.form.controls)
+      .filter(([, c]) =&gt; c.invalid &amp;&amp; (c.touched || c.dirty))
+      .map(([name, c]) =&gt; c.hasError(&#x27;email&#x27;) ? &#x27;Invalid email address.&#x27; : `${name} is required.`);
+  });
+
+  sending = signal(false);
+  errorMessage = signal(&#x27;&#x27;);
+
+  submit() {
+    if (this.form.invalid) { this.form.markAllAsTouched(); return; }
+    this.sending.set(true);
+    this.contact.sendMessage(this.form.getRawValue()).subscribe({
+      next: () =&gt; { this.form.reset(); this.errorMessage.set(&#x27;&#x27;); this.sending.set(false); },
+      error: (e: HttpErrorResponse) =&gt; {
+        this.errorMessage.set(e.status === 400 ? &#x27;Please check your inputs.&#x27; : &#x27;Please try again later.&#x27;);
+        this.sending.set(false);
+      },
+    });
+  }
+}</code></pre></div>
+<p>The template becomes <code>@for (e of fieldErrors(); track e) { &lt;li&gt;{{ e }}&lt;/li&gt; }</code> and <code>[disabled]=&quot;!canSubmit()&quot;</code> — no <code>Object.values</code> call per change-detection cycle, no duplicated flags.</p>
+<blockquote class="note-quote callout-gotcha"><p><code>computed()</code> only re-runs when a <strong>signal</strong> it read changes. <code>form.valid</code> is a plain property, so <code>computed(() =&gt; this.form.valid)</code> would be evaluated once and cached forever. That is why the example reads <code>this.tick()</code> first — it is the signal that invalidates the cache.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p>The original <code>ContactService.sendMessage</code> builds its URL as <code>${API_URL}/contact</code>, but <code>API_URL</code> ends with <code>&amp;</code> (it is the <em>movies</em> search URL with a query string). The POST therefore goes to a malformed <code>...&amp;/contact</code> address. Keep base URLs path-only and pass query values via <code>HttpParams</code>.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2--search-box-with-toobservable--rxresource--linkedsignal">Real-world example 2 — Search box with <code>toObservable</code> + <code>rxResource</code> + <code>linkedSignal</code><a class="anchor" href="#real-world-example-2--search-box-with-toobservable--rxresource--linkedsignal" aria-label="Link">#</a></h3>
+<p>Signals are great for state, RxJS is still best for <strong>time</strong> (debounce, cancellation). Combine them:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">export class MovieFinderComponent {
+  private http = inject(HttpClient);
+  query = signal(&#x27;&#x27;);
+
+  // Signal -&gt; Observable for time-based operators, then back to a signal.
+  private debounced = toSignal(
+    toObservable(this.query).pipe(debounceTime(300), map(q =&gt; q.trim()), distinctUntilChanged()),
+    { initialValue: &#x27;&#x27; });
+
+  // Angular 19 (experimental): re-loads whenever debounced() changes, cancels the previous request.
+  movies = rxResource({
+    request: () =&gt; this.debounced() || undefined,          // undefined = idle, no request
+    loader: ({ request }) =&gt; this.http.get&lt;Movie[]&gt;(&#x27;/api/movies&#x27;, { params: { search: request } }),
+  });
+
+  // Writable, but resets to the first result whenever the result list changes.
+  selected = linkedSignal(() =&gt; this.movies.value()?.[0] ?? null);
+}</code></pre></div>
+<p>Template: <code>@if (movies.isLoading()) { spinner } @else if (movies.error()) { error } @else { @for (m of movies.value(); track m.id) { … } }</code>, and clicking a row does <code>selected.set(m)</code>.</p>
+<blockquote class="note-quote callout-warn"><p><code>resource()</code>/<code>rxResource()</code> were <strong>experimental</strong> in v19 with <code>request</code>/<code>loader</code>; v20 renamed them to <code>params</code>/<code>stream</code> (for <code>rxResource</code>). Pin your Angular version in interviews and say "the API shape is still settling".</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p>Writing to a signal inside a <code>computed()</code> throws, and writing inside an <code>effect()</code> to "derive" state is an anti-pattern (extra change-detection passes, possible loops). If you catch yourself doing <code>effect(() =&gt; this.total.set(a() * b()))</code>, it should be <code>total = computed(() =&gt; a() * b())</code> — or <code>linkedSignal</code> if it must also be writable.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="when-to-use-what">When to use what<a class="anchor" href="#when-to-use-what" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Use</th><th>Avoid</th></tr></thead><tbody><tr><td>Component-local state, flags, counters</td><td><code>signal</code></td><td><code>BehaviorSubject</code> boilerplate</td></tr><tr><td>Derived values (totals, filters, view model)</td><td><code>computed</code></td><td><code>effect</code> that sets another signal</td></tr><tr><td>Debounce, retry, cancellation, websockets</td><td>RxJS, then <code>toSignal()</code> for the view</td><td>Re-implementing timing with <code>setTimeout</code> in effects</td></tr><tr><td>Persist to <code>localStorage</code>, analytics, imperative chart lib</td><td><code>effect</code></td><td><code>computed</code> (must be pure)</td></tr><tr><td>Parent input that the child may override</td><td><code>linkedSignal</code> / <code>model()</code></td><td>Copying <code>@Input</code> into a field in <code>ngOnChanges</code></td></tr><tr><td>Load data when a parameter changes</td><td><code>rxResource</code> / <code>resource</code> (or <code>toSignal</code> + <code>switchMap</code>)</td><td><code>effect</code> that subscribes to HTTP</td></tr></tbody></table></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Form state: imperative subscriptions vs derived signals</h3>
+  <p class="viz-sub">Same contact form — the right side has one source of truth and no manual bookkeeping.</p>
+  <div class="cmp">
+    <div class="bad"><h4>❌ Original (copy state around)</h4><pre>formValidity = signal(false);
+fieldErrors = signal&lt;Record&lt;string,string&gt;&gt;({});
+
+form.statusChanges.subscribe(() =&gt;
+  this.formValidity.set(this.form.valid));
+Object.keys(form.controls).forEach(f =&gt;
+  form.get(f)?.statusChanges.subscribe(
+    () =&gt; this.updateFieldErrors()));   // no blur!
+
+// template: objectValues(fieldErrors()) each CD</pre></div>
+    <div class="good"><h4>✅ Derived (one tick signal)</h4><pre>tick = toSignal(merge(form.events,
+  ...controls.map(c =&gt; c.events)),
+  { initialValue: null });
+
+canSubmit   = computed(() =&gt; { tick(); return form.valid; });
+fieldErrors = computed(() =&gt; { tick();
+  return controls.filter(c =&gt; c.invalid &amp;&amp; c.touched)
+                 .map(toMessage); });
+
+// template: @for (e of fieldErrors(); track e)</pre></div>
+  </div>
+  <div class="grid-3" style="margin-top:12px">
+    <div class="mini-card a"><h4>signal</h4>writable state — <code>set</code> / <code>update</code></div>
+    <div class="mini-card p"><h4>computed</h4>pure, lazy, memoized derivation</div>
+    <div class="mini-card g"><h4>effect</h4>side effects only; scheduled; needs injection context</div>
+    <div class="mini-card y"><h4>linkedSignal</h4>derived <em>and</em> writable; resets on source change (v19 preview)</div>
+    <div class="mini-card c"><h4>rxResource</h4>async load + <code>isLoading()</code> + <code>error()</code> (v19 experimental)</div>
+    <div class="mini-card r"><h4>toSignal / toObservable</h4>bridge to RxJS for time-based logic</div>
+  </div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">Signals vs RxJS Observables — when do you use which in Angular 19?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Signals model <strong>state</strong> — a value that always exists and changes over time — with synchronous reads, automatic dependency tracking and fine-grained template updates. Observables model <strong>events over time</strong> — streams that may never emit, emit many times, or need cancellation, debouncing, retries and combination. In practice: keep component/view state in signals, keep HTTP, websockets, typeahead and complex async orchestration in RxJS, and bridge at the edge with <code>toSignal()</code> (stream → template) and <code>toObservable()</code> (signal → <code>debounceTime</code>/<code>switchMap</code>).</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>State vs events → strengths of each → how they interoperate → example.</em> "I use signals for anything that is 'the current value of X' and RxJS for anything about time. My typeahead keeps <code>query</code> as a signal, converts it with <code>toObservable</code>, debounces and <code>switchMap</code>s to HTTP, then <code>toSignal</code>s the result for the template."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does <code>toSignal</code> unsubscribe?</strong> Yes, automatically when its injection context (component) is destroyed; it must be called in an injection context or be given an <code>injector</code>.</li><li><strong>What does <code>toSignal</code> return before the first emission?</strong> <code>undefined</code>, unless you pass <code>initialValue</code> or <code>requireSync: true</code> (for sync sources like <code>BehaviorSubject</code>).</li><li><strong>Will signals replace NgRx/RxJS?</strong> No — NgRx itself exposes <code>selectSignal()</code> and the SignalStore; RxJS remains the tool for async coordination.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">What problems do Angular 19's <code>linkedSignal()</code> and <code>resource()</code> solve?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><code>linkedSignal</code> is for state that is <strong>derived by default but user-overridable</strong> — e.g. "selected option" that should reset to the first item when the options list changes, but that the user can change in between; before, people wrote an <code>effect</code> that set a signal (racy, extra CD passes). <code>resource()</code> / <code>rxResource()</code> model an <strong>async value driven by signals</strong>: when the <code>request</code> signal changes, the loader runs (aborting/unsubscribing the previous one) and you get <code>value()</code>, <code>isLoading()</code>, <code>error()</code> and <code>reload()</code> as signals. Both were developer preview / experimental in v19.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Frame each as "the anti-pattern it replaces": <code>effect → set()</code> for linkedSignal, and <code>effect → subscribe → set loading/error flags</code> for resource. Show the 5-line search example, then call out API stability.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>How do you avoid a request when the parameter is empty?</strong> Return <code>undefined</code> from <code>request</code> — the resource goes idle.</li><li><strong>How does <code>rxResource</code> cancel stale requests?</strong> It unsubscribes the previous loader Observable, like <code>switchMap</code>.</li><li><strong>Should you use it in production on v19?</strong> Experimental — acceptable behind a thin wrapper, but expect renames (v20 <code>params</code>/<code>stream</code>).</li></ul></div></div></details></div></section>
+<nav class="prev-next"><span></span><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/ng-ngrx-store.html"><small>Next →</small><span>NgRx Store</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

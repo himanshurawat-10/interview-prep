@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Construct Binary Tree From Preorder And Inorder Traversal · Knowledge Hub</title>
+<meta name="description" content="Reconstruct a tree from preorder and inorder traversals with distinct values.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-construct-binary-tree-from-preorder-and-inorder-traversal">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Trees</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Trees</span></div><h1>Construct Binary Tree From Preorder And Inorder Traversal</h1><p class="lesson-intro">Reconstruct a tree from preorder and inorder traversals with distinct values.</p><p class="muted">4 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-construct-binary-tree-from-preorder-and-inorder-traversal"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-2">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Reconstruct a tree from preorder and inorder traversals with distinct values. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/construct-binary-tree-from-preorder-and-inorder-traversal/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[2, 1, 3], [1, 2, 3]]
+Expected: [2, 1, 3]</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Distinct values are needed for a unique value-to-index map.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Preorder [2,1,3]</h3><div class="dsa-state"><div class="dsa-cell">first value2 is root</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Inorder [1,2,3]</h3><div class="dsa-state"><div class="dsa-cell">root splits left[1] and right[3]</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Consume preorder recursively</h3><div class="dsa-state"><div class="dsa-cell">left1 then right3 → [2,1,3]</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>The inorder split fixes subtree sizes while preorder fixes each subtree&#x27;s root.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>The inorder index map gives a clear linear-time reconstruction; pointer-based alternatives save some lookup storage but need a stronger traversal proof.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Depth First Search (May Exceed Time Limit)</a><small class="dsa-role">Baseline</small></td><td><code>O(n ^ 2)</code></td><td>- <code>O(n ^ 2)</code> for Python and other implementations that copy subarrays. On a skewed tree, recursive calls retain slices of sizes <code>n - 1, n - 2, ..., 1</code>.</td></tr><tr><td><a href="#approach-2">2. Hash Map + Depth First Search</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-3">3. Depth First Search (Optimal)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td><code>O(n)</code> for recursion stack.</td></tr><tr><td><a href="#approach-4">4. Morris Traversal</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td>- <code>O(1)</code> extra space.</td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Depth First Search (May Exceed Time Limit)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>The first element of the <code>preorder</code> array is always the root. We can find this root's position in the <code>inorder</code> array, which divides <code>inorder</code> into left and right subtrees. Elements before the root in <code>inorder</code> belong to the left subtree, and elements after belong to the right subtree. The same split applies to <code>preorder</code>. We recursively build left and right subtrees using the corresponding portions of both arrays.</p>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>If either array is empty, return <code>null</code> (base case).</li><li>Create a root node with the first element of <code>preorder</code>.</li><li>Find the index of the root value in <code>inorder</code> (call it <code>mid</code>).</li><li>Recursively build the left subtree using <code>preorder[1:mid+1]</code> and <code>inorder[0:mid]</code>.</li><li>Recursively build the right subtree using <code>preorder[mid+1:]</code> and <code>inorder[mid+1:]</code>.</li><li>Return the root node.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/construct-binary-tree-from-preorder-and-inorder-traversal/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Depth First Search (May Exceed Time Limit) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     int val;
+ *     TreeNode left;
+ *     TreeNode right;
+ *     TreeNode() {}
+ *     TreeNode(int val) { this.val = val; }
+ *     TreeNode(int val, TreeNode left, TreeNode right) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+class Solution {
+    public TreeNode buildTree(int[] preorder, int[] inorder) {
+        if (preorder.length == 0 || inorder.length == 0) {
+            return null;
+        }
+
+        TreeNode root = new TreeNode(preorder[0]);
+        int mid = -1;
+        for (int i = 0; i &lt; inorder.length; i++) {
+            if (inorder[i] == preorder[0]) {
+                mid = i;
+                break;
+            }
+        }
+
+        int[] leftPreorder = Arrays.copyOfRange(preorder, 1, mid + 1);
+        int[] leftInorder = Arrays.copyOfRange(inorder, 0, mid);
+        root.left = buildTree(leftPreorder, leftInorder);
+
+        int[] rightPreorder = Arrays.copyOfRange(preorder, mid + 1, preorder.length);
+        int[] rightInorder = Arrays.copyOfRange(inorder, mid + 1, inorder.length);
+        root.right = buildTree(rightPreorder, rightInorder);
+
+        return root;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/construct-binary-tree-from-preorder-and-inorder-traversal/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Depth First Search (May Exceed Time Limit) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     public int val;
+ *     public TreeNode left;
+ *     public TreeNode right;
+ *     public TreeNode(int val=0, TreeNode left=null, TreeNode right=null) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public TreeNode BuildTree(int[] preorder, int[] inorder) {
+        if (preorder.Length == 0 || inorder.Length == 0) {
+            return null;
+        }
+
+        TreeNode root = new TreeNode(preorder[0]);
+        int mid = Array.IndexOf(inorder, preorder[0]);
+        root.left = BuildTree(preorder.Skip(1).Take(mid).ToArray(), inorder.Take(mid).ToArray());
+        root.right = BuildTree(preorder.Skip(mid + 1).ToArray(), inorder.Skip(mid + 1).ToArray());
+        return root;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2)</code></li><li>Space complexity:
+<ul><li><code>O(n ^ 2)</code> for Python and other implementations that copy subarrays. On a skewed tree, recursive calls retain slices of sizes <code>n - 1, n - 2, ..., 1</code>.</li><li><code>O(n)</code> for implementations that use slice views without copying, such as Go.</li></ul></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution" open><summary><span class="qa-num">2</span><span>Hash Map + Depth First Search · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>In the basic DFS approach, we search for the root's position in <code>inorder</code> using linear search, which takes O(n) time per node. By precomputing a hash map from values to their indices in <code>inorder</code>, we can find the root's position in O(1) time. We also avoid creating new arrays by passing indices that define the current subarray boundaries.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Build a hash map mapping each value in <code>inorder</code> to its index.</li><li>Maintain a global preorder index starting at <code>0</code>.</li><li>Define a recursive function <code>dfs(l, r)</code> for the <code>inorder</code> range <code>[l, r]</code>.</li><li>If <code>l &gt; r</code>, return <code>null</code> (base case).</li><li>Get the root value from <code>preorder</code> at the current index, increment the index.</li><li>Look up the root's position in the hash map (call it <code>mid</code>).</li><li>Recursively build left subtree with <code>dfs(l, mid-1)</code> and right subtree with <code>dfs(mid+1, r)</code>.</li><li>Return the root node.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/construct-binary-tree-from-preorder-and-inorder-traversal/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Hash Map + Depth First Search · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     int val;
+ *     TreeNode left;
+ *     TreeNode right;
+ *     TreeNode() {}
+ *     TreeNode(int val) { this.val = val; }
+ *     TreeNode(int val, TreeNode left, TreeNode right) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+public class Solution {
+    int pre_idx = 0;
+    HashMap&lt;Integer, Integer&gt; indices = new HashMap&lt;&gt;();
+
+    public TreeNode buildTree(int[] preorder, int[] inorder) {
+        for (int i = 0; i &lt; inorder.length; i++) {
+            indices.put(inorder[i], i);
+        }
+        return dfs(preorder, 0, inorder.length - 1);
+    }
+
+    private TreeNode dfs(int[] preorder, int l, int r) {
+        if (l &gt; r) return null;
+        int root_val = preorder[pre_idx++];
+        TreeNode root = new TreeNode(root_val);
+        int mid = indices.get(root_val);
+        root.left = dfs(preorder, l, mid - 1);
+        root.right = dfs(preorder, mid + 1, r);
+        return root;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/construct-binary-tree-from-preorder-and-inorder-traversal/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Hash Map + Depth First Search · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     public int val;
+ *     public TreeNode left;
+ *     public TreeNode right;
+ *     public TreeNode(int val=0, TreeNode left=null, TreeNode right=null) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+public class Solution {
+    int pre_idx = 0;
+    Dictionary&lt;int, int&gt; indices = new Dictionary&lt;int, int&gt;();
+
+    public TreeNode BuildTree(int[] preorder, int[] inorder) {
+        for (int i = 0; i &lt; inorder.Length; i++) {
+            indices[inorder[i]] = i;
+        }
+        return Dfs(preorder, 0, inorder.Length - 1);
+    }
+
+    private TreeNode Dfs(int[] preorder, int l, int r) {
+        if (l &gt; r) return null;
+        int root_val = preorder[pre_idx++];
+        TreeNode root = new TreeNode(root_val);
+        int mid = indices[root_val];
+        root.left = Dfs(preorder, l, mid - 1);
+        root.right = Dfs(preorder, mid + 1, r);
+        return root;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Depth First Search (Optimal)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We can avoid the hash map entirely by using a limit-based approach. Instead of explicitly finding the root's position, we pass a "limit" value that tells us when to stop building the left subtree. When we encounter the limit value in <code>inorder</code>, we know the left subtree is complete. The <code>preorder</code> index tells us which node to create next, and the <code>inorder</code> index tells us when we have finished a subtree.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Maintain two global indices: <code>preIdx</code> for <code>preorder</code> and <code>inIdx</code> for <code>inorder</code>.</li><li>Define a recursive function <code>dfs(limit)</code> that builds a subtree until it hits the limit value.</li><li>If <code>preIdx &gt;= n</code>, return <code>null</code> (no more nodes).</li><li>If <code>inorder[inIdx] == limit</code>, increment <code>inIdx</code> and return <code>null</code> (subtree complete).</li><li>Create a root node with <code>preorder[preIdx]</code>, increment <code>preIdx</code>.</li><li>Build the left subtree with <code>dfs(root.val)</code> since nodes less than root appear before it in <code>inorder</code>.</li><li>Build the right subtree with <code>dfs(limit)</code> using the original limit.</li><li>Return the root node. Start with <code>dfs(infinity)</code> or a value larger than any node.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/construct-binary-tree-from-preorder-and-inorder-traversal/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Depth First Search (Optimal) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     int val;
+ *     TreeNode left;
+ *     TreeNode right;
+ *     TreeNode() {}
+ *     TreeNode(int val) { this.val = val; }
+ *     TreeNode(int val, TreeNode left, TreeNode right) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+public class Solution {
+    int preIdx = 0;
+    int inIdx = 0;
+
+    public TreeNode buildTree(int[] preorder, int[] inorder) {
+        return dfs(preorder, inorder, Integer.MAX_VALUE);
+    }
+
+    private TreeNode dfs(int[] preorder, int[] inorder, int limit) {
+        if (preIdx &gt;= preorder.length) return null;
+        if (inorder[inIdx] == limit) {
+            inIdx++;
+            return null;
+        }
+
+        TreeNode root = new TreeNode(preorder[preIdx++]);
+        root.left = dfs(preorder, inorder, root.val);
+        root.right = dfs(preorder, inorder, limit);
+        return root;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/construct-binary-tree-from-preorder-and-inorder-traversal/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Depth First Search (Optimal) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     public int val;
+ *     public TreeNode left;
+ *     public TreeNode right;
+ *     public TreeNode(int val=0, TreeNode left=null, TreeNode right=null) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+public class Solution {
+    int preIdx = 0;
+    int inIdx = 0;
+
+    public TreeNode BuildTree(int[] preorder, int[] inorder) {
+        return Dfs(preorder, inorder, int.MaxValue);
+    }
+
+    private TreeNode Dfs(int[] preorder, int[] inorder, int limit) {
+        if (preIdx &gt;= preorder.Length) return null;
+        if (inorder[inIdx] == limit) {
+            inIdx++;
+            return null;
+        }
+
+        TreeNode root = new TreeNode(preorder[preIdx++]);
+        root.left = Dfs(preorder, inorder, root.val);
+        root.right = Dfs(preorder, inorder, limit);
+        return root;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code> for recursion stack.</li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution"><summary><span class="qa-num">4</span><span>Morris Traversal</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p>Morris traversal allows us to build the tree iteratively without using a recursion stack. The idea is to use the right pointers of nodes to temporarily store parent references, simulating the call stack. We build nodes as we iterate through <code>preorder</code>, connecting them via left/right pointers. When we finish a left subtree (detected by matching the <code>inorder</code> sequence), we restore the original structure by clearing temporary links and moving up the tree.</p>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create a dummy head node and set <code>curr</code> to point to it.</li><li>Iterate through <code>preorder</code> with index <code>i</code> and <code>inorder</code> with index <code>j</code>.</li><li>Create a new node for <code>preorder[i]</code> and attach it as <code>curr</code>'s right child, then move <code>curr</code> to this new node.</li><li>While <code>preorder[i]</code> does not match <code>inorder[j]</code>, keep creating left children (storing parent in right pointer).</li><li>When a match is found, increment <code>j</code>. While <code>curr.right</code> exists and matches <code>inorder[j]</code>, clear the temporary right link and move up.</li><li>Continue until all nodes are processed.</li><li>Return <code>head.right</code> as the actual root.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/construct-binary-tree-from-preorder-and-inorder-traversal/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Morris Traversal · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     int val;
+ *     TreeNode left;
+ *     TreeNode right;
+ *     TreeNode() {}
+ *     TreeNode(int val) { this.val = val; }
+ *     TreeNode(int val, TreeNode left, TreeNode right) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+public class Solution {
+    public TreeNode buildTree(int[] preorder, int[] inorder) {
+        TreeNode head = new TreeNode(0);
+        TreeNode curr = head;
+        int i = 0, j = 0, n = preorder.length;
+
+        while (i &lt; n &amp;&amp; j &lt; n) {
+            curr.right = new TreeNode(preorder[i], null, curr.right);
+            curr = curr.right;
+            i++;
+            while (i &lt; n &amp;&amp; curr.val != inorder[j]) {
+                curr.left = new TreeNode(preorder[i], null, curr);
+                curr = curr.left;
+                i++;
+            }
+            j++;
+            while (curr.right != null &amp;&amp; j &lt; n &amp;&amp; curr.right.val == inorder[j]) {
+                TreeNode prev = curr.right;
+                curr.right = null;
+                curr = prev;
+                j++;
+            }
+        }
+        return head.right;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/construct-binary-tree-from-preorder-and-inorder-traversal/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Morris Traversal · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     public int val;
+ *     public TreeNode left;
+ *     public TreeNode right;
+ *     public TreeNode(int val=0, TreeNode left=null, TreeNode right=null) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+public class Solution {
+    public TreeNode BuildTree(int[] preorder, int[] inorder) {
+        TreeNode head = new TreeNode(0);
+        TreeNode curr = head;
+        int i = 0, j = 0, n = preorder.Length;
+
+        while (i &lt; n &amp;&amp; j &lt; n) {
+            curr.right = new TreeNode(preorder[i], null, curr.right);
+            curr = curr.right;
+            i++;
+            while (i &lt; n &amp;&amp; curr.val != inorder[j]) {
+                curr.left = new TreeNode(preorder[i], null, curr);
+                curr = curr.left;
+                i++;
+            }
+            j++;
+            while (curr.right != null &amp;&amp; j &lt; n &amp;&amp; curr.right.val == inorder[j]) {
+                TreeNode prev = curr.right;
+                curr.right = null;
+                curr = prev;
+                j++;
+            }
+        }
+        return head.right;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity:
+<ul><li><code>O(1)</code> extra space.</li><li><code>O(n)</code> for the output tree.</li></ul></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>The inorder split fixes subtree sizes while preorder fixes each subtree&#x27;s root.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Distinct values are needed for a unique value-to-index map.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>The inorder index map gives a clear linear-time reconstruction; pointer-based alternatives save some lookup storage but need a stronger traversal proof.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/binary-tree-from-preorder-and-inorder-traversal.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-kth-smallest-element-in-a-bst.html"><small>← Previous</small><span>Kth Smallest Element In a Bst</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-binary-tree-maximum-path-sum.html"><small>Next →</small><span>Binary Tree Maximum Path Sum</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

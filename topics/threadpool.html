@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ThreadPool · Knowledge Hub</title>
+<meta name="description" content="The pool = **worker threads + a global FIFO queue + per-worker local queues (work stealing)** + a **hill-climbing** controller that adds threads *slowly* above `MinThreads`. Pool threads are for **short, non-blocking** work; blocking them (`.Result`, `Thread.Sleep`, sync I/O) causes **thread-pool st">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="threadpool">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧵 Multithreading</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧵 Multithreading</span></div><h1>ThreadPool</h1><div class="tags"><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=threads">#threads</a><a class="tag" href="../index.html?tag=performance">#performance</a><a class="tag" href="../index.html?tag=async">#async</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=dotnet">#dotnet</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Multithreading/threadpool.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Queues, workers and scheduling</a><a href="#lesson-2">Starvation under blocking load</a><a href="#lesson-3">Dedicated work and correct signaling</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>The pool = <strong>worker threads + a global FIFO queue + per-worker local queues (work stealing)</strong> + a <strong>hill-climbing</strong> controller that adds threads <em>slowly</em> above <code>MinThreads</code>.</li><li>Pool threads are for <strong>short, non-blocking</strong> work; blocking them (<code>.Result</code>, <code>Thread.Sleep</code>, sync I/O) causes <strong>thread-pool starvation</strong> — low CPU, huge latency.</li><li>Use <code>Task.Run</code>/<code>await</code> for pool work, a <strong>dedicated thread</strong> (or <code>LongRunning</code>) for blocking loops, and diagnose with <code>dotnet-counters</code> (queue length vs thread count).</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Queues, workers and scheduling</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Treat the pool as shared execution capacity. Follow queueing and work stealing before discussing lifecycle, priorities and the relationship between tasks and threads.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-a-small-crew-a-big-to-do-board-and-a-cautious-manager">The mental model: a small crew, a big to-do board, and a cautious manager<a class="anchor" href="#the-mental-model-a-small-crew-a-big-to-do-board-and-a-cautious-manager" aria-label="Link">#</a></h3>
+<p>The ThreadPool is not "a bag of threads". It is three cooperating parts:</p>
+<ol><li><strong>Queues.</strong> One <strong>global queue</strong> (FIFO) receives work queued from non-pool threads (e.g. <code>Task.Run</code> from <code>Main</code>, a timer callback, <code>QueueUserWorkItem</code>). Every worker thread also has its own <strong>local queue</strong>: tasks created <em>while running on a pool thread</em> go there, and the owner pops them <strong>LIFO</strong> (hot in cache). An idle worker first checks its local queue, then the global queue, then <strong>steals</strong> from the <em>other end</em> of a busy worker's local queue.</li><li><strong>Workers.</strong> Threads that loop "dequeue → run → repeat". They are background threads, so they never keep the process alive.</li><li><strong>The injection controller.</strong> Up to <code>MinThreads</code> (default = number of cores) the pool creates threads <strong>immediately</strong> when work is waiting. Above that, a <strong>hill-climbing</strong> algorithm adds or removes threads based on measured throughput, and a starvation detector injects extra threads <strong>slowly</strong> (on the order of one or two per second). This caution is deliberate — more threads than cores usually means more context switching, not more throughput — but it is exactly why blocking pool threads is so damaging.</li></ol>
+<p>ASP.NET Core runs every request on pool threads, <code>await</code> continuations run on pool threads, timers fire on pool threads. <strong>The pool is your server's CPU budget; every blocked pool thread is a request slot doing nothing.</strong></p></div>
+<div class="lesson-note note-body" data-source="Multithreading/threadpool.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="c-threadpool-thread-lifecycle-and-inter-thread-communication">C# ThreadPool, Thread Lifecycle, and Inter-Thread Communication<a class="anchor" href="#c-threadpool-thread-lifecycle-and-inter-thread-communication" aria-label="Link">#</a></h3>
+<hr></details><h3 id="topic-overview">📌 Topic Overview</h3><p>Creating raw <code>Thread</code> instances (<code>new Thread()</code>) for every short background operation is expensive (each allocates $\approx 1\text{ MB}$ stack memory).</p>
+<p>The <strong><code>ThreadPool</code></strong> (<code>System.Threading.ThreadPool</code>) maintains a managed collection of reusable background worker threads. When a task arrives, the CLR assigns an available ThreadPool thread to execute it. When completed, the thread returns to the pool for reuse instead of being destroyed.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text"> ┌──────────────────────────────────────────────────────────────────────────────────┐
+ │                          CLR MANAGED THREADPOOL                                  │
+ ├──────────────────────────────────────────────────────────────────────────────────┤
+ │   [ Worker Thread 1 ]     [ Worker Thread 2 ]     [ Worker Thread 3 ]            │
+ └──────────────────────────────────────┬───────────────────────────────────────────┘
+                                        ▲
+                        Queue Tasks via │ ThreadPool.QueueUserWorkItem()
+                                        │ or Task.Run()</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/threadpool.md"><h3 id="thread-lifecycle-states">🔄 Thread Lifecycle States</h3><p>A managed thread exists in one of the following states (<code>ThreadState</code> enum):</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">[ Unstarted ] ── Start() ──► [ Running ] ── Sleep()/Wait()/Join() ──► [ WaitSleepJoin ]
+                                │                                           │
+                                │                                           ▼
+                                └────────────── Task Ends ───────────► [ Stopped ]</code></pre></div>
+<ol><li><strong>Unstarted</strong>: Thread object instantiated (<code>new Thread()</code>) but <code>Start()</code> has not been called.</li><li><strong>Running</strong>: Thread has started executing code.</li><li><strong>WaitSleepJoin</strong>: Thread is blocked waiting on <code>Sleep()</code>, <code>Join()</code>, or synchronization primitives (<code>lock</code>, <code>Monitor.Wait</code>).</li><li><strong>Stopped</strong>: Thread execution has completed or terminated.</li></ol>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/threadpool.md"><h3 id="thread-priorities">⚡ Thread Priorities</h3><p>Every thread has a <code>Priority</code> property determining CPU scheduling preference (<code>ThreadPriority</code> enum):</p>
+<ul><li><code>Lowest</code> (0) ➔ <code>BelowNormal</code> (1) ➔ <code>Normal</code> (2 - Default) ➔ <code>AboveNormal</code> (3) ➔ <code>Highest</code> (4).</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">Thread t1 = new Thread(DoWork) { Priority = ThreadPriority.Highest };
+Thread t2 = new Thread(DoWork) { Priority = ThreadPriority.Lowest };</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/threadpool.md"><h3 id="code-example-1-queueing-work-to-the-threadpool">💻 Code Example 1: Queueing Work to the ThreadPool</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Threading;
+
+public class ThreadPoolDemo
+{
+    public static void Main()
+    {
+        // Queue work items to the ThreadPool
+        for (int i = 1; i &lt;= 3; i++)
+        {
+            int taskNumber = i;
+            ThreadPool.QueueUserWorkItem(ProcessTask, taskNumber);
+        }
+
+        Console.WriteLine(&quot;Main thread queued 3 tasks to ThreadPool.&quot;);
+        Thread.Sleep(2000); // Wait for ThreadPool workers to complete
+    }
+
+    private static void ProcessTask(object? state)
+    {
+        int id = (int)state!;
+        Console.WriteLine($&quot;[ThreadPool Worker #{Thread.CurrentThread.ManagedThreadId}] Processing Task {id}&quot;);
+        Thread.Sleep(500);
+    }
+}</code></pre></div>
+<hr></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>Inside the pool: global queue, local queues, work stealing</h3>
+  <p class="viz-sub">Work from outside the pool goes to the global FIFO queue; work spawned by a worker goes to that worker's local queue. Idle workers steal from the opposite end.</p>
+  <svg viewBox="0 0 860 400" role="img" aria-label="ThreadPool architecture: producers enqueue to a global queue, three worker threads with local queues, an idle worker steals from a busy worker, and the hill-climbing controller injects threads">
+    <defs>
+      <marker id="threadpool-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head"/></marker>
+      <marker id="threadpool-arr-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-p"/></marker>
+      <marker id="threadpool-arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-g"/></marker>
+    </defs>
+    <rect x="20" y="20" width="200" height="90" rx="10" class="s-box-a"/>
+    <text x="120" y="44" text-anchor="middle" class="s-tb">Non-pool threads</text>
+    <text x="120" y="66" text-anchor="middle" class="s-mono">Task.Run(...) from Main</text>
+    <text x="120" y="86" text-anchor="middle" class="s-mono">QueueUserWorkItem</text>
+    <text x="120" y="102" text-anchor="middle" class="s-tm">timers, I/O completions</text>
+    <rect x="300" y="30" width="400" height="70" rx="10" class="s-box-y"/>
+    <text x="500" y="52" text-anchor="middle" class="s-tb">Global queue (FIFO, shared)</text>
+    <rect x="320" y="62" width="60" height="26" rx="5" class="s-box"/><text x="350" y="80" text-anchor="middle" class="s-mono">w1</text>
+    <rect x="390" y="62" width="60" height="26" rx="5" class="s-box"/><text x="420" y="80" text-anchor="middle" class="s-mono">w2</text>
+    <rect x="460" y="62" width="60" height="26" rx="5" class="s-box"/><text x="490" y="80" text-anchor="middle" class="s-mono">w3</text>
+    <text x="610" y="80" text-anchor="middle" class="s-tm">← dequeue from head</text>
+    <line x1="224" y1="65" x2="294" y2="65" class="s-line" marker-end="url(#threadpool-arr)"/>
+    <rect x="30" y="170" width="240" height="150" rx="10" class="s-box-g"/>
+    <text x="150" y="194" text-anchor="middle" class="s-tb">Worker 1 (busy)</text>
+    <text x="150" y="214" text-anchor="middle" class="s-mono">running: ParseOrders</text>
+    <text x="150" y="238" text-anchor="middle" class="s-tm">local queue (LIFO for owner)</text>
+    <rect x="50" y="250" width="56" height="26" rx="5" class="s-box"/><text x="78" y="268" text-anchor="middle" class="s-mono">t1</text>
+    <rect x="112" y="250" width="56" height="26" rx="5" class="s-box"/><text x="140" y="268" text-anchor="middle" class="s-mono">t2</text>
+    <rect x="174" y="250" width="56" height="26" rx="5" class="s-box"/><text x="202" y="268" text-anchor="middle" class="s-mono">t3</text>
+    <text x="64" y="300" text-anchor="middle" class="s-tm">oldest</text>
+    <text x="202" y="300" text-anchor="middle" class="s-tm">newest → owner pops</text>
+    <rect x="310" y="170" width="240" height="150" rx="10" class="s-box-g"/>
+    <text x="430" y="194" text-anchor="middle" class="s-tb">Worker 2 (idle)</text>
+    <text x="430" y="216" text-anchor="middle" class="s-t">1. own local queue: empty</text>
+    <text x="430" y="238" text-anchor="middle" class="s-t">2. global queue: empty</text>
+    <text x="430" y="260" text-anchor="middle" class="s-tp">3. steal oldest from W1</text>
+    <rect x="590" y="170" width="240" height="150" rx="10" class="s-box-g"/>
+    <text x="710" y="194" text-anchor="middle" class="s-tb">Worker 3 (busy)</text>
+    <text x="710" y="214" text-anchor="middle" class="s-mono">running: w1 (from global)</text>
+    <text x="710" y="238" text-anchor="middle" class="s-tm">local queue: empty</text>
+    <line x1="350" y1="104" x2="690" y2="164" class="s-line" marker-end="url(#threadpool-arr)"/>
+    <path d="M96,280 C96,345 360,345 400,266" class="s-line-p s-dash" marker-end="url(#threadpool-arr-p)"/>
+    <text x="250" y="352" text-anchor="middle" class="s-tp">work stealing (FIFO end)</text>
+    <rect x="590" y="340" width="240" height="50" rx="10" class="s-box-c"/>
+    <text x="710" y="360" text-anchor="middle" class="s-tb">Hill-climbing controller</text>
+    <text x="710" y="378" text-anchor="middle" class="s-tm">≤ MinThreads: instant · above: slow</text>
+    <line x1="710" y1="336" x2="710" y2="326" class="s-line-g" marker-end="url(#threadpool-arr-g)"/>
+  </svg>
+  <p class="viz-cap">Local LIFO keeps freshly spawned child tasks hot in the CPU cache; stealing the oldest item from the other end minimises contention with the owner.</p>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">How does the .NET ThreadPool decide which thread runs which work item, and how many threads exist?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Work queued from outside the pool goes to a <strong>global FIFO queue</strong>; tasks created while running on a pool thread go to that thread's <strong>local queue</strong>, which the owner processes LIFO. An idle worker checks its local queue, then the global queue, then <strong>steals</strong> from the other end of another worker's local queue. Thread count: up to <code>MinThreads</code> (default = core count) threads are created on demand immediately; beyond that a <strong>hill-climbing</strong> algorithm tunes the count for throughput and a starvation detector adds threads only gradually. The pool also retires idle threads.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Draw it: <em>queues → workers → controller.</em> Mention the "why": LIFO local queues for cache locality, stealing for load balance, slow injection because oversubscription hurts throughput. That design rationale is what separates a senior answer.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>How do you see the numbers?</strong> <code>ThreadPool.ThreadCount</code>, <code>ThreadPool.PendingWorkItemCount</code>, <code>ThreadPool.GetMinThreads</code>, or <code>dotnet-counters</code>.</li><li><strong>Does <code>Task.Run</code> from a pool thread use the local queue?</strong> Yes (unless <code>PreferFairness</code>), so nested tasks run on the same core when possible.</li><li><strong>Separate I/O threads?</strong> Historically (IOCP threads on Windows); in .NET 7+ the managed (portable) pool also polls I/O completions on Windows and dispatches them to worker threads.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Starvation under blocking load</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">A request can be slow because workers are waiting rather than computing. Connect queue growth and latency to the blocking API example and the evidence in the dashboard.</p>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1--thread-pool-starvation-in-an-aspnet-core-api">Real-world example 1 — thread-pool starvation in an ASP.NET Core API<a class="anchor" href="#real-world-example-1--thread-pool-starvation-in-an-aspnet-core-api" aria-label="Link">#</a></h3>
+<p>A controller calls a legacy SDK synchronously:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ❌ Each request parks a pool thread for the whole remote call (~800 ms)
+[HttpGet(&quot;{id}&quot;)]
+public IActionResult GetQuote(int id)
+{
+    var price = _pricingClient.GetPriceAsync(id).Result;   // sync-over-async
+    return Ok(price);
+}</code></pre></div>
+<p>On an 8-core box with <code>MinThreads = 8</code>, a burst of 300 requests occupies the first 8 threads immediately. Each <code>.Result</code> waits for an HTTP response whose <strong>completion continuation also needs a pool thread</strong> — which is queued behind 292 waiting requests. The pool injects a thread or two per second, so latency climbs into tens of seconds while the CPU sits at 5%. Health checks time out; Kubernetes restarts the pod; the cycle repeats.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// ✅ The thread returns to the pool during the I/O wait
+[HttpGet(&quot;{id}&quot;)]
+public async Task&lt;IActionResult&gt; GetQuote(int id, CancellationToken ct)
+{
+    var price = await _pricingClient.GetPriceAsync(id, ct);
+    return Ok(price);
+}</code></pre></div>
+<p>Diagnose with <code>dotnet-counters monitor -n Pricing.Api System.Runtime</code>: <strong>ThreadPool Queue Length</strong> growing while <strong>ThreadPool Thread Count</strong> creeps up by ~1/s is the signature. A dump (<code>dotnet-dump analyze</code> → <code>clrstack -all</code>) shows dozens of threads in <code>Task.Wait</code>/<code>GetResult</code>.</p>
+<blockquote class="note-quote callout-gotcha"><p><code>ThreadPool.SetMinThreads(200, 200)</code> "fixes" starvation in a demo and is sometimes a legitimate stop-gap for a legacy synchronous dependency — but it only buys headroom. You trade starvation for hundreds of 1 MB-reserved stacks and heavy context switching. The real fix is removing the blocking call. (.NET 6+ injects threads faster when it detects a pool thread blocked on a <code>Task</code>, which softens but does not remove the problem.)</p></blockquote></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>What starvation looks like on a dashboard</h3>
+  <p class="viz-sub">8-core API, burst of sync-over-async requests at t = 0. Threads are injected slowly above MinThreads while the queue explodes.</p>
+  <svg viewBox="0 0 760 290" role="img" aria-label="Chart: queue length rises steeply to 300 while thread count rises slowly from 8 in steps of about one per second">
+    <line x1="70" y1="240" x2="720" y2="240" class="s-line"/>
+    <line x1="70" y1="240" x2="70" y2="30" class="s-line"/>
+    <text x="395" y="276" text-anchor="middle" class="s-tm">time (seconds) →</text>
+    <text x="66" y="244" text-anchor="end" class="s-tm">0</text>
+    <text x="66" y="44" text-anchor="end" class="s-tr">300</text>
+    <text x="66" y="144" text-anchor="end" class="s-tr">150</text>
+    <text x="130" y="258" text-anchor="middle" class="s-tm">5</text>
+    <text x="260" y="258" text-anchor="middle" class="s-tm">10</text>
+    <text x="390" y="258" text-anchor="middle" class="s-tm">15</text>
+    <text x="520" y="258" text-anchor="middle" class="s-tm">20</text>
+    <text x="650" y="258" text-anchor="middle" class="s-tm">25</text>
+    <path d="M70,240 C90,80 120,50 200,44 L700,46" class="s-line-r"/>
+    <path d="M70,224 L94,224 L94,222 L118,222 L118,220 L142,220 L142,218 L166,218 L166,216 L190,216 L190,214 L214,214 L214,212 L238,212 L238,210 L262,210 L262,208 L286,208 L286,206 L310,206 L310,204 L334,204 L334,202 L358,202 L358,200 L382,200 L382,198 L406,198 L406,196 L430,196 L430,194 L454,194 L454,192 L478,192 L478,190 L502,190 L502,188 L526,188 L526,186 L550,186 L550,184 L574,184 L574,182 L598,182 L598,180 L622,180 L622,178 L646,178 L646,176 L670,176 L670,174 L694,174 L694,172 L718,172 L718,170" class="s-line-a"/>
+    <rect x="430" y="70" width="270" height="70" rx="8" class="s-box"/>
+    <line x1="446" y1="92" x2="476" y2="92" class="s-line-r"/>
+    <text x="486" y="96" class="s-t">ThreadPool Queue Length</text>
+    <line x1="446" y1="120" x2="476" y2="120" class="s-line-a"/>
+    <text x="486" y="124" class="s-t">ThreadPool Thread Count</text>
+    <text x="260" y="192" class="s-ta">threads: 8 → ~35 (right axis)</text>
+    <line x1="720" y1="240" x2="720" y2="30" class="s-line s-dash"/>
+    <text x="726" y="44" class="s-ta">100</text>
+    <text x="726" y="144" class="s-ta">50</text>
+    <text x="210" y="34" class="s-tr">requests waiting</text>
+  </svg>
+  <p class="viz-cap">CPU stays low the whole time — threads aren't working, they're blocked. That combination (low CPU, high latency, rising thread count) is the tell.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">What is thread-pool starvation? How do you detect and fix it?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Starvation happens when pool threads are <strong>blocked</strong> (sync-over-async <code>.Result</code>/<code>.Wait()</code>, <code>Thread.Sleep</code>, sync I/O, long locks) so queued work — including the very continuations those blocked threads wait for — can't run. Because injection above <code>MinThreads</code> is slow, latency rises dramatically while CPU stays low. Detect with <code>dotnet-counters</code> (queue length up, thread count creeping), dumps showing many threads in <code>Task.Wait</code>, and Kestrel/health-check timeouts. Fix by going async end-to-end, moving unavoidable blocking loops to dedicated threads, and only as a stop-gap raising <code>SetMinThreads</code>.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Cause → why it snowballs → symptoms → tools → fix hierarchy.</em> "The giveaway is low CPU with high latency and a thread count that rises about one per second."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why doesn't the pool just add 500 threads?</strong> Oversubscription: context switching, memory, lock contention — hill climbing optimizes throughput.</li><li><strong>Can <code>async void</code> cause starvation?</strong> Not directly, but its exceptions crash the process — different problem.</li><li><strong>Is <code>Task.Run(() =&gt; x.Result)</code> a fix?</strong> No — it blocks a different pool thread; it only avoids a <code>SynchronizationContext</code> deadlock.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">Should you use <code>Task.Run</code> inside an ASP.NET Core controller action?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Generally no. The request already runs on a pool thread; <code>await Task.Run(work)</code> just moves the work to <em>another</em> pool thread, adding a queue hop and overhead with no responsiveness gain (there's no UI thread to free). For I/O use the async APIs; for CPU-heavy work just run it inline (or offload to a background queue/worker if it shouldn't block the response). Fire-and-forget <code>Task.Run</code> in a request is worse: it loses scoped services (disposed <code>DbContext</code>), exceptions go unobserved, and work dies on shutdown — use a <code>Channel&lt;T&gt;</code> + <code>BackgroundService</code> instead.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Contrast UI apps (where <code>Task.Run</code> frees the UI thread) with server apps (where all threads are pool threads). Then cover the fire-and-forget anti-pattern and its proper replacement.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Wrapping a sync library call in <code>Task.Run</code> to "make it async"?</strong> Fake async — still blocks a pool thread.</li><li><strong>When is <code>Task.Run</code> OK on the server?</strong> Parallelizing independent CPU-bound chunks with <code>Task.WhenAll</code>, or isolating a call from a captured context.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Dedicated work and correct signaling</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Place permanently blocking loops deliberately and coordinate state transitions explicitly. Compare APIs, then trace the alternating-printer example without relying on which thread starts first.</p>
+<div class="lesson-note note-body" data-source="Multithreading/threadpool.md"><h3 id="code-example-2-inter-thread-communication-alternating-evenodd-printer">💻 Code Example 2: Inter-Thread Communication (Alternating Even/Odd Printer)</h3><blockquote class="note-quote"><p>💡 <strong>Classic Interview Question</strong>: "Write a multithreaded program where Thread 1 prints Even numbers and Thread 2 prints Odd numbers in perfect alternating sequence (0 1 2 3 4 5 ...)."</p></blockquote>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Threading;
+
+public class AlternatingEvenOddPrinter
+{
+    private const int MaxLimit = 10;
+    private static readonly object LockObj = new object();
+
+    public static void Main()
+    {
+        Thread evenThread = new Thread(PrintEven);
+        Thread oddThread = new Thread(PrintOdd);
+
+        // Start Even thread first
+        evenThread.Start();
+        Thread.Sleep(50); // Ensure Even thread acquires lock first
+
+        oddThread.Start();
+
+        evenThread.Join();
+        oddThread.Join();
+
+        Console.WriteLine(&quot;\nFinished printing alternating numbers!&quot;);
+    }
+
+    private static void PrintEven()
+    {
+        lock (LockObj)
+        {
+            for (int i = 0; i &lt;= MaxLimit; i += 2)
+            {
+                Console.Write($&quot;{i} &quot;);
+
+                // Signal Odd thread to wake up
+                Monitor.Pulse(LockObj);
+
+                // Wait for Odd thread unless this is the last number
+                if (i &lt; MaxLimit)
+                {
+                    Monitor.Wait(LockObj);
+                }
+            }
+        }
+    }
+
+    private static void PrintOdd()
+    {
+        lock (LockObj)
+        {
+            for (int i = 1; i &lt;= MaxLimit; i += 2)
+            {
+                Console.Write($&quot;{i} &quot;);
+
+                // Signal Even thread to wake up
+                Monitor.Pulse(LockObj);
+
+                // Wait for Even thread unless this is the last number
+                if (i &lt; MaxLimit - 1)
+                {
+                    Monitor.Wait(LockObj);
+                }
+            }
+        }
+    }
+}
+
+// 👉 Output: 0 1 2 3 4 5 6 7 8 9 10</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/threadpool.md"><h3 id="interview-questions--answers">🎯 Interview Questions &amp; Answers</h3><h5 id="q1-what-is-the-difference-between-threadpoolqueueuserworkitem-and-taskrun">Q1: What is the difference between <code>ThreadPool.QueueUserWorkItem()</code> and <code>Task.Run()</code>?<a class="anchor" href="#q1-what-is-the-difference-between-threadpoolqueueuserworkitem-and-taskrun" aria-label="Link">#</a></h5>
+<ul><li><strong><code>ThreadPool.QueueUserWorkItem()</code></strong>: Legacy C# 1.0 method. Takes a <code>WaitCallback</code> delegate with an <code>object</code> state. Does not easily support returning values, exception handling, or chaining continuations.</li><li><strong><code>Task.Run()</code></strong>: Modern Task Parallel Library (TPL) wrapper over the ThreadPool. Returns a <code>Task&lt;T&gt;</code>, supports <code>async/await</code>, continuations (<code>ContinueWith</code>), and exception propagation.</li></ul>
+<h5 id="q2-why-are-threadpool-threads-always-background-threads">Q2: Why are ThreadPool threads always Background threads?<a class="anchor" href="#q2-why-are-threadpool-threads-always-background-threads" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer</strong>: ThreadPool threads are designed to handle non-blocking background tasks. If ThreadPool threads were foreground threads, their background worker loops would prevent the application process from ever exiting.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/threadpool.md"><h3 id="notes--best-practices-summary">📝 Notes &amp; Best Practices Summary</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">===================================================================================
+                   THREADPOOL &amp; INTER-THREAD COMMUNICATION CHEAT SHEET
+===================================================================================
+
+• ThreadPool Reuse       ➜ Reuses worker background threads. Eliminates 1MB stack overhead per task.
+• IsBackground           ➜ All ThreadPool threads are Background threads by default.
+• Alternating Even/Odd   ➜ Solved via Monitor.Wait() and Monitor.Pulse() inside a lock block.
+• Modern Standard        ➜ Prefer &#x27;Task.Run()&#x27; over &#x27;ThreadPool.QueueUserWorkItem()&#x27;.
+===================================================================================</code></pre></div></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2--a-blocking-consumer-loop-belongs-on-its-own-thread">Real-world example 2 — a blocking consumer loop belongs on its own thread<a class="anchor" href="#real-world-example-2--a-blocking-consumer-loop-belongs-on-its-own-thread" aria-label="Link">#</a></h3>
+<p>Some client libraries expose only a blocking API (e.g. a Kafka/RabbitMQ consumer's <code>Consume()</code> that waits for the next message). Running that loop on a pool thread steals a worker <strong>forever</strong>.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public sealed class InvoiceConsumerService(IConsumer&lt;string, Invoice&gt; consumer, ILogger&lt;InvoiceConsumerService&gt; log)
+    : BackgroundService
+{
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        // Dedicated thread: the blocking Consume() call never occupies a pool worker
+        var thread = new Thread(() =&gt; ConsumeLoop(stoppingToken))
+        {
+            IsBackground = true,
+            Name = &quot;invoice-consumer&quot;          // shows up nicely in dumps and debuggers
+        };
+        thread.Start();
+        return Task.CompletedTask;
+    }
+
+    private void ConsumeLoop(CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                var result = consumer.Consume(ct);   // blocks until a message arrives
+                Process(result.Message.Value);
+                consumer.Commit(result);
+            }
+        }
+        catch (OperationCanceledException) { /* shutting down */ }
+        catch (Exception ex) { log.LogCritical(ex, &quot;Consumer loop crashed&quot;); }
+    }
+}</code></pre></div>
+<p><code>Task.Factory.StartNew(loop, TaskCreationOptions.LongRunning)</code> achieves the same (it creates a dedicated thread) and gives you a <code>Task</code> to observe.</p>
+<blockquote class="note-quote callout-gotcha"><p><code>LongRunning</code> with an <strong>async</strong> delegate is pointless: <code>Task.Factory.StartNew(async () =&gt; { await …; }, LongRunning)</code> creates a dedicated thread that exits at the first <code>await</code>, after which the rest runs on the pool anyway — and you get back a <code>Task&lt;Task&gt;</code> that completes before the work does. Use <code>LongRunning</code> only for synchronous, blocking loops.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p>An unhandled exception inside <code>ThreadPool.QueueUserWorkItem</code> (or a raw <code>Thread</code>) <strong>terminates the process</strong>. An exception inside <code>Task.Run</code> is captured in the task instead — silent unless someone awaits it (or <code>TaskScheduler.UnobservedTaskException</code> fires). Always <code>await</code> or observe your tasks; always try/catch inside raw work items.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="corrections--nuances-to-the-notes">Corrections &amp; nuances to the notes<a class="anchor" href="#corrections--nuances-to-the-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> the even/odd printer relies on <code>Thread.Sleep(50)</code> to make the even thread win the lock first. That is a timing assumption, not synchronization — on a loaded machine the odd thread can start first and print <code>1 0 3 2 …</code>. Also <code>Monitor.Wait</code> should always be called <strong>in a <code>while</code> loop over a condition</strong>. Robust version:</li></ul>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">private static readonly object Gate = new();
+private static bool _evenTurn = true;
+
+private static void Print(bool isEvenThread, int start, int max)
+{
+    for (int i = start; i &lt;= max; i += 2)
+    {
+        lock (Gate)
+        {
+            while (_evenTurn != isEvenThread)   // wait for MY turn, whatever the start order
+                Monitor.Wait(Gate);
+
+            Console.Write($&quot;{i} &quot;);
+            _evenTurn = !_evenTurn;
+            Monitor.PulseAll(Gate);
+        }
+    }
+}
+// new Thread(() =&gt; Print(true, 0, 10)).Start(); new Thread(() =&gt; Print(false, 1, 10)).Start();</code></pre></div>
+<ul><li><strong>Correction:</strong> "each thread allocates ≈1 MB of stack memory" — on Windows the 1 MB is <strong>reserved address space</strong>, committed page by page as used. The bigger costs of <code>new Thread()</code> are kernel creation/teardown and scheduler/context-switch overhead.</li><li><strong>Correction:</strong> <code>QueueUserWorkItem</code> is a <strong>.NET Framework 1.0 API</strong>, not a C# 1.0 feature. Modern .NET adds a generic, allocation-friendly overload: <code>ThreadPool.QueueUserWorkItem(static s =&gt; Handle(s), state, preferLocal: false)</code>.</li><li><strong>Nuance:</strong> <code>ThreadState</code> is a <strong>flags</strong> enum — a pool thread reports e.g. <code>Background | WaitSleepJoin</code>. And never change <code>Priority</code> (or culture) on a pool thread: the next work item inherits it.</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="when-to-use-what">When to use what<a class="anchor" href="#when-to-use-what" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Work</th><th>Run it with</th></tr></thead><tbody><tr><td>I/O (HTTP, DB, files)</td><td><code>await</code> the async API — no thread needed while waiting</td></tr><tr><td>Short CPU-bound chunk off a UI thread</td><td><code>await Task.Run(...)</code></td></tr><tr><td>Parallel CPU-bound batch</td><td><code>Parallel.For/ForEach</code>, PLINQ</td></tr><tr><td>Blocking, infinite or very long loop</td><td>Dedicated <code>Thread</code> or <code>TaskCreationOptions.LongRunning</code></td></tr><tr><td>Fire-and-forget in ASP.NET Core</td><td>A <code>Channel&lt;T&gt;</code> drained by a <code>BackgroundService</code> (not <code>Task.Run</code>)</td></tr><tr><td>Need STA / specific priority / thread identity</td><td>Dedicated <code>Thread</code></td></tr></tbody></table></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Where should this work run?</h3>
+  <p class="viz-sub">Choose by what the work does while it "runs", not by how long it takes.</p>
+  <div class="grid-3">
+    <div class="mini-card g"><h4>Waiting on I/O</h4><code>await</code> the async API. No thread is used while waiting — the pool only runs the continuation.</div>
+    <div class="mini-card a"><h4>Short CPU work</h4><code>Task.Run</code> / <code>Parallel.ForEach</code> on the pool. Ideal: milliseconds, no blocking.</div>
+    <div class="mini-card r"><h4>Blocking forever / for long</h4>Dedicated <code>Thread</code> or <code>LongRunning</code>. Keeps pool workers free.</div>
+  </div>
+  <div class="cmp" style="margin-top:12px">
+    <div class="bad"><h4>❌ Burns a pool thread per request</h4><pre>var data = client.GetAsync(url).Result;
+Thread.Sleep(1000);          // "retry delay"
+lock (_gate) { File.ReadAllText(path); }</pre></div>
+    <div class="good"><h4>✅ Releases the thread while waiting</h4><pre>var data = await client.GetAsync(url, ct);
+await Task.Delay(1000, ct);
+var text = await File.ReadAllTextAsync(path, ct);</pre></div>
+  </div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">When would you use <code>Task.Run</code>, <code>ThreadPool.QueueUserWorkItem</code>, <code>TaskCreationOptions.LongRunning</code> and <code>new Thread()</code>?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><code>Task.Run</code> is the default for short CPU-bound work: it returns a <code>Task</code> you can await, propagates exceptions, supports cancellation and continuations. <code>QueueUserWorkItem</code> is the lower-level fire-and-forget primitive (no <code>Task</code>, unhandled exceptions crash the process) — useful in libraries for allocation-sensitive paths. <code>LongRunning</code> hints the scheduler to create a dedicated thread for a long <strong>blocking</strong> synchronous loop. <code>new Thread()</code> when you need full control: STA apartment, priority, name, stack size, or a thread that must keep the process alive (foreground).</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Organize by <em>duration × blocking</em>: short &amp; non-blocking → pool; long &amp; blocking → dedicated. Add one sharp gotcha (<code>LongRunning</code> + async lambda) to show depth.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong><code>Task.Run</code> vs <code>Task.Factory.StartNew</code>?</strong> <code>Task.Run</code> = <code>StartNew</code> with safe defaults (<code>DenyChildAttach</code>, default scheduler) and unwraps async lambdas.</li><li><strong>Why are pool threads background?</strong> The pool is shared infrastructure; it can't know which work must finish, so the app decides lifetime.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">Write two threads that print even and odd numbers alternately. How do you make it correct regardless of which thread starts first?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Use a shared lock plus a <strong>turn flag</strong>: each thread, inside <code>lock</code>, waits in <code>while (turn != me) Monitor.Wait(gate);</code>, prints, flips the flag and calls <code>Monitor.PulseAll(gate)</code>. The condition loop makes the order independent of start-up timing (no <code>Thread.Sleep</code> tricks) and protects against waking up when it isn't your turn. Alternatives: two <code>SemaphoreSlim</code>s handing a token back and forth (<code>evenSem</code> starts at 1, <code>oddSem</code> at 0), or a pair of <code>AutoResetEvent</code>s.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Write the code, then explain <em>why</em> each piece exists: the lock for visibility/mutual exclusion, the <code>while</code> for correctness, <code>PulseAll</code> to wake the other side. Mention that sleeping to "ensure order" is a race.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why <code>while</code> instead of <code>if</code> around <code>Wait</code>?</strong> You may be woken when the condition isn't true (another thread changed it, or <code>PulseAll</code> woke everyone).</li><li><strong>Must <code>Wait</code>/<code>Pulse</code> be inside <code>lock</code>?</strong> Yes — otherwise <code>SynchronizationLockException</code>.</li><li><strong>Async version?</strong> Two <code>SemaphoreSlim</code>s with <code>WaitAsync</code>, or a <code>Channel&lt;int&gt;</code> ping-pong.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/deadlock.html"><small>← Previous</small><span>Deadlock in C#</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/multithreading-questions.html"><small>Next →</small><span>Multithreading Interview Questions</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

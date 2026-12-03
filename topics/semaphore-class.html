@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Semaphore Class · Knowledge Hub</title>
+<meta name="description" content="A semaphore is just a **permit counter with no owner**: `Wait` takes a permit (blocks at 0), `Release` returns one — so it limits **concurrency to N**, and any thread may release. In-process (and especially async) use **`SemaphoreSlim` + `await WaitAsync(ct)`**; named `Semaphore` is for cross-proces">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="semaphore-class">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🧵 Multithreading</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🧵 Multithreading</span></div><h1>Semaphore Class</h1><div class="tags"><a class="tag" href="../index.html?tag=csharp">#csharp</a><a class="tag" href="../index.html?tag=threads">#threads</a><a class="tag" href="../index.html?tag=locking">#locking</a><a class="tag" href="../index.html?tag=async">#async</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=performance">#performance</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Multithreading/semaphore-class.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Permits, scope and ownership</a><a href="#lesson-2">Bounded requests and concurrency budgets</a><a href="#lesson-3">Cancellation, release and async locks</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>A semaphore is just a <strong>permit counter with no owner</strong>: <code>Wait</code> takes a permit (blocks at 0), <code>Release</code> returns one — so it limits <strong>concurrency to N</strong>, and any thread may release.</li><li>In-process (and especially async) use <strong><code>SemaphoreSlim</code> + <code>await WaitAsync(ct)</code></strong>; named <code>Semaphore</code> is for cross-process throttling and is <strong>Windows-only</strong>.</li><li>Release <strong>only if you acquired</strong> (timeouts/cancellation!) and share <strong>one instance</strong> — a semaphore created per request throttles nothing.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Permits, scope and ownership</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">A semaphore limits admitted callers; it does not identify a thread owner. Compare the kernel and in-process forms while following permits through the turnstile diagram.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-a-bowl-of-n-tokens">The mental model: a bowl of N tokens<a class="anchor" href="#the-mental-model-a-bowl-of-n-tokens" aria-label="Link">#</a></h3>
+<p>Think of a bowl with N tokens. <code>Wait()</code> takes a token — if the bowl is empty you queue until someone puts one back. <code>Release()</code> puts a token in. That is the whole primitive. Three consequences follow directly and explain nearly every interview question:</p>
+<ol><li><strong>No owner.</strong> The bowl doesn't remember who took a token, so <em>any</em> thread can release (unlike <code>Mutex</code>/<code>lock</code>). That is exactly why <code>SemaphoreSlim</code> works across <code>await</code> — the continuation can release on another thread.</li><li><strong>Not re-entrant.</strong> If the same logical flow calls <code>WaitAsync()</code> twice on a <code>SemaphoreSlim(1,1)</code>, it waits for a token it is itself holding → self-deadlock.</li><li><strong>The count is the only safety net.</strong> Release one time too many and you have silently raised your concurrency limit (or, if <code>maxCount</code> was set, crashed with <code>SemaphoreFullException</code>).</li></ol>
+<p><code>SemaphoreSlim</code> is a managed object: it spins briefly, then waits on a <code>Monitor</code>; <code>WaitAsync</code> queues a <code>Task</code> instead of blocking a thread. <code>Semaphore</code> wraps a kernel object (every call is a syscall) and its only real advantage is a <strong>name</strong> that other processes can open.</p></div>
+<div class="lesson-note note-body" data-source="Multithreading/semaphore-class.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="c-semaphore-and-semaphoreslim---complete-interview-guide">C# Semaphore and SemaphoreSlim - Complete Interview Guide<a class="anchor" href="#c-semaphore-and-semaphoreslim---complete-interview-guide" aria-label="Link">#</a></h3>
+<hr></details><h3 id="topic-overview">📌 Topic Overview</h3><p>A <strong>Semaphore</strong> is a synchronization primitive that limits the number of concurrent threads that can access a shared resource or critical section simultaneously.</p>
+<p>Unlike <code>lock</code> or <code>Mutex</code> (which allow only <strong>ONE</strong> thread at a time), a Semaphore maintains a count of available slots, allowing up to <strong>$N$ threads</strong> to enter concurrently.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text"> ┌──────────────────────────────────────────────────────────────────────────────────┐
+ │                        SEMAPHORE (Max Concurrency = 3)                           │
+ ├──────────────────────────────────────────────────────────────────────────────────┤
+ │  [ Active Thread 1 ]    [ Active Thread 2 ]    [ Active Thread 3 ]                │
+ └──────────────────────────────────────┬───────────────────────────────────────────┘
+                                        │ (Count = 0: Slots Full!)
+ ┌──────────────────────────────────────┴───────────────────────────────────────────┐
+ │  [ Waiting Thread 4 ]   [ Waiting Thread 5 ]   [ Waiting Thread 6 ]              │
+ └──────────────────────────────────────────────────────────────────────────────────┘</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/semaphore-class.md"><h3 id="semaphore-vs-semaphoreslim">⚖️ <code>Semaphore</code> vs. <code>SemaphoreSlim</code></h3><div class="table-wrap"><table><thead><tr><th>Feature</th><th><code>Semaphore</code></th><th><code>SemaphoreSlim</code></th></tr></thead><tbody><tr><td><strong>Scope</strong></td><td>Cross-process (OS Named Semaphore) or In-process.</td><td><strong>In-process only</strong> (Local app domain).</td></tr><tr><td><strong>Performance</strong></td><td>Heavyweight (OS Kernel object).</td><td><strong>Lightweight</strong> (Optimized for internal app concurrency).</td></tr><tr><td><strong>Async Support</strong></td><td>❌ No (<code>WaitOne()</code> blocks thread).</td><td>✅ <strong>Yes (<code>await WaitAsync()</code>)</strong>.</td></tr><tr><td><strong>Primary Use Case</strong></td><td>Cross-process throttling.</td><td><strong>API rate limiting, bulk async processing, microservice throttling</strong>.</td></tr></tbody></table></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/semaphore-class.md"><h3 id="real-life-analogy-the-nightclub-bouncer--parking-garage">🚪 Real-Life Analogy: The Nightclub Bouncer / Parking Garage</h3><p>Imagine a parking garage with 3 parking spots:</p>
+<ul><li>The entrance sign displays <strong>3 available spots</strong> (<code>initialCount = 3</code>).</li><li>Cars 1, 2, and 3 enter the garage immediately (<code>WaitOne()</code> decrements count to 0).</li><li>Car 4 arrives at the gate. Because the counter is 0, the gate stays closed, and Car 4 waits in line.</li><li>When Car 1 leaves the garage (<code>Release()</code>), the counter increments to 1, and the gate opens to let Car 4 inside.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/semaphore-class.md"><h3 id="code-example-2-os-semaphore-multithreaded-raw-threads">💻 Code Example 2: OS <code>Semaphore</code> (Multithreaded Raw Threads)</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Threading;
+
+public class RawSemaphoreDemo
+{
+    // Allows 2 threads initial access, up to a maximum of 3 concurrent threads
+    private static readonly Semaphore _semaphore = new Semaphore(initialCount: 2, maximumCount: 3);
+
+    public static void Main()
+    {
+        for (int i = 1; i &lt;= 5; i++)
+        {
+            Thread t = new Thread(DoWork) { Name = $&quot;Worker {i}&quot; };
+            t.Start();
+        }
+    }
+
+    private static void DoWork()
+    {
+        Console.WriteLine($&quot;{Thread.CurrentThread.Name} requesting slot...&quot;);
+        
+        _semaphore.WaitOne(); // Decrements count
+        try
+        {
+            Console.WriteLine($&quot;✅ {Thread.CurrentThread.Name} entered critical section.&quot;);
+            Thread.Sleep(1000); // Simulate work
+        }
+        finally
+        {
+            Console.WriteLine($&quot;🚪 {Thread.CurrentThread.Name} exiting critical section.&quot;);
+            _semaphore.Release(); // Increments count
+        }
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="when-to-use--when-not-to">When to use / when not to<a class="anchor" href="#when-to-use--when-not-to" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Best tool</th></tr></thead><tbody><tr><td>Max N concurrent async operations in a process</td><td><code>SemaphoreSlim(N, N)</code> + <code>WaitAsync(ct)</code></td></tr><tr><td>Async mutual exclusion (async lock)</td><td><code>SemaphoreSlim(1, 1)</code></td></tr><tr><td>Process a list with bounded parallelism</td><td><code>Parallel.ForEachAsync(items, new ParallelOptions { MaxDegreeOfParallelism = N }, …)</code></td></tr><tr><td>Producer/consumer with ordering &amp; backpressure</td><td><code>Channel.CreateBounded&lt;T&gt;(N)</code> + N readers</td></tr><tr><td>X requests per second / per minute</td><td><code>System.Threading.RateLimiting</code></td></tr><tr><td>Limit N <strong>processes</strong> on one Windows machine</td><td>Named <code>Semaphore</code></td></tr><tr><td>Sync critical section, single process</td><td><code>lock</code> — a semaphore adds nothing</td></tr></tbody></table></div></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>Permits as turnstile slots (N = 3)</h3>
+  <p class="viz-sub">Three permits are taken, <code>CurrentCount = 0</code>, so new arrivals queue. A <code>Release()</code> returns a permit and one waiter (not necessarily the oldest) gets in.</p>
+  <svg viewBox="0 0 840 370" role="img" aria-label="SemaphoreSlim with three permits all held by T1 T2 T3; T4 T5 T6 waiting in a queue; T1 releases and T5 enters">
+    <defs>
+      <marker id="semaphore-class-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head"/></marker>
+      <marker id="semaphore-class-arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-g"/></marker>
+    </defs>
+    <text x="120" y="30" text-anchor="middle" class="s-tb">Waiting (WaitAsync)</text>
+    <rect x="40" y="50" width="160" height="40" rx="8" class="s-box-y"/>
+    <text x="120" y="75" text-anchor="middle" class="s-mono">T4 — queued</text>
+    <rect x="40" y="100" width="160" height="40" rx="8" class="s-box-y"/>
+    <text x="120" y="125" text-anchor="middle" class="s-mono">T5 — queued</text>
+    <rect x="40" y="150" width="160" height="40" rx="8" class="s-box-y"/>
+    <text x="120" y="175" text-anchor="middle" class="s-mono">T6 — queued</text>
+    <text x="40" y="214" class="s-tm">waiters = pending Tasks</text>
+    <text x="40" y="230" class="s-tm">(no blocked threads)</text>
+    <rect x="290" y="20" width="270" height="230" rx="14" class="s-box-a"/>
+    <text x="425" y="44" text-anchor="middle" class="s-tb">SemaphoreSlim(3, 3)</text>
+    <rect x="315" y="60" width="220" height="44" rx="8" class="s-box-g"/>
+    <text x="425" y="87" text-anchor="middle" class="s-mono">permit 1 → T1</text>
+    <rect x="315" y="112" width="220" height="44" rx="8" class="s-box-g"/>
+    <text x="425" y="139" text-anchor="middle" class="s-mono">permit 2 → T2</text>
+    <rect x="315" y="164" width="220" height="44" rx="8" class="s-box-g"/>
+    <text x="425" y="191" text-anchor="middle" class="s-mono">permit 3 → T3</text>
+    <text x="425" y="234" text-anchor="middle" class="s-tr">CurrentCount = 0</text>
+    <line x1="204" y1="120" x2="284" y2="120" class="s-line s-dash" marker-end="url(#semaphore-class-arr)"/>
+    <text x="244" y="110" text-anchor="middle" class="s-tm">gate shut</text>
+    <rect x="640" y="60" width="180" height="60" rx="10" class="s-box-p"/>
+    <text x="730" y="85" text-anchor="middle" class="s-tb">T1 finishes</text>
+    <text x="730" y="105" text-anchor="middle" class="s-mono">Release()</text>
+    <line x1="540" y1="82" x2="634" y2="88" class="s-line-p" marker-end="url(#semaphore-class-arr)"/>
+    <text x="587" y="74" text-anchor="middle" class="s-tp">exit</text>
+    <path d="M730,124 C730,320 190,320 190,196" class="s-line-g" marker-end="url(#semaphore-class-arr-g)"/>
+    <text x="470" y="318" text-anchor="middle" class="s-tg">count 0 → 1 → T5 acquires (count back to 0)</text>
+    <text x="420" y="356" text-anchor="middle" class="s-tm">Wait = count−1 (or queue if 0) · Release = count+1 (SemaphoreFullException if &gt; maxCount)</text>
+  </svg>
+  <p class="viz-cap">Nobody "owns" a permit — the code that releases is trusted to have acquired. That is the source of both its flexibility and its bugs.</p>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">What is the difference between <code>Semaphore</code>, <code>SemaphoreSlim</code> and <code>Mutex</code>?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A <code>Mutex</code> is an exclusive lock (1 holder) with <strong>ownership</strong> — only the acquiring thread may release it — and can be named for cross-process use. A semaphore allows <strong>N</strong> holders and has <strong>no ownership</strong>. <code>Semaphore</code> is a kernel object (slow, can be named for cross-process use, Windows-only when named); <code>SemaphoreSlim</code> is a lightweight managed implementation for one process that adds <code>WaitAsync</code>, so it's the default choice in modern .NET and the standard async lock (<code>SemaphoreSlim(1,1)</code>).</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Compare on three axes — <em>count (1 vs N), ownership, scope/async.</em> "In a web app I use <code>SemaphoreSlim</code> almost exclusively: it's cheap, it supports <code>await</code>, and it doesn't care which thread releases. I only touch <code>Semaphore</code>/<code>Mutex</code> when another process is involved."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is <code>SemaphoreSlim(1,1)</code> the same as a <code>lock</code>?</strong> Functionally similar exclusion, but not re-entrant, no owner, and it works across <code>await</code>.</li><li><strong>Why can't <code>SemaphoreSlim</code> be cross-process?</strong> Its state is a managed field in your process's heap.</li><li><strong>Which one is FIFO?</strong> None guarantee FIFO; use a <code>Channel&lt;T&gt;</code> if order matters.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Bounded requests and concurrency budgets</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Limit active partner calls and keep the producer bounded as well. Trace the count over time, then distinguish a concurrency allowance from a requests-per-time allowance.</p>
+<div class="lesson-note note-body" data-source="Multithreading/semaphore-class.md"><h3 id="code-example-1-semaphoreslim-with-asyncawait-modern-standard">💻 Code Example 1: <code>SemaphoreSlim</code> with Async/Await (Modern Standard)</h3><p>In modern C# (ASP.NET Core / Web APIs), <strong><code>SemaphoreSlim</code></strong> is the standard tool for rate-limiting concurrent outbound HTTP requests or database operations without thread blocking.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+
+public class ApiRateLimiterDemo
+{
+    private static readonly HttpClient _httpClient = new HttpClient();
+
+    public static async Task Main()
+    {
+        List&lt;string&gt; urls = Enumerable.Range(1, 10)
+            .Select(i =&gt; $&quot;https://jsonplaceholder.typicode.com/todos/{i}&quot;)
+            .ToList();
+
+        // Limit concurrency to a maximum of 3 active HTTP requests at a time
+        using SemaphoreSlim throttler = new SemaphoreSlim(initialCount: 3, maxCount: 3);
+
+        List&lt;Task&gt; tasks = urls.Select(async url =&gt;
+        {
+            // Non-blocking asynchronous wait for an available slot
+            await throttler.WaitAsync();
+            try
+            {
+                Console.WriteLine($&quot;[START] Fetching {url} on Thread {Thread.CurrentThread.ManagedThreadId}&quot;);
+                string data = await _httpClient.GetStringAsync(url);
+                Console.WriteLine($&quot;[DONE] Fetched {url} ({data.Length} bytes)&quot;);
+            }
+            finally
+            {
+                // ALWAYS release slot in a finally block!
+                throttler.Release();
+            }
+        }).ToList();
+
+        await Task.WhenAll(tasks);
+        Console.WriteLine(&quot;All 10 requests completed successfully!&quot;);
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1--protecting-a-partner-api-that-allows-10-concurrent-calls">Real-world example 1 — protecting a partner API that allows 10 concurrent calls<a class="anchor" href="#real-world-example-1--protecting-a-partner-api-that-allows-10-concurrent-calls" aria-label="Link">#</a></h3>
+<p>A typed <code>HttpClient</code> for a shipping-label provider that rejects more than 10 in-flight requests per client. The semaphore must be <strong>shared by every request</strong> (singleton handler), and the wait must honour cancellation and a timeout so callers don't queue forever.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Singleton: the ONE semaphore every request shares
+public sealed class ShippingApiGate
+{
+    public SemaphoreSlim Permits { get; } = new(10, 10);     // set maxCount → over-release throws
+    public TimeSpan QueueTimeout { get; } = TimeSpan.FromSeconds(5);
+}
+
+// Transient handler: IHttpClientFactory builds a new one per pipeline — that&#x27;s fine,
+// because the state lives in the injected singleton, not in the handler.
+public sealed class ConcurrencyLimitHandler(ShippingApiGate gate) : DelegatingHandler
+{
+    protected override async Task&lt;HttpResponseMessage&gt; SendAsync(
+        HttpRequestMessage request, CancellationToken ct)
+    {
+        if (!await gate.Permits.WaitAsync(gate.QueueTimeout, ct))   // false = no permit taken
+            throw new TimeoutException(&quot;Label API queue full — try again later&quot;);
+
+        try
+        {
+            return await base.SendAsync(request, ct);
+        }
+        finally
+        {
+            gate.Permits.Release();                                 // only reached when acquired ✅
+        }
+    }
+}
+
+// Program.cs
+builder.Services.AddSingleton&lt;ShippingApiGate&gt;();
+builder.Services.AddTransient&lt;ConcurrencyLimitHandler&gt;();
+builder.Services.AddHttpClient&lt;ShippingLabelClient&gt;()
+       .AddHttpMessageHandler&lt;ConcurrencyLimitHandler&gt;();</code></pre></div>
+<blockquote class="note-quote callout-gotcha"><p>If the <code>SemaphoreSlim</code> were a field <em>of the handler</em>, <code>IHttpClientFactory</code> would create a new handler — and therefore a new semaphore — for every handler pipeline (rotated every 2 minutes by default), and your "limit of 10" quietly becomes "10 per pipeline". Returning one shared handler instance instead fails differently: a <code>DelegatingHandler</code> can't be reused across pipelines (<code>InnerHandler</code> is already set). Keep the semaphore in a <strong>singleton</strong> service.</p></blockquote></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Trace: <code>CurrentCount</code> over time</h3>
+  <p class="viz-sub"><code>new SemaphoreSlim(initialCount: 3, maxCount: 3)</code> throttling 5 HTTP calls.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Step</th><th>Event</th><th>CurrentCount</th><th>Running</th><th>Queued</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Req A, B, C call <code>WaitAsync()</code></td><td class="hl">3 → 0</td><td>A B C</td><td>—</td></tr>
+      <tr><td>2</td><td>Req D, E call <code>WaitAsync()</code></td><td class="hl-r">0</td><td>A B C</td><td>D E</td></tr>
+      <tr><td>3</td><td>B completes → <code>Release()</code></td><td class="hl-g">0 → 1 → 0</td><td>A C D</td><td>E</td></tr>
+      <tr><td>4</td><td>E's <code>WaitAsync(2s)</code> times out → returns <b>false</b></td><td>0</td><td>A C D</td><td>—</td></tr>
+      <tr><td>5</td><td class="hl-r">Buggy code releases anyway in <code>finally</code></td><td class="hl-r">0 → 1</td><td>A C D</td><td>—</td></tr>
+      <tr><td>6</td><td>A, C, D finish and release</td><td class="hl-r">1 → 4 ⇒ <code>SemaphoreFullException</code></td><td>—</td><td>—</td></tr>
+    </tbody>
+  </table></div>
+  <p class="viz-cap">With <code>new SemaphoreSlim(3)</code> (no maxCount) step 6 would <em>succeed</em> with count 4 — your limit silently became 4.</p>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">You need to call an external API for 5,000 items but it allows only 10 concurrent requests. How do you implement it?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Either (1) a shared <code>SemaphoreSlim(10,10)</code> around each call with <code>await WaitAsync(ct)</code> and <code>Release()</code> in <code>finally</code>, then <code>Task.WhenAll</code>; or (2) on .NET 6+, <code>Parallel.ForEachAsync(items, new ParallelOptions { MaxDegreeOfParallelism = 10, CancellationToken = ct }, async (item, token) =&gt; …)</code>, which does the bookkeeping for you and doesn't create 5,000 tasks up front. Combine it with retry/backoff (Polly / <code>Microsoft.Extensions.Http.Resilience</code>) because a concurrency limit doesn't prevent 429s caused by per-second quotas.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Lead with the simplest correct option (<code>Parallel.ForEachAsync</code>), then show you know the underlying primitive (<code>SemaphoreSlim</code>), then mention the operational concerns: cancellation, partial failures, and concurrency vs rate.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Why not <code>Parallel.ForEach</code> with sync calls?</strong> It blocks pool threads on I/O → thread-pool starvation.</li><li><strong>What about memory with <code>Select(async …)</code> + <code>WhenAll</code>?</strong> All 5,000 tasks/closures exist at once; fine for thousands, use a channel/<code>ForEachAsync</code> for millions.</li><li><strong>How to collect results?</strong> <code>ConcurrentBag</code>/pre-sized array indexed by position, or a <code>Channel</code> of results.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">What is the difference between limiting concurrency and limiting rate, and which .NET tools do each?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Concurrency limiting caps how many operations are <strong>in flight at the same time</strong> (semaphore permits returned when work completes). Rate limiting caps how many operations <strong>start per time window</strong> (tokens replenished by a clock). A semaphore of 10 with 50 ms calls allows ~200 req/s; if the partner's quota is 100 req/min you'll still get 429s. Use <code>SemaphoreSlim</code>/<code>ConcurrencyLimiter</code> for the first and <code>System.Threading.RateLimiting</code> (<code>TokenBucketRateLimiter</code>, <code>FixedWindowRateLimiter</code>, <code>SlidingWindowRateLimiter</code>) or ASP.NET Core's <code>AddRateLimiter</code> middleware for the second.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Give the crisp definitions, then the arithmetic example that shows why they differ — interviewers love that. Close with where each lives: inbound (middleware with partitioning per user/IP) vs outbound (handler around <code>HttpClient</code>).</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Inbound per-user limits?</strong> <code>AddRateLimiter</code> with <code>PartitionedRateLimiter.Create</code> keyed by user id / IP.</li><li><strong>Multiple instances behind a load balancer?</strong> In-memory limiters are per instance; use a Redis-backed limiter or the API gateway for a global limit.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Cancellation, release and async locks</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Every successful acquisition needs exactly one release, including cancellation and failure paths. Apply the corrected pattern to a single-permit token refresh gate.</p>
+<div class="lesson-note note-body" data-source="Multithreading/semaphore-class.md"><h3 id="interview-questions--answers">🎯 Interview Questions &amp; Answers</h3><h5 id="q1-what-happens-if-you-call-release-more-times-than-maxcount-on-a-semaphore">Q1: What happens if you call <code>Release()</code> more times than <code>maxCount</code> on a Semaphore?<a class="anchor" href="#q1-what-happens-if-you-call-release-more-times-than-maxcount-on-a-semaphore" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer</strong>: It throws a <strong><code>SemaphoreFullException</code></strong>! You cannot increment the semaphore count beyond the defined <code>maxCount</code>.</li></ul>
+<h5 id="q2-why-is-semaphoreslimwaitasync-strongly-preferred-over-semaphorewaitone-in-web-services">Q2: Why is <code>SemaphoreSlim.WaitAsync()</code> strongly preferred over <code>Semaphore.WaitOne()</code> in web services?<a class="anchor" href="#q2-why-is-semaphoreslimwaitasync-strongly-preferred-over-semaphorewaitone-in-web-services" aria-label="Link">#</a></h5>
+<ul><li><strong>Answer</strong>: <code>Semaphore.WaitOne()</code> <strong>blocks the underlying OS thread</strong> while waiting for a slot, leading to ThreadPool starvation under heavy load. <code>SemaphoreSlim.WaitAsync()</code> <strong>yields the thread asynchronously</strong> without consuming CPU/thread resources while waiting.</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Multithreading/semaphore-class.md"><h3 id="notes--best-practices-summary">📝 Notes &amp; Best Practices Summary</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">===================================================================================
+                   SEMAPHORE &amp; SEMAPHORESLIM CHEAT SHEET
+===================================================================================
+
+• Purpose                  ➜ Limit concurrency to N slots simultaneously.
+• Use SemaphoreSlim        ➜ Best for in-process async/await concurrency throttling.
+• Use Semaphore            ➜ Best for cross-process named OS semaphores.
+• WaitAsync()              ➜ Non-blocking wait slot acquisition for SemaphoreSlim.
+• Release()                ➜ Releases a slot. ALWAYS invoke inside a &#x27;finally&#x27; block!
+===================================================================================</code></pre></div></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2--an-async-lock-around-oauth-token-refresh">Real-world example 2 — an async lock around OAuth token refresh<a class="anchor" href="#real-world-example-2--an-async-lock-around-oauth-token-refresh" aria-label="Link">#</a></h3>
+<p>Fifty concurrent requests discover the access token has expired. Without coordination you hammer the identity server with fifty refreshes. <code>SemaphoreSlim(1,1)</code> is the standard <strong>async lock</strong>, combined with a double-check:</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public sealed class TokenProvider(IdentityClient identity)
+{
+    private readonly SemaphoreSlim _refreshLock = new(1, 1);
+    private AccessToken? _token;
+
+    public async ValueTask&lt;string&gt; GetAsync(CancellationToken ct)
+    {
+        if (_token is { IsExpiringSoon: false } t) return t.Value;   // fast path, no lock
+
+        await _refreshLock.WaitAsync(ct);   // if this throws OperationCanceledException, we hold nothing
+        try
+        {
+            if (_token is { IsExpiringSoon: false } fresh) return fresh.Value;   // someone else refreshed
+            _token = await identity.RequestClientCredentialsTokenAsync(ct);
+            return _token.Value;
+        }
+        finally
+        {
+            _refreshLock.Release();
+        }
+    }
+}</code></pre></div>
+<p>Note: <code>WaitAsync</code> is <strong>outside</strong> the <code>try</code>. If it is cancelled, it throws before acquiring, and the <code>finally</code> (with its <code>Release</code>) never runs — exactly what you want.</p>
+<blockquote class="note-quote callout-gotcha"><p><strong>The over-release bug.</strong> <code>try { if (!await sem.WaitAsync(timeout)) return; … } finally { sem.Release(); }</code> releases a permit it never took. With <code>new SemaphoreSlim(3)</code> (no <code>maxCount</code> → <code>int.MaxValue</code>) nothing throws — the limit just drifts upward from 3 to 4, 5, 6… under timeouts, and the throttling you load-tested disappears in production. Always pass <code>maxCount</code> and only release after a successful wait.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><code>SemaphoreSlim</code> is <strong>not fair</strong> — there is no FIFO guarantee for waiters, so under sustained contention a particular caller can wait much longer than others. If ordering matters, put work in a <code>Channel&lt;T&gt;</code> and have N consumers read it.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="corrections--nuances-to-the-notes">Corrections &amp; nuances to the notes<a class="anchor" href="#corrections--nuances-to-the-notes" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> the notes' <code>new Semaphore(initialCount: 2, maximumCount: 3)</code> is commented "allows 2 threads initially, up to a maximum of 3 concurrent threads". <code>maximumCount</code> is not a concurrency ceiling that is reached automatically: with balanced <code>WaitOne</code>/<code>Release</code> pairs the concurrency stays at <strong>2 forever</strong>. The count can only reach 3 if some code calls <code>Release()</code> without a matching wait. Normally use <code>initialCount == maximumCount</code>.</li><li><strong>Correction (precision):</strong> <code>SemaphoreFullException</code> is thrown when a <code>Release</code> would push the count <strong>above <code>maxCount</code></strong> — not when you "call <code>Release()</code> more than <code>maxCount</code> times". And <code>SemaphoreSlim</code> created without a <code>maxCount</code> effectively never throws (max = <code>int.MaxValue</code>).</li><li><strong>Nuance:</strong> cross-process named <code>Semaphore</code> works <strong>only on Windows</strong>; on Linux/macOS the named constructor throws <code>PlatformNotSupportedException</code> (named <code>Mutex</code> is the cross-platform option).</li><li><strong>Nuance:</strong> "limit 3 concurrent requests" is <em>concurrency</em> limiting, not <em>rate</em> limiting. For "100 requests per minute" use <code>System.Threading.RateLimiting</code> (<code>TokenBucketRateLimiter</code>, <code>FixedWindowRateLimiter</code>) or ASP.NET Core's <code>AddRateLimiter</code> middleware.</li></ul></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Acquire/release pattern: wrong vs right</h3>
+  <p class="viz-sub">The wait goes <em>outside</em> the try, and a timed wait's result must be checked before entering it.</p>
+  <div class="cmp">
+    <div class="bad"><h4>❌ Releases a permit it never took</h4><pre>var gate = new SemaphoreSlim(3);   // per call!
+try
+{
+    if (!await gate.WaitAsync(timeout, ct))
+        return Results.StatusCode(503);
+    return await CallPartnerAsync(ct);
+}
+finally
+{
+    gate.Release();   // runs on timeout AND on cancel
+}</pre></div>
+    <div class="good"><h4>✅ Shared instance, release only if acquired</h4><pre>static readonly SemaphoreSlim Gate = new(3, 3);
+
+// WaitAsync throws if cancelled → nothing to release
+if (!await Gate.WaitAsync(timeout, ct))
+    return Results.StatusCode(503);
+try
+{
+    return await CallPartnerAsync(ct);
+}
+finally
+{
+    Gate.Release();
+}</pre></div>
+  </div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">What happens if you call <code>Release()</code> without a matching successful <code>Wait</code>?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>You add a permit that was never taken. If the semaphore was created with a <code>maxCount</code> and the count would exceed it, <code>Release</code> throws <code>SemaphoreFullException</code>. If it was created without one (<code>new SemaphoreSlim(3)</code> → max <code>int.MaxValue</code>), nothing throws — the effective concurrency limit just grows. This happens most often when <code>Release()</code> is in a <code>finally</code> that also runs after a timed-out <code>WaitAsync(timeout)</code> (which returned <code>false</code>) or a cancelled wait (which threw).</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Explain the mechanism (unowned counter), the two outcomes (exception vs silent drift), and the coding rule: "check the bool, keep the wait outside the <code>try</code>, always set <code>maxCount</code>."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can <code>Release(n)</code> release several permits?</strong> Yes; it returns the previous count.</li><li><strong>How would you detect drift in production?</strong> Log/metric <code>CurrentCount</code> — it should never exceed the configured limit.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">Why is <code>SemaphoreSlim(1,1)</code> used as an "async lock", and what are its pitfalls?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p><code>lock</code> cannot contain <code>await</code> (the compiler forbids it because <code>Monitor</code> is thread-affine). <code>SemaphoreSlim</code> has no owner, so <code>await WaitAsync()</code> → <code>try { await … } finally { Release(); }</code> gives mutual exclusion across awaits without blocking threads. Pitfalls: it is <strong>not re-entrant</strong> (a method that awaits the lock and calls another method that awaits it again deadlocks itself), it's <strong>not fair</strong>, you must handle cancellation correctly, and an exception between wait and <code>try</code> leaks the permit. Also don't dispose it while operations may still be waiting.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Why <code>lock</code> fails → how <code>SemaphoreSlim</code> solves it → pitfalls.</em> Mention you'd keep the critical section tiny (double-checked fast path outside the lock, as in token refresh) to minimise contention.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Per-key async locks?</strong> <code>ConcurrentDictionary&lt;string, SemaphoreSlim&gt;</code> — but you must evict entries or you leak semaphores; libraries like <code>AsyncKeyedLock</code> handle ref-counting.</li><li><strong>Need re-entrancy?</strong> Redesign: split into a public method that locks and a private one that assumes the lock is held.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/mutex-class.html"><small>← Previous</small><span>Mutex Class</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/deadlock.html"><small>Next →</small><span>Deadlock in C#</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

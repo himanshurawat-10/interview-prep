@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Balanced Binary Tree · Knowledge Hub</title>
+<meta name="description" content="Check whether every tree node has child heights differing by at most one.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-balanced-binary-tree">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Trees</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty easy">Easy</span><span class="muted">Trees</span></div><h1>Balanced Binary Tree</h1><p class="lesson-intro">Check whether every tree node has child heights differing by at most one.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-balanced-binary-tree"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-2">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Check whether every tree node has child heights differing by at most one. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/balanced-binary-tree/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[1, 2, null, 3]]
+Expected: false</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Checking only the root misses imbalance deeper in the tree.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Chain [1,2,null,3]</h3><div class="dsa-state"><div class="dsa-cell">leaf3 returns height1</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Node2</h3><div class="dsa-state"><div class="dsa-cell">left1</div><div class="dsa-cell">right0 → height2</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Root1</h3><div class="dsa-state"><div class="dsa-cell">left2</div><div class="dsa-cell">right0 → unbalanced</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Return a failure marker upward as soon as a subtree violates the height condition.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Depth First Search. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Brute Force</a><small class="dsa-role">Baseline</small></td><td><code>O(n ^ 2)</code></td><td><code>O(n)</code></td></tr><tr><td><a href="#approach-2">2. Depth First Search</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(n)</code></td><td><code>O(h)</code></td></tr><tr><td><a href="#approach-3">3. Iterative DFS</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Brute Force</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>A tree is balanced if <strong>every node’s left and right subtree heights differ by at most 1</strong>.</p>
+<p>The brute-force approach directly follows the definition:</p>
+<ul><li>For every node, compute the height of its left subtree.</li><li>Compute the height of its right subtree.</li><li>Check if their difference is ≤ 1.</li><li>Recursively repeat this check for all nodes.</li></ul>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>If the current node is <code>null</code>, the subtree is balanced.</li><li>Compute:
+<ul><li><code>leftHeight = height(left subtree)</code></li><li><code>rightHeight = height(right subtree)</code></li></ul></li><li>If <code>abs(leftHeight - rightHeight) &gt; 1</code>, return <code>false</code>.</li><li>Recursively check if:
+<ul><li>left subtree is balanced</li><li>right subtree is balanced</li></ul></li><li>If all checks pass, return <code>true</code>.</li></ol>
+<p>Height function:</p>
+<ul><li>If node is <code>null</code> → return <code>0</code></li><li>Otherwise → <code>1 + max(height(left), height(right))</code></li></ul></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/balanced-binary-tree/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Brute Force · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     int val;
+ *     TreeNode left;
+ *     TreeNode right;
+ *     TreeNode() {}
+ *     TreeNode(int val) { this.val = val; }
+ *     TreeNode(int val, TreeNode left, TreeNode right) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+class Solution {
+    public boolean isBalanced(TreeNode root) {
+        if (root == null) return true;
+
+        int left = height(root.left);
+        int right = height(root.right);
+        if (Math.abs(left - right) &gt; 1) return false;
+        return isBalanced(root.left) &amp;&amp; isBalanced(root.right);
+    }
+
+    public int height(TreeNode root) {
+        if (root == null) {
+            return 0;
+        }
+
+        return 1 + Math.max(height(root.left), height(root.right));
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/balanced-binary-tree/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Brute Force · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     public int val;
+ *     public TreeNode left;
+ *     public TreeNode right;
+ *     public TreeNode(int val=0, TreeNode left=null, TreeNode right=null) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public bool IsBalanced(TreeNode root) {
+        if (root == null) return true;
+
+        int left = Height(root.left);
+        int right = Height(root.right);
+        if (Math.Abs(left - right) &gt; 1) return false;
+        return IsBalanced(root.left) &amp;&amp; IsBalanced(root.right);
+    }
+
+    public int Height(TreeNode root) {
+        if (root == null) {
+            return 0;
+        }
+
+        return 1 + Math.Max(Height(root.left), Height(root.right));
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n ^ 2)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution" open><summary><span class="qa-num">2</span><span>Depth First Search · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>The brute-force solution wastes time by repeatedly recomputing subtree heights.
+We fix this by doing <strong>one DFS that returns two things at once</strong> for every node:</p>
+<ol><li><strong>Is the subtree balanced?</strong> (<code>True</code>/<code>False</code>)</li><li><strong>What is its height?</strong></li></ol>
+<p>This way, each subtree is processed only once.
+If at any node the height difference &gt; 1, we mark it as unbalanced and stop worrying about deeper levels.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Write a DFS function that:
+<ul><li>Returns <code>[isBalanced, height]</code>.</li></ul></li><li>For each node:
+<ul><li>Recursively get results from left and right children.</li><li>A node is balanced if:
+<ul><li>Left subtree is balanced</li><li>Right subtree is balanced</li><li>Height difference ≤ <code>1</code></li></ul></li></ul></li><li>Height of the current node = <code>1 + max(leftHeight, rightHeight)</code></li><li>Run DFS on the root and return the <code>isBalanced</code> value.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/balanced-binary-tree/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Depth First Search · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     int val;
+ *     TreeNode left;
+ *     TreeNode right;
+ *     TreeNode() {}
+ *     TreeNode(int val) { this.val = val; }
+ *     TreeNode(int val, TreeNode left, TreeNode right) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+class Solution {
+
+    public boolean isBalanced(TreeNode root) {
+        return dfs(root)[0] == 1;
+    }
+
+    private int[] dfs(TreeNode root) {
+        if (root == null) {
+            return new int[]{1, 0};
+        }
+
+        int[] left = dfs(root.left);
+        int[] right = dfs(root.right);
+
+        boolean balanced = (left[0] == 1 &amp;&amp; right[0] == 1) &amp;&amp;
+                            (Math.abs(left[1] - right[1]) &lt;= 1);
+        int height = 1 + Math.max(left[1], right[1]);
+
+        return new int[]{balanced ? 1 : 0, height};
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/balanced-binary-tree/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Depth First Search · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     public int val;
+ *     public TreeNode left;
+ *     public TreeNode right;
+ *     public TreeNode(int val=0, TreeNode left=null, TreeNode right=null) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+public class Solution {
+
+    public bool IsBalanced(TreeNode root) {
+        return Dfs(root)[0] == 1;
+    }
+
+    private int[] Dfs(TreeNode root) {
+        if (root == null) {
+            return new int[]{1, 0};
+        }
+
+        int[] left = Dfs(root.left);
+        int[] right = Dfs(root.right);
+
+        bool balanced = (left[0] == 1 &amp;&amp; right[0] == 1) &amp;&amp;
+                        (Math.Abs(left[1] - right[1]) &lt;= 1);
+        int height = 1 + Math.Max(left[1], right[1]);
+
+        return new int[]{balanced ? 1 : 0, height};
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(h)</code>
+<ul><li>Best Case (<a href="https://www.geeksforgeeks.org/balanced-binary-tree/" target="_blank" rel="noopener">balanced tree</a>): <code>O(log(n))</code></li><li>Worst Case (<a href="https://www.geeksforgeeks.org/introduction-to-degenerate-binary-tree/" target="_blank" rel="noopener">degenerate tree</a>): <code>O(n)</code></li></ul></li></ul>
+<blockquote class="note-quote"><p>Where <code>n</code> is the number of nodes in the tree and <code>h</code> is the height of the tree.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Iterative DFS</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>The recursive DFS solution computes height and balance in one postorder traversal.
+This iterative version does <strong>the same thing</strong>, but simulates recursion using a stack.</p>
+<p>The idea:</p>
+<ul><li>We must visit each node <strong>after</strong> its children (postorder).</li><li>Once both children of a node are processed, we already know their heights.</li><li>Then we:
+<ol><li>Check if the height difference ≤ <code>1</code></li><li>Save the node's height (<code>1 + max(left, right)</code>)</li></ol></li></ul>
+<p>If any node is unbalanced, return <code>false</code> immediately.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Use a stack to simulate postorder traversal.</li><li>Use a dictionary/map (<code>depths</code>) to store the height of each visited node.</li><li>For each node:
+<ul><li>Traverse left until possible.</li><li>When left is done, try right.</li><li>When both children are done:
+<ul><li>Get their heights from <code>depths</code>.</li><li>If the difference &gt; <code>1</code> → tree is unbalanced → return <code>false</code>.</li><li>Compute current node height and store it.</li></ul></li></ul></li><li>If the traversal completes without violations → return <code>true</code>.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/balanced-binary-tree/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Iterative DFS · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     int val;
+ *     TreeNode left;
+ *     TreeNode right;
+ *     TreeNode() {}
+ *     TreeNode(int val) { this.val = val; }
+ *     TreeNode(int val, TreeNode left, TreeNode right) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public boolean isBalanced(TreeNode root) {
+        Stack&lt;TreeNode&gt; stack = new Stack&lt;&gt;();
+        TreeNode node = root, last = null;
+        Map&lt;TreeNode, Integer&gt; depths = new HashMap&lt;&gt;();
+
+        while (!stack.isEmpty() || node != null) {
+            if (node != null) {
+                stack.push(node);
+                node = node.left;
+            } else {
+                node = stack.peek();
+                if (node.right == null || last == node.right) {
+                    stack.pop();
+                    int left = depths.getOrDefault(node.left, 0);
+                    int right = depths.getOrDefault(node.right, 0);
+                    if (Math.abs(left - right) &gt; 1) return false;
+                    depths.put(node, 1 + Math.max(left, right));
+                    last = node;
+                    node = null;
+                } else {
+                    node = node.right;
+                }
+            }
+        }
+        return true;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/balanced-binary-tree/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Iterative DFS · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">/**
+ * Definition for a binary tree node.
+ * public class TreeNode {
+ *     public int val;
+ *     public TreeNode left;
+ *     public TreeNode right;
+ *     public TreeNode(int val=0, TreeNode left=null, TreeNode right=null) {
+ *         this.val = val;
+ *         this.left = left;
+ *         this.right = right;
+ *     }
+ * }
+ */
+
+public class Solution {
+    public bool IsBalanced(TreeNode root) {
+        Stack&lt;TreeNode&gt; stack = new Stack&lt;TreeNode&gt;();
+        TreeNode node = root, last = null;
+        Dictionary&lt;TreeNode, int&gt; depths = new Dictionary&lt;TreeNode, int&gt;();
+
+        while (stack.Count &gt; 0 || node != null) {
+            if (node != null) {
+                stack.Push(node);
+                node = node.left;
+            } else {
+                node = stack.Peek();
+                if (node.right == null || last == node.right) {
+                    stack.Pop();
+
+                    int left = (node.left != null &amp;&amp; depths.ContainsKey(node.left))
+                                ? depths[node.left] : 0;
+                    int right = (node.right != null &amp;&amp; depths.ContainsKey(node.right))
+                                ? depths[node.right] : 0;
+
+                    if (Math.Abs(left - right) &gt; 1) return false;
+
+                    depths[node] = 1 + Math.Max(left, right);
+                    last = node;
+                    node = null;
+                } else {
+                    node = node.right;
+                }
+            }
+        }
+        return true;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(n)</code></li><li>Space complexity: <code>O(n)</code></li></ul></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Return a failure marker upward as soon as a subtree violates the height condition.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Checking only the root misses imbalance deeper in the tree.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Depth First Search. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/balanced-binary-tree.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-diameter-of-binary-tree.html"><small>← Previous</small><span>Diameter of Binary Tree</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-same-tree.html"><small>Next →</small><span>Same Tree</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

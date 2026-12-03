@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copilot Demo Components · Knowledge Hub</title>
+<meta name="description" content="These are Copilot practice katas: **treat AI output like a junior&#x27;s PR** — check validators match the UI, no credentials in `console.log`, edge cases (2.5 is not prime!), and real tests. Forms rule: show an error when `invalid &amp;&amp; (touched || submitted)`; on invalid submit call `markAllAsTouched()`; ">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="ng-copilot-demos">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Code Examples</span><span>›</span><span>🅰️ Angular 19 Examples</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-example">Code Example</span><span class="muted">🅰️ Angular 19 Examples</span></div><h1>Copilot Demo Components</h1><div class="tags"><a class="tag" href="../index.html?tag=angular">#angular</a><a class="tag" href="../index.html?tag=forms">#forms</a><a class="tag" href="../index.html?tag=testing">#testing</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=typescript">#typescript</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Angualr 19/angular19-features-examples/src/app/copilot</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Review and repair form behavior</a><a href="#lesson-2">Pure logic, useful tests and review habits</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>These are Copilot practice katas: <strong>treat AI output like a junior's PR</strong> — check validators match the UI, no credentials in <code>console.log</code>, edge cases (2.5 is not prime!), and real tests.</li><li>Forms rule: show an error when <code>invalid &amp;&amp; (touched || submitted)</code>; on invalid submit call <code>markAllAsTouched()</code>; use typed <code>nonNullable</code> forms and <code>(ngSubmit)</code>.</li><li>Pull logic like <code>isPrime()</code> out into a pure function and test it table-driven; keep the component thin.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Review and repair form behavior</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Read generated code as a draft with a behavior contract to verify. Compare the original controls and templates with the corrected form and error-visibility rules.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-mental-model-ai-generated-code-is-a-draft-you-are-the-reviewer">The mental model: AI-generated code is a draft, you are the reviewer<a class="anchor" href="#the-mental-model-ai-generated-code-is-a-draft-you-are-the-reviewer" aria-label="Link">#</a></h3>
+<p>The four components in <code>copilot/</code> are exercises for GitHub Copilot: a deliberately <strong>buggy form</strong> to repair with Copilot Chat (<code>/fix</code>), a <strong>login form</strong> generated from a prompt, and two versions of a <strong>prime-number checker</strong> (<code>demo1</code> and <code>prime-number</code>). They are short, which makes them perfect for practising the skill that actually matters with AI assistants — <em>reviewing</em>. Copilot produces code that compiles and looks plausible; the bugs hide in the gaps between the template and the class, in edge-case inputs, and in things nobody asked for (like logging a password).</p>
+<p>A useful review checklist for any generated Angular form/component:</p>
+<div class="table-wrap"><table><thead><tr><th>Check</th><th>Question to ask</th></tr></thead><tbody><tr><td>Contract</td><td>Do the validators in the class match every error message in the template?</td></tr><tr><td>UX</td><td>When do errors appear? What happens on an invalid submit? Double submit?</td></tr><tr><td>Security</td><td>Are credentials logged, stored, or sent anywhere unexpected?</td></tr><tr><td>Edge cases</td><td>Empty, negative, decimal, huge, whitespace, pasted input?</td></tr><tr><td>State</td><td>Is the displayed result tied to the value that produced it?</td></tr><tr><td>Tests</td><td>Is there anything beyond the generated <code>should create</code> spec?</td></tr></tbody></table></div></div>
+<div class="lesson-note note-body" data-source="Angualr 19/angular19-features-examples/src/app/copilot"><details class="note-sec code-file" id="file-buggy-formcomponenthtml" open><summary>📄 buggy-form/buggy-form.component.html<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/copilot/buggy-form/buggy-form.component.html</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-html">HTML</span><span class="code-title">buggy-form.component.html</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-html">&lt;form [formGroup]=&quot;form&quot; (submit)=&quot;submit()&quot;&gt;
+  &lt;input type=&quot;email&quot; formControlName=&quot;email&quot; /&gt;
+  &lt;input type=&quot;password&quot; formControlName=&quot;password&quot; /&gt;
+  &lt;button&gt;Submit&lt;/button&gt;
+&lt;/form&gt;</code></pre></div></details>
+<details class="note-sec code-file" id="file-buggy-formcomponentts" open><summary>📄 buggy-form/buggy-form.component.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/copilot/buggy-form/buggy-form.component.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">buggy-form.component.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { CommonModule } from &#x27;@angular/common&#x27;;
+import { Component } from &#x27;@angular/core&#x27;;
+import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule } from &#x27;@angular/forms&#x27;;
+import { Validators } from &#x27;@angular/forms&#x27;;
+
+@Component({
+  selector: &#x27;app-buggy-form&#x27;,
+  imports: [ReactiveFormsModule, CommonModule, FormsModule],
+  templateUrl: &#x27;./buggy-form.component.html&#x27;,
+  styleUrl: &#x27;./buggy-form.component.css&#x27;
+})
+export class BuggyFormComponent {
+ form: FormGroup;
+
+  constructor(private fb: FormBuilder) {
+    // Add required validators
+    // No code needed here, validators are added in the form group below
+    this.form = this.fb.group({
+      email: [&#x27;&#x27;, [Validators.required]],
+      password: [&#x27;&#x27;, [Validators.required]]
+    });
+  }
+
+  submit() {
+    // Check if the form is valid
+    if (this.form.valid) {
+      console.log(this.form.value)
+      // Simulate a web API call with a Promise
+  
+    } else {
+      console.log(&quot;Form Invalid&quot;)
+    }
+  }
+}</code></pre></div></details>
+<details class="note-sec code-file" id="file-demo1componenthtml" open><summary>📄 demo1/demo1.component.html<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/copilot/demo1/demo1.component.html</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-html">HTML</span><span class="code-title">demo1.component.html</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-html">&lt;div class=&quot;container&quot;&gt;
+    &lt;p&gt;demo1 works!&lt;/p&gt;
+    &lt;input type=&quot;number&quot; [(ngModel)]=&quot;userNumber&quot; placeholder=&quot;Enter a number&quot;&gt;
+    &lt;button (click)=&quot;checkPrime()&quot;&gt;Check Prime&lt;/button&gt;
+    &lt;p *ngIf=&quot;isPrime !== undefined&quot;&gt;
+        {{ userNumber }} is &lt;span *ngIf=&quot;isPrime; else notPrime&quot;&gt;a prime number&lt;/span&gt;
+        &lt;ng-template #notPrime&gt;not a prime number&lt;/ng-template&gt;
+    &lt;/p&gt;
+&lt;/div&gt;</code></pre></div></details>
+<details class="note-sec code-file" id="file-demo1componentts" open><summary>📄 demo1/demo1.component.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/copilot/demo1/demo1.component.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">demo1.component.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { CommonModule } from &#x27;@angular/common&#x27;;
+import { Component } from &#x27;@angular/core&#x27;;
+import { FormsModule } from &#x27;@angular/forms&#x27;;
+
+@Component({
+  selector: &#x27;app-demo1&#x27;,
+  imports: [FormsModule, CommonModule],
+  templateUrl: &#x27;./demo1.component.html&#x27;,
+  styleUrl: &#x27;./demo1.component.css&#x27;,
+})
+export class Demo1Component {
+  userNumber: number = 0;
+  isPrime: boolean = false;
+
+  constructor() {}
+  isPrimeNumber(num: number): boolean {
+    if (num &lt;= 1) return false;
+    if (num === 2) return true;
+    if (num % 2 === 0) return false;
+    for (let i = 3; i &lt;= Math.sqrt(num); i += 2) {
+      if (num % i === 0) return false;
+    }
+    return true;
+  }
+
+  checkPrime() {
+    this.isPrime = this.isPrimeNumber(this.userNumber);
+  }
+}</code></pre></div></details>
+<details class="note-sec code-file" id="file-login-democomponenthtml" open><summary>📄 login-demo/login-demo.component.html<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/copilot/login-demo/login-demo.component.html</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-html">HTML</span><span class="code-title">login-demo.component.html</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-html">&lt;div class=&quot;container d-flex justify-content-center align-items-center min-vh-100 bg-light&quot;&gt;
+    &lt;div class=&quot;card shadow-lg p-4&quot; style=&quot;min-width: 350px; max-width: 400px; width: 100%;&quot;&gt;
+        &lt;div class=&quot;text-center mb-4&quot;&gt;
+            &lt;img src=&quot;https://img.icons8.com/ios-filled/100/000000/user-male-circle.png&quot; alt=&quot;User Icon&quot; width=&quot;64&quot; class=&quot;mb-2&quot;&gt;
+            &lt;h3 class=&quot;mb-0&quot;&gt;Login to Your Account&lt;/h3&gt;
+            &lt;small class=&quot;text-muted&quot;&gt;Please enter your credentials&lt;/small&gt;
+        &lt;/div&gt;
+        &lt;form [formGroup]=&quot;form&quot; (ngSubmit)=&quot;onSubmit()&quot;&gt;
+            &lt;div class=&quot;form-group mb-3&quot;&gt;
+                &lt;label for=&quot;username&quot; class=&quot;form-label fw-bold&quot;&gt;Username&lt;/label&gt;
+                &lt;div class=&quot;input-group&quot;&gt;
+                    &lt;span class=&quot;input-group-text&quot;&gt;&lt;i class=&quot;bi bi-person&quot;&gt;&lt;/i&gt;&lt;/span&gt;
+                    &lt;input
+                        type=&quot;text&quot;
+                        id=&quot;username&quot;
+                        formControlName=&quot;username&quot;
+                        class=&quot;form-control&quot;
+                        placeholder=&quot;Enter username&quot;
+                        [ngClass]=&quot;{&#x27;is-invalid&#x27;: form.get(&#x27;username&#x27;)?.invalid &amp;&amp; form.get(&#x27;username&#x27;)?.touched}&quot;
+                    /&gt;
+                &lt;/div&gt;
+                &lt;div
+                    *ngIf=&quot;form.get(&#x27;username&#x27;)?.invalid &amp;&amp; form.get(&#x27;username&#x27;)?.touched&quot;
+                    class=&quot;invalid-feedback d-block&quot;
+                &gt;
+                    Username is required
+                &lt;/div&gt;
+            &lt;/div&gt;
+
+            &lt;div class=&quot;form-group mb-3&quot;&gt;
+                &lt;label for=&quot;password&quot; class=&quot;form-label fw-bold&quot;&gt;Password&lt;/label&gt;
+                &lt;div class=&quot;input-group&quot;&gt;
+                    &lt;span class=&quot;input-group-text&quot;&gt;&lt;i class=&quot;bi bi-lock&quot;&gt;&lt;/i&gt;&lt;/span&gt;
+                    &lt;input
+                        type=&quot;password&quot;
+                        id=&quot;password&quot;
+                        formControlName=&quot;password&quot;
+                        class=&quot;form-control&quot;
+                        placeholder=&quot;Enter password&quot;
+                        [ngClass]=&quot;{&#x27;is-invalid&#x27;: form.get(&#x27;password&#x27;)?.invalid &amp;&amp; form.get(&#x27;password&#x27;)?.touched}&quot;
+                    /&gt;
+                &lt;/div&gt;
+                &lt;div
+                    *ngIf=&quot;form.get(&#x27;password&#x27;)?.invalid &amp;&amp; form.get(&#x27;password&#x27;)?.touched&quot;
+                    class=&quot;invalid-feedback d-block&quot;
+                &gt;
+                    Password is required
+                &lt;/div&gt;
+            &lt;/div&gt;
+
+            &lt;button
+                type=&quot;submit&quot;
+                [disabled]=&quot;form.invalid&quot;
+                class=&quot;btn btn-primary w-100 fw-bold&quot;
+            &gt;
+                &lt;i class=&quot;bi bi-box-arrow-in-right me-2&quot;&gt;&lt;/i&gt;Login
+            &lt;/button&gt;
+            &lt;div *ngIf=&quot;errorMessage&quot; class=&quot;alert alert-danger mt-3 mb-0 py-2 text-center&quot;&gt;
+                {{ errorMessage }}
+            &lt;/div&gt;
+            &lt;div class=&quot;text-center mt-3&quot;&gt;
+                &lt;a href=&quot;#&quot; class=&quot;small text-decoration-none&quot;&gt;Forgot password?&lt;/a&gt;
+            &lt;/div&gt;
+        &lt;/form&gt;
+    &lt;/div&gt;
+&lt;/div&gt;</code></pre></div></details>
+<details class="note-sec code-file" id="file-login-democomponentts" open><summary>📄 login-demo/login-demo.component.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/copilot/login-demo/login-demo.component.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">login-demo.component.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { CommonModule } from &#x27;@angular/common&#x27;;
+import { Component } from &#x27;@angular/core&#x27;;
+import {
+  FormBuilder,
+  FormGroup,
+  FormsModule,
+  ReactiveFormsModule,
+  Validators,
+} from &#x27;@angular/forms&#x27;;
+
+@Component({
+  selector: &#x27;app-login-demo&#x27;,
+  imports: [ReactiveFormsModule, CommonModule, FormsModule],
+  templateUrl: &#x27;./login-demo.component.html&#x27;,
+  styleUrl: &#x27;./login-demo.component.css&#x27;,
+})
+export class LoginDemoComponent {
+  form!: FormGroup;
+  errorMessage: string = &#x27;&#x27;;
+
+  constructor(private fb: FormBuilder) {
+    this.form = this.fb.group({
+      username: [&#x27;&#x27;, Validators.required],
+      password: [&#x27;&#x27;],
+    });
+  }
+
+  onSubmit() {
+    if (this.form.valid) {
+      console.log(&#x27;Form Submitted!&#x27;, this.form.value);
+    } else {
+      console.log(&#x27;Form is invalid&#x27;);
+    }
+  }
+}</code></pre></div></details>
+<details class="note-sec code-file" id="file-prime-numbercomponenthtml" open><summary>📄 prime-number/prime-number.component.html<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/copilot/prime-number/prime-number.component.html</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-html">HTML</span><span class="code-title">prime-number.component.html</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-html">&lt;div class=&quot;prime-checker-container&quot; style=&quot;max-width: 400px; margin: 2rem auto; padding: 2rem; border-radius: 8px; box-shadow: 0 2px 8px #ccc;&quot;&gt;
+    &lt;h2&gt;Prime Number Checker&lt;/h2&gt;
+    &lt;form (ngSubmit)=&quot;checkPrime()&quot; #primeForm=&quot;ngForm&quot;&gt;
+        &lt;div class=&quot;form-group&quot; style=&quot;margin-bottom: 1rem;&quot;&gt;
+            &lt;label for=&quot;numberInput&quot;&gt;Enter a number:&lt;/label&gt;
+            &lt;input
+                type=&quot;number&quot;
+                id=&quot;numberInput&quot;
+                name=&quot;numberInput&quot;
+                class=&quot;form-control&quot;
+                [(ngModel)]=&quot;userNumber&quot;
+                required
+                min=&quot;1&quot;
+                style=&quot;width: 100%; padding: 0.5rem; margin-top: 0.5rem;&quot;
+            /&gt;
+        &lt;/div&gt;
+        &lt;button type=&quot;submit&quot; class=&quot;btn btn-primary&quot; [disabled]=&quot;!primeForm.form.valid&quot; style=&quot;width: 100%;&quot;&gt;Check&lt;/button&gt;
+    &lt;/form&gt;
+    &lt;div *ngIf=&quot;isPrime !== null&quot; style=&quot;margin-top: 1rem;&quot;&gt;
+        &lt;span *ngIf=&quot;isPrime; else notPrime&quot; style=&quot;color: green; font-weight: bold;&quot;&gt;
+            {{ userNumber }} is a prime number!
+        &lt;/span&gt;
+        &lt;ng-template #notPrime&gt;
+            &lt;span style=&quot;color: red; font-weight: bold;&quot;&gt;
+                {{ userNumber }} is not a prime number.
+            &lt;/span&gt;
+        &lt;/ng-template&gt;
+    &lt;/div&gt;
+&lt;/div&gt;</code></pre></div></details>
+<details class="note-sec code-file" id="file-prime-numbercomponentts" open><summary>📄 prime-number/prime-number.component.ts<span class="muted small"> — Angualr 19/angular19-features-examples/src/app/copilot/prime-number/prime-number.component.ts</span></summary><div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><span class="code-title">prime-number.component.ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">import { CommonModule } from &#x27;@angular/common&#x27;;
+import { Component } from &#x27;@angular/core&#x27;;
+import { FormsModule } from &#x27;@angular/forms&#x27;;
+
+@Component({
+  selector: &#x27;app-prime-number&#x27;,
+  imports: [FormsModule, CommonModule],
+  templateUrl: &#x27;./prime-number.component.html&#x27;,
+  styleUrl: &#x27;./prime-number.component.css&#x27;,
+})
+export class PrimeNumberComponent {
+  constructor() {}
+  userNumber: number = 0;
+  isPrime: boolean = false;
+
+  isPrimeNumber(num: number): boolean {
+    if (num &lt;= 1) return false;
+    if (num === 2) return true;
+    if (num % 2 === 0) return false;
+    for (let i = 3; i &lt;= Math.sqrt(num); i += 2) {
+      if (num % i === 0) return false;
+    }
+    return true;
+  }
+
+  // function to check if a given number from user is prime or not
+  checkPrime(): void {
+    const num = Number(this.userNumber);
+    if (isNaN(num)) {
+      this.isPrime = false;
+    } else {
+      this.isPrime = this.isPrimeNumber(num);
+    }
+  }
+}</code></pre></div></details></div>
+<div class="lesson-explanation prose"><h3 id="bugs-found-in-the-original-code">Bugs found in the original code<a class="anchor" href="#bugs-found-in-the-original-code" aria-label="Link">#</a></h3>
+<p><strong><code>buggy-form</code></strong></p>
+<ol><li><code>email</code> only has <code>Validators.required</code> — <code>&quot;abc&quot;</code> is accepted. Needs <code>Validators.email</code>.</li><li><code>password</code> has no strength rule (<code>minLength</code>) and the form gives <strong>no error messages at all</strong>; the user can't tell why nothing happens.</li><li>Invalid submit only does <code>console.log(&quot;Form Invalid&quot;)</code> — fields are never marked touched, so errors (if there were any) would stay hidden. Fix: <code>this.form.markAllAsTouched()</code>.</li><li>Valid submit does <code>console.log(this.form.value)</code> — <strong>this logs the plain-text password</strong> to the browser console (and to any log-forwarding tool). The "Simulate a web API call" comment has no implementation, no loading state and no double-submit guard.</li><li>Template uses <code>(submit)</code> instead of <code>(ngSubmit)</code>, the <code>button</code> has no explicit <code>type=&quot;submit&quot;</code>, inputs have no <code>label</code>/<code>id</code>/<code>autocomplete</code>, and <code>FormsModule</code> + <code>CommonModule</code> are imported but unused.</li></ol>
+<p><strong><code>login-demo</code></strong></p>
+<ul><li>The template shows <em>"Password is required"</em> but the <code>password</code> control has <strong>no validator</strong> — that message can never appear and an empty password is "valid". Classic template/class drift.</li><li><code>errorMessage</code> is declared and rendered but never set; credentials are logged on submit.</li><li>Uses Bootstrap Icons classes (<code>bi bi-person</code>) that <code>index.html</code> never loads, and an icon from an external URL.</li></ul>
+<p><strong><code>prime-number</code> / <code>demo1</code></strong></p>
+<ul><li><code>isPrimeNumber()</code> is copy-pasted in two components.</li><li><strong>Decimals are "prime":</strong> <code>isPrimeNumber(2.5)</code> → <code>2.5 % 2 !== 0</code>, the loop never runs (<code>3 &gt; √2.5</code>), so it returns <code>true</code>. Same for 7.5, 9.5… Needs <code>Number.isInteger</code>.</li><li><strong>Stale result:</strong> the message renders <code>{{ userNumber }}</code> (live-bound to the input) next to <code>isPrime</code> (computed on the last click). Check 7 → "7 is a prime number!", then type 8 → <strong>"8 is a prime number!"</strong> until you click again.</li><li><code>*ngIf=&quot;isPrime !== null&quot;</code> / <code>!== undefined</code> is always true (initialised to <code>false</code>), so the page opens with <em>"0 is not a prime number"</em> before the user did anything.</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="real-world-example-1--the-buggy-form-fixed">Real-world example 1 — the buggy form, fixed<a class="anchor" href="#real-world-example-1--the-buggy-form-fixed" aria-label="Link">#</a></h3>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">@Component({
+  selector: &#x27;app-login-form&#x27;,
+  imports: [ReactiveFormsModule],
+  templateUrl: &#x27;./login-form.component.html&#x27;,
+})
+export class LoginFormComponent {
+  private auth = inject(AuthService);
+
+  form = inject(FormBuilder).nonNullable.group({           // typed: FormGroup&lt;{ email: FormControl&lt;string&gt;, … }&gt;
+    email:    [&#x27;&#x27;, [Validators.required, Validators.email]],
+    password: [&#x27;&#x27;, [Validators.required, Validators.minLength(8)]],
+  });
+  submitting = signal(false);
+  serverError = signal(&#x27;&#x27;);
+
+  submit() {
+    if (this.form.invalid) { this.form.markAllAsTouched(); return; }   // reveal every error
+    if (this.submitting()) return;                                      // double-submit guard
+    this.submitting.set(true);
+    this.auth.login(this.form.getRawValue())                            // never console.log credentials
+      .pipe(finalize(() =&gt; this.submitting.set(false)))
+      .subscribe({
+        next: () =&gt; this.serverError.set(&#x27;&#x27;),
+        error: () =&gt; this.serverError.set(&#x27;Email or password is incorrect.&#x27;),
+      });
+  }
+  showError(name: &#x27;email&#x27; | &#x27;password&#x27;) {
+    const c = this.form.controls[name];
+    return c.invalid &amp;&amp; c.touched;
+  }
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-html">HTML</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-html">&lt;form [formGroup]=&quot;form&quot; (ngSubmit)=&quot;submit()&quot; novalidate&gt;
+  &lt;label for=&quot;email&quot;&gt;Email&lt;/label&gt;
+  &lt;input id=&quot;email&quot; type=&quot;email&quot; formControlName=&quot;email&quot; autocomplete=&quot;username&quot;
+         [attr.aria-invalid]=&quot;showError(&#x27;email&#x27;)&quot; /&gt;
+  @if (showError(&#x27;email&#x27;)) {
+    &lt;small&gt;{{ form.controls.email.hasError(&#x27;email&#x27;) ? &#x27;Enter a valid email.&#x27; : &#x27;Email is required.&#x27; }}&lt;/small&gt;
+  }
+  &lt;label for=&quot;password&quot;&gt;Password&lt;/label&gt;
+  &lt;input id=&quot;password&quot; type=&quot;password&quot; formControlName=&quot;password&quot; autocomplete=&quot;current-password&quot; /&gt;
+  @if (showError(&#x27;password&#x27;)) { &lt;small&gt;At least 8 characters.&lt;/small&gt; }
+  &lt;button type=&quot;submit&quot; [disabled]=&quot;submitting()&quot;&gt;{{ submitting() ? &#x27;Signing in…&#x27; : &#x27;Sign in&#x27; }}&lt;/button&gt;
+  @if (serverError()) { &lt;p role=&quot;alert&quot;&gt;{{ serverError() }}&lt;/p&gt; }
+&lt;/form&gt;</code></pre></div>
+<blockquote class="note-quote callout-gotcha"><p>Disabling the submit button with <code>[disabled]=&quot;form.invalid&quot;</code> (as <code>login-demo</code> does) looks tidy but hides <em>why</em> it is disabled — the user never sees errors on untouched fields. Prefer an enabled button + <code>markAllAsTouched()</code> on invalid submit, or at least show errors on <code>dirty</code>.</p></blockquote>
+<blockquote class="note-quote callout-gotcha"><p><code>Validators.email</code> follows the HTML spec, so <code>user@localhost</code> is <strong>valid</strong> (no dot required). If the business needs a domain with a TLD, add <code>Validators.pattern(...)</code> — and always re-validate on the server.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz">
+  <h3>When should a validation error be visible?</h3>
+  <p class="viz-sub">Control state flags combine into one display rule. The original buggy form never reaches the red box because nothing marks controls as touched on submit.</p>
+  <svg viewBox="0 0 860 330" role="img" aria-label="Decision flow: if a control is valid, show nothing. If invalid, show the error when touched, dirty or the form was submitted; otherwise keep it hidden.">
+    <defs>
+      <marker id="ng-copilot-demos-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head"/></marker>
+      <marker id="ng-copilot-demos-arr-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-r"/></marker>
+      <marker id="ng-copilot-demos-arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-head-g"/></marker>
+    </defs>
+    <rect x="20" y="125" width="160" height="70" rx="10" class="s-box-a"/>
+    <text x="100" y="155" text-anchor="middle" class="s-tb">User edits /</text>
+    <text x="100" y="175" text-anchor="middle" class="s-tb">blurs / submits</text>
+    <rect x="240" y="125" width="170" height="70" rx="10" class="s-box-p"/>
+    <text x="325" y="155" text-anchor="middle" class="s-tb">control.invalid ?</text>
+    <text x="325" y="177" text-anchor="middle" class="s-tm">validators ran</text>
+    <rect x="480" y="125" width="200" height="70" rx="10" class="s-box-y"/>
+    <text x="580" y="152" text-anchor="middle" class="s-tb">touched || dirty</text>
+    <text x="580" y="174" text-anchor="middle" class="s-tb">|| form submitted ?</text>
+    <rect x="720" y="30" width="125" height="60" rx="10" class="s-box-g"/>
+    <text x="782" y="65" text-anchor="middle" class="s-tg">no message</text>
+    <rect x="720" y="135" width="125" height="50" rx="10" class="s-box-r"/>
+    <text x="782" y="165" text-anchor="middle" class="s-tr">show error</text>
+    <rect x="720" y="240" width="125" height="60" rx="10" class="s-box"/>
+    <text x="782" y="267" text-anchor="middle" class="s-tm">keep hidden</text>
+    <text x="782" y="285" text-anchor="middle" class="s-tm">(not yet)</text>
+    <line x1="185" y1="160" x2="235" y2="160" class="s-line" marker-end="url(#ng-copilot-demos-arr)"/>
+    <line x1="415" y1="160" x2="475" y2="160" class="s-line-r" marker-end="url(#ng-copilot-demos-arr-r)"/>
+    <text x="445" y="150" text-anchor="middle" class="s-tr">yes</text>
+    <path d="M 325 120 L 325 60 L 715 60" class="s-line-g" fill="none" marker-end="url(#ng-copilot-demos-arr-g)"/>
+    <text x="340" y="52" class="s-tg">no → valid</text>
+    <line x1="685" y1="160" x2="715" y2="160" class="s-line-r" marker-end="url(#ng-copilot-demos-arr-r)"/>
+    <text x="700" y="150" text-anchor="middle" class="s-tr">yes</text>
+    <path d="M 580 200 L 580 270 L 715 270" class="s-line" fill="none" marker-end="url(#ng-copilot-demos-arr)"/>
+    <text x="595" y="240" class="s-tm">no</text>
+    <text x="300" y="300" text-anchor="middle" class="s-ty s-mono">submit(): if (form.invalid) form.markAllAsTouched()</text>
+    <text x="300" y="318" text-anchor="middle" class="s-tm">← the missing step in buggy-form</text>
+  </svg>
+</div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>buggy-form: before vs after</h3>
+  <p class="viz-sub">Same two fields — the fixed version validates format, reveals errors, guards double submit and never logs secrets.</p>
+  <div class="cmp">
+    <div class="bad"><h4>❌ Original</h4><pre>email:    ['', [Validators.required]],
+password: ['', [Validators.required]],
+
+submit() {
+  if (this.form.valid) {
+    console.log(this.form.value); // logs password!
+  } else {
+    console.log("Form Invalid");  // user sees nothing
+  }
+}
+&lt;form (submit)="submit()"&gt; … &lt;button&gt;Submit&lt;/button&gt;</pre></div>
+    <div class="good"><h4>✅ Fixed</h4><pre>email:    ['', [required, email]],         // Validators.*
+password: ['', [required, minLength(8)]],
+
+submit() {
+  if (this.form.invalid) {
+    this.form.markAllAsTouched(); return;
+  }
+  if (this.submitting()) return;
+  this.submitting.set(true);
+  this.auth.login(this.form.getRawValue())
+    .pipe(finalize(() =&gt; this.submitting.set(false)))
+    .subscribe(…);
+}
+&lt;form (ngSubmit)="submit()"&gt; … &lt;button type="submit"&gt;</pre></div>
+  </div>
+  <div class="grid-3" style="margin-top:12px">
+    <div class="mini-card r"><h4>Security</h4>Never <code>console.log</code> form values containing credentials</div>
+    <div class="mini-card y"><h4>Contract</h4>Every template message needs a matching validator (login-demo's password)</div>
+    <div class="mini-card a"><h4>UX</h4><code>markAllAsTouched()</code> + labels + <code>aria-invalid</code></div>
+  </div>
+</div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">Here is a two-field reactive login form with <code>required</code> validators that logs the value on submit. What would you change before merging?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Functionally: add <code>Validators.email</code> and a password rule (<code>minLength</code>), show per-field messages, and on an invalid submit call <code>markAllAsTouched()</code> so errors appear. Security: remove <code>console.log(this.form.value)</code> — it leaks the password to the console and any log collector. Robustness: call a real service, show a loading state, guard against double submit (<code>exhaustMap</code> or a <code>submitting</code> flag), and map server errors to a friendly message. Hygiene: typed <code>nonNullable</code> form, <code>(ngSubmit)</code> with <code>type=&quot;submit&quot;</code>, labels/<code>autocomplete</code>/<code>aria-invalid</code>, and remove unused imports. Then add behaviour tests.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Group findings by <em>severity</em>: security → correctness → UX → maintainability → tests. Interviewers like hearing a structured review rather than a random list. Open with "the most serious issue is the password being logged."</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is client validation enough?</strong> No — it's UX only; the API must validate again.</li><li><strong><code>(submit)</code> vs <code>(ngSubmit)</code>?</strong> Both fire and the form directive prevents the page reload either way, but <code>ngSubmit</code> is emitted <em>after</em> the directive sets <code>submitted = true</code> — it's the documented contract to bind to.</li><li><strong>Disable the button while invalid?</strong> Acceptable, but users can't discover errors; prefer reveal-on-submit.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">When should a form control display its validation error, and how do you implement that consistently?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Show it when the control is <code>invalid</code> <strong>and</strong> the user has interacted with it (<code>touched</code> or <code>dirty</code>) <strong>or</strong> the form was submitted. Implement once — a helper (<code>showError(name)</code>), a small error component, or a custom <code>ErrorStateMatcher</code> in Angular Material — and on submit call <code>markAllAsTouched()</code>. For noisy fields use <code>updateOn: &#x27;blur&#x27;</code> so validation runs when the user leaves the field instead of on every keystroke.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Explain the control state flags (pristine/dirty, untouched/touched, valid/invalid/pending), give the rule, then the implementation strategy and the <code>updateOn</code> tweak.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>How do you show a cross-field error (password confirm)?</strong> Group-level validator; display based on <code>form.hasError(&#x27;mismatch&#x27;)</code> and the second control's touched state.</li><li><strong>Async validator states?</strong> The control is <code>pending</code> while it runs — show a spinner, don't show "invalid".</li><li><strong>Angular 18+ way to observe touched changes?</strong> <code>control.events</code> emits <code>TouchedChangeEvent</code>.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">Template-driven vs reactive forms — when do you pick which, and what did typed forms change?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Template-driven forms (<code>ngModel</code>) keep the model in the template and suit small, static forms (like the prime checker). Reactive forms keep an explicit <code>FormGroup</code> in the class: synchronous access, easy dynamic fields, custom/cross-field/async validators, and unit tests without the DOM. Since Angular 14 reactive forms are <strong>strongly typed</strong>: <code>fb.nonNullable.group({ email: &#x27;&#x27; })</code> gives <code>FormControl&lt;string&gt;</code>, <code>getRawValue()</code> returns a typed object, and typos like <code>form.get(&#x27;emial&#x27;)</code> become compile errors when you use <code>form.controls.email</code>.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Compare on <em>where the model lives, validation, testability, scale</em>. Give your default ("reactive for anything real") and justify with typed forms.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>What does <code>nonNullable</code> do?</strong> <code>reset()</code> returns controls to their initial value instead of <code>null</code>, removing <code>| null</code> from the type.</li><li><strong><code>value</code> vs <code>getRawValue()</code>?</strong> <code>value</code> excludes disabled controls; <code>getRawValue()</code> includes them.</li><li><strong>Signal-based forms?</strong> Experimental in later Angular versions; in v19 you bridge with <code>toSignal(control.valueChanges)</code>.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Pure logic, useful tests and review habits</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Extract logic whose inputs and outputs can be checked directly. Follow the prime-number correction and explain which tests would expose the original defects.</p>
+<div class="lesson-explanation prose"><h3 id="real-world-example-2--the-prime-checker-as-a-pure-function--tests">Real-world example 2 — the prime checker as a pure function + tests<a class="anchor" href="#real-world-example-2--the-prime-checker-as-a-pure-function--tests" aria-label="Link">#</a></h3>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">// math/is-prime.ts — one implementation, no Angular
+export function isPrime(n: number): boolean {
+  if (!Number.isSafeInteger(n) || n &lt; 2) return false;   // rejects 2.5, NaN, Infinity, negatives
+  if (n &lt; 4) return true;                                 // 2, 3
+  if (n % 2 === 0 || n % 3 === 0) return false;
+  for (let i = 5; i * i &lt;= n; i += 6) {                   // 6k ± 1 trial division
+    if (n % i === 0 || n % (i + 2) === 0) return false;
+  }
+  return true;
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">// prime-checker.component.ts — the result remembers WHICH number it is about
+export class PrimeCheckerComponent {
+  value: number | null = null;
+  result = signal&lt;{ n: number; prime: boolean } | null&gt;(null);
+  check() {
+    if (this.value === null) return;
+    this.result.set({ n: this.value, prime: isPrime(this.value) });
+  }
+}
+// template: @if (result(); as r) { {{ r.n }} is {{ r.prime ? &#x27;a prime&#x27; : &#x27;not a prime&#x27; }} number }</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">// is-prime.spec.ts — table-driven, fast, no TestBed
+describe(&#x27;isPrime&#x27;, () =&gt; {
+  const cases: Array&lt;[number, boolean]&gt; = [
+    [-7, false], [0, false], [1, false], [2, true], [3, true], [4, false],
+    [9, false], [25, false], [97, true], [7919, true], [2.5, false], [NaN, false],
+  ];
+  cases.forEach(([n, expected]) =&gt;
+    it(`isPrime(${n}) === ${expected}`, () =&gt; expect(isPrime(n)).toBe(expected)));
+});</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-typescript">TypeScript</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-typescript">// login-form.component.spec.ts — behaviour, not &quot;should create&quot;
+it(&#x27;shows errors and does not call the API when submitted empty&#x27;, () =&gt; {
+  const auth = jasmine.createSpyObj&lt;AuthService&gt;(&#x27;AuthService&#x27;, [&#x27;login&#x27;]);
+  TestBed.configureTestingModule({ imports: [LoginFormComponent], providers: [{ provide: AuthService, useValue: auth }] });
+  const fixture = TestBed.createComponent(LoginFormComponent);
+  fixture.detectChanges();
+
+  fixture.nativeElement.querySelector(&#x27;button[type=submit]&#x27;).click();
+  fixture.detectChanges();
+
+  expect(auth.login).not.toHaveBeenCalled();
+  expect(fixture.nativeElement.textContent).toContain(&#x27;Email is required.&#x27;);
+});</code></pre></div>
+<blockquote class="note-quote callout-tip"><p>A good Copilot workflow: write the <strong>test names first</strong> ("rejects 2.5", "does not log the password", "shows errors on empty submit"), then ask Copilot to implement until they pass. The tests become your spec and your review.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="template-driven-vs-reactive--which-did-these-demos-use">Template-driven vs reactive — which did these demos use?<a class="anchor" href="#template-driven-vs-reactive--which-did-these-demos-use" aria-label="Link">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th></th><th>Template-driven (<code>prime-number</code>, <code>demo1</code>)</th><th>Reactive (<code>buggy-form</code>, <code>login-demo</code>)</th></tr></thead><tbody><tr><td>Model lives in</td><td>Template (<code>[(ngModel)]</code>)</td><td>Class (<code>FormGroup</code>)</td></tr><tr><td>Validation</td><td>Attributes: <code>required</code>, <code>min</code>, <code>email</code></td><td><code>Validators.*</code> functions, custom/async validators</td></tr><tr><td>Typing</td><td>Loose</td><td>Strongly typed since Angular 14</td></tr><tr><td>Testing</td><td>Needs the DOM + <code>whenStable()</code></td><td>Test the <code>FormGroup</code> directly</td></tr><tr><td>Use when</td><td>1–3 simple fields</td><td>Anything with dynamic fields, cross-field rules, or real business logic</td></tr></tbody></table></div></div>
+<div class="lesson-visual"><div class="viz">
+  <h3>Prime checker: original vs correct output</h3>
+  <p class="viz-sub">Edge-case table — the kind of test list you should ask Copilot to generate first.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Scenario</th><th>Original shows</th><th>Correct</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Page just opened</td><td class="hl-r">"0 is not a prime number"</td><td>nothing</td><td><code>isPrime !== null</code> is always true</td></tr>
+      <tr><td>Input 7, click Check</td><td class="hl-g">7 is prime</td><td>7 is prime</td><td>—</td></tr>
+      <tr><td>…then type 8 (no click)</td><td class="hl-r">"8 is a prime number!"</td><td>7 is prime (or clear)</td><td>label bound to live input, result to last click</td></tr>
+      <tr><td>Input 2.5</td><td class="hl-r">prime</td><td>not prime</td><td>no <code>Number.isInteger</code> check</td></tr>
+      <tr><td>Input 1 / 0 / -7</td><td class="hl-g">not prime</td><td>not prime</td><td><code>num &lt;= 1</code> guard works</td></tr>
+      <tr><td>Input 9 007 199 254 740 993</td><td class="hl-r">unreliable</td><td>reject</td><td>beyond <code>Number.MAX_SAFE_INTEGER</code></td></tr>
+    </tbody>
+  </table></div>
+</div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">How would you test these Copilot demo components properly instead of the generated "should create" specs?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Extract pure logic (<code>isPrime</code>) and test it table-driven with edge cases (negatives, 0/1/2, squares of primes, decimals, NaN, large numbers) — fast, no TestBed. For components, test <strong>behaviour through the DOM</strong>: submit an empty form and assert error text and that the service spy wasn't called; fill valid values and assert the service was called with the typed payload; for the prime checker, assert the displayed number matches the checked number after editing the input. Mock services with <code>jasmine.createSpyObj</code> or provide fakes; use Component Harnesses for Material controls.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Pyramid:</em> pure-function unit tests → component behaviour tests → a couple of e2e flows. Point out that "should create" tests only prove the DI graph resolves.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>How do you test the 'no password in console' rule?</strong> <code>spyOn(console, &#x27;log&#x27;)</code> and assert it was not called with the password; better, enforce with an ESLint <code>no-console</code> rule.</li><li><strong>Template-driven form test gotcha?</strong> <code>ngModel</code> updates asynchronously — <code>await fixture.whenStable()</code> after setting input values.</li><li><strong>Coverage target?</strong> Meaningful branches (validators, error paths) over a percentage.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q5</span><span class="qa-q">How do you use GitHub Copilot responsibly on a production codebase?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Treat suggestions as drafts from a fast junior: review every line for correctness, security and consistency with project conventions. Give context (open related files, write the interface/test first, use clear comments or prompt files), prefer small focused completions over large generated blocks, and verify with tests and linters. Watch for typical failure modes: plausible-but-wrong edge cases, hallucinated APIs, outdated Angular patterns (NgModules, <code>*ngFor</code> without tracking), secrets or PII in logs, and licence concerns with verbatim code (enable the public-code filter). The demos here show exactly those: template/validator drift, decimals treated as prime, credentials logged.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Balance enthusiasm with engineering discipline: <em>where it helps (boilerplate, tests, refactors) → how you constrain it (context, tests-first) → how you verify (review, CI) → risks</em>. Cite a concrete bug you caught in AI output.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Best uses?</strong> Unit-test scaffolding, repetitive mapping code, regex/date helpers with tests, explaining unfamiliar code.</li><li><strong>Worst uses?</strong> Security-sensitive code (auth, crypto), architecture decisions, anything you can't verify.</li><li><strong>How do you keep it consistent with team style?</strong> Repository custom instructions / prompt files plus lint rules in CI.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/ng-ngrx-store.html"><small>← Previous</small><span>NgRx Store</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/ng-movie-app.html"><small>Next →</small><span>Movie Search &amp; Services</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

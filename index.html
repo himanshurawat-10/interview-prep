@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home · Knowledge Hub</title>
+<meta name="description" content="Offline study &amp; reference hub for notes, code examples and projects.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-root="" data-page="index">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<header class="home-hero">
+  <h1>Study &amp; Reference Hub</h1>
+  <p class="muted">My study notes expanded into concept-by-concept lessons, with code examples, diagrams and interview questions beside the ideas they explain. Project walkthroughs connect the concepts to real code. Works fully offline.</p>
+  <div class="stat-row" id="statRow"></div>
+  <a class="study-start" href="coverage-audit.html"><b>Six-track audit: 36 practical interview scenarios →</b><span>C# · .NET · System design · Interview Scenarios · Angular · DevOps · Runnable code and checked outcomes</span></a>
+  <a class="study-start" href="study-plan.html"><b>Start here: your full-stack interview study plan →</b><span>C# · .NET · Angular · SQL · Databases · System Design · DevOps · PostgreSQL + AWS</span></a>
+  <a class="study-start" href="dsa.html"><b>DSA: NeetCode 150 in Java + C# →</b><span>18 patterns · Visual walkthroughs · 519 approaches · Full code in both languages</span></a>
+  <a class="study-start" href="query-practice.html"><b>SQL + LINQ + EF Core: interview practice →</b><span>70 paired problems +31 execution labs · Verified answers · Provider SQL · Concurrency · Plans · Visuals</span></a>
+  <a class="study-start" href="topics/large-data-scenarios.html"><b>Real-project scenarios: large files, database decisions and slow APIs →</b><span>5GB files with limited RAM · PostgreSQL versus MySQL · Production failures · Worked interview answers</span></a>
+</header>
+<section class="finder">
+  <div class="finder-bar">
+    <input id="mainSearch" type="search" placeholder="Search titles, tags, TL;DRs, section headings…" autocomplete="off" aria-label="Search the hub">
+    <div class="type-tabs" id="typeTabs" role="tablist"></div>
+  </div>
+  <div class="tag-filter" id="tagFilter"></div>
+  <div class="result-meta muted small" id="resultMeta"></div>
+</section>
+<div id="cards"></div>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="assets/search-index.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

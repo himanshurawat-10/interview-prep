@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slow APIs, Timeouts &amp; Production Diagnostics · Knowledge Hub</title>
+<meta name="description" content="Slow APIs, Timeouts &amp; Production Diagnostics through concrete constraints, failure paths and measurable outcomes. Practice clarifying assumptions, selecting a bounded design, proving correctness and handling recovery.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="api-incident-scenarios">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>🔎 Real Project Scenarios</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">🔎 Real Project Scenarios</span></div><h1>Slow APIs, Timeouts &amp; Production Diagnostics</h1><div class="tags"><a class="tag" href="../index.html?tag=system-design">#system-design</a><a class="tag" href="../index.html?tag=dotnet">#dotnet</a><a class="tag" href="../index.html?tag=performance">#performance</a><a class="tag" href="../index.html?tag=aws">#aws</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Additional interview lessons · PostgreSQL and AWS study path</div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">The API is slow: build an evidence-led diagnosis</a><a href="#lesson-2">A timeout leaves a payment outcome unknown</a><a href="#lesson-3">Works locally, slow only with production data</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Slow APIs, Timeouts &amp; Production Diagnostics through concrete constraints, failure paths and measurable outcomes.</li><li>Practice clarifying assumptions, selecting a bounded design, proving correctness and handling recovery.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. The API is slow: build an evidence-led diagnosis</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Work through the problem, answer, code, expected outcome and visual before practicing the follow-ups aloud.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="the-api-is-slow-build-an-evidence-led-diagnosis">The API is slow: build an evidence-led diagnosis<a class="anchor" href="#the-api-is-slow-build-an-evidence-led-diagnosis" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> An endpoint’s p95 rises from150 ms to4 s. CPU is low, some users time out, and the team suggests adding caching or doubling the API instances. What do you do first?</p>
+<p><strong>Interview answer.</strong> Clarify when it started, affected endpoints/tenants/regions, request volume, data size, deployment/configuration changes and the latency/error objective. Mitigate a clear release regression with a safe rollback or feature flag while collecting evidence. Compare request rate, errors, latency percentiles and saturation rather than only average duration or CPU.</p>
+<p>Trace one slow request across ingress queue, application, database, outbound HTTP and serialization. Low CPU can indicate waits: thread-pool starvation from blocking, connection-pool queues, database locks, slow dependencies or exhausted sockets. High CPU suggests hot computation, serialization, compression or GC pressure. In a hypothetical1200 ms trace with database900 ms, outbound200 ms and application100 ms, optimize the measured database segment first rather than guessing at a cache. Separate command execution time from waiting to obtain a connection.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">SELECT pid,state,wait_event_type,wait_event,
+       clock_timestamp()-query_start AS elapsed,
+       pg_blocking_pids(pid) AS blockers
+FROM pg_stat_activity
+WHERE datname=current_database() AND state&lt;&gt;&#x27;idle&#x27;
+ORDER BY query_start;
+-- Requires appropriate monitoring privileges. Inspect query text only
+-- under the organization&#x27;s data-handling policy; avoid logging payloads.
+-- Combine with sampled distributed traces, request/DB metrics and
+-- EXPLAIN (ANALYZE,BUFFERS) on a safe representative query.</code></pre></div>
+<p><strong>Expected outcome and verification.</strong> A good interview answer names the next measurement and the observation that would change the hypothesis. If a trace shows six database calls for five customers, reproduce and fix the query shape, as in the <a href="lab-ef-nplusone.html">N+1 lab</a>. If lock waits dominate, find the blocker/transaction; if only pool waiting is high, inspect connection ownership and budgets. The numbers here are illustrative, not collected production measurements.</p>
+<p><strong>Trade-offs and failure handling.</strong> Verify the fix at equivalent workload using p95/p99, error rate, database work, allocation and queueing. Add a regression test, query-count/plan guardrail or alert linked to the actual cause. Caching introduces freshness and invalidation decisions, and scale-out can amplify load on an already saturated database.</p></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>The API is slow: build an evidence-led diagnosis</h3><div class="grid-3"><div class="mini-card a"><h4>1. Define the incident</h4><p>p95 150ms→4s<br>scope /changes /load</p></div><div class="mini-card p"><h4>2. Locate the wait</h4><p>trace ingress→API→DB→HTTP<br>CPU /pools /locks /GC</p></div><div class="mini-card g"><h4>3. Fix and verify</h4><p>one evidence-backed change<br>same load /percentiles /errors</p></div></div></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">An endpoint’s p95 rises from150 ms to4 s. CPU is low, some users time out, and the team suggests adding caching or doubling the API instances. What do you do first?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Clarify when it started, affected endpoints/tenants/regions, request volume, data size, deployment/configuration changes and the latency/error objective. Mitigate a clear release regression with a safe rollback or feature flag while collecting evidence. Compare request rate, errors, latency percentiles and saturation rather than only average duration or CPU.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Clarify the contract and capacity, name the important failure mode, explain the code/diagram, then state the expected measurable result and recovery behavior.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>What if no deployment occurred? What if only one tenant is slow? What if CPU is high instead? What if p50 is fine but p99 is terrible? How do you distinguish DNS delay from database delay?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. A timeout leaves a payment outcome unknown</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Work through the problem, answer, code, expected outcome and visual before practicing the follow-ups aloud.</p>
+<div class="lesson-explanation prose"><h3 id="a-timeout-leaves-a-payment-outcome-unknown">A timeout leaves a payment outcome unknown<a class="anchor" href="#a-timeout-leaves-a-payment-outcome-unknown" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> An outbound payment call times out. A retry could charge twice, but returning failure may tell the user to pay again even when the first attempt succeeded.</p>
+<p><strong>Interview answer.</strong> Separate transport outcome from business outcome. A timeout means the caller did not receive a result; the provider may already have committed the effect. Use a stable idempotency key scoped to the business operation, durable request/outcome state and provider-supported replay or reconciliation.</p>
+<p>Reserve the operation atomically using a unique key. Return or reconcile a completed outcome, expose a durable pending state for an unknown outcome, and retry only through the same key and a bounded policy. Do not hold a local database transaction across the external HTTP call. Coordinate durable intent with an outbox and reconcile callbacks/query results; deduplicate webhooks too.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">CREATE TABLE payment_attempts (
+ operation_id uuid PRIMARY KEY, provider_key text UNIQUE NOT NULL,
+ state text NOT NULL CHECK(state IN(&#x27;pending&#x27;,&#x27;succeeded&#x27;,&#x27;failed&#x27;)),
+ provider_reference text
+);
+INSERT INTO payment_attempts(operation_id,provider_key,state)
+VALUES($1,$2,&#x27;pending&#x27;) ON CONFLICT(operation_id) DO NOTHING;
+-- If another attempt owns the same operation, inspect/replay its state.
+-- Send the stable provider_key to a provider with a defined idempotency
+-- contract. Persist/reconcile its result; a timeout is not automatic failure.</code></pre></div>
+<p><strong>Expected outcome and verification.</strong> Two concurrent retries must not create two logical payment operations. A successful provider effect with a lost response remains pending locally until reconciliation confirms the same operation; the system must avoid both duplicate charging and permanently lost outcomes.</p>
+<p><strong>Trade-offs and failure handling.</strong> Define retryable errors, overall deadline, backoff/jitter, circuit breaking, ownership leases, retention and support workflows. Retrying a non-idempotent POST blindly is unsafe. A database receipt counter, such as the <a href="lab-upsert.html">UPSERT lab</a>, demonstrates atomic storage but is not a complete payment protocol.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>A timeout leaves a payment outcome unknown</h3><div class="grid-3"><div class="mini-card a"><h4>1. Send operation</h4><p>stable operation ID<br>durable pending intent</p></div><div class="mini-card p"><h4>2. Timeout</h4><p>provider outcome unknown<br>reuse key /reconcile</p></div><div class="mini-card g"><h4>3. Resolve</h4><p>one business effect<br>replay durable outcome</p></div></div></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">An outbound payment call times out. A retry could charge twice, but returning failure may tell the user to pay again even when the first attempt succeeded.</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Separate transport outcome from business outcome. A timeout means the caller did not receive a result; the provider may already have committed the effect. Use a stable idempotency key scoped to the business operation, durable request/outcome state and provider-supported replay or reconciliation.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Clarify the contract and capacity, name the important failure mode, explain the code/diagram, then state the expected measurable result and recovery behavior.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>What if the provider does not support idempotency? What if its retention window expires? How do you prevent a duplicate callback from changing state twice?</p></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-3"><div class="sec-head"><h2>3. Works locally, slow only with production data</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-3">Expand all</button><button class="btn-sm" data-collapse="#lesson-3">Collapse all</button></div></div><p class="lesson-intro">Work through the problem, answer, code, expected outcome and visual before practicing the follow-ups aloud.</p>
+<div class="lesson-explanation prose"><h3 id="works-locally-slow-only-with-production-data">Works locally, slow only with production data<a class="anchor" href="#works-locally-slow-only-with-production-data" aria-label="Link">#</a></h3>
+<p><strong>Problem statement.</strong> A query is fast with100 development rows but slow with millions of production rows, large tenants and variable search parameters. How do you reproduce and improve it safely?</p>
+<p><strong>Interview answer.</strong> Capture a sanitized query shape, representative parameter distributions, schema/index versions, row counts and an actual plan. Compare estimated and actual rows, scan/join/sort behavior, buffers, spills and lock/pool waits. Reproduce skew and cardinality in a dedicated environment instead of copying sensitive production payloads.</p>
+<p>Check for missing or stale statistics, non-index-friendly predicates, join multiplication, unbounded projection, offset pagination and tenant-specific skew. An index that helps selective queries can be poor for broad ones. Plans and timings depend on cache, hardware, concurrency and data distribution, so do not label one syntax universally optimized.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-sql">SQL</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-sql">-- Preserve the same semantics while making a date range explicit:
+SELECT id,total FROM orders
+WHERE created_at &gt;= $1 AND created_at &lt; $2
+ORDER BY created_at,id LIMIT 100;
+-- Evaluate an appropriate (created_at,id) access path and the
+-- actual selected columns. Bind parameters; inspect real selectivity.
+-- Compare plans before and after ANALYZE, then test concurrent load.</code></pre></div>
+<p><strong>Expected outcome and verification.</strong> The <a href="lab-plan-sargability.html">sargability</a>, <a href="lab-plan-statistics.html">statistics</a> and <a href="lab-plan-joins.html">join-plan</a> labs provide executed examples of these diagnostic steps. A production fix is established by correct results plus measured improvement under representative traffic, not by a tiny fixture’s elapsed time.</p>
+<p><strong>Trade-offs and failure handling.</strong> Use canaries and rollback criteria, cap result sizes and monitor after deployment. Distinguish a cold start/cache from a persistent query regression. A longer timeout may hide the symptom while consuming connections and worsening queueing.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Works locally, slow only with production data</h3><div class="grid-3"><div class="mini-card a"><h4>1. Reproduce shape</h4><p>realistic row count + skew<br>safe representative parameters</p></div><div class="mini-card p"><h4>2. Inspect physical work</h4><p>estimated versus actual rows<br>scans /joins /sort spills</p></div><div class="mini-card g"><h4>3. Measure the change</h4><p>same contract and workload<br>latency + resource work</p></div></div></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">A query is fast with100 development rows but slow with millions of production rows, large tenants and variable search parameters. How do you reproduce and improve it safely?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Capture a sanitized query shape, representative parameter distributions, schema/index versions, row counts and an actual plan. Compare estimated and actual rows, scan/join/sort behavior, buffers, spills and lock/pool waits. Reproduce skew and cardinality in a dedicated environment instead of copying sensitive production payloads.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p>Clarify the contract and capacity, name the important failure mode, explain the code/diagram, then state the expected measurable result and recovery behavior.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><p>What if one parameter gets a good plan and another gets a bad one? How do you test without exposing customer data? What if adding an index slows writes?</p></div></div></details></div></section>
+<section class="hub-section " id="references"><div class="sec-head"><h2>Official references</h2></div><p class="muted">Optional online reading. The lessons, examples and diagrams above work offline.</p><ul><li><a href="https://learn.microsoft.com/en-us/aspnet/core/performance/performance-best-practices?view=aspnetcore-10.0" target="_blank" rel="noopener noreferrer">ASP.NET Core performance practices</a></li><li><a href="https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying" target="_blank" rel="noopener noreferrer">EF efficient querying</a></li></ul></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/database-choice-scenarios.html"><small>← Previous</small><span>Database Choices, Replicas &amp; Connection Budgets</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/production-failure-scenarios.html"><small>Next →</small><span>Cache, Messaging &amp; Deployment Failures</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

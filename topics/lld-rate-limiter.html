@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLD: Rate Limiter · Knowledge Hub</title>
+<meta name="description" content="Choose the protected resource, identity, burst budget, time window, and failure policy before choosing an algorithm. Built-in ASP.NET Core rate limiters are process-local; distributed budgets require shared atomic state and consistent policy/key semantics. Bound queues and partition cardinality, val">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="lld-rate-limiter">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>📐 Low-Level Design</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">📐 Low-Level Design</span></div><h1>LLD: Rate Limiter</h1><div class="tags"><a class="tag" href="../index.html?tag=lld">#lld</a><a class="tag" href="../index.html?tag=system-design">#system-design</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=aspnet-core">#aspnet-core</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Interview Prep QnA/LLD/rate-limiter.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Local policies, client identity and admission</a><a href="#lesson-2">Distributed budgets and failure tests</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Choose the protected resource, identity, burst budget, time window, and failure policy before choosing an algorithm.</li><li>Built-in ASP.NET Core rate limiters are process-local; distributed budgets require shared atomic state and consistent policy/key semantics.</li><li>Bound queues and partition cardinality, validate client identity, and distinguish rate limits from concurrent-work limits.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Local policies, client identity and admission</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Rate, burst capacity and concurrent work are different limits. Follow the algorithm and middleware examples while choosing a trusted client key and an informative rejection response.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="rate-is-not-the-same-as-work-in-flight">Rate is not the same as work in flight<a class="anchor" href="#rate-is-not-the-same-as-work-in-flight" aria-label="Link">#</a></h3>
+<p>A rate budget limits admissions over time, while a concurrency budget limits currently active work. A token bucket can admit a burst of twenty requests even when each holds a database connection for ten seconds. A concurrency limiter can cap expensive work at five operations but may permit thousands of quick operations per minute. Many services need both, at different boundaries.</p>
+<p>Specify the policy as data: identity/tenant scope, endpoint group, capacity, replenishment, queue length, deadline, and whether denied attempts consume budget. Decide what happens when shared limiter storage fails. Fairness and dependency protection may justify a bounded local fallback, stricter rejection, or a separate edge control. No algorithm alone guarantees protection from every abusive request.</p></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/rate-limiter.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="low-level-design-lld-rate-limiter-in-c">Low-Level Design (LLD): Rate Limiter in C<a class="anchor" href="#low-level-design-lld-rate-limiter-in-c" aria-label="Link">#</a></h3>
+<hr></details><h3 id="1-problem-statement--requirements">1. Problem Statement &amp; Requirements</h3><h5 id="what-is-a-rate-limiter">📌 What is a Rate Limiter?<a class="anchor" href="#what-is-a-rate-limiter" aria-label="Link">#</a></h5>
+<p>A <strong>Rate Limiter</strong> controls the rate at which clients can make requests to a service. It protects APIs from abuse, ensures fair usage, and maintains system stability under high load.</p>
+<hr>
+<h5 id="functional-requirements">Functional Requirements<a class="anchor" href="#functional-requirements" aria-label="Link">#</a></h5>
+<ul><li>Limit the number of requests a client can make in a time window</li><li>Support limiting by: IP address, User ID, API Key</li><li>Return HTTP 429 (Too Many Requests) when limit is exceeded</li><li>Include <code>Retry-After</code> header in 429 responses</li><li>Support different limits per endpoint or user tier</li></ul>
+<h5 id="non-functional-requirements">Non-Functional Requirements<a class="anchor" href="#non-functional-requirements" aria-label="Link">#</a></h5>
+<ul><li>Low latency overhead (&lt; 5ms per check)</li><li>High availability — rate limiter must not be a single point of failure</li><li>Distributed — must work across multiple server instances</li><li>Accurate — minimal race conditions in counting</li><li>Configurable — limits adjustable without redeployment</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/rate-limiter.md"><h3 id="2-rate-limiting-algorithms">2. Rate Limiting Algorithms</h3><h5 id="algorithm-comparison-overview">📐 Algorithm Comparison Overview<a class="anchor" href="#algorithm-comparison-overview" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">┌──────────────────────┬──────────────┬────────────────┬──────────────────────────┐
+│ Algorithm            │ Memory Use   │ Accuracy       │ Best For                 │
+├──────────────────────┼──────────────┼────────────────┼──────────────────────────┤
+│ Fixed Window Counter │ Low          │ Medium (burst) │ Simple APIs              │
+│ Sliding Window Log   │ High         │ High           │ Precise limiting         │
+│ Sliding Window Count │ Low          │ Good           │ Balanced production use  │
+│ Token Bucket         │ Low          │ High           │ Bursty traffic (CDNs)    │
+│ Leaky Bucket         │ Low          │ High           │ Smooth output rate       │
+└──────────────────────┴──────────────┴────────────────┴──────────────────────────┘</code></pre></div>
+<hr>
+<h5 id="21-fixed-window-counter">2.1 Fixed Window Counter<a class="anchor" href="#21-fixed-window-counter" aria-label="Link">#</a></h5>
+<p><strong>How it works:</strong> Divide time into fixed windows (e.g., every 60s). Count requests per window. Reset at boundary.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Time:   0s       60s      120s
+        |--------|--------|
+Window:   [  W1  ]  [  W2  ]
+Count:    1,2,3...10  1,2...</code></pre></div>
+<p>✅ <strong>Pros:</strong> Simple, low memory, O(1) operations
+❌ <strong>Cons:</strong> Boundary burst problem — a client can send 2x the limit by exploiting window edges</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Example: Limit = 10 req/min
+At t=59s: 10 requests (within W1)
+At t=61s: 10 requests (within W2)
+= 20 requests in 2 seconds — BYPASS!</code></pre></div>
+<hr>
+<h5 id="22-sliding-window-log">2.2 Sliding Window Log<a class="anchor" href="#22-sliding-window-log" aria-label="Link">#</a></h5>
+<p><strong>How it works:</strong> Store timestamp of each request. On new request, remove timestamps older than window size, count remaining.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Window = 60s, Limit = 3
+Timestamps log: [t=10, t=25, t=40]  → count=3, BLOCKED at t=45
+After t=70: [t=25, t=40]            → count=2, ALLOWED</code></pre></div>
+<p>✅ <strong>Pros:</strong> Very accurate, no boundary burst issue
+❌ <strong>Cons:</strong> High memory (stores all timestamps), expensive cleanup for high-traffic APIs</p>
+<hr>
+<h5 id="23-sliding-window-counter">2.3 Sliding Window Counter<a class="anchor" href="#23-sliding-window-counter" aria-label="Link">#</a></h5>
+<p><strong>How it works:</strong> Hybrid approach — use counts from current and previous fixed windows, weighted by how much of the previous window overlaps.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Formula:
+effective_count = prev_window_count × (1 - elapsed/window_size) + current_window_count
+
+Example: window=60s, limit=10
+prev_count=8, current_count=3, elapsed=15s into current window
+effective = 8 × (45/60) + 3 = 6 + 3 = 9 → ALLOWED</code></pre></div>
+<p>✅ <strong>Pros:</strong> Low memory, good accuracy, smooths out boundary bursts
+❌ <strong>Cons:</strong> Approximate (not exact), slightly complex implementation</p>
+<hr>
+<h5 id="24-token-bucket">2.4 Token Bucket<a class="anchor" href="#24-token-bucket" aria-label="Link">#</a></h5>
+<p><strong>How it works:</strong> Bucket holds N tokens. Each request consumes 1 token. Tokens refill at a fixed rate. Allows bursting up to bucket capacity.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Bucket capacity: 10 tokens
+Refill rate: 2 tokens/second
+
+t=0:  [●●●●●●●●●●] 10 tokens
+t=1:  [●●●●●●●●  ]  8 tokens (2 requests)
+t=2:  [●●●●●●●●●●] 10 tokens (refilled 2, capped at 10)</code></pre></div>
+<p>✅ <strong>Pros:</strong> Allows controlled bursts, smooth average rate, widely used (AWS, Stripe)
+❌ <strong>Cons:</strong> Harder to implement atomically in distributed systems</p>
+<hr>
+<h5 id="25-leaky-bucket">2.5 Leaky Bucket<a class="anchor" href="#25-leaky-bucket" aria-label="Link">#</a></h5>
+<p><strong>How it works:</strong> Requests enter a fixed-size queue (bucket). They are processed at a constant rate — excess requests overflow (dropped).</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Incoming:  ●●●●●●●●  (8 req burst)
+           ↓↓↓↓↓↓↓↓
+Bucket:   [●●●●    ]  capacity=4, 4 dropped
+           ↓  (processes at fixed rate: 1 req/s)
+Output:   ●  ●  ●  ●  (smooth stream)</code></pre></div>
+<p>✅ <strong>Pros:</strong> Guarantees smooth output rate, prevents downstream spikes
+❌ <strong>Cons:</strong> Bursts are always penalized, queue can introduce latency</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/rate-limiter.md"><h3 id="3-cnet-implementation-middleware-approach">3. C#/.NET Implementation (Middleware Approach)</h3><h5 id="architecture">📐 Architecture<a class="anchor" href="#architecture" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Client Request
+      │
+      ▼
+┌─────────────────────────────┐
+│   ASP.NET Core Pipeline     │
+│                             │
+│  ┌──────────────────────┐   │
+│  │ RateLimitMiddleware  │   │
+│  │  ┌────────────────┐  │   │
+│  │  │ IRateLimiter   │  │   │
+│  │  │  (Redis-backed)│  │   │
+│  │  └────────────────┘  │   │
+│  └──────────────────────┘   │
+│           │                 │
+│    429? ──┘  ✅ continue    │
+│                             │
+│  ┌──────────────────────┐   │
+│  │  Controller / Handler│   │
+│  └──────────────────────┘   │
+└─────────────────────────────┘
+         │
+         ▼
+      Response</code></pre></div>
+<h5 id="custom-middleware-implementation">Custom Middleware Implementation<a class="anchor" href="#custom-middleware-implementation" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// IRateLimiter.cs
+public interface IRateLimiter
+{
+    Task&lt;RateLimitResult&gt; IsAllowedAsync(string key, RateLimitPolicy policy);
+}
+
+public record RateLimitPolicy(int Limit, TimeSpan Window);
+
+public record RateLimitResult(bool IsAllowed, int Remaining, TimeSpan RetryAfter);</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// RateLimitMiddleware.cs
+public class RateLimitMiddleware
+{
+    private readonly RequestDelegate _next;
+    private readonly IRateLimiter _rateLimiter;
+    private readonly ILogger&lt;RateLimitMiddleware&gt; _logger;
+
+    public RateLimitMiddleware(RequestDelegate next, IRateLimiter rateLimiter,
+        ILogger&lt;RateLimitMiddleware&gt; logger)
+    {
+        _next = next;
+        _rateLimiter = rateLimiter;
+        _logger = logger;
+    }
+
+    public async Task InvokeAsync(HttpContext context)
+    {
+        var key = ResolveKey(context);
+        var policy = ResolvePolicy(context);
+
+        var result = await _rateLimiter.IsAllowedAsync(key, policy);
+
+        context.Response.Headers[&quot;X-RateLimit-Limit&quot;] = policy.Limit.ToString();
+        context.Response.Headers[&quot;X-RateLimit-Remaining&quot;] = result.Remaining.ToString();
+
+        if (!result.IsAllowed)
+        {
+            _logger.LogWarning(&quot;Rate limit exceeded for key: {Key}&quot;, key);
+            context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            context.Response.Headers[&quot;Retry-After&quot;] =
+                ((int)result.RetryAfter.TotalSeconds).ToString();
+            context.Response.ContentType = &quot;application/json&quot;;
+            await context.Response.WriteAsJsonAsync(new
+            {
+                error = &quot;Too Many Requests&quot;,
+                retryAfter = (int)result.RetryAfter.TotalSeconds
+            });
+            return;
+        }
+
+        await _next(context);
+    }
+
+    private string ResolveKey(HttpContext context)
+    {
+        // Priority: API Key &gt; User ID &gt; IP Address
+        if (context.Request.Headers.TryGetValue(&quot;X-API-Key&quot;, out var apiKey))
+            return $&quot;apikey:{apiKey}&quot;;
+
+        if (context.User.Identity?.IsAuthenticated == true)
+        {
+            var userId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (userId != null) return $&quot;user:{userId}&quot;;
+        }
+
+        var ip = context.Connection.RemoteIpAddress?.ToString() ?? &quot;unknown&quot;;
+        return $&quot;ip:{ip}&quot;;
+    }
+
+    private RateLimitPolicy ResolvePolicy(HttpContext context)
+    {
+        // Could vary by endpoint, user tier, etc.
+        return new RateLimitPolicy(Limit: 100, Window: TimeSpan.FromMinutes(1));
+    }
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Program.cs registration
+builder.Services.AddStackExchangeRedisCache(options =&gt;
+{
+    options.Configuration = builder.Configuration.GetConnectionString(&quot;Redis&quot;);
+});
+builder.Services.AddSingleton&lt;IRateLimiter, RedisRateLimiter&gt;();
+
+var app = builder.Build();
+app.UseMiddleware&lt;RateLimitMiddleware&gt;();</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/rate-limiter.md"><h3 id="4-aspnet-core-built-in-rate-limiting-net-7">4. ASP.NET Core Built-In Rate Limiting (.NET 7+)</h3><h5 id="four-built-in-limiters">📌 Four Built-In Limiters<a class="anchor" href="#four-built-in-limiters" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Program.cs
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
+
+builder.Services.AddRateLimiter(options =&gt;
+{
+    // 1. Fixed Window
+    options.AddFixedWindowLimiter(&quot;fixed&quot;, opt =&gt;
+    {
+        opt.PermitLimit = 100;
+        opt.Window = TimeSpan.FromMinutes(1);
+        opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+        opt.QueueLimit = 10;
+    });
+
+    // 2. Sliding Window
+    options.AddSlidingWindowLimiter(&quot;sliding&quot;, opt =&gt;
+    {
+        opt.PermitLimit = 100;
+        opt.Window = TimeSpan.FromMinutes(1);
+        opt.SegmentsPerWindow = 6; // 10s segments
+        opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+        opt.QueueLimit = 10;
+    });
+
+    // 3. Token Bucket
+    options.AddTokenBucketLimiter(&quot;token&quot;, opt =&gt;
+    {
+        opt.TokenLimit = 100;
+        opt.ReplenishmentPeriod = TimeSpan.FromSeconds(10);
+        opt.TokensPerPeriod = 20;
+        opt.AutoReplenishment = true;
+    });
+
+    // 4. Concurrency Limiter
+    options.AddConcurrencyLimiter(&quot;concurrency&quot;, opt =&gt;
+    {
+        opt.PermitLimit = 50;
+        opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+        opt.QueueLimit = 5;
+    });
+
+    // Rejection handler
+    options.OnRejected = async (context, token) =&gt;
+    {
+        context.HttpContext.Response.StatusCode = 429;
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter =
+                ((int)retryAfter.TotalSeconds).ToString();
+        }
+        await context.HttpContext.Response.WriteAsync(
+            &quot;Too many requests. Please try again later.&quot;, token);
+    };
+});
+
+var app = builder.Build();
+app.UseRateLimiter();</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Controller usage with policy
+[ApiController]
+[Route(&quot;api/[controller]&quot;)]
+public class ProductsController : ControllerBase
+{
+    [HttpGet]
+    [EnableRateLimiting(&quot;sliding&quot;)]     // apply sliding window
+    public IActionResult GetAll() =&gt; Ok(&quot;Products list&quot;);
+
+    [HttpPost]
+    [EnableRateLimiting(&quot;token&quot;)]       // apply token bucket for writes
+    public IActionResult Create() =&gt; Ok(&quot;Created&quot;);
+
+    [HttpGet(&quot;public&quot;)]
+    [DisableRateLimiting]               // no limit for this endpoint
+    public IActionResult Public() =&gt; Ok(&quot;Public data&quot;);
+}</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/rate-limiter.md"><h3 id="6-rate-limiting-by-ip-user-id-api-key">6. Rate Limiting by IP, User ID, API Key</h3><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Tiered rate limiting policy resolver
+public class TieredRateLimitPolicy
+{
+    // Different limits per client type
+    public static RateLimitPolicy Resolve(HttpContext context)
+    {
+        // API Key — highest tier
+        if (context.Request.Headers.TryGetValue(&quot;X-API-Key&quot;, out var apiKey))
+        {
+            var tier = LookupApiKeyTier(apiKey!); // Premium, Standard, Free
+            return tier switch
+            {
+                &quot;Premium&quot;  =&gt; new RateLimitPolicy(10000, TimeSpan.FromHour(1)),
+                &quot;Standard&quot; =&gt; new RateLimitPolicy(1000,  TimeSpan.FromHour(1)),
+                _          =&gt; new RateLimitPolicy(100,   TimeSpan.FromHour(1))
+            };
+        }
+
+        // Authenticated User
+        if (context.User.Identity?.IsAuthenticated == true)
+            return new RateLimitPolicy(500, TimeSpan.FromMinutes(1));
+
+        // Anonymous / IP-based — most restrictive
+        return new RateLimitPolicy(30, TimeSpan.FromMinutes(1));
+    }
+}
+
+// .NET 7+ built-in: per-user partitioned limiter
+builder.Services.AddRateLimiter(options =&gt;
+{
+    options.AddPolicy(&quot;per-user&quot;, context =&gt;
+    {
+        var userId = context.User.Identity?.Name ?? &quot;anonymous&quot;;
+        return RateLimitPartition.GetSlidingWindowLimiter(userId, _ =&gt;
+            new SlidingWindowRateLimiterOptions
+            {
+                PermitLimit = 100,
+                Window = TimeSpan.FromMinutes(1),
+                SegmentsPerWindow = 6
+            });
+    });
+});</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/rate-limiter.md"><h3 id="7-http-429-response-with-retry-after-header">7. HTTP 429 Response with Retry-After Header</h3><h5 id="rfc-6585-compliant-response">📌 RFC 6585 Compliant Response<a class="anchor" href="#rfc-6585-compliant-response" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">HTTP/1.1 429 Too Many Requests
+Content-Type: application/json
+X-RateLimit-Limit: 100
+X-RateLimit-Remaining: 0
+X-RateLimit-Reset: 1693000860
+Retry-After: 47
+
+{
+  &quot;error&quot;: &quot;Too Many Requests&quot;,
+  &quot;message&quot;: &quot;You have exceeded the rate limit of 100 requests per minute.&quot;,
+  &quot;retryAfter&quot;: 47
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Problem Details response (RFC 7807)
+public class RateLimitProblemDetails : ProblemDetails
+{
+    public int RetryAfterSeconds { get; set; }
+    public int Limit { get; set; }
+    public int Window { get; set; }
+}
+
+// In rejection handler:
+options.OnRejected = async (context, token) =&gt;
+{
+    var httpContext = context.HttpContext;
+    httpContext.Response.StatusCode = 429;
+
+    if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+    {
+        httpContext.Response.Headers.RetryAfter =
+            ((int)retryAfter.TotalSeconds).ToString();
+        httpContext.Response.Headers[&quot;X-RateLimit-Reset&quot;] =
+            DateTimeOffset.UtcNow.Add(retryAfter).ToUnixTimeSeconds().ToString();
+    }
+
+    await httpContext.Response.WriteAsJsonAsync(new RateLimitProblemDetails
+    {
+        Title = &quot;Too Many Requests&quot;,
+        Status = 429,
+        Detail = &quot;Rate limit exceeded. Please slow down your requests.&quot;,
+        RetryAfterSeconds = (int)(retryAfter?.TotalSeconds ?? 60)
+    }, token);
+};</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-1-a-local-authenticated-token-bucket">Example 1: a local authenticated token bucket<a class="anchor" href="#example-1-a-local-authenticated-token-bucket" aria-label="Link">#</a></h3>
+<p>This ASP.NET Core 8 fragment assumes authentication supplies validated subject and tenant claims. All anonymous/malformed identities share a restrictive bucket here; the endpoint also requires authorization. The caller cannot manufacture new buckets simply by changing an unvalidated API-key header.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System.Globalization;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
+
+builder.Services.AddRateLimiter(options =&gt;
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(&quot;quotes&quot;, context =&gt;
+    {
+        string? subject = context.User.FindFirst(&quot;sub&quot;)?.Value;
+        string? tenant = context.User.FindFirst(&quot;tenant_id&quot;)?.Value;
+        string key = context.User.Identity?.IsAuthenticated == true
+            &amp;&amp; subject is not null &amp;&amp; tenant is not null
+            ? $&quot;{tenant}:{subject}&quot; : &quot;anonymous&quot;;
+        return RateLimitPartition.GetTokenBucketLimiter(key, _ =&gt; new()
+        {
+            TokenLimit = 20,
+            TokensPerPeriod = 5,
+            ReplenishmentPeriod = TimeSpan.FromSeconds(1),
+            AutoReplenishment = true,
+            QueueLimit = 0
+        });
+    });
+    options.OnRejected = async (context, ct) =&gt;
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var delay))
+            context.HttpContext.Response.Headers[&quot;Retry-After&quot;] =
+                Math.Max(1, Math.Ceiling(delay.TotalSeconds))
+                    .ToString(CultureInfo.InvariantCulture);
+        await context.HttpContext.Response.WriteAsync(&quot;Request budget exceeded.&quot;, ct);
+    };
+});
+
+// In a configured authenticated app:
+app.UseRouting();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
+app.MapGet(&quot;/quotes/health&quot;, () =&gt; Results.Ok())
+    .RequireAuthorization().RequireRateLimiting(&quot;quotes&quot;);</code></pre></div>
+<p>Partition identifiers should be canonical server-issued values; use unambiguous encoding if component values can contain separators. The example admits up to twenty initial requests and replenishes five tokens per second, capped at twenty. Each API process owns its own buckets, so three instances can allow roughly three times that local budget. This is useful local protection, not an exact customer-wide quota.</p>
+<blockquote class="note-quote callout-gotcha"><p>A queue consumes memory and the caller's latency budget. QueueLimit zero intentionally rejects excess work rather than making it wait. A concurrency limiter cannot always estimate Retry-After because completion time depends on current work; only emit meaningful metadata.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>Two different budgets</h3><p class="viz-sub">A request may need both admission-rate permission and an active-work slot.</p><div class="flow"><div class="node a"><b>Token bucket</b><small>Can this client start now?</small></div><div class="arrow">→</div><div class="node p"><b>Concurrency gate</b><small>Can the dependency handle more?</small></div><div class="arrow">→</div><div class="node g"><b>Execute</b><small>Release active slot on completion</small></div></div></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">How do rate and concurrency limiting differ?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A rate limiter bounds admissions over time; a concurrency limiter bounds active work. A slow workload can satisfy a rate limit while exhausting database connections. A very fast workload can satisfy a concurrency cap while issuing many requests per minute. Combine them where fairness and dependency protection need different budgets.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Resource → time → example.</em> "I protect a provider's per-minute allowance with a rate budget and its simultaneous-call capacity with a concurrency budget. They solve different saturation modes." Specify queue and deadline behavior.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does token capacity equal refill rate?</strong> No; one controls burst, the other replenishment.</li><li><strong>Can every limiter estimate Retry-After?</strong> No; emit only meaningful metadata.</li><li><strong>Are queued requests free?</strong> No; they consume resources and latency budget.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">How do you choose the client key safely?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Use validated internal identities with explicit tenant and policy scope. Unvalidated headers can let a caller rotate keys to evade the limit and create unbounded partitions. Do not expose raw credentials in keys or logs. IP partitioning requires trusted forwarding configuration and accepts NAT/fairness limitations.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Trust → scope → cardinality → privacy.</em> "I authenticate an API key before mapping it to a client ID. I include the policy and tenant so unrelated budgets cannot collide." Describe anonymous fallback separately.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Can the key include user input directly?</strong> Only under a validated, bounded canonicalization policy.</li><li><strong>Does a shared anonymous bucket give per-user fairness?</strong> No; it is coarse protection.</li><li><strong>Should typing messages use connection-only keys?</strong> Consider user/device evasion and the intended quota scope.</li></ul></div></div></details></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Distributed budgets and failure tests</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">A local limiter is multiplied by application replicas. Work through the atomic shared counter and define expiration, outage and race behavior before claiming a global limit.</p>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/rate-limiter.md"><h3 id="5-distributed-rate-limiting-redis--lua-script">5. Distributed Rate Limiting (Redis + Lua Script)</h3><h5 id="why-lua-scripts">📌 Why Lua Scripts?<a class="anchor" href="#why-lua-scripts" aria-label="Link">#</a></h5>
+<p>Redis executes Lua scripts atomically — no race conditions between GET and INCR operations across distributed servers.</p>
+<h5 id="distributed-architecture">📐 Distributed Architecture<a class="anchor" href="#distributed-architecture" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Server 1 ──┐
+Server 2 ──┼──&gt; Redis Cluster ──&gt; Lua atomic script
+Server 3 ──┘         │
+                      └── Shared counter state</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// RedisRateLimiter.cs — Sliding Window Counter using Lua
+public class RedisRateLimiter : IRateLimiter
+{
+    private readonly IConnectionMultiplexer _redis;
+    private const string LuaScript = @&quot;
+        local key = KEYS[1]
+        local limit = tonumber(ARGV[1])
+        local window = tonumber(ARGV[2])
+        local now = tonumber(ARGV[3])
+        local window_start = now - window
+
+        -- Remove old entries outside the window
+        redis.call(&#x27;ZREMRANGEBYSCORE&#x27;, key, 0, window_start)
+
+        -- Count requests in current window
+        local count = redis.call(&#x27;ZCARD&#x27;, key)
+
+        if count &lt; limit then
+            -- Add current request timestamp
+            redis.call(&#x27;ZADD&#x27;, key, now, now .. &#x27;-&#x27; .. math.random())
+            redis.call(&#x27;EXPIRE&#x27;, key, window)
+            return {1, limit - count - 1}  -- allowed, remaining
+        else
+            -- Get oldest entry to calculate retry-after
+            local oldest = redis.call(&#x27;ZRANGE&#x27;, key, 0, 0, &#x27;WITHSCORES&#x27;)
+            local retry_after = window - (now - tonumber(oldest[2]))
+            return {0, 0, retry_after}     -- blocked, remaining=0, retry_after
+        end
+    &quot;;
+
+    private readonly LoadedLuaScript _loadedScript;
+
+    public RedisRateLimiter(IConnectionMultiplexer redis)
+    {
+        _redis = redis;
+        var prepared = LuaScript.Prepare();
+        _loadedScript = prepared.Load(_redis.GetServer(_redis.GetEndPoints()[0]));
+    }
+
+    public async Task&lt;RateLimitResult&gt; IsAllowedAsync(string key, RateLimitPolicy policy)
+    {
+        var db = _redis.GetDatabase();
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var windowMs = (long)policy.Window.TotalMilliseconds;
+
+        var result = (RedisResult[]) await db.ScriptEvaluateAsync(_loadedScript,
+            keys: new RedisKey[] { $&quot;rl:{key}&quot; },
+            values: new RedisValue[] { policy.Limit, windowMs, now });
+
+        var allowed = (int)result[0] == 1;
+        var remaining = (int)result[1];
+
+        if (allowed)
+            return new RateLimitResult(true, remaining, TimeSpan.Zero);
+
+        var retryAfterMs = result.Length &gt; 2 ? (long)result[2] : windowMs;
+        return new RateLimitResult(false, 0, TimeSpan.FromMilliseconds(retryAfterMs));
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/rate-limiter.md"><h3 id="8-key-design-decisions--trade-offs">8. Key Design Decisions &amp; Trade-offs</h3><h5 id="decision-matrix">📐 Decision Matrix<a class="anchor" href="#decision-matrix" aria-label="Link">#</a></h5>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">┌────────────────────┬──────────────────────────┬──────────────────────────┐
+│ Decision           │ Option A                 │ Option B                 │
+├────────────────────┼──────────────────────────┼──────────────────────────┤
+│ Storage            │ In-Memory (fast, local)  │ Redis (distributed) ✅   │
+│ Algorithm          │ Fixed Window (simple)    │ Sliding Window ✅         │
+│ Granularity        │ Per-IP only              │ Per-user + IP ✅         │
+│ Integration        │ Custom middleware        │ .NET 7+ built-in ✅      │
+│ Atomicity          │ C# lock (single server)  │ Lua script (cluster) ✅  │
+└────────────────────┴──────────────────────────┴──────────────────────────┘</code></pre></div>
+<h5 id="common-pitfalls">⚠️ Common Pitfalls<a class="anchor" href="#common-pitfalls" aria-label="Link">#</a></h5>
+<ul><li><strong>Race conditions</strong>: Using GET then INCR (non-atomic) allows burst bypass — use Lua or Redis atomic commands</li><li><strong>Clock skew</strong>: Different servers may have different system times — use Redis server time (<code>TIME</code> command)</li><li><strong>Memory leak</strong>: Not setting TTL on Redis keys causes unbounded growth</li><li><strong>Header spoofing</strong>: Trusting <code>X-Forwarded-For</code> without validation allows IP spoofing</li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/rate-limiter.md"><h3 id="9-interview-qa">9. Interview Q&amp;A</h3><p><strong>Q: What algorithm would you use for a production API?</strong>
+A: Sliding Window Counter with Redis backing. It balances accuracy and memory efficiency, avoids boundary burst issues, and scales horizontally since all servers share the same Redis counter.</p>
+<p><strong>Q: How do you prevent race conditions in distributed rate limiting?</strong>
+A: Use Redis Lua scripts for atomic operations. Lua runs atomically in Redis — no other command executes between the ZCARD check and ZADD. Alternatively, use Redis <code>INCR</code> with <code>EXPIRE</code> for simpler fixed window scenarios.</p>
+<p><strong>Q: What's the difference between Token Bucket and Leaky Bucket?</strong>
+A: Token Bucket allows bursting up to the bucket capacity — if a client hasn't used their quota, they can burst. Leaky Bucket enforces a strictly smooth output rate regardless of input pattern — excess requests are dropped, not queued.</p>
+<p><strong>Q: How would you handle rate limiting in a microservices architecture?</strong>
+A: Centralize at the API Gateway (Azure APIM, AWS API Gateway, Kong). Each service shouldn't reimplement it. Use a shared Redis cluster for cross-service limits. Individual services can add per-endpoint concurrency limiters as a second layer.</p>
+<p><strong>Q: How do you rate-limit WebSocket connections?</strong>
+A: Rate limit the initial HTTP upgrade handshake (standard HTTP rate limiting). For messages over an established connection, maintain a per-connection token bucket in memory or use Redis with the connection ID as key.</p>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/rate-limiter.md"><h3 id="10-5-minute-interview-answer-guide">10. 5-Minute Interview Answer Guide 🎯</h3><p><strong>Opening (30s):</strong>
+"A rate limiter controls how many requests a client can make in a time window. It prevents abuse, ensures fair resource sharing, and protects downstream services from being overwhelmed."</p>
+<p><strong>Algorithms (90s):</strong>
+"There are five main algorithms. Fixed Window is simplest but has a boundary burst problem. Sliding Window Log is most accurate but memory-heavy. Sliding Window Counter is a good production compromise — it approximates sliding window using weighted counts from two fixed windows. Token Bucket allows controlled bursting, great for CDNs. Leaky Bucket enforces smooth output, good for protecting downstream APIs."</p>
+<p><strong>Architecture (60s):</strong>
+"In a distributed system, I'd use Redis-backed sliding window counting with Lua scripts for atomic operations. All servers share the same Redis, ensuring consistent counts across the cluster. The rate limiter sits as middleware, resolving the client key from API Key → User ID → IP, applying the appropriate policy tier."</p>
+<p><strong>C#/.NET specifics (60s):</strong>
+"In .NET 7+, there are built-in rate limiters — Fixed Window, Sliding Window, Token Bucket, and Concurrency limiter — registered via <code>AddRateLimiter</code> and applied per-endpoint with <code>[EnableRateLimiting]</code>. For distributed scenarios, I implement a custom <code>IRateLimiter</code> backed by Redis using StackExchange.Redis with a Lua script."</p>
+<p><strong>Trade-offs &amp; Edge Cases (30s):</strong>
+"Key decisions: choose Redis over in-memory for horizontal scale; use Lua for atomic operations to prevent bypass; always set TTLs; validate <code>X-Forwarded-For</code> headers; return RFC-compliant 429 with <code>Retry-After</code> header so clients can back off gracefully."</p>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-2-an-atomic-shared-counter-with-expiry">Example 2: an atomic shared counter with expiry<a class="anchor" href="#example-2-an-atomic-shared-counter-with-expiry" aria-label="Link">#</a></h3>
+<p>The following Redis Lua script implements a first-request-anchored window: the first admitted request starts a fixed-length budget window. KEYS[1] is a canonical principal/policy key; ARGV supplies positive integer limit and window milliseconds. The caller owns network timeout, script loading/recovery, and result mapping.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">local limit = tonumber(ARGV[1])
+local windowMs = tonumber(ARGV[2])
+if not limit or not windowMs or limit &lt; 1 or windowMs &lt; 1
+   or limit % 1 ~= 0 or windowMs % 1 ~= 0 then
+    return redis.error_reply(&#x27;invalid policy&#x27;)
+end
+local count = tonumber(redis.call(&#x27;GET&#x27;, KEYS[1]) or &#x27;0&#x27;)
+if count &gt;= limit then
+    return {0, 0, redis.call(&#x27;PTTL&#x27;, KEYS[1])}
+end
+count = redis.call(&#x27;INCR&#x27;, KEYS[1])
+if count == 1 then redis.call(&#x27;PEXPIRE&#x27;, KEYS[1], windowMs) end
+return {1, limit - count, redis.call(&#x27;PTTL&#x27;, KEYS[1])}</code></pre></div>
+<p>The check/increment/expiry sequence is atomic relative to other commands on that Redis execution context. It is not a sliding log, nor does it promise smooth arrivals near a reset. Validate policy changes and key contents: an unexpected negative TTL or malformed stored value is a state/error condition, not a trustworthy Retry-After. Use a versioned policy key when window semantics change and define deployment behavior for old/new policies. Redis script atomic execution does not mean rollback of preceding commands after a later script error, so validate before mutation and keep scripts short.</p>
+<blockquote class="note-quote callout-gotcha"><p>Incrementing and expiring in separate network calls can leave a permanent key if the process fails between them. An atomic script closes that window, but a Redis outage or failover still has availability and persistence consequences. Choose fail-open/fail-closed behavior from the operation's risk.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="corrections-to-the-source-implementation">Corrections to the source implementation<a class="anchor" href="#corrections-to-the-source-implementation" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> The source Redis algorithm stores individual timestamps in a sorted set, so it is a sliding-window log, not the weighted two-counter sliding algorithm described beside it.</li><li><strong>Correction:</strong> It passes a window in milliseconds to EXPIRE, whose argument is seconds. Use PEXPIRE for milliseconds; otherwise keys can live a thousand times longer than intended.</li><li><strong>Correction:</strong> IConnectionMultiplexer must be registered for an implementation that injects it; AddStackExchangeRedisCache registers an IDistributedCache service and is not the same direct-client contract. The shown LuaScript string/type name collision and Prepare/LoadedScript calls are illustrative, not a drop-in compiled implementation.</li><li><strong>Correction:</strong> Random sorted-set member suffixes do not provide a strict uniqueness proof; equal members overwrite instead of adding a request. Use a unique request member and a bounded design appropriate to the selected algorithm.</li><li><strong>Correction:</strong> TimeSpan.FromHours is the API, not FromHour. RetryAfter metadata is a TimeSpan value, not nullable as the source expression suggests. Round positive delta seconds upward rather than truncating a subsecond delay to zero.</li><li><strong>Correction:</strong> Raw API keys must not appear in limiter keys or logs. Authenticate them first and partition by an internal client identifier; configure trusted proxy forwarding before using remote IP. NAT makes IP-based fairness coarse.</li></ul>
+<div class="table-wrap"><table><thead><tr><th>Protection need</th><th>Useful algorithm</th><th>Main trade-off</th></tr></thead><tbody><tr><td>Simple interval quota</td><td>Fixed/anchored counter</td><td>Reset-boundary bursts</td></tr><tr><td>Controlled burst plus average rate</td><td>Token bucket</td><td>Capacity and refill are separate knobs</td></tr><tr><td>Precise rolling admission history</td><td>Sliding log</td><td>Per-admission state and cleanup</td></tr><tr><td>Lower-memory approximate rolling rate</td><td>Segments/weighted counters</td><td>Approximation near boundaries</td></tr><tr><td>Expensive active dependency work</td><td>Concurrency limiter</td><td>Does not enforce a time-based quota</td></tr></tbody></table></div>
+<p>Bound principal cardinality and clean up idle partitions. Test simultaneous requests, exact boundary times, clock behavior, cancellation, policy rollover, distributed-store failure, and many unique identities. Handshake rate limiting alone does not control messages sent over an established WebSocket; apply an appropriate per-user/message budget too.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Local limits multiply with replicas</h3><p class="viz-sub">State placement determines the scope of the guarantee.</p><div class="grid-3"><div class="mini-card a"><h4>Node A</h4>Local 20-token burst.</div><div class="mini-card p"><h4>Node B</h4>Independent local 20-token burst.</div><div class="mini-card y"><h4>Fleet-wide contract</h4>Needs a shared authoritative budget or explicit approximate allocation.</div></div><p class="viz-cap">A Redis script coordinates shared state; it does not remove the need for an outage policy or bounded keys.</p></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">How do you enforce a budget across multiple API instances?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Put the authoritative budget in shared atomic state or allocate explicit bounded local shares. Built-in local limiters do not automatically coordinate across processes. Define canonical identity/policy keys, expiration units, policy versions, and store failure behavior. Short atomic scripts can coordinate compound operations in Redis.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Scope → state → atomic transition → failure.</em> "I distinguish local overload protection from a customer-wide quota. For the latter I make all nodes consult a shared budget with one check-and-consume operation." Explain failover limitations.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is separate GET/SET safe?</strong> Not for a shared admission invariant.</li><li><strong>Does a Lua error roll back earlier script writes?</strong> No.</li><li><strong>Does EXPIRE take milliseconds?</strong> No; PEXPIRE does.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">What tests distinguish a correct limiter from a plausible demo?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Verify concurrent admissions, reset/refill boundaries, expiration units, cardinality cleanup, and policy changes. Check cancellation, queue limits, response metadata, and outage/failover policy. For distributed designs, use several clients/nodes against the actual shared store. Judge fairness and protected-resource saturation as well as counter accuracy.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Invariant → adversarial schedule → failure → observation.</em> "I launch concurrent requests at the last available token and verify the allowed count. I then test store failure and an explosion of unique identities." Use a controllable clock where applicable.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does one sequential test prove atomicity?</strong> No.</li><li><strong>Does handshake limiting cover WebSocket messages?</strong> No.</li><li><strong>Is the most precise algorithm always best?</strong> No; state cost and latency must fit the requirement.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/lld-parking-lot.html"><small>← Previous</small><span>LLD: Parking Lot</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/lld-realtime-chat.html"><small>Next →</small><span>LLD: Real-time Chat</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

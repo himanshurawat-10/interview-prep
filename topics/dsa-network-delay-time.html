@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network Delay Time · Knowledge Hub</title>
+<meta name="description" content="Find when every node receives a signal sent from one source over weighted directed edges.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-network-delay-time">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Advanced Graphs</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Advanced Graphs</span></div><h1>Network Delay Time</h1><p class="lesson-intro">Find when every node receives a signal sent from one source over weighted directed edges.</p><p class="muted">5 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-network-delay-time"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-5">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Find when every node receives a signal sent from one source over weighted directed edges. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/network-delay-time/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [[[1, 2, 3], [1, 3, 1], [3, 2, 1]], 3, 1]
+Expected: 2</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>If any node is unreachable, return -1; stale heap entries must not undo shorter distances.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Edges1→2:3,1→3:1,3→2:1</h3><div class="dsa-state"><div class="dsa-cell">distance(source1)=0</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Settle3 at1</h3><div class="dsa-state"><div class="dsa-cell">improve distance2 from3 to2</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Settle2 at2</h3><div class="dsa-state"><div class="dsa-cell">maximum shortest distance2</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>With nonnegative weights, the minimum-distance unsettled node can be finalized.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Dijkstra&#x27;s Algorithm. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Depth First Search</a><small class="dsa-role">Baseline</small></td><td><code>O(V * E)</code></td><td><code>O(V + E)</code></td></tr><tr><td><a href="#approach-2">2. Floyd Warshall Algorithm</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(V ^ 3)</code></td><td><code>O(V ^ 2)</code></td></tr><tr><td><a href="#approach-3">3. Bellman Ford Algorithm</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(V * E)</code></td><td><code>O(V)</code></td></tr><tr><td><a href="#approach-4">4. Shortest Path Faster Algorithm</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(V + E)</code> in average case, <code>O(V * E)</code> in worst case.</td><td><code>O(V + E)</code></td></tr><tr><td><a href="#approach-5">5. Dijkstra&#x27;s Algorithm</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(E log V)</code></td><td><code>O(V + E)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Depth First Search</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>We want to know <strong>how long it takes for a signal to reach all nodes</strong> starting from node <code>k</code>.</p>
+<p>Using <strong>DFS</strong>, we try all possible paths from <code>k</code> and keep track of the <strong>minimum time</strong> needed to reach each node.</p>
+<ul><li>If we reach a node with a <strong>better (smaller) time</strong>, we update it.</li><li>If the current path is already worse than a known path, we stop exploring it (pruning).</li></ul>
+<p>After exploring all reachable paths:</p>
+<ul><li>The answer is the <strong>maximum time</strong> among all nodes (last node to receive the signal).</li><li>If any node is unreachable, return <code>-1</code>.</li></ul>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Build a graph from <code>times</code> where each edge has a weight.</li><li>Initialize a distance array with <code>∞</code> for all nodes.</li><li>Start <code>dfs</code> from node <code>k</code> with time <code>0</code>.</li><li>During <code>dfs</code>:
+<ul><li>If current time ≥ known shortest time, stop.</li><li>Otherwise, update the shortest time and continue <code>dfs</code> to neighbors.</li></ul></li><li>After <code>dfs</code>:
+<ul><li>Take the maximum distance.</li><li>If any distance is <code>∞</code>, return <code>-1</code>, else return the maximum.</li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/network-delay-time/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Depth First Search · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int networkDelayTime(int[][] times, int n, int k) {
+        Map&lt;Integer, List&lt;int[]&gt;&gt; adj = new HashMap&lt;&gt;();
+        for (int[] time : times) {
+            adj.computeIfAbsent(time[0],
+            x -&gt; new ArrayList&lt;&gt;()).add(new int[]{time[1], time[2]});
+        }
+
+        Map&lt;Integer, Integer&gt; dist = new HashMap&lt;&gt;();
+        for (int i = 1; i &lt;= n; i++) dist.put(i, Integer.MAX_VALUE);
+
+        dfs(k, 0, adj, dist);
+        int res = Collections.max(dist.values());
+        return res == Integer.MAX_VALUE ? -1 : res;
+    }
+
+    private void dfs(int node, int time,
+                     Map&lt;Integer, List&lt;int[]&gt;&gt; adj,
+                     Map&lt;Integer, Integer&gt; dist) {
+        if (time &gt;= dist.get(node)) return;
+        dist.put(node, time);
+        if (!adj.containsKey(node)) return;
+        for (int[] edge : adj.get(node)) {
+            dfs(edge[0], time + edge[1], adj, dist);
+        }
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/network-delay-time/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Depth First Search · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int NetworkDelayTime(int[][] times, int n, int k) {
+        var adj = new Dictionary&lt;int, List&lt;int[]&gt;&gt;();
+        foreach (var time in times) {
+            if (!adj.ContainsKey(time[0])) {
+                adj[time[0]] = new List&lt;int[]&gt;();
+            }
+            adj[time[0]].Add(new int[] { time[1], time[2] });
+        }
+
+        var dist = new Dictionary&lt;int, int&gt;();
+        for (int i = 1; i &lt;= n; i++) dist[i] = int.MaxValue;
+
+        Dfs(k, 0, adj, dist);
+        int res = dist.Values.Max();
+        return res == int.MaxValue ? -1 : res;
+    }
+
+    private void Dfs(int node, int time,
+                     Dictionary&lt;int, List&lt;int[]&gt;&gt; adj,
+                     Dictionary&lt;int, int&gt; dist) {
+        if (time &gt;= dist[node]) return;
+        dist[node] = time;
+        if (!adj.ContainsKey(node)) return;
+        foreach (var edge in adj[node]) {
+            Dfs(edge[0], time + edge[1], adj, dist);
+        }
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(V * E)</code></li><li>Space complexity: <code>O(V + E)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>V</code> is the number of vertices and <code>E</code> is the number of edges.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution"><summary><span class="qa-num">2</span><span>Floyd Warshall Algorithm</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>We want the <strong>shortest time between every pair of nodes</strong> so that we can easily know how long it takes for the signal to reach all nodes starting from <code>k</code>.</p>
+<p><strong>Floyd–Warshall</strong> is an <em>all-pairs shortest path</em> algorithm:</p>
+<ul><li>It repeatedly tries to improve the shortest path between every <code>(i, j)</code> by allowing an intermediate node <code>mid</code>.</li><li>After processing all intermediates, <code>dist[i][j]</code> stores the shortest time from <code>i</code> to <code>j</code>.</li></ul>
+<p>Once all shortest paths are known:</p>
+<ul><li>Look at the row corresponding to the starting node <code>k</code>.</li><li>The <strong>maximum value in that row</strong> is the time when the last node receives the signal.</li><li>If any node is unreachable (distance = ∞), return <code>-1</code>.</li></ul>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Create a <code>dist</code> matrix initialized with <code>∞</code>.</li><li>Set <code>dist[u][v] = w</code> for every directed edge <code>(u → v)</code> with weight <code>w</code>.</li><li>Set <code>dist[i][i] = 0</code> for all nodes.</li><li>For each node <code>mid</code>:
+<ul><li>For every pair <code>(i, j)</code>, update
+<code>dist[i][j] = min(dist[i][j], dist[i][mid] + dist[mid][j])</code></li></ul></li><li>Take the maximum distance from node <code>k</code> to all nodes.</li><li>If the maximum is <code>∞</code>, return <code>-1</code>; otherwise return it.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/network-delay-time/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Floyd Warshall Algorithm · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int networkDelayTime(int[][] times, int n, int k) {
+        int inf = Integer.MAX_VALUE / 2;
+        int[][] dist = new int[n][n];
+
+        for (int i = 0; i &lt; n; i++) {
+            Arrays.fill(dist[i], inf);
+            dist[i][i] = 0;
+        }
+
+        for (int[] time : times) {
+            int u = time[0] - 1, v = time[1] - 1, w = time[2];
+            dist[u][v] = w;
+        }
+
+        for (int mid = 0; mid &lt; n; mid++)
+            for (int i = 0; i &lt; n; i++)
+                for (int j = 0; j &lt; n; j++)
+                    dist[i][j] = Math.min(dist[i][j],
+                                          dist[i][mid] + dist[mid][j]);
+
+        int res = Arrays.stream(dist[k-1]).max().getAsInt();
+        return res == inf ? -1 : res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/network-delay-time/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Floyd Warshall Algorithm · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int NetworkDelayTime(int[][] times, int n, int k) {
+        int inf = int.MaxValue / 2;
+        int[,] dist = new int[n, n];
+
+        for (int i = 0; i &lt; n; i++) {
+            for (int j = 0; j &lt; n; j++) {
+                dist[i, j] = i == j ? 0 : inf;
+            }
+        }
+
+        foreach (var time in times) {
+            int u = time[0] - 1, v = time[1] - 1, w = time[2];
+            dist[u, v] = w;
+        }
+
+        for (int mid = 0; mid &lt; n; mid++)
+            for (int i = 0; i &lt; n; i++)
+                for (int j = 0; j &lt; n; j++)
+                    dist[i, j] = Math.Min(dist[i, j],
+                                          dist[i, mid] + dist[mid, j]);
+
+        int res = Enumerable.Range(0, n).Select(i =&gt; dist[k-1, i]).Max();
+        return res == inf ? -1 : res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(V ^ 3)</code></li><li>Space complexity: <code>O(V ^ 2)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>V</code> is the number of vertices.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Bellman Ford Algorithm</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We want the <strong>shortest time for a signal to reach every node</strong> starting from node <code>k</code>.</p>
+<p><strong>Bellman–Ford</strong> works by:</p>
+<ul><li>Relaxing (updating) all edges repeatedly.</li><li>Each relaxation tries to improve the shortest distance to a node using one more edge.</li><li>After <code>n - 1</code> rounds, all shortest paths are guaranteed to be found (because the longest simple path has at most <code>n - 1</code> edges).</li></ul>
+<p>Once distances are finalized:</p>
+<ul><li>The <strong>maximum distance</strong> tells us when the last node receives the signal.</li><li>If any node is still unreachable (<code>∞</code>), return <code>-1</code>.</li></ul>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Initialize a distance array <code>dist</code> of size <code>n</code> with <code>∞</code>.</li><li>Set <code>dist[k - 1] = 0</code> (source node).</li><li>Repeat <code>n - 1</code> times:
+<ul><li>For every edge <code>(u → v, w)</code>:
+<ul><li>If <code>dist[u] + w &lt; dist[v]</code>, update <code>dist[v]</code>.</li></ul></li></ul></li><li>Find the maximum value in <code>dist</code>.</li><li>If the maximum is <code>∞</code>, return <code>-1</code>; otherwise return it.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/network-delay-time/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Bellman Ford Algorithm · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int networkDelayTime(int[][] times, int n, int k) {
+        int[] dist = new int[n];
+        Arrays.fill(dist, Integer.MAX_VALUE);
+        dist[k - 1] = 0;
+
+        for (int i = 0; i &lt; n - 1; i++) {
+            for (int[] time : times) {
+                int u = time[0] - 1, v = time[1] - 1, w = time[2];
+                if (dist[u] != Integer.MAX_VALUE &amp;&amp; dist[u] + w &lt; dist[v]) {
+                    dist[v] = dist[u] + w;
+                }
+            }
+        }
+
+        int maxDist = Arrays.stream(dist).max().getAsInt();
+        return maxDist == Integer.MAX_VALUE ? -1 : maxDist;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/network-delay-time/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Bellman Ford Algorithm · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int NetworkDelayTime(int[][] times, int n, int k) {
+        int[] dist = Enumerable.Repeat(int.MaxValue, n).ToArray();
+        dist[k - 1] = 0;
+
+        for (int i = 0; i &lt; n - 1; i++) {
+            foreach (var time in times) {
+                int u = time[0] - 1, v = time[1] - 1, w = time[2];
+                if (dist[u] != int.MaxValue &amp;&amp; dist[u] + w &lt; dist[v]) {
+                    dist[v] = dist[u] + w;
+                }
+            }
+        }
+
+        int maxDist = dist.Max();
+        return maxDist == int.MaxValue ? -1 : maxDist;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(V * E)</code></li><li>Space complexity: <code>O(V)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>V</code> is the number of vertices and <code>E</code> is the number of edges.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-4"><details class="dsa-solution"><summary><span class="qa-num">4</span><span>Shortest Path Faster Algorithm</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a3-intuition">Intuition<a class="anchor" href="#a3-intuition" aria-label="Link">#</a></h3>
+<p><strong>SPFA (Shortest Path Faster Algorithm)</strong> is an optimized version of Bellman–Ford.</p>
+<p>Instead of relaxing <strong>all edges every time</strong>, we:</p>
+<ul><li>Only re-process nodes whose distance was <strong>actually improved</strong></li><li>Use a <strong>queue</strong> to propagate distance updates efficiently</li></ul>
+<p>Whenever a node’s shortest time decreases, its neighbors might also get a shorter path — so we push that node into the queue.</p>
+<p>This avoids unnecessary work and is usually much faster in practice.</p>
+<h3 id="a3-algorithm">Algorithm<a class="anchor" href="#a3-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Build an adjacency list from <code>times</code>.</li><li>Initialize <code>dist</code> for all nodes as <code>∞</code>.</li><li>Set <code>dist[k] = 0</code> and push <code>(k, 0)</code> into a queue.</li><li>While the queue is not empty:
+<ul><li>Pop <code>(node, time)</code></li><li>If <code>time &gt; dist[node]</code>, skip it (outdated path)</li><li>For each neighbor:
+<ul><li>If <code>time + weight &lt; dist[neighbor]</code>:
+<ul><li>Update <code>dist[neighbor]</code></li><li>Push <code>(neighbor, newTime)</code> into the queue</li></ul></li></ul></li></ul></li><li>Take the maximum value in <code>dist</code>.</li><li>If any node is unreachable (<code>∞</code>), return <code>-1</code>; otherwise return the max time.</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/network-delay-time/3/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Shortest Path Faster Algorithm · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int networkDelayTime(int[][] times, int n, int k) {
+        Map&lt;Integer, List&lt;int[]&gt;&gt; adj = new HashMap&lt;&gt;();
+        for (int i = 1; i &lt;= n; i++) adj.put(i, new ArrayList&lt;&gt;());
+        for (int[] time : times) {
+            adj.get(time[0]).add(new int[] {time[1], time[2]});
+        }
+        Map&lt;Integer, Integer&gt; dist = new HashMap&lt;&gt;();
+        for (int i = 1; i &lt;= n; i++) dist.put(i, Integer.MAX_VALUE);
+        dist.put(k, 0);
+
+        Queue&lt;int[]&gt; q = new LinkedList&lt;&gt;();
+        q.offer(new int[] {k, 0});
+
+        while (!q.isEmpty()) {
+            int[] curr = q.poll();
+            int node = curr[0], time = curr[1];
+            if (dist.get(node) &lt; time) {
+                continue;
+            }
+            for (int[] nei : adj.get(node)) {
+                int nextNode = nei[0], weight = nei[1];
+                if (time + weight &lt; dist.get(nextNode)) {
+                    dist.put(nextNode, time + weight);
+                    q.offer(new int[] {nextNode, time + weight});
+                }
+            }
+        }
+
+        int res = Collections.max(dist.values());
+        return res == Integer.MAX_VALUE ? -1 : res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/network-delay-time/3/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Shortest Path Faster Algorithm · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int NetworkDelayTime(int[][] times, int n, int k) {
+        var adj = new Dictionary&lt;int, List&lt;int[]&gt;&gt;();
+        for (int i = 1; i &lt;= n; i++) adj[i] = new List&lt;int[]&gt;();
+        foreach (var time in times) {
+            adj[time[0]].Add(new int[] {time[1], time[2]});
+        }
+
+        var dist = new Dictionary&lt;int, int&gt;();
+        for (int i = 1; i &lt;= n; i++) dist[i] = int.MaxValue;
+        dist[k] = 0;
+
+        var q = new Queue&lt;int[]&gt;();
+        q.Enqueue(new int[] {k, 0});
+
+        while (q.Count &gt; 0) {
+            var curr = q.Dequeue();
+            int node = curr[0], time = curr[1];
+            if (dist[node] &lt; time) continue;
+            foreach (var nei in adj[node]) {
+                int nextNode = nei[0], weight = nei[1];
+                if (time + weight &lt; dist[nextNode]) {
+                    dist[nextNode] = time + weight;
+                    q.Enqueue(new int[] {nextNode, time + weight});
+                }
+            }
+        }
+
+        int res = 0;
+        foreach (var time in dist.Values) {
+            res = Math.Max(res, time);
+        }
+        return res == int.MaxValue ? -1 : res;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(V + E)</code> in average case, <code>O(V * E)</code> in worst case.</li><li>Space complexity: <code>O(V + E)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>V</code> is the number of vertices and <code>E</code> is the number of edges.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-5"><details class="dsa-solution" open><summary><span class="qa-num">5</span><span>Dijkstra&#x27;s Algorithm · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a4-intuition">Intuition<a class="anchor" href="#a4-intuition" aria-label="Link">#</a></h3>
+<p><strong>Dijkstra's Algorithm</strong> finds the shortest time from the source node <code>k</code> to all other nodes when all edge weights are <strong>non-negative</strong>.</p>
+<p>The key idea:</p>
+<ul><li>Always expand the node that currently has the <strong>smallest known time</strong></li><li>Once a node is picked from the min-heap, its shortest time is <strong>final</strong></li><li>Use a <strong>min-heap (priority queue)</strong> to always process the closest node next</li></ul>
+<p>By doing this, we gradually spread the signal in increasing order of time.</p>
+<h3 id="a4-algorithm">Algorithm<a class="anchor" href="#a4-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Build an adjacency list from <code>times</code>.</li><li>Use a min-heap initialized with <code>(0, k)</code> (time, node).</li><li>Maintain a <code>visited</code> set to avoid reprocessing nodes.</li><li>While the heap is not empty:
+<ul><li>Pop the node with the smallest time.</li><li>If already <code>visited</code>, skip.</li><li>Mark it <code>visited</code> and update the current time.</li><li>Push all unvisited neighbors with updated times into the heap.</li></ul></li><li>If all <code>n</code> nodes are <code>visited</code>, return the maximum time used.</li><li>Otherwise, return <code>-1</code> (some nodes are unreachable).</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/network-delay-time/4/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Dijkstra&#x27;s Algorithm · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int networkDelayTime(int[][] times, int n, int k) {
+        Map&lt;Integer, List&lt;int[]&gt;&gt; edges = new HashMap&lt;&gt;();
+        for (int[] time : times) {
+            edges.computeIfAbsent(time[0],
+            key -&gt; new ArrayList&lt;&gt;()).add(new int[]{time[1], time[2]});
+        }
+
+        PriorityQueue&lt;int[]&gt; minHeap = new PriorityQueue&lt;&gt;(
+                                       Comparator.comparingInt(a -&gt; a[0]));
+        minHeap.offer(new int[]{0, k});
+
+        Set&lt;Integer&gt; visited = new HashSet&lt;&gt;();
+        int t = 0;
+        while (!minHeap.isEmpty()) {
+            int[] curr = minHeap.poll();
+            int w1 = curr[0], n1 = curr[1];
+            if (visited.contains(n1)) {
+                continue;
+            }
+            visited.add(n1);
+            t = w1;
+
+            if (edges.containsKey(n1)) {
+                for (int[] next : edges.get(n1)) {
+                    int n2 = next[0], w2 = next[1];
+                    if (!visited.contains(n2)) {
+                        minHeap.offer(new int[]{w1 + w2, n2});
+                    }
+                }
+            }
+        }
+
+        return visited.size() == n ? t : -1;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/network-delay-time/4/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Dijkstra&#x27;s Algorithm · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int NetworkDelayTime(int[][] times, int n, int k) {
+        var edges = new Dictionary&lt;int, List&lt;int[]&gt;&gt;();
+        foreach (var time in times) {
+            if (!edges.ContainsKey(time[0])) {
+                edges[time[0]] = new List&lt;int[]&gt;();
+            }
+            edges[time[0]].Add(new int[] { time[1], time[2] });
+        }
+
+        var pq = new PriorityQueue&lt;int, int&gt;();
+        pq.Enqueue(k, 0);
+
+        var dist = new Dictionary&lt;int, int&gt;();
+        for (int i = 1; i &lt;= n; i++) {
+            dist[i] = int.MaxValue;
+        }
+        dist[k] = 0;
+
+        while (pq.Count &gt; 0) {
+            // Correctly using TryDequeue to get node and its distance
+            if (pq.TryDequeue(out int node, out int minDist)) {
+                if (minDist &gt; dist[node]) {
+                    continue;
+                }
+
+                if (edges.ContainsKey(node)) {
+                    foreach (var edge in edges[node]) {
+                        var next = edge[0];
+                        var weight = edge[1];
+                        var newDist = minDist + weight;
+                        if (newDist &lt; dist[next]) {
+                            dist[next] = newDist;
+                            pq.Enqueue(next, newDist);
+                        }
+                    }
+                }
+            }
+        }
+
+        int result = 0;
+        for (int i = 1; i &lt;= n; i++) {
+            if (dist[i] == int.MaxValue) return -1;
+            result = Math.Max(result, dist[i]);
+        }
+
+        return result;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(E log V)</code></li><li>Space complexity: <code>O(V + E)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>V</code> is the number of vertices and <code>E</code> is the number of edges.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>With nonnegative weights, the minimum-distance unsettled node can be finalized.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>If any node is unreachable, return -1; stale heap entries must not undo shorter distances.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Dijkstra&#x27;s Algorithm. State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/network-delay-time.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-min-cost-to-connect-all-points.html"><small>← Previous</small><span>Min Cost to Connect All Points</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-swim-in-rising-water.html"><small>Next →</small><span>Swim In Rising Water</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>

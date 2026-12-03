@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLD: Parking Lot · Knowledge Hub</title>
+<meta name="description" content="Make allocation and ticket creation one consistent transition; thread-safe containers alone do not protect the whole parking workflow. Define entry, payment, exit, and retry states explicitly, and release a spot only for its current ticket owner. Keep pricing pure and versioned; use database constra">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-root="../" data-page="lld-parking-lot">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><span>Notes &amp; Topics</span><span>›</span><span>📐 Low-Level Design</span></nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-topic">Topic</span><span class="muted">📐 Low-Level Design</span></div><h1>LLD: Parking Lot</h1><div class="tags"><a class="tag" href="../index.html?tag=lld">#lld</a><a class="tag" href="../index.html?tag=oop">#oop</a><a class="tag" href="../index.html?tag=design-patterns">#design-patterns</a><a class="tag" href="../index.html?tag=interview">#interview</a><a class="tag" href="../index.html?tag=concurrency">#concurrency</a></div><p class="lesson-guide">Study each concept with its examples, diagrams, pitfalls and interview questions together.</p><div class="sources muted small">Based on your notes: <code>Interview Prep QnA/LLD/parking-lot.md</code></div></header>
+<nav class="jump"><a href="#tldr">Quick revision</a><a href="#lesson-1">Allocation, ownership and retry-safe entry</a><a href="#lesson-2">Pricing, departure and larger deployments</a></nav>
+<section class="hub-section sec-tldr" id="tldr"><div class="sec-head"><h2>⚡ Quick revision</h2></div><ul class="tldr-list"><li>Make allocation and ticket creation one consistent transition; thread-safe containers alone do not protect the whole parking workflow.</li><li>Define entry, payment, exit, and retry states explicitly, and release a spot only for its current ticket owner.</li><li>Keep pricing pure and versioned; use database constraints/transactions when several processes share the same facility.</li></ul></section>
+<span id="notes" class="anchor-alias" aria-hidden="true"></span>
+<section class="hub-section integrated-lesson" id="lesson-1"><div class="sec-head"><h2>1. Allocation, ownership and retry-safe entry</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-1">Expand all</button><button class="btn-sm" data-collapse="#lesson-1">Collapse all</button></div></div><p class="lesson-intro">Make spot ownership and session identity explicit before selecting classes. Trace the allocator through a guarded claim and explain why searching for a spot is only the first step.</p>
+<span id="enhanced" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-explanation prose"><h3 id="start-with-invariants-and-commands">Start with invariants and commands<a class="anchor" href="#start-with-invariants-and-commands" aria-label="Link">#</a></h3>
+<p>The essential invariant is not “there is a ParkingSpot class.” It is “at most one active parking session owns a physical spot, and every active ticket identifies the session that owns it.” Add a second invariant if the requirements demand it: a vehicle may have at most one active session. Commands such as Enter, Quote, RecordPayment, and ConfirmExit must preserve those rules despite concurrent gates and repeated requests.</p>
+<p>Separate selection from commitment. An allocation strategy ranks compatible candidates using distance, accessibility, charging capability, or size preference. Its result is advisory until the authoritative state atomically claims a spot and creates the session. A stale availability display is acceptable if entry performs that guarded commitment; a strategy result alone is not a reservation.</p></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/parking-lot.md"><details class="lesson-preface"><summary>Source introduction and outline</summary><h3 id="low-level-design-lld-parking-lot-system-in-c">Low-Level Design (LLD): Parking Lot System in C<a class="anchor" href="#low-level-design-lld-parking-lot-system-in-c" aria-label="Link">#</a></h3>
+<hr></details><h3 id="1-topic-explanation">1. Topic Explanation</h3><h5 id="what-is-a-parking-lot-system">What is a Parking Lot System?<a class="anchor" href="#what-is-a-parking-lot-system" aria-label="Link">#</a></h5>
+<p>A <strong>Parking Lot System</strong> is a real-world object-oriented design problem that simulates managing a multi-floor parking facility. The system handles:</p>
+<ol><li>Multiple types of vehicles (e.g., Motorcycles, Cars, Trucks).</li><li>Multiple types of parking spots matching vehicle sizes (e.g., Small, Medium, Large).</li><li>Spot allocation based on customizable strategies (e.g., First Available, Nearest to Entrance).</li><li>Entry and Exit gates with Automated Ticket Generation and Fee Calculation.</li><li>Concurrent access management (preventing two vehicles from booking the exact same spot simultaneously).</li></ol>
+<hr>
+<h5 id="why-is-this-asked-in-lld-interviews">Why is this asked in LLD Interviews?<a class="anchor" href="#why-is-this-asked-in-lld-interviews" aria-label="Link">#</a></h5>
+<p>The Parking Lot design is the <strong>gold standard</strong> for testing a developer's grasp on:</p>
+<ul><li><strong>SOLID Principles</strong>: Single Responsibility (decoupling pricing, parking, ticketing), Open/Closed Principle (adding new vehicle types or pricing rules without modifying core logic).</li><li><strong>Design Patterns</strong>: <strong>Strategy</strong> (for spot finding &amp; fee calculation), <strong>Factory</strong> (for vehicle creation), <strong>Singleton</strong> (for centralized manager).</li><li><strong>Thread Safety &amp; Concurrency</strong>: Handling concurrent entry/exit safely using locks or thread-safe collections in C#.</li><li><strong>Class Relationships</strong>: Understanding <strong>Composition</strong> (<code>ParkingLot</code> <em>has</em> <code>ParkingFloor</code> <em>has</em> <code>ParkingSpot</code>) vs <strong>Inheritance</strong> (<code>Vehicle</code> $\rightarrow$ <code>Car</code>).</li></ul>
+<hr>
+<h5 id="how-to-implement-in-c">How to Implement in C<a class="anchor" href="#how-to-implement-in-c" aria-label="Link">#</a></h5>
+<h6 id="domain-entities--relationships">Domain Entities &amp; Relationships:<a class="anchor" href="#domain-entities--relationships" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">ParkingLot (Singleton)
+   ├── ParkingFloor (List)
+   │     └── ParkingSpot (Small, Medium, Large)
+   ├── IParkingStrategy (First Available, Nearest)
+   ├── IFeeCalculationStrategy (Hourly, Vehicle-Type based)
+   └── ParkingTicket</code></pre></div>
+<h6 id="production-ready-c-code-implementation">Production-Ready C# Code Implementation<a class="anchor" href="#production-ready-c-code-implementation" aria-label="Link">#</a></h6>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace LLD.ParkingLotSystem
+{
+    // ==========================================
+    // 1. Enums
+    // ==========================================
+    public enum VehicleType
+    {
+        Motorcycle,
+        Car,
+        Truck
+    }
+
+    public enum ParkingSpotType
+    {
+        Small,    // Fits Motorcycle
+        Medium,   // Fits Car
+        Large     // Fits Truck
+    }
+
+    public enum TicketStatus
+    {
+        Active,
+        Paid
+    }
+
+    // ==========================================
+    // 2. Vehicle Hierarchy (Abstraction &amp; Inheritance)
+    // ==========================================
+    public abstract class Vehicle
+    {
+        public string LicensePlate { get; }
+        public VehicleType Type { get; }
+
+        protected Vehicle(string licensePlate, VehicleType type)
+        {
+            LicensePlate = licensePlate ?? throw new ArgumentNullException(nameof(licensePlate));
+            Type = type;
+        }
+    }
+
+    public class Motorcycle : Vehicle
+    {
+        public Motorcycle(string licensePlate) : base(licensePlate, VehicleType.Motorcycle) { }
+    }
+
+    public class Car : Vehicle
+    {
+        public Car(string licensePlate) : base(licensePlate, VehicleType.Car) { }
+    }
+
+    public class Truck : Vehicle
+    {
+        public Truck(string licensePlate) : base(licensePlate, VehicleType.Truck) { }
+    }
+
+    // ==========================================
+    // 3. Parking Spot (Encapsulation &amp; Thread Safety)
+    // ==========================================
+    public class ParkingSpot
+    {
+        private readonly object _lock = new object();
+
+        public string SpotId { get; }
+        public int FloorNumber { get; }
+        public ParkingSpotType SpotType { get; }
+        public bool IsOccupied { get; private set; }
+        public Vehicle CurrentVehicle { get; private set; }
+
+        public ParkingSpot(string spotId, int floorNumber, ParkingSpotType spotType)
+        {
+            SpotId = spotId;
+            FloorNumber = floorNumber;
+            SpotType = spotType;
+            IsOccupied = false;
+        }
+
+        public bool CanFitVehicle(Vehicle vehicle)
+        {
+            return vehicle.Type switch
+            {
+                VehicleType.Motorcycle =&gt; true, // Motorcycle fits in any spot
+                VehicleType.Car =&gt; SpotType == ParkingSpotType.Medium || SpotType == ParkingSpotType.Large,
+                VehicleType.Truck =&gt; SpotType == ParkingSpotType.Large,
+                _ =&gt; false
+            };
+        }
+
+        public bool ParkVehicle(Vehicle vehicle)
+        {
+            lock (_lock)
+            {
+                if (IsOccupied || !CanFitVehicle(vehicle))
+                    return false;
+
+                CurrentVehicle = vehicle;
+                IsOccupied = true;
+                return true;
+            }
+        }
+
+        public void UnparkVehicle()
+        {
+            lock (_lock)
+            {
+                CurrentVehicle = null;
+                IsOccupied = false;
+            }
+        }
+    }
+
+    // ==========================================
+    // 4. Parking Ticket
+    // ==========================================
+    public class ParkingTicket
+    {
+        public string TicketId { get; }
+        public Vehicle Vehicle { get; }
+        public ParkingSpot AssignedSpot { get; }
+        public DateTime EntryTime { get; }
+        public DateTime? ExitTime { get; private set; }
+        public decimal TotalFee { get; private set; }
+        public TicketStatus Status { get; private set; }
+
+        public ParkingTicket(Vehicle vehicle, ParkingSpot spot)
+        {
+            TicketId = $&quot;TICKET_{Guid.NewGuid().ToString(&quot;N&quot;)[..8]}&quot;;
+            Vehicle = vehicle;
+            AssignedSpot = spot;
+            EntryTime = DateTime.UtcNow;
+            Status = TicketStatus.Active;
+        }
+
+        public void MarkAsPaid(decimal fee)
+        {
+            ExitTime = DateTime.UtcNow;
+            TotalFee = fee;
+            Status = TicketStatus.Paid;
+        }
+    }
+
+    // ==========================================
+    // 5. Strategy Pattern: Spot Allocation Strategy
+    // ==========================================
+    public interface IParkingStrategy
+    {
+        ParkingSpot FindSpot(List&lt;ParkingFloor&gt; floors, Vehicle vehicle);
+    }
+
+    public class FirstAvailableStrategy : IParkingStrategy
+    {
+        public ParkingSpot FindSpot(List&lt;ParkingFloor&gt; floors, Vehicle vehicle)
+        {
+            foreach (var floor in floors)
+            {
+                var spot = floor.GetAvailableSpotFor(vehicle);
+                if (spot != null) return spot;
+            }
+            return null;
+        }
+    }
+
+    // ==========================================
+    // 6. Strategy Pattern: Fee Calculation Strategy
+    // ==========================================
+    public interface IFeeCalculationStrategy
+    {
+        decimal CalculateFee(ParkingTicket ticket);
+    }
+
+    public class HourlyVehicleFeeStrategy : IFeeCalculationStrategy
+    {
+        private readonly Dictionary&lt;VehicleType, decimal&gt; _hourlyRates = new()
+        {
+            { VehicleType.Motorcycle, 10.0m },
+            { VehicleType.Car, 20.0m },
+            { VehicleType.Truck, 40.0m }
+        };
+
+        public decimal CalculateFee(ParkingTicket ticket)
+        {
+            var exitTime = ticket.ExitTime ?? DateTime.UtcNow;
+            var duration = exitTime - ticket.EntryTime;
+            var hours = (int)Math.Ceiling(duration.TotalHours);
+            if (hours == 0) hours = 1; // Minimum 1 hour charge
+
+            return hours * _hourlyRates[ticket.Vehicle.Type];
+        }
+    }
+
+    // ==========================================
+    // 7. Parking Floor (Composition)
+    // ==========================================
+    public class ParkingFloor
+    {
+        public int FloorNumber { get; }
+        public List&lt;ParkingSpot&gt; Spots { get; }
+
+        public ParkingFloor(int floorNumber, List&lt;ParkingSpot&gt; spots)
+        {
+            FloorNumber = floorNumber;
+            Spots = spots;
+        }
+
+        public ParkingSpot GetAvailableSpotFor(Vehicle vehicle)
+        {
+            return Spots.FirstOrDefault(spot =&gt; !spot.IsOccupied &amp;&amp; spot.CanFitVehicle(vehicle));
+        }
+    }
+
+    // ==========================================
+    // 8. Parking Lot (Singleton &amp; Controller)
+    // ==========================================
+    public sealed class ParkingLot
+    {
+        private static readonly Lazy&lt;ParkingLot&gt; _instance = new Lazy&lt;ParkingLot&gt;(() =&gt; new ParkingLot());
+        public static ParkingLot Instance =&gt; _instance.Value;
+
+        private readonly List&lt;ParkingFloor&gt; _floors = new();
+        private readonly ConcurrentDictionary&lt;string, ParkingTicket&gt; _activeTickets = new();
+        
+        public IParkingStrategy ParkingStrategy { get; set; } = new FirstAvailableStrategy();
+        public IFeeCalculationStrategy FeeStrategy { get; set; } = new HourlyVehicleFeeStrategy();
+
+        private ParkingLot() { }
+
+        public void AddFloor(ParkingFloor floor)
+        {
+            _floors.Add(floor);
+        }
+
+        public ParkingTicket ParkVehicle(Vehicle vehicle)
+        {
+            var spot = ParkingStrategy.FindSpot(_floors, vehicle);
+            if (spot == null)
+            {
+                throw new InvalidOperationException($&quot;No available parking spot for {vehicle.Type}&quot;);
+            }
+
+            if (spot.ParkVehicle(vehicle))
+            {
+                var ticket = new ParkingTicket(vehicle, spot);
+                _activeTickets.TryAdd(ticket.TicketId, ticket);
+                return ticket;
+            }
+
+            throw new InvalidOperationException(&quot;Failed to reserve spot due to dynamic occupancy change.&quot;);
+        }
+
+        public decimal UnparkVehicle(string ticketId)
+        {
+            if (!_activeTickets.TryGetValue(ticketId, out var ticket))
+            {
+                throw new KeyNotFoundException(&quot;Invalid or non-existent Ticket ID.&quot;);
+            }
+
+            var fee = FeeStrategy.CalculateFee(ticket);
+            ticket.MarkAsPaid(fee);
+            ticket.AssignedSpot.UnparkVehicle();
+            _activeTickets.TryRemove(ticketId, out _);
+
+            return fee;
+        }
+    }
+}</code></pre></div>
+<hr></div>
+<div class="lesson-explanation prose"><h3 id="example-1-a-consistent-single-process-allocator">Example 1: a consistent single-process allocator<a class="anchor" href="#example-1-a-consistent-single-process-allocator" aria-label="Link">#</a></h3>
+<p>This compact implementation uses one lock for the coupled dictionaries. Configuration is copied at construction; candidate IDs are copied before entering the lock so enumeration does not execute unknown caller code under the lock. It demonstrates correctness for one process, not a distributed or durable parking system.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public sealed record Spot(int Id, int Capacity);
+public sealed record Allocation(Guid TicketId, int SpotId);
+
+public sealed class ParkingAllocator(IEnumerable&lt;Spot&gt; configuredSpots)
+{
+    private readonly object sync = new();
+    private readonly Dictionary&lt;int, int&gt; capacities =
+        configuredSpots.ToDictionary(spot =&gt; spot.Id, spot =&gt; spot.Capacity);
+    private readonly Dictionary&lt;int, Guid&gt; owners = new();
+    private readonly Dictionary&lt;Guid, int&gt; tickets = new();
+
+    public Allocation? TryEnter(int requiredCapacity, IEnumerable&lt;int&gt; rankedIds)
+    {
+        if (requiredCapacity &lt;= 0)
+            throw new ArgumentOutOfRangeException(nameof(requiredCapacity));
+        int[] candidates = rankedIds.ToArray();
+        lock (sync)
+        {
+            foreach (int id in candidates)
+            {
+                if (!capacities.TryGetValue(id, out int capacity)
+                    || capacity &lt; requiredCapacity || owners.ContainsKey(id)) continue;
+                Guid ticketId = Guid.NewGuid();
+                owners.Add(id, ticketId);
+                tickets.Add(ticketId, id);
+                return new Allocation(ticketId, id);
+            }
+            return null;
+        }
+    }
+
+    public bool TryExit(Guid ticketId)
+    {
+        lock (sync)
+        {
+            if (!tickets.TryGetValue(ticketId, out int id)
+                || !owners.TryGetValue(id, out Guid owner) || owner != ticketId)
+                return false;
+            tickets.Remove(ticketId);
+            owners.Remove(id);
+            return true;
+        }
+    }
+}</code></pre></div>
+<p>The example intentionally serializes a small critical section. No payment call or sensor/network operation occurs under it. Validate configuration and bound candidate-list size in a surrounding application boundary. A real allocator may partition state by floor or shard, but it must preserve the same coupled invariants. Replacing the dictionaries with concurrent collections does not make two independent mutations transactional.</p>
+<blockquote class="note-quote callout-gotcha"><p>An exit retry using an old ticket must not release a spot now owned by a newer session. Match the current ownership token, not just the physical SpotId. Preserve terminal ticket outcomes durably when the API must return the original exit result on retries.</p></blockquote></div>
+<span id="visual" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-visual"><div class="viz"><h3>Selection is not commitment</h3><p class="viz-sub">Many gates can rank the same free candidate; only one ownership transition may win.</p><div class="flow"><div class="node a"><b>Rank compatible spots</b><small>Advisory strategy result</small></div><div class="arrow">→</div><div class="node p"><b>Claim + create ticket</b><small>One atomic boundary</small></div><div class="arrow">→</div><div class="node g"><b>Entry authorized</b><small>Durable session identifier</small></div></div></div></div>
+<span id="interview" class="anchor-alias" aria-hidden="true"></span>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q1</span><span class="qa-q">What are the core invariants in a parking-lot design?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>A spot has at most one active owner and a ticket identifies the session owning it. Add a vehicle uniqueness invariant if required. Allocation and ticket registration must preserve those rules together. A candidate search or thread-safe dictionary alone does not commit the workflow.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Invariant → command → atomic boundary.</em> "I begin with spot/session ownership and make entry one guarded transition. The search strategy only ranks candidates." Explain concurrent gates selecting the same spot.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Must every vehicle be a subclass?</strong> No; a capability/type value may be sufficient.</li><li><strong>Are availability counters authoritative?</strong> Usually they are derived views requiring reconciliation.</li><li><strong>Does a singleton coordinate two servers?</strong> No.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q2</span><span class="qa-q">How do you make entry and exit retries safe?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Use stable command IDs and persist the original outcomes. Match spot ownership to the session/ticket before releasing it. Coordinate ticket state and allocation changes atomically, and return terminal outcomes for duplicate commands. Payment requests need their own idempotency and reconciliation rules.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Lost response → retry → ownership token → saved result.</em> "An old exit command cannot free a space assigned to a new car. I compare the active owner and retain the closed session's outcome." Walk through two concurrent exits.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Is TryRemove alone enough?</strong> No; the surrounding state transition matters.</li><li><strong>Does payment success mean exit completed?</strong> No; barrier confirmation is separate.</li><li><strong>Can IDs be short?</strong> Display codes can, but durable identity needs collision-safe constraints.</li></ul></div></div></details></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/parking-lot.md"><h3 id="2-interview-questions--answers">2. Interview Questions &amp; Answers</h3><h5 id="q1-how-do-you-model-vehicle-parkingspot-and-parkinglot-what-are-the-key-relationships">Q1: How do you model <code>Vehicle</code>, <code>ParkingSpot</code>, and <code>ParkingLot</code>? What are the key relationships?<a class="anchor" href="#q1-how-do-you-model-vehicle-parkingspot-and-parkinglot-what-are-the-key-relationships" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong></p>
+<ul><li><strong><code>Vehicle</code> &amp; <code>ParkingSpot</code></strong>: Defined using class hierarchies and enums (<code>VehicleType</code>, <code>ParkingSpotType</code>). A <code>ParkingSpot</code> contains logic to check if a specific vehicle fits (<code>CanFitVehicle</code>).</li><li><strong><code>ParkingLot</code> &amp; <code>ParkingFloor</code></strong>: <strong>Composition</strong> (<code>ParkingLot</code> consists of multiple <code>ParkingFloor</code> instances, which in turn consist of multiple <code>ParkingSpot</code> instances).</li><li><strong><code>ParkingLot</code> &amp; <code>Strategy</code></strong>: <strong>Aggregation / Dependency Injection</strong> (<code>ParkingLot</code> uses <code>IParkingStrategy</code> and <code>IFeeCalculationStrategy</code>). This enforces the Open/Closed Principle so strategies can be swapped dynamically at runtime.</li></ul>
+<hr>
+<h5 id="q2-how-do-you-ensure-thread-safety-when-two-vehicles-attempt-to-park-in-the-exact-same-spot-simultaneously">Q2: How do you ensure Thread Safety when two vehicles attempt to park in the exact same spot simultaneously?<a class="anchor" href="#q2-how-do-you-ensure-thread-safety-when-two-vehicles-attempt-to-park-in-the-exact-same-spot-simultaneously" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong>
+We employ a <strong>two-level thread-safety approach</strong>:</p>
+<ol><li><strong>Spot-level locking (<code>lock (_lock)</code>)</strong>: Inside <code>ParkingSpot.ParkVehicle()</code>, a fine-grained object lock ensures atomic read-and-set of the <code>IsOccupied</code> flag. If two threads attempt to claim spot <code>#F1-S10</code>, thread 1 locks, sets <code>IsOccupied = true</code>, and returns <code>true</code>. Thread 2 waits, enters, sees <code>IsOccupied == true</code>, and returns <code>false</code>.</li><li><strong>Concurrent Collections</strong>: <code>ConcurrentDictionary&lt;string, ParkingTicket&gt;</code> handles thread-safe ticket registration across multiple entrance/exit gates without locking the entire <code>ParkingLot</code>.</li></ol>
+<hr>
+<h5 id="q3-how-do-you-apply-the-strategy-pattern-for-fee-calculation">Q3: How do you apply the Strategy Pattern for Fee Calculation?<a class="anchor" href="#q3-how-do-you-apply-the-strategy-pattern-for-fee-calculation" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong>
+By introducing an interface <code>IFeeCalculationStrategy</code>, fee logic is completely decoupled from the <code>ParkingTicket</code> or <code>ParkingLot</code> classes.</p>
+<ul><li>If tomorrow business requires <strong>Dynamic Surge Pricing</strong> (e.g., peak-hour pricing) or <strong>Flat Weekend Rates</strong>, we create <code>SurgeFeeStrategy</code> implementing <code>IFeeCalculationStrategy</code> without changing a single line of existing parking code.</li></ul>
+<hr></div></section>
+<section class="hub-section integrated-lesson" id="lesson-2"><div class="sec-head"><h2>2. Pricing, departure and larger deployments</h2><div class="sec-tools"><button class="btn-sm" data-expand="#lesson-2">Expand all</button><button class="btn-sm" data-collapse="#lesson-2">Collapse all</button></div></div><p class="lesson-intro">Calculate a fee from explicit inputs, then separate payment from physical departure. Connect retries and concurrency to the ownership token before considering a shared authoritative store.</p>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/parking-lot.md"><h3 id="3-tricky--situational-questions">3. Tricky / Situational Questions</h3><h5 id="q1-what-if-a-large-truck-requires-3-adjacent-medium-spots-because-no-single-large-spot-is-available-how-would-your-class-design-adapt">Q1: What if a large Truck requires 3 adjacent Medium spots because no single Large spot is available? How would your class design adapt?<a class="anchor" href="#q1-what-if-a-large-truck-requires-3-adjacent-medium-spots-because-no-single-large-spot-is-available-how-would-your-class-design-adapt" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong></p>
+<ul><li><strong>Problem</strong>: Currently, a spot allocation assumes $1\text{ vehicle} = 1\text{ spot}$.</li><li><strong>Solution</strong>:
+<ol><li>Extend <code>IParkingStrategy</code> to return a <code>List&lt;ParkingSpot&gt;</code> instead of a single <code>ParkingSpot</code>.</li><li>Implement a <code>ContiguousSpotAllocationStrategy</code>.</li><li>Inside <code>ContiguousSpotAllocationStrategy</code>, query floor spots sorted by ID/index to locate $N$ contiguous free medium spots.</li><li>Modify <code>ParkingTicket</code> to hold <code>List&lt;ParkingSpot&gt; AssignedSpots</code> and atomically lock all reserved spots during reservation.</li></ol></li></ul>
+<hr>
+<h5 id="q2-what-if-the-system-needs-to-support-multiple-entry-and-exit-gates-concurrently-without-causing-bottlenecks">Q2: What if the system needs to support multiple Entry and Exit gates concurrently without causing bottlenecks?<a class="anchor" href="#q2-what-if-the-system-needs-to-support-multiple-entry-and-exit-gates-concurrently-without-causing-bottlenecks" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong></p>
+<ul><li><strong>Pitfall</strong>: Locking the entire <code>ParkingLot</code> object on vehicle entry makes the system single-threaded, causing gate queue bottlenecks.</li><li><strong>Solution</strong>:
+<ol><li>Maintain a <strong>Lock-Free Concurrent Queue / Bucket Array</strong> of free spots grouped by <code>ParkingSpotType</code> per floor:
+<code>ConcurrentQueue&lt;ParkingSpot&gt; _availableSmallSpots;</code></li><li>Entrance gates dequeue from the free spots queue in $O(1)$ time without traversing all floors or holding global locks.</li><li>Exit gates enqueue vacated spots back into the queue upon payment completion.</li></ol></li></ul>
+<hr>
+<h5 id="q3-why-is-using-a-simple-list-bad-for-performance-in-a-50000-spot-parking-garage-and-how-do-you-optimize-spot-discovery">Q3: Why is using a simple <code>List&lt;ParkingSpot&gt;</code> bad for performance in a 50,000-spot parking garage, and how do you optimize spot discovery?<a class="anchor" href="#q3-why-is-using-a-simple-list-bad-for-performance-in-a-50000-spot-parking-garage-and-how-do-you-optimize-spot-discovery" aria-label="Link">#</a></h5>
+<p><strong>Answer:</strong></p>
+<ul><li><strong>Performance Issue</strong>: Traversing <code>List&lt;ParkingSpot&gt;</code> with LINQ (<code>Spots.FirstOrDefault(...)</code>) takes $O(N)$ time per lookup. For 50,000 spots across 10 floors under heavy traffic, this causes excessive CPU spikes.</li><li><strong>Optimization</strong>:
+Use <strong>Indexed Lookups / Pre-filtered Collections</strong>:
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">// Fast O(1) lookup dictionary of available spots grouped by type
+private readonly ConcurrentDictionary&lt;ParkingSpotType, ConcurrentBag&lt;ParkingSpot&gt;&gt; _freeSpots;</code></pre></div>
+<p>When a car enters, immediately fetch from <code>_freeSpots[ParkingSpotType.Medium].TryTake(...)</code> in $O(1)$ time.</p></li></ul>
+<hr></div>
+<div class="lesson-note note-body" data-source="Interview Prep QnA/LLD/parking-lot.md"><h3 id="4-notes--best-practices">4. Notes &amp; Best Practices</h3><h5 id="design-patterns-summary-cheat-sheet">Design Patterns Summary Cheat Sheet<a class="anchor" href="#design-patterns-summary-cheat-sheet" aria-label="Link">#</a></h5>
+<div class="table-wrap"><table><thead><tr><th>Pattern</th><th>Where Applied</th><th>Why it was used</th></tr></thead><tbody><tr><td><strong>Singleton</strong></td><td><code>ParkingLot</code></td><td>Ensures a single centralized state manager for the entire facility.</td></tr><tr><td><strong>Strategy</strong></td><td><code>IParkingStrategy</code>, <code>IFeeCalculationStrategy</code></td><td>Allows dynamic swapping of allocation logic (Nearest, First Free) and billing rules (Hourly, Flat, Dynamic).</td></tr><tr><td><strong>Factory Method</strong></td><td><code>VehicleFactory</code> (Optional extension)</td><td>Encapsulates complex creation of vehicle types from incoming API payloads or gate sensor data.</td></tr></tbody></table></div>
+<hr>
+<h5 id="key-takeaways-for-interviews">Key Takeaways for Interviews<a class="anchor" href="#key-takeaways-for-interviews" aria-label="Link">#</a></h5>
+<ol><li><strong>Never hardcode pricing in <code>ParkingTicket</code></strong>: Always decouple billing logic into strategy interfaces.</li><li><strong>Prefer fine-grained locking over coarse locking</strong>: Lock individual <code>ParkingSpot</code> instances rather than locking the whole <code>ParkingLot</code> instance.</li><li><strong>Use Immutable Identifiers</strong>: Use <code>readonly</code> fields for IDs and types (<code>SpotId</code>, <code>LicensePlate</code>) to prevent state corruption.</li><li><strong>Clarify Requirements First</strong>:
+<ul><li><em>Can a car park in a large spot?</em> (Yes, in our design).</li><li><em>Are spots fixed per floor or dynamic?</em></li><li><em>Is payment done at exit gate or automated payment kiosk?</em></li></ul></li></ol>
+<hr>
+<h5 id="summary-checklist-for-parking-lot-lld">Summary Checklist for Parking Lot LLD<a class="anchor" href="#summary-checklist-for-parking-lot-lld" aria-label="Link">#</a></h5>
+<ul><li>☑ Defined Enums (<code>VehicleType</code>, <code>ParkingSpotType</code>, <code>TicketStatus</code>).</li><li>☑ Vehicle hierarchy using abstraction (<code>Vehicle</code> $\rightarrow$ <code>Car</code>, <code>Motorcycle</code>, <code>Truck</code>).</li><li>☑ Fine-grained thread-safe <code>ParkingSpot</code>.</li><li>☑ Decoupled Strategy interfaces for parking &amp; pricing.</li><li>☑ Thread-safe <code>ParkingLot</code> controller using <code>ConcurrentDictionary</code> and <code>Lazy&lt;T&gt;</code> Singleton.</li></ul></div>
+<div class="lesson-explanation prose"><h3 id="example-2-deterministic-fee-calculation">Example 2: deterministic fee calculation<a class="anchor" href="#example-2-deterministic-fee-calculation" aria-label="Link">#</a></h3>
+<p>A pricing calculation should receive its times and tariff explicitly. The following rule charges each started hour with a one-hour minimum and rejects time moving backward. It avoids fetching the clock twice during a single exit calculation.</p>
+<div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public static decimal CalculateHourlyFee(
+    DateTimeOffset enteredAt, DateTimeOffset quotedExitAt, decimal hourlyRate)
+{
+    if (hourlyRate &lt; 0) throw new ArgumentOutOfRangeException(nameof(hourlyRate));
+    TimeSpan elapsed = quotedExitAt - enteredAt;
+    if (elapsed &lt; TimeSpan.Zero)
+        throw new ArgumentException(&quot;Exit precedes entry.&quot;, nameof(quotedExitAt));
+    long hours = elapsed.Ticks / TimeSpan.TicksPerHour;
+    if (elapsed.Ticks % TimeSpan.TicksPerHour != 0) hours++;
+    hours = Math.Max(1, hours);
+    return checked(hourlyRate * hours);
+}</code></pre></div>
+<p>Persist the tariff version and quote expiry if payment and physical exit happen separately. Specify grace periods, lost-ticket policy, taxes, currency, and daylight-saving rules. DateTimeOffset represents instants correctly for elapsed time; a calendar tariff such as “weekend daily rate” additionally needs the facility's time zone and business calendar.</p>
+<blockquote class="note-quote callout-gotcha"><p>A successful payment is not proof that the car passed the exit barrier. Model PaymentPending, Paid/ExitAuthorized, and Closed as distinct states if required. Provider callbacks and barrier acknowledgments can arrive twice or out of order, so transitions need stable operation IDs and concurrency checks.</p></blockquote></div>
+<div class="lesson-explanation prose"><h3 id="corrections-to-the-original-implementation">Corrections to the original implementation<a class="anchor" href="#corrections-to-the-original-implementation" aria-label="Link">#</a></h3>
+<ul><li><strong>Correction:</strong> The spot lock prevents two successful claims on that one object, but it does not atomically coordinate spot ownership, ticket registration, and exit. The code ignores TryAdd failure and removes tickets separately from releasing spots.</li><li><strong>Correction:</strong> Two concurrent UnparkVehicle calls can both obtain the ticket before removal, compute/pay twice, and release a spot inconsistently. Protect the whole session transition, not just a dictionary lookup or a boolean.</li><li><strong>Correction:</strong> An eight-character truncated GUID is not a guaranteed unique ticket identifier. Use a full durable identifier with a unique constraint; a short display code can be a separate value with collision handling.</li><li><strong>Correction:</strong> A process singleton is neither a distributed lock nor crash recovery. Multiple API processes still need one authoritative transactional store or equivalent coordination.</li><li><strong>Correction:</strong> A free-spot queue is an index of candidates, not proof of ownership. Duplicate enqueue, stale entries, failed allocation, and size fallback require reconciliation and a final guarded claim. A bag also does not preserve “nearest entrance” ordering.</li></ul>
+<div class="table-wrap"><table><thead><tr><th>Requirement</th><th>Design choice</th><th>Reason</th></tr></thead><tbody><tr><td>Small single-process simulator</td><td>Simple lock around coupled state</td><td>Easier to prove than scattered fine-grained locks</td></tr><tr><td>Several gates/processes</td><td>Transaction plus unique active-ownership constraints</td><td>Coordinates all writers and survives restart</td></tr><tr><td>Nearest compatible spot</td><td>Ranking strategy plus atomic claim/retry</td><td>Availability can change after ranking</td></tr><tr><td>Several adjacent spots</td><td>All-or-none reservation with consistent lock/order</td><td>Prevents partial allocation and deadlock</td></tr><tr><td>External payment</td><td>Durable state machine and idempotency key</td><td>Avoids holding locks while awaiting a provider</td></tr></tbody></table></div>
+<p>Persist entry commands with a stable request ID if gates retry after a lost response. A unique vehicle/session constraint can prevent a duplicate active ticket. Sensors and payment providers are fallible external observations; reconcile discrepancies rather than pretending that one in-memory method call synchronizes the physical garage.</p></div>
+<div class="lesson-visual"><div class="viz"><h3>Separate money from physical departure</h3><p class="viz-sub">A retry should repeat an observation, not repeat a charge or free another session's spot.</p><div class="flow"><div class="node a"><b>Active</b><small>Owns spot</small></div><div class="arrow">→</div><div class="node y"><b>Payment pending</b><small>Stable provider operation ID</small></div><div class="arrow">→</div><div class="node p"><b>Exit authorized</b><small>Paid under tariff version</small></div><div class="arrow">→</div><div class="node g"><b>Closed</b><small>Release matching ownership</small></div></div></div></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q3</span><span class="qa-q">How should pricing be designed and tested?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Pass entry time, quote time, and tariff explicitly into a pure calculation. Specify rounding, minimums, currency, grace periods, and calendar rules. Persist the tariff/quote version used for payment. Avoid reading the clock several times during one decision.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Rule → deterministic inputs → boundary cases.</em> "I can reproduce a fee from stored times and the tariff version. I cover exact-hour boundaries, zero duration, backward time, and grace expiry." Distinguish elapsed from local-calendar pricing.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Use double for currency?</strong> Prefer decimal with defined rounding.</li><li><strong>Does DateTimeOffset encode the facility's calendar rules?</strong> No; use its configured time zone/calendar.</li><li><strong>Should tariff changes rewrite active tickets silently?</strong> Define and persist the business policy.</li></ul></div></div></details></div>
+<div class="lesson-qna"><h3 class="lesson-check">Interview check</h3><details class="qa"><summary><span class="qa-num">Q4</span><span class="qa-q">How do you scale allocation beyond a simple lock?</span></summary><div class="qa-body"><div class="qa-part qa-answer"><div class="qa-label">✅ Direct Answer</div><p>Keep the invariant but move coordination to an authoritative shared store or partitioned ownership model. Use indexes/queues for candidate discovery and a final atomic claim. For multi-spot reservations, acquire/commit all required ownership together. Optimize only after measuring contention and search cost.</p></div><div class="qa-part qa-approach"><div class="qa-label">🎤 Interview Approach</div><p><em>Correct baseline → measured bottleneck → partition → reconciliation.</em> "A small global critical section is a useful starting proof. If it becomes hot, I partition by facility/floor while keeping all-or-none ownership changes." Explain how stale candidate indexes recover.</p></div><div class="qa-part qa-follow"><div class="qa-label">⚠️ Follow-ups &amp; Trick Edge Cases</div><ul><li><strong>Does ConcurrentBag preserve nearest-first order?</strong> No.</li><li><strong>Can a queue contain stale candidates?</strong> Yes; validate the final claim.</li><li><strong>Should payment I/O happen while holding allocation locks?</strong> No; use a durable workflow boundary.</li></ul></div></div></details></div></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/resume-project-qna.html"><small>← Previous</small><span>Resume Project Deep-Dive</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/lld-rate-limiter.html"><small>Next →</small><span>LLD: Rate Limiter</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

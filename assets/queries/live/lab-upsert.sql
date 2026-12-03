@@ -1,0 +1,1 @@
+BEGIN; CREATE TEMP TABLE receipt_demo(key text PRIMARY KEY,attempts int); INSERT INTO receipt_demo VALUES('request-42',1) ON CONFLICT(key) DO UPDATE SET attempts=receipt_demo.attempts+1; INSERT INTO receipt_demo VALUES('request-42',1) ON CONFLICT(key) DO UPDATE SET attempts=receipt_demo.attempts+1; SELECT * FROM receipt_demo; ROLLBACK;

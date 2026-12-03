@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Course Schedule II · Knowledge Hub</title>
+<meta name="description" content="Return a valid prerequisite-respecting ordering of every course.">
+<script>try{var t=localStorage.getItem('hub-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/dsa.css">
+</head>
+<body data-root="../" data-page="dsa-course-schedule-ii">
+<header class="topbar">
+  <button class="icon-btn" id="sidebarToggle" aria-label="Toggle navigation" title="Toggle navigation">☰</button>
+  <a class="brand" href="../index.html"><span class="brand-mark">◆</span> Knowledge Hub</a>
+  <div class="top-search">
+    <input id="topSearch" type="search" placeholder="Search topics, tags, summaries…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="topResults" class="top-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <input class="side-filter" id="sideFilter" type="search" placeholder="Filter pages…" aria-label="Filter pages">
+    <nav id="sideTree"><noscript><a href="../index.html">← Back to index</a></noscript></nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content" id="main">
+<nav class="crumbs"><a href="../index.html">Home</a><span>›</span><a href="../dsa.html">DSA · NeetCode 150</a><span>›</span>Graphs</nav>
+<header class="page-hero"><div class="hero-kicker"><span class="type-badge t-dsa">DSA</span><span class="dsa-difficulty medium">Medium</span><span class="muted">Graphs</span></div><h1>Course Schedule II</h1><p class="lesson-intro">Return a valid prerequisite-respecting ordering of every course.</p><p class="muted">3 approaches · Full Java + C# for every approach · Works offline</p><label class="dsa-practice"><input type="checkbox" data-practiced="dsa-course-schedule-ii"> I can solve and explain this independently</label></header>
+<nav class="jump"><a href="#problem">Example</a><a href="#visual">Walkthrough</a><a href="#compare">Approaches</a><a href="#approach-2">Start here</a><a href="#interview">Interview Q&amp;A</a><a href="#sources">Sources</a></nav>
+<section class="hub-section " id="problem"><div class="sec-head"><h2>Understand the contract</h2></div><p>Return a valid prerequisite-respecting ordering of every course. The brief is paraphrased; use the original problem link for its complete constraints and accepted input domain.</p><p><a href="https://leetcode.com/problems/course-schedule-ii/" target="_blank" rel="noopener noreferrer">Original problem and constraints ↗</a></p><div class="code-block"><div class="code-head"><span class="lang-badge lang-text">Text</span><span class="code-title">Independent worked example</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-text">Arguments: [3, [[1, 0], [2, 1]]]
+Expected: [0, 1, 2]</code></pre></div><div class="mini-card p"><h3>Boundary to test</h3><p>Several valid orders may exist; a test should check edge ordering rather than demand one arbitrary order.</p></div></section>
+<section class="hub-section sec-visual" id="visual"><div class="sec-head"><h2>Work through the state changes</h2></div><p>Use the controls to trace the example. These frames explain the main strategy; each alternative below has its own intuition and algorithm.</p><div class="dsa-trace" aria-label="Worked algorithm trace"><div class="dsa-frame" data-frame="0"><p class="dsa-step-label">Step 1 of 3</p><h3>Courses0,1,2 with edges0→1→2</h3><div class="dsa-state"><div class="dsa-cell">queue [0]</div></div></div><div class="dsa-frame" data-frame="1"><p class="dsa-step-label">Step 2 of 3</p><h3>Pop0 then1</h3><div class="dsa-state"><div class="dsa-cell">output [0,1]</div><div class="dsa-cell">release2</div></div></div><div class="dsa-frame" data-frame="2"><p class="dsa-step-label">Step 3 of 3</p><h3>Pop2</h3><div class="dsa-state"><div class="dsa-cell">output [0,1,2]</div></div></div><div class="dsa-controls" hidden><button class="btn-sm" data-trace-prev>← Previous</button><output aria-live="polite" data-trace-position></output><button class="btn-sm" data-trace-next>Next →</button><button class="btn-sm" data-trace-reset>Reset</button></div></div><div class="mini-card g"><h3>Correctness invariant</h3><p>Each emitted course has all its prerequisites already emitted.</p></div></section>
+<section class="hub-section " id="compare"><div class="sec-head"><h2>Baseline → improvements → preferred solution</h2></div><p>Start with Topological Sort (Kahn&#x27;s Algorithm). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><div class="table-wrap"><table class="dsa-comparison"><thead><tr><th>Approach</th><th>Time</th><th>Auxiliary space</th></tr></thead><tbody><tr><td><a href="#approach-1">1. Cycle Detection (DFS)</a><small class="dsa-role">Baseline</small></td><td><code>O(V + E)</code></td><td><code>O(V + E)</code></td></tr><tr><td><a href="#approach-2">2. Topological Sort (Kahn&#x27;s Algorithm)</a><small class="dsa-role">Preferred for interview</small></td><td><code>O(V + E)</code></td><td><code>O(V + E)</code></td></tr><tr><td><a href="#approach-3">3. Topological Sort (DFS)</a><small class="dsa-role">Alternative / improvement</small></td><td><code>O(V + E)</code></td><td><code>O(V + E)</code></td></tr></tbody></table></div><p class="muted small">“Worst / better / best” means comparing strategies, not inventing three different complexities. Some problems have only one or two meaningful reference approaches; others have several equally optimal alternatives. Baseline is the starting implementation, not necessarily asymptotically worse. Bounds below retain the reference assumptions; each approach explains its variables, output storage and preprocessing. Hash-table bounds generally assume expected constant-time operations; quickselect is expected linear with quadratic worst case. A fixed 26-letter alphabet or 32-bit word is a bounded domain.</p><div class="dsa-language" role="group" aria-label="Show solution language"><span>Full code:</span><button class="btn-sm" data-language="both" aria-pressed="true">Both languages</button><button class="btn-sm" data-language="java" aria-pressed="false">Java</button><button class="btn-sm" data-language="csharp" aria-pressed="false">C#</button></div><p class="small muted">Code follows the online-judge class/method contract. List/tree/graph node types are judge-provided. Downloads include imports, support types and an isolated namespace/package; each approach is compiled separately. Java helper visibility is normalized to permit one public top-level entry class per file.</p></section>
+<section class="hub-section dsa-approach" id="approach-1"><details class="dsa-solution"><summary><span class="qa-num">1</span><span>Cycle Detection (DFS)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a0-intuition">Intuition<a class="anchor" href="#a0-intuition" aria-label="Link">#</a></h3>
+<p>Each course is a <strong>node</strong>, and each prerequisite is a <strong>directed edge</strong>.
+We want an order of courses such that all prerequisites of a course are taken <strong>before</strong> it.</p>
+<p>Using <strong>DFS</strong>, we:</p>
+<ul><li>Detect cycles (which make it impossible to finish all courses)</li><li>Add a course to the result <strong>after</strong> all its prerequisites are processed
+(this naturally gives a valid topological order)</li></ul>
+<h3 id="a0-algorithm">Algorithm<a class="anchor" href="#a0-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Build a graph where each course points to its prerequisites.</li><li>Use two sets:
+<ul><li><code>cycle</code> - tracks the current DFS path (for cycle detection)</li><li><code>visit</code> - tracks fully processed courses</li></ul></li><li>For each course, run DFS:
+<ul><li>If the course is already in <code>cycle</code>, a cycle exists - return empty list</li><li>DFS all prerequisites first</li><li>After processing prerequisites, add the course to the result</li></ul></li><li>If all DFS calls succeed, return the result list (valid course order)</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/course-schedule-ii/0/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Cycle Detection (DFS) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int[] findOrder(int numCourses, int[][] prerequisites) {
+        Map&lt;Integer, List&lt;Integer&gt;&gt; prereq = new HashMap&lt;&gt;();
+        for (int[] pair : prerequisites) {
+            prereq.computeIfAbsent(pair[0],
+                k -&gt; new ArrayList&lt;&gt;()).add(pair[1]);
+        }
+
+        List&lt;Integer&gt; output = new ArrayList&lt;&gt;();
+        Set&lt;Integer&gt; visit = new HashSet&lt;&gt;();
+        Set&lt;Integer&gt; cycle = new HashSet&lt;&gt;();
+
+        for (int course = 0; course &lt; numCourses; course++) {
+            if (!dfs(course, prereq, visit, cycle, output)) {
+                return new int[0];
+            }
+        }
+
+        int[] result = new int[numCourses];
+        for (int i = 0; i &lt; numCourses; i++) {
+            result[i] = output.get(i);
+        }
+        return result;
+    }
+
+    private boolean dfs(int course, Map&lt;Integer, List&lt;Integer&gt;&gt; prereq,
+                        Set&lt;Integer&gt; visit, Set&lt;Integer&gt; cycle,
+                        List&lt;Integer&gt; output) {
+
+        if (cycle.contains(course)) {
+            return false;
+        }
+        if (visit.contains(course)) {
+            return true;
+        }
+
+        cycle.add(course);
+        for (int pre : prereq.getOrDefault(course, Collections.emptyList())) {
+            if (!dfs(pre, prereq, visit, cycle, output)) {
+                return false;
+            }
+        }
+        cycle.remove(course);
+        visit.add(course);
+        output.add(course);
+        return true;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/course-schedule-ii/0/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Cycle Detection (DFS) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int[] FindOrder(int numCourses, int[][] prerequisites) {
+        Dictionary&lt;int, List&lt;int&gt;&gt; prereq = new Dictionary&lt;int, List&lt;int&gt;&gt;();
+        foreach (var pair in prerequisites) {
+            if (!prereq.ContainsKey(pair[0])) {
+                prereq[pair[0]] = new List&lt;int&gt;();
+            }
+            prereq[pair[0]].Add(pair[1]);
+        }
+
+        List&lt;int&gt; output = new List&lt;int&gt;();
+        HashSet&lt;int&gt; visit = new HashSet&lt;int&gt;();
+        HashSet&lt;int&gt; cycle = new HashSet&lt;int&gt;();
+
+        for (int course = 0; course &lt; numCourses; course++) {
+            if (!Dfs(course, prereq, visit, cycle, output)) {
+                return new int[0];
+            }
+        }
+
+        return output.ToArray();
+    }
+
+    private bool Dfs(int course, Dictionary&lt;int, List&lt;int&gt;&gt; prereq,
+                     HashSet&lt;int&gt; visit, HashSet&lt;int&gt; cycle,
+                     List&lt;int&gt; output) {
+
+        if (cycle.Contains(course)) {
+            return false;
+        }
+        if (visit.Contains(course)) {
+            return true;
+        }
+
+        cycle.Add(course);
+        if (prereq.ContainsKey(course)) {
+            foreach (int pre in prereq[course]) {
+                if (!Dfs(pre, prereq, visit, cycle, output)) {
+                    return false;
+                }
+            }
+        }
+        cycle.Remove(course);
+        visit.Add(course);
+        output.Add(course);
+        return true;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(V + E)</code></li><li>Space complexity: <code>O(V + E)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>V</code> is the number of courses and <code>E</code> is the number of prerequisites.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-2"><details class="dsa-solution" open><summary><span class="qa-num">2</span><span>Topological Sort (Kahn&#x27;s Algorithm) · Preferred interview starting point</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a1-intuition">Intuition<a class="anchor" href="#a1-intuition" aria-label="Link">#</a></h3>
+<p>Treat each course as a <strong>node</strong> and each prerequisite as a <strong>directed edge</strong>.
+A course can be taken only when <strong>all its prerequisites are completed</strong>.</p>
+<p>Kahn's Algorithm works by:</p>
+<ul><li>Always taking courses with <strong>no remaining prerequisites</strong> (<code>indegree = 0</code>)</li><li>Removing them from the graph</li><li>Gradually unlocking other courses</li></ul>
+<p>If at the end some courses are still locked, it means a <strong>cycle exists</strong>, so no valid order is possible.</p>
+<h3 id="a1-algorithm">Algorithm<a class="anchor" href="#a1-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Build a graph and compute <code>indegree</code> for each course
+(<code>indegree</code> = number of prerequisites).</li><li>Add all courses with <code>indegree = 0</code> to a queue.</li><li>While the queue is not empty:
+<ul><li>Remove a course and add it to the result.</li><li>Reduce the <code>indegree</code> of its dependent courses.</li><li>If any dependent course reaches <code>indegree = 0</code>, add it to the queue.</li></ul></li><li>If all courses are processed, return the result (reverse if edges were stored as course - prerequisite).</li><li>Otherwise, return an empty list (cycle detected).</li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/course-schedule-ii/1/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Topological Sort (Kahn&#x27;s Algorithm) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    public int[] findOrder(int numCourses, int[][] prerequisites) {
+        int[] indegree = new int[numCourses];
+        List&lt;List&lt;Integer&gt;&gt; adj = new ArrayList&lt;&gt;();
+        for (int i = 0; i &lt; numCourses; i++) {
+            adj.add(new ArrayList&lt;&gt;());
+        }
+        for (int[] pre : prerequisites) {
+            indegree[pre[1]]++;
+            adj.get(pre[0]).add(pre[1]);
+        }
+
+        Queue&lt;Integer&gt; q = new LinkedList&lt;&gt;();
+        for (int i = 0; i &lt; numCourses; i++) {
+            if (indegree[i] == 0) {
+                q.add(i);
+            }
+        }
+
+        int finish = 0;
+        int[] output = new int[numCourses];
+        while (!q.isEmpty()) {
+            int node = q.poll();
+            output[numCourses - finish - 1] = node;
+            finish++;
+            for (int nei : adj.get(node)) {
+                indegree[nei]--;
+                if (indegree[nei] == 0) {
+                    q.add(nei);
+                }
+            }
+        }
+
+        if (finish != numCourses) {
+            return new int[0];
+        }
+        return output;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/course-schedule-ii/1/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Topological Sort (Kahn&#x27;s Algorithm) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    public int[] FindOrder(int numCourses, int[][] prerequisites) {
+        int[] indegree = new int[numCourses];
+        List&lt;List&lt;int&gt;&gt; adj = new List&lt;List&lt;int&gt;&gt;();
+        for (int i = 0; i &lt; numCourses; i++) {
+            adj.Add(new List&lt;int&gt;());
+        }
+        foreach (var pre in prerequisites) {
+            indegree[pre[1]]++;
+            adj[pre[0]].Add(pre[1]);
+        }
+
+        Queue&lt;int&gt; q = new Queue&lt;int&gt;();
+        for (int i = 0; i &lt; numCourses; i++) {
+            if (indegree[i] == 0) {
+                q.Enqueue(i);
+            }
+        }
+
+        int finish = 0;
+        int[] output = new int[numCourses];
+        while (q.Count &gt; 0) {
+            int node = q.Dequeue();
+            output[numCourses - finish - 1] = node;
+            finish++;
+            foreach (var nei in adj[node]) {
+                indegree[nei]--;
+                if (indegree[nei] == 0) {
+                    q.Enqueue(nei);
+                }
+            }
+        }
+
+        if (finish != numCourses) {
+            return new int[0];
+        }
+        return output;
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(V + E)</code></li><li>Space complexity: <code>O(V + E)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>V</code> is the number of courses and <code>E</code> is the number of prerequisites.</p></blockquote></div></div></div></details></section>
+<section class="hub-section dsa-approach" id="approach-3"><details class="dsa-solution"><summary><span class="qa-num">3</span><span>Topological Sort (DFS)</span></summary><div class="dsa-solution-body"><div class="prose"><h3 id="a2-intuition">Intuition<a class="anchor" href="#a2-intuition" aria-label="Link">#</a></h3>
+<p>We want an order of courses such that <strong>every course appears after its prerequisites</strong>.
+This approach mixes <strong>Topological Sorting</strong> with <strong>DFS-style traversal</strong>.</p>
+<p>The idea is:</p>
+<ul><li>Start from courses that have <strong>no prerequisites</strong> (<code>indegree = 0</code>)</li><li>Once we take a course, we "remove" it by decreasing the <code>indegree</code> of courses that depend on it</li><li>When a dependent course's <code>indegree</code> becomes <code>0</code>, it is now safe to take, so we continue DFS from it</li></ul>
+<p>If we can visit all courses this way, a valid order exists.
+If not, a <strong>cycle</strong> is present, making it impossible.</p>
+<h3 id="a2-algorithm">Algorithm<a class="anchor" href="#a2-algorithm" aria-label="Link">#</a></h3>
+<ol><li>Build a directed graph from prerequisites and compute <code>indegree</code> for each course.</li><li>For every course with <code>indegree = 0</code>, start a DFS.</li><li>In DFS:
+<ul><li>Add the current course to the result.</li><li>Decrease <code>indegree</code> of its neighbors.</li><li>If any neighbor's <code>indegree</code> becomes <code>0</code>, recursively DFS on it.</li></ul></li><li>After traversal:
+<ul><li>If result contains all courses, return it.</li><li>Otherwise, return an empty list (cycle detected).</li></ul></li></ol></div><div class="dsa-code-grid"><div class="dsa-code" data-code-language="java"><div class="dsa-code-head"><h4>Java · complete implementation</h4><a href="../assets/dsa/code/course-schedule-ii/2/Solution.java" download>Download Java</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-java">Java</span><span class="code-title">Topological Sort (DFS) · Java</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-java">public class Solution {
+    private List&lt;Integer&gt; output = new ArrayList&lt;&gt;();
+    private int[] indegree;
+    private List&lt;List&lt;Integer&gt;&gt; adj;
+
+    private void dfs(int node) {
+        output.add(node);
+        indegree[node]--;
+        for (int nei : adj.get(node)) {
+            indegree[nei]--;
+            if (indegree[nei] == 0) {
+                dfs(nei);
+            }
+        }
+    }
+
+    public int[] findOrder(int numCourses, int[][] prerequisites) {
+        adj = new ArrayList&lt;&gt;();
+        for (int i = 0; i &lt; numCourses; i++) {
+            adj.add(new ArrayList&lt;&gt;());
+        }
+        indegree = new int[numCourses];
+        for (int[] pre : prerequisites) {
+            indegree[pre[0]]++;
+            adj.get(pre[1]).add(pre[0]);
+        }
+
+        for (int i = 0; i &lt; numCourses; i++) {
+            if (indegree[i] == 0) {
+                dfs(i);
+            }
+        }
+
+        if (output.size() != numCourses) return new int[0];
+        int[] res = new int[output.size()];
+        for (int i = 0; i &lt; output.size(); i++) {
+            res[i] = output.get(i);
+        }
+        return res;
+    }
+}</code></pre></div></div><div class="dsa-code" data-code-language="csharp"><div class="dsa-code-head"><h4>C# · complete implementation</h4><a href="../assets/dsa/code/course-schedule-ii/2/Solution.cs" download>Download C#</a></div><div class="code-block"><div class="code-head"><span class="lang-badge lang-csharp">C#</span><span class="code-title">Topological Sort (DFS) · C#</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="lang-csharp">public class Solution {
+    private List&lt;int&gt; output = new List&lt;int&gt;();
+    private int[] indegree;
+    private List&lt;List&lt;int&gt;&gt; adj;
+
+    private void Dfs(int node) {
+        output.Add(node);
+        indegree[node]--;
+        foreach (var nei in adj[node]) {
+            indegree[nei]--;
+            if (indegree[nei] == 0) {
+                Dfs(nei);
+            }
+        }
+    }
+
+    public int[] FindOrder(int numCourses, int[][] prerequisites) {
+        adj = new List&lt;List&lt;int&gt;&gt;();
+        for (int i = 0; i &lt; numCourses; i++) {
+            adj.Add(new List&lt;int&gt;());
+        }
+        indegree = new int[numCourses];
+        foreach (var pre in prerequisites) {
+            indegree[pre[0]]++;
+            adj[pre[1]].Add(pre[0]);
+        }
+
+        for (int i = 0; i &lt; numCourses; i++) {
+            if (indegree[i] == 0) {
+                Dfs(i);
+            }
+        }
+
+        if (output.Count != numCourses) return new int[0];
+        return output.ToArray();
+    }
+}</code></pre></div></div></div><div class="dsa-analysis"><h4>Complexity and assumptions</h4><div class="prose"><ul><li>Time complexity: <code>O(V + E)</code></li><li>Space complexity: <code>O(V + E)</code></li></ul>
+<blockquote class="note-quote"><p>Where <code>V</code> is the number of courses and <code>E</code> is the number of prerequisites.</p></blockquote></div></div></div></details></section>
+<section class="hub-section sec-interview" id="interview"><div class="sec-head"><h2>Explain it in the interview</h2><div class="sec-tools"><button class="btn-sm" data-expand="#interview">Expand all</button><button class="btn-sm" data-collapse="#interview">Collapse all</button></div></div><details class="qa"><summary><span class="qa-num">Q1</span><span>How would you explain why this solution is correct?</span></summary><div class="qa-body"><p>Each emitted course has all its prerequisites already emitted.</p><p class="muted">State what the maintained state means, show initialization, explain how one transition preserves it, then connect termination to the requested result.</p></div></details><details class="qa"><summary><span class="qa-num">Q2</span><span>Which edge case would you test first?</span></summary><div class="qa-body"><p>Several valid orders may exist; a test should check edge ordering rather than demand one arbitrary order.</p><p class="muted">Run the worked example and this boundary case by hand before coding. Explain any assumptions on values, ordering, alphabet or graph shape.</p></div></details><details class="qa"><summary><span class="qa-num">Q3</span><span>Why choose this approach over the baseline?</span></summary><div class="qa-body"><p>Start with Topological Sort (Kahn&#x27;s Algorithm). State the correctness invariant, then compare the actual time, auxiliary storage and input assumptions with the alternatives. Equally efficient strategies can differ in clarity, stack usage or input mutation.</p><p class="muted">Compare the table and the actual operations in both implementations. Distinguish worst-case from expected time, auxiliary from output space, and any input mutation.</p></div></details></section>
+<section class="hub-section dsa-credit" id="sources"><div class="sec-head"><h2>Source, license and verification</h2></div><p>Reference explanations, algorithms and Java/C# implementations are adapted from <a href="https://github.com/neetcode-gh/leetcode/blob/2736633bf3d8a81115b10f299306be91cf822f39/articles/course-schedule-ii.md" target="_blank" rel="noopener noreferrer">NeetCode’s MIT-licensed article</a> at pinned commit <code>2736633bf3d8</code>. Copyright 2022 neetcode-gh. <a href="../assets/dsa/LICENSE.txt">Read the complete MIT license</a>. The problem brief, worked example, state trace and interview notes were authored for this hub.</p><p>All 519 reference approaches compile in Java 21 and .NET 10 with explicit judge support types. Both language suites pass 595 representative example/edge-case checks each, including all approaches. These checks support the examples; they are not an exhaustive correctness proof or a performance benchmark. <a href="../assets/dsa/verification.json">Verification report</a> · <a href="../assets/dsa/neetcode150-java-csharp.zip" download>Download all code and regression fixtures</a>.</p></section>
+<nav class="prev-next"><a class="pn prev" href="../topics/dsa-course-schedule.html"><small>← Previous</small><span>Course Schedule</span></a><a class="pn home" href="../index.html"><small>Back to</small><span>⌂ Index</span></a><a class="pn next" href="../topics/dsa-redundant-connection.html"><small>Next →</small><span>Redundant Connection</span></a></nav>
+  <footer class="page-foot">Knowledge Hub · built 2026-12-02 · offline &amp; dependency-free</footer>
+  </main>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/app.js"></script>
+<script src="../assets/dsa.js"></script>
+</body>
+</html>
